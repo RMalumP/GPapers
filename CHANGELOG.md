@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.12: papers citados y bibliografía de lo citado
+- **Marca «❝ citado»** en cada paper, con la fecha de la primera vez. Se pone sola al usar **❝ Como cita** (v40.11) y a mano desde la selección (☑ → «❝ Citado en tu trabajo»: Sí / No). La tarjeta y la tabla muestran ❝ delante del título.
+- **Filtros «❝ Citados» y «Sin citar»** junto a los de lectura, con cuántos hay. Solo salen cuando hay algún paper citado.
+- **Exportar → Papers → «❝ Solo los citados»**: la bibliografía (Word, texto, BibTeX…) solo con lo que has citado, en el estilo elegido. También en el resumen de anotaciones.
+- En el JSON es el campo `cited` del paper (aaaa-mm-dd), solo en los citados; se sincroniza con Drive como cualquier otro campo.
+- Pruebas: `python3 pruebas/prueba_citar.py .` (ahora también los citados).
+
 ## v40.11: copiar un subrayado o una nota como cita
 - **❝ Como cita** en la ventanita de cada subrayado del visor de PDF y del lector de EPUB, y **❝ Copiar como cita** en el menú ⋯ de cada nota de la ficha. Copia el texto entre comillas con la cita en el texto del **estilo principal** y la página (en un EPUB, el capítulo): «La memoria de trabajo limita el aprendizaje» (García y López, 2021, p. 45).
 - Formato en Configuración → Citas → «Formato de ❝ Como cita»: **Word o Google Docs** (con formato: cursivas reales al pegar), **LaTeX** (`«…» \cite[p.~45]{clave}`), **Typst** (`«…» @clave[p. 45]`) o **Markdown/Pandoc** (`«…» [@clave, p. 45]`). En los tres últimos la clave de cita se fija al copiar, como en «Cita».

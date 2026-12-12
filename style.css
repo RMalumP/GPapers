@@ -332,6 +332,7 @@ button.lnk{background:none;border:0;color:var(--pri);text-decoration:underline;p
 /* Rendimiento (v40): el navegador no maqueta ni pinta las tarjetas que no se ven (las filas de tabla no admiten esta propiedad) */
 #list article.card{content-visibility:auto;contain-intrinsic-size:auto 150px}
 /* Retractados (v40) */
+.citd{display:inline-block;font-weight:700;color:#6a4fb3;margin-right:3px}
 .retr{display:inline-block;font-size:calc(11.5px * var(--fz,1));font-weight:600;color:#fff;background:var(--red);border-radius:4px;padding:0 5px;margin-right:4px;vertical-align:2px;white-space:nowrap}
 .retrw{background:color-mix(in srgb,var(--red) 12%,transparent);border:1px solid var(--red);border-radius:8px;padding:8px 10px}
 /* Seguir leyendo (v40) */

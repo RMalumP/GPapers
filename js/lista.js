@@ -129,7 +129,7 @@ function visible() {
   return sortList(db.papers.filter(p => (!T.length || qTest(p, T))
     && (!F.secs.size || p.sectionIds.some(s => F.secs.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
-    && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && advTest(p)));
+    && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
 }
 /* ---- Búsqueda avanzada: condiciones campo · condición · valor, que se cumplan todas o alguna ---- */
 const ADV_F = {any: 'Cualquier campo', title: 'Título', authors: 'Autores', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', notes: 'Notas'};
@@ -175,15 +175,16 @@ function actList() {   // filtros aplicados, cada uno con su forma de quitarlo
   if (F.minRating) A.push(['★ ≥ ' + F.minRating, "fClr('min')"]);
   if (F.yFrom || F.yTo) A.push(['📅 ' + fYears(), "fClr('years')"]);
   if (F.retr) A.push(['⚠ Retractados', "fClr('retr')"]);
+  if (F.cited) A.push([F.cited === 'si' ? '❝ Citados' : '❝ Sin citar', "fClr('cited')"]);
   const nA = advRules().length; if (nA) A.push(['🔎 Búsqueda avanzada (' + nA + (nA === 1 ? ' condición)' : ' condiciones)'), "fClr('adv')"]);
   return A;
 }
 function fClr(k, id) {
   if (k === 'q') { F.q = ''; $('#q').value = ''; } else if (k === 'sec') id ? F.secs.delete(id) : F.secs.clear(); else if (k === 'tag') F.tags.delete(id); else if (k === 'ex') F.exTags.delete(id);
-  else if (k === 'read') F.read = ''; else if (k === 'min') F.minRating = 0; else if (k === 'years') F.yFrom = F.yTo = 0; else if (k === 'adv') F.adv.rules = []; else F[k] = false;
+  else if (k === 'read') F.read = ''; else if (k === 'min') F.minRating = 0; else if (k === 'years') F.yFrom = F.yTo = 0; else if (k === 'adv') F.adv.rules = []; else if (k === 'cited') F.cited = ''; else F[k] = false;
   render();
 }
-function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
+function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
 function actDraw() {
   const A = actList(), el = $('#actF'); el.hidden = !A.length;
   const cn = $('#count'), row = $('main>.row');   // en el móvil, con filtros, la cuenta va a la derecha de su fila en vez de ocupar una línea propia
@@ -227,8 +228,10 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   $('#secF').innerHTML = secC(1); $('#secF2').innerHTML = secC(0);
   $('#tagF').innerHTML = tagC(1); $('#modeB').textContent = (F.mode === 'all' ? 'Todas' : 'Alguna') + ' ▾'; mgFit(); $('#tagF2').innerHTML = tagC(0); tagQDraw();
   const nRe = db.papers.filter(p => p.retracted).length; if (!nRe) F.retr = false;
+  const nCi = db.papers.filter(p => p.cited).length; if (!nCi) F.cited = '';
   $('#readF').innerHTML = [['', 'Todos'], ...Object.entries(READ)].map(([k, v]) => chip({name: v, color: k ? READ_C[k] : '#888888'}, F.read === k, `setRead('${k}')`, 0, '', k ? cR[k] : N)).join('')
-    + (nRe ? chip({name: '⚠ Retractados', color: '#b3261e'}, !!F.retr, 'put(F,\'retr\',!F.retr,render)', 0, '', nRe) : '');   // v40: solo si hay alguno
+    + (nRe ? chip({name: '⚠ Retractados', color: '#b3261e'}, !!F.retr, 'put(F,\'retr\',!F.retr,render)', 0, '', nRe) : '')
+    + (nCi ? chip({name: '❝ Citados', color: '#6a4fb3'}, F.cited === 'si', 'citedF(\'si\')', 0, '', nCi) + chip({name: 'Sin citar', color: '#888888'}, F.cited === 'no', 'citedF(\'no\')', 0, '', db.papers.length - nCi) : '');   // v40.12: solo si hay alguno citado   // v40: solo si hay alguno
   const rp = $('#readP'); rp.hidden = !N; rp.innerHTML = N ? ['leido', 'leyendo'].map(k => `<i style="width:${cR[k] / N * 100}%;background:${READ_C[k]}"></i>`).join('') : '';
   rp.title = `Progreso de lectura: ${cR.leido} leídos, ${cR.leyendo} leyendo y ${cR.por_leer} por leer, de ${N}`;
   $('#minR').textContent = (F.minRating ? '★ ≥ ' + F.minRating : 'Cualquiera') + ' ▾'; $('#minR').classList.toggle('on', !!F.minRating); $('#yFrom').value = F.yFrom || ''; $('#yTo').value = F.yTo || '';
@@ -316,7 +319,8 @@ const starsHTML = p => `<span class="stv${p.rating ? '' : ' none'}" data-onconte
 const rdHTML = p => `<span class="rd"><button class="rst" style="--c:${READ_C[p.reading]}" title="Clic: cambiar el estado de lectura" data-onclick="cycleRead('${p.id}')">${READ[p.reading]}</button>${starsHTML(p)}</span>`;
 function starMenu(e, id) { ctxShow(e, '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => `<button data-onclick="setRating('${id}',${n})">${n ? '★'.repeat(n) + '☆'.repeat(5 - n) : 'Sin valorar'}</button>`).join('')); }
 function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; markDirty(); renderPaper(id); }
-const retrB = p => p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '';   // v40
+const citB = p => p.cited ? `<span class="citd" title="Citado en tu trabajo (desde el ${esc(p.cited)})">❝</span> ` : '';   // v40.12
+const retrB = p => citB(p) + (p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '');   // v40
 const card = (p, from) => `<article class="card" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><div class="ct"><label class="sel"><input type="checkbox" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"> Seleccionar</label><button class="sm" data-onclick="openPaper('${p.id}')">Editar</button><button class="sm cpb" data-onclick="copyCardCite('${p.id}',this)" title="Copiar la cita (estilo elegido en Exportar), con cursiva al pegar en Word">📋</button>${pdfBtns(p, true)}${p.tagIds.length ? `<span class="tl">${tagsOf(p)}</span>` : ''}${rdHTML(p)}<button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></div><div class="th">${thumbHTML(p, 'sm')}<h3>${retrB(p)}<a class="ctl" data-onclick="openPaper('${p.id}')" title="Abrir para editar">${hl(p.alias || p.title, HL.t)}</a></h3></div>${p.alias ? `<div class="sub">${hl(p.title, HL.t)}</div>` : ''}
     <div class="au"><span>${hl(p.authors.join('; '), HL.a)} ${p.year ? '(' + esc(p.year) + ')' : ''}</span></div>
     ${/^https?:/i.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a>` : ''}
@@ -608,6 +612,7 @@ function sbGroup(g) {   // con la barra plegada, pulsar un icono la despliega en
 }
 function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); markDirty(); renderPaper(id); }
 function setRead(k) { F.read = k; render(); }
+function citedF(v) { F.cited = F.cited === v ? '' : v; render(); }
 function svOpenF() { svOpen(F.secs.size === 1 ? sec1() : ''); }   // «📄 Notas» de Filtros: las de la sección elegida (con varias o ninguna, todas)
 function noSecF() { F.noSec = !F.noSec; F.secs.clear(); render(); }
 function toggleSel(id) { SEL.has(id) ? SEL.delete(id) : SEL.add(id);   // solo cambian la casilla, la barra de selección y el contador
@@ -630,6 +635,7 @@ function selBodyHTML() {   // lectura, valoración, etiquetas, secciones y accio
     return chip(x, m === S.length ? 1 : 0, `selCls('${f}','${x.id}')`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }).join('') : '<small>Ninguna todavía.</small>';
   h += `<div class="sml">📖 Lectura</div><div class="seg smr">${Object.entries(READ).map(([r, t]) => b(`bulkRead('${r}',1)`, t, '', all(p => p.reading === r) ? 'on' : '')).join('')}</div>`
     + `<div class="sml">⭐ Valoración</div><div class="stars smr">${[1, 2, 3, 4, 5].map(i => b(`bulkRate(${i},1)`, '★', `Valorar con ${i} de 5`, all(p => p.rating >= i) ? 'on' : '')).join('')}${b('bulkRate(0,1)', '✕', 'Sin valorar', 'smx')}</div>`
+    + `<div class="sml">❝ Citado en tu trabajo</div><div class="seg smr">${b('bulkCited(1,1)', 'Sí', 'Marcar como citados', all(p => p.cited) ? 'on' : '')}${b('bulkCited(0,1)', 'No', 'Quitar la marca de citado', all(p => !p.cited) ? 'on' : '')}</div>`
     + `<div class="sml">🏷️ Etiqueta <small>clic: poner a todos o quitar</small></div><div class="smc">${cls(db.tags, 'tagIds')}</div>`
     + `<div class="sml">📁 Sección</div><div class="smc">${cls(db.sections, 'sectionIds')}</div>`
     + `<div class="smr sma">${b('ctxClose();openEx()', '📤 Exportar citas', 'Exportar las citas de los seleccionados', 'pri')}${b('ctxClose();psOpen()', '↪ A otro proyecto…', 'Mover o copiar a otro proyecto')}</div>`
@@ -666,6 +672,7 @@ function bulkMenu(e, k) {
 }
 function bulkRead(v, keep) { bulkDo(p => { if (p.reading === v) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[v]}`); p.reading = v; return true; }, n => `${nPap(n)}: «${READ[v]}».`, keep); }
 function bulkRate(v, keep) { bulkDo(p => { if (p.rating === v) return false; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }, n => `Valoración cambiada en ${nPap(n)}.`, keep); }
+function bulkCited(on, keep) { const d = new Date().toISOString().slice(0, 10); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
 function bulkList(f, id, add, name, what, keep) {
   bulkDo(p => { const i = p[f].indexOf(id); if (add ? i >= 0 : i < 0) return false; add ? p[f].push(id) : p[f].splice(i, 1); logChange(p, `${what} ${add ? 'añadida' : 'quitada'}: ${name}`); return true; },
     n => `«${name}» ${add ? 'añadida a' : 'quitada de'} ${nPap(n)}.`, keep);
@@ -691,9 +698,10 @@ function sortKeyOf(p, particles) {   // clave de orden: la manual del paper o, s
   const a = pAuth(p.authors.slice(0, 1), p.authorType)[0]?.l || (OWN(p) ? noAbbr(p.venue) : '') || p.title;   // una entidad se ordena por su nombre completo
   return particles ? a.replace(PART, '') : a;
 }
+const citOpt = () => { const n = db.papers.filter(p => p.cited).length; if (!n && EXS === 'cit') EXS = 'vis'; return n ? `<option value="cit" ${EXS === 'cit' ? 'selected' : ''}>❝ Solo los citados (${n})</option>` : ''; };   // v40.12
 function exList() {
   const o = ex();
-  let L = EXS === 'sel' ? db.papers.filter(p => SEL.has(p.id)) : EXS === 'vis' ? visible() : [...db.papers];
+  let L = EXS === 'cit' ? db.papers.filter(p => p.cited) : EXS === 'sel' ? db.papers.filter(p => SEL.has(p.id)) : EXS === 'vis' ? visible() : [...db.papers];
   const ord = o.order === 'auto' ? ((isTl(o.fmt) && STYLES[o.style]?.order === 'alpha') ? 'alpha' : 'list') : o.order;
   const key = p => sortKeyOf(p, o.particles), cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
   if (ord === 'alpha') L.sort((a, b) => cmp(a, b) || yr(a) - yr(b) || COLL.compare(a.title, b.title));
@@ -866,7 +874,7 @@ function exUI() {
       ${tl ? `<label>Título del documento<input value="${esc(o.title)}" placeholder="Referencias" data-oninput="exSet('title',this.value,1)"></label>` : ''}
       <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (exVan(o.style) ? chk('vanAll', 'Listar todos los autores', 'Vancouver: por defecto, los 6 primeros y «et al.».') : '') + (exApa(o.style) ? chk('ppChap', '«pp.» antes de las páginas de un capítulo', 'APA: «En J. Pérez (Ed.), Título (pp. 73-98)».') : '') + (St.dis ? chk('disamb', 'Distinguir obras del mismo autor y año (2020a, 2020b)') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
   $('#exOpts').innerHTML = `<div class="grid exmain">
-    <label>Papers<select data-onchange="exsSet(this.value)"><option value="sel" ${EXS === 'sel' ? 'selected' : ''}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option></select></label>
+    <label>Papers<select data-onchange="exsSet(this.value)"><option value="sel" ${EXS === 'sel' ? 'selected' : ''}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <label>Formato${sel('fmt', Object.fromEntries(Object.entries(EXF).map(([k, v]) => [k, v[0]])), o.fmt)}</label>
     ${tl ? `<label class="w"><span class="lt">Estilo de cita${hlp((St.note ? St.note + ' ' : '') + BASADO)}</span><select data-onchange="exSet('style',this.value)">${styOpts(o.style)}</select></label>` : ''}
     ${warns.length ? `<small class="w exwarn">${warns.map(w => '⚠ ' + esc(w)).join('<br>')}</small>` : ''}</div>

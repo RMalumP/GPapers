@@ -28,8 +28,14 @@ function citarCopy(src, i) {
   if (!p) return toast('Este documento no está enlazado a un paper: no hay cita que poner.', [], 3500);
   const fmt = db.settings.citeFmt || 'word', r = citarBuild(p, txt, loc, quote, fmt);
   (fmt === 'word' ? clipHtml(r.html, r.text, host) : clipText(r.text, host))
-    .then(() => toast(fmt === 'word' ? 'Copiado como cita: pégalo en Word o Docs.' : `Copiado: ${shortTxt(r.text.replace(/\s+/g, ' '), 70)}`, [], 2500))
+    .then(() => { const nw = citarMark(p); toast((fmt === 'word' ? 'Copiado como cita: pégalo en Word o Docs.' : `Copiado: ${shortTxt(r.text.replace(/\s+/g, ' '), 70)}`) + (nw ? ' Marcado como citado.' : ''), [], 2500); })
     .catch(() => toast('No se pudo copiar.', [], 2500));
+}
+
+function citarMark(p) {   // v40.12: el paper pasa a «citado» (fecha de la primera vez); en la ficha abierta, también en el borrador para que no se pierda al guardar
+  const sat = typeof TAB !== 'undefined' && TAB.sat, P = db.papers.find(x => x.id === p.id); if (sat || !P || P.cited) return false;
+  P.cited = new Date().toISOString().slice(0, 10); if (D && D.id === P.id) D.cited = P.cited;
+  logChange(P, 'Marcado como citado'); markDirty(); if (typeof renderPaper === 'function') renderPaper(P.id); return true;
 }
 
 function citarKey(p) {   // la clave de cita, fijándola si aún no tenía (en la ficha abierta, se guarda al guardar el paper)

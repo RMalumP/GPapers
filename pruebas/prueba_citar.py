@@ -1,4 +1,4 @@
-# v40.11: «Copiar como cita» (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
+# v40.11 y v40.12: «Copiar como cita» y papers citados (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -48,6 +48,10 @@ with sync_playwright() as pw:
         A.evaluate("db.settings.mainStyle = 'mla'; db.settings.citeFmt = 'word'; CLIP.length = 0; copyAsCite('note', 0)"); A.wait_for_timeout(200)
         eq('MLA: autor y página', A.evaluate("/\\(García y López 12\\)$/.test(CLIP[0][2])"), True)
         A.evaluate("db.settings.mainStyle = 'apa'")
+        eq('copiar como cita marca el paper como citado (y en la ficha abierta)', A.evaluate("[/^\\d{4}-\\d\\d-\\d\\d$/.test(db.papers[0].cited), D.cited === db.papers[0].cited]"), [True, True])
+        A.evaluate("commit()"); A.wait_for_timeout(200)
+        eq('al guardar la ficha la marca se queda', A.evaluate("!!db.papers[0].cited"), True)
+        A.evaluate("openPaper('p1')"); A.wait_for_timeout(200)
         A.click('#dlg .nmore >> nth=0'); A.wait_for_timeout(200)
         eq('el menú ⋯ de la nota tiene «Copiar como cita»', A.evaluate("[...document.querySelectorAll('#ctx button')].some(b => b.textContent.includes('Copiar como cita'))"), True)
         A.keyboard.press('Escape'); A.evaluate("$('#dlg').close()"); A.wait_for_timeout(200)
@@ -58,6 +62,32 @@ with sync_playwright() as pw:
         if SHOTS: A.screenshot(path=SHOTS + '/citar_pc.png')
         A.evaluate("CLIP.length = 0"); A.click('#vwPop button:has-text("Como cita")'); A.wait_for_timeout(300)
         eq('subrayado del PDF: texto en una línea, con la cita y la página', A.evaluate("CLIP[0] && CLIP[0][2]"), '«La memoria de trabajo limita el aprendizaje» (García y López, 2021, p. 1)')
+        c.close()
+        # ---- v40.12: citados
+        c, A = device()
+        A.evaluate("db.papers.push(P('p2', 'Otro paper', {})); db.papers.push(P('p3', 'Tercero', {})); db.papers[0].cited = '2026-12-01'; render()"); A.wait_for_timeout(200)
+        eq('chips «❝ Citados» y «Sin citar» con sus números', A.evaluate("[...document.querySelectorAll('#readF .chip')].map(c => c.textContent.replace(/\\s+/g, ' ').trim()).filter(t => /Citados|Sin citar/.test(t))"), ['❝ Citados 1', 'Sin citar 2'])
+        A.evaluate("citedF('si')"); A.wait_for_timeout(100)
+        eq('filtro «Citados»', A.evaluate("visible().map(p => p.id)"), ['p1'])
+        A.evaluate("citedF('no')"); A.wait_for_timeout(100)
+        eq('filtro «Sin citar»', A.evaluate("visible().map(p => p.id).sort()"), ['p2', 'p3'])
+        eq('sale en los filtros activos y se quita', A.evaluate("fClr('cited'); visible().length"), 3)
+        eq('la tarjeta lleva la marca ❝', A.evaluate("[!!document.querySelector('.card[data-id=p1] .citd'), !!document.querySelector('.card[data-id=p2] .citd')]"), [True, False])
+        A.evaluate("SEL.clear(); SEL.add('p2'); SEL.add('p3'); bulkCited(1, 1)"); A.wait_for_timeout(100)
+        eq('selección: marcar como citados', A.evaluate("db.papers.map(p => !!p.cited)"), [True, True, True])
+        A.evaluate("SEL.clear(); SEL.add('p3'); bulkCited(0, 1); SEL.clear(); render()"); A.wait_for_timeout(100)
+        eq('selección: quitar la marca', A.evaluate("db.papers.map(p => !!p.cited)"), [True, True, False])
+        A.evaluate("SEL.add('p1'); selMenu({clientX: 200, clientY: 200, preventDefault(){}, stopPropagation(){}})"); A.wait_for_timeout(200)
+        eq('el panel de selección tiene «Citado en tu trabajo»', A.evaluate("$('#ctx').textContent.includes('Citado en tu trabajo')"), True)
+        A.evaluate("ctxClose(); SEL.clear(); openEx()"); A.wait_for_timeout(300)
+        eq('Exportar: opción «Solo los citados»', A.evaluate("[...document.querySelectorAll('select option')].some(o => o.value === 'cit' && o.textContent.includes('(2)'))"), True)
+        A.evaluate("exsSet('cit')"); A.wait_for_timeout(200)
+        eq('Exportar solo los citados', A.evaluate("exList().map(p => p.id).sort()"), ['p1', 'p2'])
+        eq('JSON: la fecha se guarda; un valor raro se descarta', A.evaluate("[NEWF({cited: '2026-12-01'}).cited, 'cited' in NEWF({cited: true}), 'cited' in NEWF({})]"), ['2026-12-01', False, False])
+        eq('sincronización: la marca de un dispositivo llega al otro', A.evaluate("""(() => { const b = {papers: [{id: 'x', title: 'T', authors: [], modified: '1'}], tags: [], sections: []};
+          const l = JSON.parse(JSON.stringify(b)); l.papers[0].cited = '2026-12-02'; l.papers[0].modified = '2'; const r = JSON.parse(JSON.stringify(b));
+          return syMerge(l, r, b).papers[0].cited; })()"""), '2026-12-02')
+        if SHOTS: A.evaluate("$('#ex').close?.(); render()"); A.screenshot(path=SHOTS + '/citados_pc.png')
         c.close()
         # ---- configuración
         c, A = device()
