@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.11: copiar un subrayado o una nota como cita
+- **❝ Como cita** en la ventanita de cada subrayado del visor de PDF y del lector de EPUB, y **❝ Copiar como cita** en el menú ⋯ de cada nota de la ficha. Copia el texto entre comillas con la cita en el texto del **estilo principal** y la página (en un EPUB, el capítulo): «La memoria de trabajo limita el aprendizaje» (García y López, 2021, p. 45).
+- Formato en Configuración → Citas → «Formato de ❝ Como cita»: **Word o Google Docs** (con formato: cursivas reales al pegar), **LaTeX** (`«…» \cite[p.~45]{clave}`), **Typst** (`«…» @clave[p. 45]`) o **Markdown/Pandoc** (`«…» [@clave, p. 45]`). En los tres últimos la clave de cita se fija al copiar, como en «Cita».
+- En Word, con APA y Derecho, una cita de 40 palabras o más va en bloque, con sangría y sin comillas, y la cita detrás del punto (APA 7). Con Chicago notas y bibliografía, el texto y debajo la nota para el pie.
+- Una nota que empieza por «texto» (p. N), la que deja «📝 A las notas» del visor, se copia como cita textual con esa página; cualquier otra nota, como paráfrasis: el texto sin comillas y la cita detrás.
+- El código va en `js/citar.js`, que no se carga al abrir la app: se descarga la primera vez que se usa (el service worker lo guarda para usarlo sin conexión). Ajuste nuevo en el JSON: `settings.citeFmt`.
+- Prueba nueva: `python3 pruebas/prueba_citar.py .` (`SHOTS=carpeta` guarda capturas).
+
 ## v40.10: visor de PDF y EPUB sencillo o completo, con las funciones a elegir
 - **Visor Sencillo o Completo**, en ⋯ → ⚙ Ajustes del visor (arriba) y en Configuración → Apariencia → «Visor de PDF y EPUB». El **Sencillo** deja lo básico: subrayar y comentar, notas sueltas, 📝 notas del paper, índice y miniaturas, buscar, doble página, página a página, desplazamiento automático, pantalla completa, modo noche y sepia, 🔒 candado del tamaño y ✂ recorte de márgenes. El **Completo**, todo lo de antes.
 - **Funciones a elegir, una a una** (39): en Configuración, una fila por función con dos casillas, **Sencillo** y **Completo**, independientes: quitar algo del sencillo no lo quita del completo, y al revés. Cada columna tiene «↺ de serie». En el visor, **☑ Elegir funciones** cambia las del modo que se está usando.

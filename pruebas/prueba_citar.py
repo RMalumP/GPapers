@@ -1,0 +1,79 @@
+# v40.11: «Copiar como cita» (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
+# Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
+import sys, json, os, pathlib, subprocess, time
+from playwright.sync_api import sync_playwright
+folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.').resolve()
+n = fail = 0
+def eq(name, got, want):
+    global n, fail
+    n += 1
+    if got != want:
+        fail += 1; print('FALLA', name, '\n  got :', json.dumps(got, ensure_ascii=False), '\n  want:', json.dumps(want, ensure_ascii=False))
+LONG = ' '.join(['palabra'] * 45)
+PAPER = "(id, t, o = {}) => NEWF({id, title: t, authors: ['García, Ana', 'López, Luis'], year: 2021, venue: 'Revista', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], reading: 'leyendo', rating: 0, sectionIds: ['s1'], history: [], ...o})"
+FILE = "(async () => new File([await (await fetch('pruebas/prueba.pdf')).blob()], 'prueba.pdf', {type: 'application/pdf'}))()"
+PORT = 8823
+SHOTS = os.environ.get('SHOTS')
+CAP = "window.CLIP = []; window.clipHtml = async (h, t) => { CLIP.push(['html', h, t]); }; window.clipText = async t => { CLIP.push(['text', t]); }; 0"
+with sync_playwright() as pw:
+    kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
+    b = pw.chromium.launch(**kw); errs = []
+    srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+    try:
+        def device(mobile=False):
+            c = b.new_context(**pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
+            p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); p.add_init_script("window.ASK_AUTO = 'accept'")
+            p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1000); p.evaluate(f"window.P = {PAPER}; 0")
+            p.evaluate(f"""(async () => {{ db.settings.pdfTab = 'app'; db.settings.mainStyle = 'apa'; db.papers.length = 0; db.sections.length = 0; db.sections.push({{id: 's1', name: 'Método', color: '#2457c5', tagIds: []}});
+              db.papers.push(P('p1', 'Memoria de trabajo y aprendizaje', {{pdf: {{name: 'prueba.pdf', ann: [{{id: 'a1', k: 'hl', p: 0, q: [72, 700, 300, 712], c: '#ffd400', t: 'La memoria de trabajo limita\\nel aprendizaje', at: '', up: ''}}]}},
+                notes: [{{id: 'n1', sectionId: 's1', content: '«Una frase citada» (p. 12)\\n\\nMi comentario'}}, {{id: 'n2', sectionId: 's1', content: 'Idea *propia* sobre el tema'}}, {{id: 'n3', sectionId: 's1', content: '«{LONG}» (p. 3)'}}]}}));
+              PDF_FILES.set('p1', await {FILE}); markDirty(); render(); }})()""")
+            p.evaluate(CAP); return c, p
+        c, A = device()
+        eq('js/citar.js no se carga al abrir la app', A.evaluate("[typeof citarBuild, !!document.querySelector('script[src=\"js/citar.js\"]')]"), ['undefined', False])
+        eq('formato por defecto: Word', A.evaluate("db.settings.citeFmt"), 'word')
+        # ---- notas de la ficha
+        A.evaluate("openPaper('p1')"); A.wait_for_timeout(300)
+        A.evaluate("copyAsCite('note', 0)"); A.wait_for_timeout(500)
+        eq('se carga al usarlo', A.evaluate("typeof citarBuild"), 'function')
+        eq('nota del visor («…» (p. 12)): cita textual con su página (Word)', A.evaluate("[CLIP[0][0], CLIP[0][2]]"), ['html', '«Una frase citada» (García y López, 2021, p. 12)'])
+        A.evaluate("copyAsCite('note', 1)"); A.wait_for_timeout(200)
+        eq('nota propia: paráfrasis sin comillas y con cursiva real', A.evaluate("[CLIP[1][2], CLIP[1][1].includes('<i>propia</i>')]"), ['Idea propia sobre el tema (García y López, 2021)', True])
+        A.evaluate("copyAsCite('note', 2)"); A.wait_for_timeout(200)
+        eq('APA: 40 palabras o más, en bloque con sangría, sin comillas y con la cita tras el punto', A.evaluate("[CLIP[2][1].includes('margin-left:1.27cm'), CLIP[2][2].startsWith('palabra'), CLIP[2][2].endsWith('palabra. (García y López, 2021, p. 3)')]"), [True, True, True])
+        for fmt, want in [('tex', '«Una frase citada» \\cite[p.~12]{garcia2021memoria}'), ('typst', '«Una frase citada» @garcia2021memoria[p. 12]'), ('md', '«Una frase citada» [@garcia2021memoria, p. 12]')]:
+            A.evaluate(f"db.settings.citeFmt = '{fmt}'; CLIP.length = 0; copyAsCite('note', 0)"); A.wait_for_timeout(200)
+            eq(f'formato {fmt}', A.evaluate("CLIP[0]"), ['text', want])
+        eq('la clave se fija en la biblioteca y en la ficha', A.evaluate("[db.papers[0].key, D.key]"), ['garcia2021memoria', 'garcia2021memoria'])
+        A.evaluate("db.settings.mainStyle = 'mla'; db.settings.citeFmt = 'word'; CLIP.length = 0; copyAsCite('note', 0)"); A.wait_for_timeout(200)
+        eq('MLA: autor y página', A.evaluate("/\\(García y López 12\\)$/.test(CLIP[0][2])"), True)
+        A.evaluate("db.settings.mainStyle = 'apa'")
+        A.click('#dlg .nmore >> nth=0'); A.wait_for_timeout(200)
+        eq('el menú ⋯ de la nota tiene «Copiar como cita»', A.evaluate("[...document.querySelectorAll('#ctx button')].some(b => b.textContent.includes('Copiar como cita'))"), True)
+        A.keyboard.press('Escape'); A.evaluate("$('#dlg').close()"); A.wait_for_timeout(200)
+        # ---- visor de PDF
+        A.click('.card[data-id=p1] button[data-onclick*=pdfOpen]'); A.wait_for_timeout(1800)
+        A.evaluate("vwPopOpen('a1')"); A.wait_for_timeout(200)
+        eq('la ventanita del subrayado tiene «❝ Como cita»', A.is_visible('#vwPop button:has-text("Como cita")'), True)
+        if SHOTS: A.screenshot(path=SHOTS + '/citar_pc.png')
+        A.evaluate("CLIP.length = 0"); A.click('#vwPop button:has-text("Como cita")'); A.wait_for_timeout(300)
+        eq('subrayado del PDF: texto en una línea, con la cita y la página', A.evaluate("CLIP[0] && CLIP[0][2]"), '«La memoria de trabajo limita el aprendizaje» (García y López, 2021, p. 1)')
+        c.close()
+        # ---- configuración
+        c, A = device()
+        A.evaluate("openCfg('no')"); A.wait_for_timeout(300)
+        eq('Configuración → Citas tiene el formato de «Como cita»', A.evaluate("[...document.querySelectorAll('select')].some(s => [...s.options].some(o => o.value === 'typst'))"), True)
+        c.close()
+        # ---- móvil
+        c, M = device(mobile=True)
+        M.click('.card[data-id=p1] button[data-onclick*=pdfOpen]'); M.wait_for_timeout(2000)
+        M.evaluate("vwPopOpen('a1')"); M.wait_for_timeout(300)
+        r = M.evaluate("(() => { const b = [...document.querySelectorAll('#vwPop button')].find(x => x.textContent.includes('Como cita')); if (!b) return null; const r = b.getBoundingClientRect(); return [r.width > 0, r.right <= innerWidth + 1, r.bottom <= innerHeight + 1]; })()")
+        eq('móvil: el botón se ve entero en la hoja del subrayado', r, [True, True, True])
+        if SHOTS: M.screenshot(path=SHOTS + '/citar_movil.png')
+        c.close()
+    finally:
+        srv.terminate()
+    eq('sin errores', errs, [])
+print(f'{n - fail}/{n} pruebas bien')
+sys.exit(1 if fail else 0)

@@ -888,6 +888,10 @@ async function clipText(t, host) {
   try { await navigator.clipboard.writeText(t); return; } catch {}
   const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; host.appendChild(a); a.select(); document.execCommand('copy'); a.remove();
 }
+/* ---- Copiar como cita (v40.11): el código vive en js/citar.js y se carga la primera vez que se usa ---- */
+let CITAR_P = null;
+const citarJs = () => CITAR_P ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'js/citar.js'; s.onload = ok; s.onerror = () => { CITAR_P = null; s.remove(); ko(Error('No se pudo cargar «Copiar como cita» (¿sin conexión?).')); }; document.head.append(s); });
+function copyAsCite(src, i) { citarJs().then(() => citarCopy(src, i)).catch(e => toast(e.message, [], 4000)); }
 async function exCopyRich() {   // con sangría francesa, para pegar en Word o Docs
   const L = exList(), o = ex();
   await clipHtml(exHtml(L, o), exText(L, o), $('#ex'));

@@ -354,7 +354,7 @@ function addNotePick(e) {   // v40.6: «+ Añadir nota» pregunta la sección (s
 }
 function noteMenu(e, i) {
   const n = D.notes[i]; if (!n) return;
-  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + db.sections.map(s => `<button class="${s.id === n.sectionId ? 'on' : ''}" data-onclick="ctxClose();noteSec(${i},'${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join('') + `<hr><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
+  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + db.sections.map(s => `<button class="${s.id === n.sectionId ? 'on' : ''}" data-onclick="ctxClose();noteSec(${i},'${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join('') + `<hr><button data-onclick="ctxClose();copyAsCite('note',${i})" title="Con la cita del paper en el formato de Configuración → Citas">❝ Copiar como cita</button><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
 }
 function noteDelU(i) { const n = D.notes[i]; if (!n) return; D.notes.splice(i, 1); drawD(); toast('Nota quitada (se borra al guardar el paper).', [{t: 'Deshacer', fn: () => { D.notes.splice(Math.min(i, D.notes.length), 0, n); drawD(); }}], 6000); }
 function addNoteMenu(e) {
