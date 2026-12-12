@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.14: tus referencias (.bib) siempre al día en Drive
+- **Configuración → Citas → «Mantener mis referencias (.bib) en mi Drive»**: un archivo `<proyecto>.bib` en la carpeta «GPapers» de tu Drive normal (la misma de los PDF), que se rehace solo en cada sincronización si cambió algo. Con Google Drive para ordenador aparece en tu PC (p. ej. `G:\Mi unidad\GPapers\Tesis.bib`) y Overleaf, Typst o TeXstudio tienen toda tu biblioteca para citar.
+- Antes de crearlo se fijan las claves de cita que falten, así `\cite{clave}` no cambia aunque edites el paper.
+- Usa el permiso `drive.file` (la app solo ve lo que crea), el mismo de «Guardar también los PDF en mi Drive normal»; si no lo tenía, lo pide al activarlo. Si borras el archivo en Drive, se crea otro.
+
 ## v40.13: borrador en Word con tus subrayados
 - **Exportar → «🖍 Resumen de anotaciones y borrador…» → «⬇ Borrador en Word»**: un .docx para empezar a escribir encima. Un apartado por paper (título con la forma narrativa de la cita, p. ej. «García y López (2021) · título»), cada subrayado entre comillas con su cita en el texto del estilo principal y la página (en un EPUB, el capítulo), tus comentarios y las notas del paper debajo, y la bibliografía al final en una página aparte.
 - Con APA y Derecho, los subrayados de 40 palabras o más van en bloque, con sangría y sin comillas.

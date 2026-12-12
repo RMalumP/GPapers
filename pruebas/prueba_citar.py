@@ -1,4 +1,4 @@
-# v40.11, v40.12 y v40.13: «Copiar como cita» papers citados y borrador en Word (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
+# v40.11 a v40.14: «Copiar como cita» papers citados , borrador en Word y .bib en Drive (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -87,6 +87,13 @@ with sync_playwright() as pw:
         eq('sincronización: la marca de un dispositivo llega al otro', A.evaluate("""(() => { const b = {papers: [{id: 'x', title: 'T', authors: [], modified: '1'}], tags: [], sections: []};
           const l = JSON.parse(JSON.stringify(b)); l.papers[0].cited = '2026-12-02'; l.papers[0].modified = '2'; const r = JSON.parse(JSON.stringify(b));
           return syMerge(l, r, b).papers[0].cited; })()"""), '2026-12-02')
+        # ---- v40.14: .bib en Drive
+        r = A.evaluate("""(async () => { localStorage.setItem('gp-sync', JSON.stringify({fileScope: true})); db.settings.bibDrive = true; const UP = [];
+          window.syVisFolder = async () => 'F1'; window.syBibUp = async (tok, id, folder, name, text) => { UP.push([id, folder, name, text]); return {id: 'B1'}; };
+          await syBibVis('t'); await syBibVis('t'); const n1 = UP.length; db.papers[1].title = 'Otro paper cambiado'; await syBibVis('t');
+          db.settings.bibDrive = false; await syBibVis('t');
+          return [n1, UP.length, UP[0][1], UP[0][2], db.papers.every(p => !!p.key), UP[1][0], /@article\\{garcia2021memoria,/.test(UP[0][3])]; })()""")
+        eq('.bib en Drive: sube una vez, no repite si no cambia, actualiza el mismo archivo, fija las claves y se apaga', r, [1, 2, 'F1', A.evaluate('bibVisName()'), True, 'B1', True])
         # ---- v40.13: borrador en Word
         A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
         eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])

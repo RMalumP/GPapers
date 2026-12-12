@@ -238,6 +238,40 @@ async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive
     } catch (e) { if (e.estado === 401) throw e; if (e.estado === 403 && !SY.visWarned) { SY.visWarned = true; toast('No se pudo copiar un PDF a tu Drive normal: falta el permiso o el Drive está lleno.', [{t: 'Dar permiso', fn: syGrantFile}], 8000); } console.debug('[visible]', e); }
   }
 }
+/* ---- v40.14: «<proyecto>.bib» siempre al día en la carpeta «GPapers» del Drive normal (Configuración → Citas) ----
+   Para Overleaf, Typst o TeXstudio con Google Drive para ordenador: en cada vuelta de la sincronización, si cambió algo, se rehace el BibTeX
+   de todo el proyecto y se sube (un archivo por proyecto). Antes se fijan las claves de cita que falten, para que \cite{clave} no cambie nunca. */
+function setBibDrive(on) {
+  setCfg('bibDrive', on); if (!on || !syAvail()) return;
+  if (!syOn()) return toast('Para guardar el .bib en tu Drive, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
+  if (syP().fileScope) { if (syAuto()) sySoon(800); return; }
+  toast('Google te pedirá permiso para crear la carpeta «GPapers» en tu Drive (la app solo verá lo que ella crea).', [{t: 'Dar permiso', fn: syGrantFile}], 0, 'vis');
+}
+const bibVisName = () => String(pjCur()?.name || 'Mi biblioteca').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.bib';
+function bibVisText() {   // fija las claves que falten (una vez por paper) y devuelve el BibTeX del proyecto
+  let n = 0; const used = keysUsed(); for (const p of db.papers) if (!p.key) { const k = keyNew(p, used); p.key = k; used.add(k.toLowerCase()); n++; }
+  if (n) markDirty(); return bibtex(db.papers);
+}
+async function syBibUp(tok, id, folder, name, text) {
+  const mt = 'text/plain', r = await syDrive(tok, `/upload/drive/v3/files${id ? '/' + id : ''}?uploadType=resumable&fields=id`, {method: id ? 'PATCH' : 'POST',
+    headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify(id ? {name} : {name, parents: [folder], mimeType: mt})});
+  const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
+  const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt + '; charset=UTF-8'}, body: text, cache: 'no-store'});
+  if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+  return u.json();
+}
+async function syBibVis(tok, pj = PJ.cur) {
+  if (!db.settings.bibDrive || !syP().fileScope || PJ.cur !== pj) return;
+  try {
+    const text = bibVisText(), name = bibVisName(), sig = syHash(text + '|' + name), k = 'bibVis:' + pj, lk = 'gp-bib-' + pj;
+    let id = null; try { id = localStorage.getItem(lk); } catch (e) {}
+    const rec = await idb('readonly', st => st.get(k)).catch(() => null); if (rec === sig && id) return;
+    const folder = await syVisFolder(tok);
+    let r; try { r = await syBibUp(tok, id, folder, name, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, name, text); else throw e; }   // lo borraste de Drive: se crea otro
+    if (r.id) try { localStorage.setItem(lk, r.id); } catch (e) {}
+    await idb('readwrite', st => st.put(sig, k)).catch(() => {});
+  } catch (e) { if (e.estado === 401) throw e; console.debug('[bib]', e); }
+}
 function setPdfVis(on) { setCfg('pdfVis', on); if (on) pdfVisAsk(); }
 function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }
 
