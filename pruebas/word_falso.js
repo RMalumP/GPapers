@@ -1,0 +1,22 @@
+/* Word falso para las pruebas del complemento (pruebas/prueba_word.py): lo justo de Office.js que usa word/panel.js.
+   El documento es una lista de trozos: texto suelto, títulos y controles de contenido. Lo insertado va al final (donde está el cursor). */
+(() => {
+  const DOC = window.DOC = [], SET = window.DOCSET = {};
+  const mkRange = () => ({select() {}, insertContentControl() { return mkCC(); }});
+  function mkCC() {
+    const cc = {kind: 'cc', tag: '', title: '', appearance: '', segs: [], html: '',
+      get text() { return cc.html ? cc.html.replace(/<[^>]+>/g, '') : cc.segs.map(s => s.t).join(''); },
+      insertText(t, where) { if (where === 'Replace') { cc.segs = []; cc.html = ''; } const s = {t, i: false, b: false}; if (t) cc.segs.push(s); return {font: {set italic(v) { s.i = v; }, set bold(v) { s.b = v; }}}; },
+      insertHtml(h) { cc.html = h; cc.segs = []; }, getRange() { return mkRange(); }, select() { window.SELECTED = cc; },
+      delete(keep) { const i = DOC.indexOf(cc); if (i >= 0) DOC.splice(i, 1, ...(keep ? [{kind: 'text', text: cc.text}] : [])); }};
+    DOC.push(cc); return cc;
+  }
+  const ctx = {document: {
+    getSelection: () => ({insertContentControl: () => mkCC(), insertParagraph: () => ({getRange: () => mkRange()})}),
+    get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },
+    body: {get paragraphs() { return {load() {}, get items() { return DOC.map(x => x.kind === 'h' ? {text: x.text, styleBuiltIn: 'Heading' + x.lv} : {text: x.text || '', styleBuiltIn: 'Normal'}); }}; }}},
+    sync: () => Promise.resolve()};
+  window.Word = {run: fn => fn(ctx), InsertLocation: {end: 'End', replace: 'Replace'}};
+  window.Office = {onReady: cb => setTimeout(() => cb({host: 'Word', platform: 'PC'})), AsyncResultStatus: {Succeeded: 'succeeded'}, EventType: {},
+    context: {document: {settings: {get: k => SET[k] === undefined ? null : JSON.parse(JSON.stringify(SET[k])), set: (k, v) => { SET[k] = JSON.parse(JSON.stringify(v)); }, saveAsync: cb => cb && cb({status: 'succeeded'})}}, ui: {}}};
+})();

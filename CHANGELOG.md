@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.15: complemento de Word (primera versión: citar)
+- **GPapers para Word** (`word/`): un panel a la derecha de Word que lee tu biblioteca desde Google Drive (la misma cuenta, el mismo permiso que la app, sin tocar Google Cloud) y usa los mismos archivos de citas de la app, así que las citas salen idénticas, estilos propios incluidos.
+- **❝ Citar**: buscador (autor, año, título, etiqueta o clave), filtros por sección y etiqueta, campo **Página** y tres formas: (Autor, año), Autor (año) y (año). Clic = insertar; **＋** o Mayús+clic = añadir a un grupo, que se inserta en orden alfabético: (García y López, 2021; López, 2019).
+- **Citas vivas**: cada cita es un control de contenido de Word; lo que cita (papers, páginas, forma) va dentro del propio .docx. **↻ Actualizar todo** rehace citas y bibliografía con lo último de GPapers: autores corregidos, letras 2021a/2021b (APA: por el título), números por orden de primera cita en IEEE y Vancouver.
+- **Bibliografía** (pestaña Documento): solo con lo citado, en el estilo del documento, con sangría francesa (y los anexos en Derecho).
+- **⚙ Ajustes** guardados en el documento: proyecto de GPapers, estilo de cita, «Actualizar al abrir». **Quitar el complemento del documento** deja citas y bibliografía como texto normal para entregarlo.
+- Sin conexión usa la última copia de la biblioteca guardada en el panel.
+- Prueba nueva con un Word falso: `python3 pruebas/prueba_word.py .` (`pruebas/word_falso.js`).
+
 ## v40.14: tus referencias (.bib) siempre al día en Drive
 - **Configuración → Citas → «Mantener mis referencias (.bib) en mi Drive»**: un archivo `<proyecto>.bib` en la carpeta «GPapers» de tu Drive normal (la misma de los PDF), que se rehace solo en cada sincronización si cambió algo. Con Google Drive para ordenador aparece en tu PC (p. ej. `G:\Mi unidad\GPapers\Tesis.bib`) y Overleaf, Typst o TeXstudio tienen toda tu biblioteca para citar.
 - Antes de crearlo se fijan las claves de cita que falten, así `\cite{clave}` no cambia aunque edites el paper.
