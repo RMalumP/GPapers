@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.13: borrador en Word con tus subrayados
+- **Exportar → «🖍 Resumen de anotaciones y borrador…» → «⬇ Borrador en Word»**: un .docx para empezar a escribir encima. Un apartado por paper (título con la forma narrativa de la cita, p. ej. «García y López (2021) · título»), cada subrayado entre comillas con su cita en el texto del estilo principal y la página (en un EPUB, el capítulo), tus comentarios y las notas del paper debajo, y la bibliografía al final en una página aparte.
+- Con APA y Derecho, los subrayados de 40 palabras o más van en bloque, con sangría y sin comillas.
+- Los papers salen del alcance de Exportar: seleccionados, visibles, todos o «❝ Solo los citados».
+- El Word lleva ahora también el estilo «Título 2» (para el índice de Word).
+
 ## v40.12: papers citados y bibliografía de lo citado
 - **Marca «❝ citado»** en cada paper, con la fecha de la primera vez. Se pone sola al usar **❝ Como cita** (v40.11) y a mano desde la selección (☑ → «❝ Citado en tu trabajo»: Sí / No). La tarjeta y la tabla muestran ❝ delante del título.
 - **Filtros «❝ Citados» y «Sin citar»** junto a los de lectura, con cuántos hay. Solo salen cuando hay algún paper citado.

@@ -1,4 +1,4 @@
-# v40.11 y v40.12: «Copiar como cita» y papers citados (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
+# v40.11, v40.12 y v40.13: «Copiar como cita» papers citados y borrador en Word (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -87,6 +87,16 @@ with sync_playwright() as pw:
         eq('sincronización: la marca de un dispositivo llega al otro', A.evaluate("""(() => { const b = {papers: [{id: 'x', title: 'T', authors: [], modified: '1'}], tags: [], sections: []};
           const l = JSON.parse(JSON.stringify(b)); l.papers[0].cited = '2026-12-02'; l.papers[0].modified = '2'; const r = JSON.parse(JSON.stringify(b));
           return syMerge(l, r, b).papers[0].cited; })()"""), '2026-12-02')
+        # ---- v40.13: borrador en Word
+        A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
+        eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])
+        A.evaluate("drSave()"); A.wait_for_timeout(300)
+        x = A.evaluate("""(async () => { const b = DL[0][0]; const u = b instanceof Uint8Array ? b : new Uint8Array(await new Blob([b]).arrayBuffer());
+          const s = new TextDecoder().decode(u), i = s.indexOf('<w:document'), j = s.indexOf('</w:document>') + 13, xml = s.slice(i, j);
+          const ok = !new DOMParser().parseFromString(xml, 'application/xml').querySelector('parsererror'); const txt = xml.replace(/<[^>]+>/g, '');
+          return [DL[0][1].startsWith('Borrador'), ok, txt.includes('«La memoria de trabajo limita el aprendizaje» (García y López, 2021, p. 1)'), txt.includes('Idea clave del segundo'), txt.includes('Referencias'), xml.includes('Heading2')]; })()""")
+        eq('borrador: Word válido con la cita textual, las notas, apartados y la bibliografía', x, [True, True, True, True, True, True])
+        A.evaluate("$('#sum').close()")
         if SHOTS: A.evaluate("$('#ex').close?.(); render()"); A.screenshot(path=SHOTS + '/citados_pc.png')
         c.close()
         # ---- configuración

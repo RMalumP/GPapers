@@ -19,7 +19,9 @@ function sumDraw() {
     <p>La cita completa de cada paper (${esc(STYLES[o.style]?.name || o.style)}, el estilo de Exportar) y debajo sus subrayados, comentarios y notas, por página.</p>
     <label>Papers <select data-onchange="exsSet(this.value); sumDraw()"><option value="sel" ${EXS === 'sel' ? 'selected' : ''} ${SEL.size ? '' : 'disabled'}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <p class="sumn">${D.length ? `<b>${D.length}</b> ${D.length === 1 ? 'paper' : 'papers'} con anotaciones (${n} en total)${all > D.length ? `; los otros ${all - D.length} no tienen y no salen` : ''}.` : 'Ninguno de estos papers tiene anotaciones en sus PDF.'}</p>
-    <div class="row"><button class="pri" data-onclick="sumSave('docx')" ${D.length ? '' : 'disabled'}>⬇ Word (.docx)</button><button data-onclick="sumSave('pdf')" ${D.length ? '' : 'disabled'}>⬇ PDF</button><button data-onclick="sumSave('md')" ${D.length ? '' : 'disabled'}>⬇ Markdown (.md)</button></div>`;
+    <div class="row"><button class="pri" data-onclick="sumSave('docx')" ${D.length ? '' : 'disabled'}>⬇ Word (.docx)</button><button data-onclick="sumSave('pdf')" ${D.length ? '' : 'disabled'}>⬇ PDF</button><button data-onclick="sumSave('md')" ${D.length ? '' : 'disabled'}>⬇ Markdown (.md)</button></div>
+    <h3>📝 Borrador para escribir</h3><p>Un Word para empezar a escribir encima: un apartado por paper con cada subrayado entre comillas y su cita en el texto (${esc(STYLES[mainSty()]?.name || '')}, el estilo principal) y la página, tus comentarios y las notas del paper debajo, y la bibliografía al final.</p>
+    <div class="row"><button class="pri" data-onclick="drSave()" ${drData().length ? '' : 'disabled'}>⬇ Borrador en Word (.docx)</button><small>${drData().length} ${drData().length === 1 ? 'paper' : 'papers'} con subrayados o notas</small></div>`;
 }
 async function sumSave(fmt) {
   const D = sumData(); if (!D.length) return;
@@ -56,6 +58,35 @@ function sumDocx(D) {
     }
   }
   return docxPack(body.join(''));
+}
+/* ---- Borrador para escribir (v40.13): los subrayados como citas textuales y las notas, para empezar a escribir encima en Word ---- */
+function drData() {
+  return exList().map(p => ({p, pdfs: PDF_N.map(n => p[pdfF(n)]).filter(pf => pf && Array.isArray(pf.ann) && pf.ann.some(a => a.t || a.m)).map(pf => ({name: pf.name || 'PDF', ep: isEpub(pf.name), L: annSorted(pf.ann).filter(a => a.t || a.m)})), notes: pNotes(p)}))
+    .filter(x => x.pdfs.length || x.notes.length);
+}
+function drQuote(p, a, ep) {   // [texto, cita, bloque]: «subrayado» (Autor, año, p. N); en APA, 40 palabras o más en bloque
+  const st = mainSty(), o = ex(), loc = ep ? 'cap. ' + (a.p + 1) : String(a.p + 1), ci = STYLES[st].inText(p, o, loc)[0]?.t || '', t = sumOne(a.t), en = o.lang === 'en';
+  const block = /^apa|^derecho/.test(st) && t.split(/\s+/).length >= 40;
+  return [block ? (/[.!?…]$/.test(t) ? t : t + '.') : en ? `“${t}”` : `«${t}»`, ci, block];
+}
+function drSave() {
+  const X = drData(); if (!X.length) return;
+  const P = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`, R = (t, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
+  const o = ex(), st = mainSty(), body = [P(R('Borrador'), '<w:pStyle w:val="Heading1"/>'), P(R(`${X.length} ${X.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')} · citas en ${STYLES[st]?.name || st}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
+  for (const x of X) {
+    const head = STYLES[st].inText(x.p, o, '').slice(-1)[0]?.t || '';   // la forma narrativa (García y López (2021)) como título del apartado
+    body.push(P(R(citeTxt(head) + ' · ') + docxRuns(x.p.alias || x.p.title), '<w:pStyle w:val="Heading2"/>'));
+    for (const f of x.pdfs) for (const a of f.L) {
+      if (a.t) { const [t, ci, block] = drQuote(x.p, a, f.ep); body.push(P(docxRuns(t) + R(' ') + docxRuns(ci), block ? '<w:ind w:left="720"/>' : '')); }
+      if (a.m) a.m.trim().split('\n').filter(l => l.trim()).forEach((l, i) => body.push(P((i ? '' : R(a.t ? 'Comentario: ' : `Nota (${annPg(a, f.ep)}): `, '<w:b/><w:i/><w:color w:val="555555"/>')) + R(l, '<w:i/><w:color w:val="555555"/>'), '<w:ind w:left="360"/>')));
+    }
+    for (const n of x.notes) String(n.content).trim().split('\n').forEach((l, i) => body.push(P((i ? '' : R(`[${noteLabel(n)}] `, '<w:b/><w:color w:val="555555"/>')) + noteRuns(l), '<w:ind w:left="360"/>')));
+  }
+  const Ls = X.map(x => x.p), sx = yearSuffixes(Ls, o);
+  body.push(P(R(o.lang === 'en' ? 'References' : 'Referencias'), '<w:pStyle w:val="Heading1"/><w:pageBreakBefore/>'));
+  [...Ls].sort((a, b) => COLL.compare(sortKeyOf(a, o.particles), sortKeyOf(b, o.particles)) || (+a.year || 0) - (+b.year || 0))
+    .forEach(p => body.push(P(docxRuns(cite(p, o, sx.get(p.id))), '<w:ind w:left="720" w:hanging="720"/>')));
+  download(docxPack(body.join('')), `Borrador ${new Date().toISOString().slice(0, 10)}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
 async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): lo que no se pueda escribir con ellas sale como «?»
   const {PDFDocument, StandardFonts, rgb} = await vwPdfLib(), doc = await PDFDocument.create();
