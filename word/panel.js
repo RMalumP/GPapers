@@ -1,5 +1,5 @@
 'use strict';
-/* ===== GPapers para Word (v40.15) =====
+/* ===== GPapers para Word (v40.15; v40.16: subrayados, documento y lo citado a Drive) =====
    Panel lateral de Word que lee la biblioteca de GPapers desde la carpeta oculta de Google Drive (el mismo ID de cliente y el mismo
    permiso drive.appdata que la app, servido desde el mismo origen) y usa los mismos archivos de la app (js/modelo.js, js/citas.js,
    js/persistencia.js, js/drive.js): las citas salen idénticas a las de GPapers, con los estilos propios incluidos.
@@ -10,7 +10,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.15', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.16', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T;
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.hidden = true, ms); }
@@ -56,6 +56,21 @@ const WD = {
   async goTo(tag, n = 0) { await Word.run(async ctx => { const C = ctx.document.contentControls.getByTag(tag); C.load('items'); await ctx.sync(); if (C.items[n]) C.items[n].select(); await ctx.sync(); }); },
   async headings() {   // [{text, level}] de los títulos, para saber en qué capítulo y apartado está cada cita (fase 6)
     return Word.run(async ctx => { const P = ctx.document.body.paragraphs; P.load('items/text,items/styleBuiltIn,items/outlineLevel'); await ctx.sync(); return P.items.map(p => ({text: p.text, lv: /^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] | 0})); });
+  },
+  async insertQuote(text, block) {   // el texto citado, antes de su cita: entre comillas en la línea, o en un párrafo con sangría (bloque)
+    await Word.run(async ctx => { const sel = ctx.document.getSelection();
+      if (block) { const p = sel.insertParagraph(text, 'After'); p.leftIndent = 36; p.getRange('End').select(); } else sel.insertText(text, 'End').getRange('After').select();
+      await ctx.sync(); });
+  },
+  async where() {   // [{tag, h: 'Capítulo › Apartado'}] de cada control de GPapers, en el orden del documento
+    return Word.run(async ctx => {
+      const P = ctx.document.body.paragraphs; P.load('items/text,items/styleBuiltIn'); await ctx.sync();
+      const CC = P.items.map(p => { const c = p.contentControls; c.load('items/tag'); return c; }); await ctx.sync();
+      const out = [], H = [];
+      P.items.forEach((p, i) => { const lv = +(/^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] || 0);
+        if (lv) { H.length = lv - 1; H[lv - 1] = p.text.trim(); return; }
+        for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && c.tag !== 'gp:bib') out.push({tag: c.tag, h: H.filter(Boolean).join(' › ')}); });
+      return out; });
   },
   async unlink() { await Word.run(async ctx => { const C = ctx.document.contentControls; C.load('items/tag'); await ctx.sync(); let n = 0; for (const c of C.items) if (/^gp:/.test(c.tag || '')) { c.delete(true); n++; } await ctx.sync(); return n; }); },
 };
@@ -155,7 +170,59 @@ async function insertBib() {
   if (!X.L.length) return toast('Aún no hay citas en el documento.');
   await WD.setBib(bibHtml(X), true); toast('Bibliografía insertada. «Actualizar todo» la rehace.'); afterChange();
 }
-function afterChange() { if (typeof docReport === 'function') docReport(); }   // fase 6: dónde se cita cada paper, a Drive
+function afterChange() { clearTimeout(GPW.repT); GPW.repT = setTimeout(() => docReport().catch(e => console.debug('[word]', e)), 2500); if ($('#t-doc').classList.contains('on')) drawDoc(); if ($('#t-hl').classList.contains('on')) drawHl(); }
+
+/* ---- Pestaña Subrayados (v40.16) ---- */
+const annsOf = p => ['pdf', 'pdf2'].flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
+function drawHl() {
+  const P = db.papers.filter(p => annsOf(p).length).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
+  if (!P.some(p => p.id === GPW.hlPid)) GPW.hlPid = P[0]?.id || '';
+  $('#hlP').innerHTML = P.length ? P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.hlPid ? 'selected' : ''}>${esc(pName(p))} (${esc(p.year || 's. f.')}) · ${esc(shortT(p.alias || p.title, 6))}</option>`).join('') : '<option value="">Ningún paper tiene subrayados</option>';
+  const p = GPW.lib?.get(GPW.hlPid), used = DS.get('gpq') || {};
+  $('#hlList').innerHTML = p ? annsOf(p).map(a => `<div class="hl${used[a.id] ? ' used' : ''}" style="--c:${esc(a.c)}" data-a="${esc(a.id)}" tabindex="0" title="Clic: insertar entre comillas con su cita y página"><q>${esc(a.t)}</q><small>${a.ep ? 'cap.' : 'p.'} ${a.p + 1}${a.m ? ' · ' + esc(a.m) : ''}</small></div>`).join('') : '';
+}
+async function insertHl(aid) {
+  const p = GPW.lib.get(GPW.hlPid), a = annsOf(p).find(x => x.id === aid); if (!a) return;
+  const o = docOpts(), en = o.lang === 'en', t = String(a.t).replace(/\s+/g, ' ').trim(), block = /^apa|^derecho/.test(o.style) && t.split(' ').length >= 40;
+  await WD.insertQuote(block ? (/[.!?…]$/.test(t) ? t : t + '.') + ' ' : (en ? `“${t}” ` : `«${t}» `), block);
+  const U = DS.get('gpq') || {}; U[aid] = 1; DS.set('gpq')(U);
+  await insertCite([p.id], [(a.ep ? 'cap. ' : '') + (a.p + 1)], 'p');
+}
+
+/* ---- Pestaña Documento (v40.16): lo citado, dónde y avisos ---- */
+async function docState() {
+  const C = docCites(), W = await WD.where().catch(() => []), by = new Map();
+  for (const w of W) { const c = C[w.tag.slice(3)]; if (!c) continue; c.ids.forEach((id, i) => { if (!by.has(id)) by.set(id, []); by.get(id).push({tag: w.tag, h: w.h, loc: c.locs?.[i] || ''}); }); }
+  return by;
+}
+async function drawDoc() {
+  if (!GPW.lib) { $('#docInfo').innerHTML = ''; return; }
+  const by = await docState(), ids = [...by.keys()], gone = ids.filter(id => !GPW.lib.has(id)), ok = ids.filter(id => GPW.lib.has(id)).map(id => GPW.lib.get(id)).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
+  const X = citeCtx(ok.map(p => ({ids: [p.id]}))), lb = p => citeTxt(citeText({ids: [p.id], locs: [''], m: 'n'}, X));
+  const retr = ok.filter(p => p.retracted), nolc = ok.filter(p => by.get(p.id).every(x => !x.loc));
+  const sec = GPW.docSec || '', S = db.sections, miss = sec ? db.papers.filter(p => p.sectionIds.includes(sec) && !by.has(p.id)) : [];
+  let h = `<p><b>${ok.length}</b> ${ok.length === 1 ? 'paper citado' : 'papers citados'} · ${new Set([...by.values()].flat().map(x => x.tag)).size} citas</p>`;
+  if (gone.length) h += `<div class="warn">⚠ ${gone.length} ${gone.length === 1 ? 'cita es de un paper que ya no está' : 'citas son de papers que ya no están'} en GPapers (borrados o fusionados). Salen como «[paper que ya no está en GPapers]».</div>`;
+  if (retr.length) h += `<div class="warn">⚠ Retractado según OpenAlex: ${retr.map(p => esc(lb(p))).join(', ')}.</div>`;
+  h += ok.map(p => { const L = by.get(p.id); return `<div class="dl"><b data-go="${esc(L[0].tag)}" title="Ir a la primera cita">${esc(lb(p))}</b> · ${L.length} ${L.length === 1 ? 'vez' : 'veces'}${nolc.includes(p) ? ' · <small>sin página</small>' : ''}<br><small>${L.map((x, i) => `<a href="#" data-go="${esc(x.tag)}" data-n="${i}">${esc(x.h || 'Sin título')}${x.loc ? ', ' + esc(locLbl(x.loc)) : ''}</a>`).join(' · ')}</small></div>`; }).join('');
+  h += `<label>Papers de una sección aún sin citar <select id="dSec"><option value="">Elige una sección…</option>${S.map(s => `<option value="${esc(s.id)}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`
+    + (sec ? (miss.length ? miss.map(p => `<div class="dl">${esc(pName(p))} (${esc(p.year || 's. f.')}) · <small>${esc(p.alias || p.title)}</small></div>`).join('') : '<p class="small">Todos los de esa sección están citados.</p>') : '');
+  $('#docInfo').innerHTML = h;
+  $('#dSec').onchange = e => { GPW.docSec = e.target.value; drawDoc(); };
+}
+
+/* ---- Lo citado, a Drive (v40.16): GPapers lo enseña en la ficha de cada paper («Citado en…») ---- */
+const repName = () => (GPW.pj === 'main' ? 'gpapers-word-' : `gpapers-p-${GPW.pj}-word-`) + docId() + '.json';
+function docName() { try { const u = Office.context.document.url || ''; return decodeURIComponent(u.split(/[\\/]/).pop() || '') || 'Documento de Word'; } catch (e) { return 'Documento de Word'; } }
+async function docReport() {
+  if (!GPW.tok || !GPW.lib) return;
+  const by = await docState(), cites = {};
+  for (const [id, L] of by) if (GPW.lib.has(id)) cites[id] = {n: L.length, at: [...new Set(L.map(x => x.h).filter(Boolean))].slice(0, 30), locs: L.map(x => x.loc).filter(Boolean).slice(0, 30)};
+  const body = JSON.stringify({app: 'gpapers', kind: 'word', v: 1, doc: {id: docId(), name: docName()}, pj: GPW.pj, at: new Date().toISOString(), cites}), sig = syHash(body.replace(/"at":"[^"]*"/, ''));
+  if (sig === GPW.repSig) return;
+  const name = repName(), f = (GPW.files || []).find(x => x.name === name) || (await syLs(GPW.tok, `name = '${name}'`))[0];
+  const r = await syUpload(GPW.tok, f?.id, name, body, 'application/json'); GPW.repSig = sig; if (!f && r?.id) (GPW.files ||= []).push({id: r.id, name});
+}
 
 /* ---- Pestaña Citar ---- */
 const tagName = id => db.tags.find(t => t.id === id)?.name || '';
@@ -195,16 +262,19 @@ function drawFilters() {
   $('#fSec').innerHTML = '<option value="">Todas las secciones</option>' + db.sections.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
   $('#fTag').innerHTML = '<option value="">Todas las etiquetas</option>' + db.tags.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
 }
-function drawAll() { drawFilters(); drawCite(); drawCfg(); stInfo(); if (typeof drawHl === 'function') drawHl(); if (typeof drawDoc === 'function') drawDoc(); }
+function drawAll() { drawFilters(); drawCite(); drawCfg(); stInfo(); drawHl(); drawDoc(); }
 
 /* ---- Arranque ---- */
 function wire() {
-  $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.tab)); if (b.dataset.tab === 'doc' && typeof drawDoc === 'function') drawDoc(); });
+  $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.tab)); if (b.dataset.tab === 'doc') drawDoc(); if (b.dataset.tab === 'hl') drawHl(); });
   $('#q').oninput = drawCite; $('#fSec').onchange = drawCite; $('#fTag').onchange = drawCite;
   $('#list').onclick = e => { const a = e.target.closest('[data-add]'); if (a) return pick(a.dataset.add, true); const it = e.target.closest('.it'); if (it) pick(it.dataset.id, e.shiftKey); };
   $('#list').onkeydown = e => { const it = e.target.closest('.it'); if (it && e.key === 'Enter') pick(it.dataset.id, e.shiftKey); };
   $('#grp').onclick = e => { const r = e.target.closest('[data-rm]'); if (r) { GPW.group.splice(+r.dataset.rm, 1); drawGroup(); } else if (e.target.id === 'bGrp') insertGroup(); };
   $('#bUpd').onclick = () => connect(false).then(() => updateAll()).catch(e => toast(e.message, 4000));
+  $('#hlP').onchange = e => { GPW.hlPid = e.target.value; drawHl(); };
+  $('#hlList').onclick = e => { const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
+  $('#docInfo').onclick = e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
   $('#bBib').onclick = () => insertBib().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#cPj').onchange = e => { DS.put('gp_pj', e.target.value); GPW.pj = e.target.value; connect(true); };
   $('#cSty').onchange = e => { DS.put('gp_style', e.target.value); drawCite(); stInfo(); updateAll().catch(() => {}); };

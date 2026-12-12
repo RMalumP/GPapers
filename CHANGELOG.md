@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.16: complemento de Word, subrayados y documento
+- **🖍 Subrayados**: eliges un paper (solo salen los que tienen subrayados) y ves sus subrayados con sus colores, en orden de página. Clic = el texto entre comillas y detrás su cita con la página: «La atención cae a los veinte minutos» (Lozano, 2019, p. 5). Con APA y Derecho, 40 palabras o más van en un párrafo con sangría. Los ya usados en el documento quedan marcados.
+- **📄 Documento**: cuántos papers y citas hay, cada paper con cuántas veces y dónde (capítulo › apartado, según los títulos de Word, y la página citada); clic para ir a la cita. Avisos de papers que ya no están en GPapers y de retractados. «Papers de una sección aún sin citar».
+- **Lo citado, a Drive**: el panel guarda en la carpeta oculta un archivo por documento (`gpapers-word-<id>.json`; en los demás proyectos, `gpapers-p-<proyecto>-word-<id>.json`) con qué papers se citan, cuántas veces y dónde. No toca tus datos: GPapers lo lee aparte (v40.17). Solo se sube si cambió.
+
 ## v40.15: complemento de Word (primera versión: citar)
 - **GPapers para Word** (`word/`): un panel a la derecha de Word que lee tu biblioteca desde Google Drive (la misma cuenta, el mismo permiso que la app, sin tocar Google Cloud) y usa los mismos archivos de citas de la app, así que las citas salen idénticas, estilos propios incluidos.
 - **❝ Citar**: buscador (autor, año, título, etiqueta o clave), filtros por sección y etiqueta, campo **Página** y tres formas: (Autor, año), Autor (año) y (año). Clic = insertar; **＋** o Mayús+clic = añadir a un grupo, que se inserta en orden alfabético: (García y López, 2021; López, 2019).

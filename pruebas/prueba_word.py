@@ -1,5 +1,5 @@
-# v40.15: complemento de Word (word/panel.html) con un Word falso (pruebas/word_falso.js): buscar e insertar citas, grupos, formas,
-# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca y quitar el complemento.
+# v40.15 y v40.16: complemento de Word (word/panel.html) con un Word falso (pruebas/word_falso.js): buscar e insertar citas, grupos, formas,
+# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento.
 # Uso: python3 pruebas/prueba_word.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -14,7 +14,7 @@ PORT = 8824; SHOTS = os.environ.get('SHOTS')
 FAKE = (folder / 'pruebas' / 'word_falso.js').read_text(encoding='utf-8')
 LIB = """{version: 1, tags: [{id: 't1', name: 'memoria', color: '#888888'}], sections: [{id: 's1', name: 'Capítulo 2', color: '#2457c5', tagIds: []}], papers: [
   {id: 'p1', title: 'Memoria de trabajo y aprendizaje', authors: ['García, Ana', 'López, Luis'], year: '2021', type: 'articulo', venue: 'Revista de Psicología', sectionIds: ['s1'], tagIds: ['t1'], reading: 'leido', cites: {}, notes: []},
-  {id: 'p2', title: 'Atención sostenida', authors: ['López, Marta'], year: '2019', type: 'articulo', venue: 'Cognición', sectionIds: [], tagIds: [], reading: 'leyendo', cites: {}, notes: []},
+  {id: 'p2', title: 'Atención sostenida', authors: ['López, Marta'], year: '2019', type: 'articulo', venue: 'Cognición', sectionIds: [], tagIds: [], reading: 'leyendo', cites: {}, notes: [], retracted: true, pdf: {name: 'a.pdf', ann: [{id: 'a1', k: 'hl', p: 4, q: [1, 700, 2, 710], c: '#ffd400', t: 'La atención\\ncae a los veinte minutos', m: 'clave'}, {id: 'a2', k: 'hl', p: 1, q: [1, 600, 2, 610], c: '#4caf50', t: 'Primera idea'}]}},
   {id: 'p3', title: 'Carga cognitiva en el aula', authors: ['García, Ana', 'López, Luis'], year: '2021', type: 'libro', venue: 'Pirámide', sectionIds: ['s1'], tagIds: [], reading: 'por_leer', cites: {}, notes: []}]}"""
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
@@ -37,6 +37,7 @@ with sync_playwright() as pw:
         A.fill('#q', ''); A.select_option('#fSec', 's1'); A.wait_for_timeout(100)
         eq('filtrar por sección', A.evaluate("document.querySelectorAll('#list .it').length"), 2)
         A.select_option('#fSec', ''); A.wait_for_timeout(100)
+        A.evaluate("DOC.push({kind: 'h', lv: 1, text: 'Capítulo 2'}, {kind: 'h', lv: 2, text: '2.3 Memoria'})")
         A.fill('#loc', '45'); A.click('#list .it[data-id=p1] .itx'); A.wait_for_timeout(300)
         cc = "DOC.filter(x => x.kind === 'cc' && x.tag !== 'gp:bib').map(x => x.text)"
         eq('insertar: (Autor, año, p.)', A.evaluate(cc), ['(García y López, 2021, p. 45)'])
@@ -63,9 +64,25 @@ with sync_playwright() as pw:
         A.evaluate("db.papers.find(p => p.id === 'p2').authors = ['Lozano, Marta']; GPW.lib = new Map(db.papers.map(p => [p.id, p])); updateAll()"); A.wait_for_timeout(300)
         eq('un cambio en GPapers llega al documento al actualizar', A.evaluate(cc)[1], 'Lozano (2019)')
         eq('las citas viajan en el documento', A.evaluate("[Object.keys(DOCSET.gpc).length, !!DOCSET.gp_doc]"), [4, True])
+        # ---- v40.16: subrayados, documento e informe
+        A.evaluate("DOC.push({kind: 'h', lv: 1, text: 'Capítulo 3'})")
+        A.click('.tabs button[data-tab=hl]'); A.wait_for_timeout(200)
+        eq('subrayados: solo papers con subrayados, en orden de página', [A.evaluate("[...$('#hlP').options].map(o => o.value)"), A.evaluate("[...document.querySelectorAll('#hlList .hl')].map(e => e.dataset.a)")], [['p2'], ['a2', 'a1']])
+        A.click('#hlList .hl[data-a=a1]'); A.wait_for_timeout(300)
+        eq('subrayado: el texto entre comillas y detrás su cita con la página', A.evaluate("[DOC[DOC.length - 2].text, DOC[DOC.length - 1].text]"), ['«La atención cae a los veinte minutos» ', '(Lozano, 2019, p. 5)'])
+        eq('el subrayado usado queda marcado', A.evaluate("$('#hlList .hl[data-a=a1]').classList.contains('used')"), True)
+        A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(300)
+        d = A.evaluate("$('#docInfo').textContent")
+        eq('documento: cuántos, cuántas veces, dónde y avisos', ['3 papers citados · 5 citas' in d, 'Lozano (2019) · 3 veces' in d and 'García y López (2021a)' in d, 'Capítulo 2 › 2.3 Memoria, p. 45' in d, 'Capítulo 3, p. 5' in d, 'Retractado' in d], [True, True, True, True, True])
+        A.select_option('#dSec', 's1'); A.wait_for_timeout(300)
+        eq('sin citar de una sección: todos citados', A.evaluate("$('#docInfo').textContent.includes('Todos los de esa sección están citados')"), True)
+        r = A.evaluate("""(async () => { const UP = []; GPW.tok = 't'; GPW.files = []; window.syLs = async () => []; window.syUpload = async (tok, id, name, body, type) => { UP.push([id, name, JSON.parse(body)]); return {id: 'W1'}; };
+          await docReport(); await docReport(); const j = UP[0][2]; return [UP.length, UP[0][1] === 'gpapers-word-' + DOCSET.gp_doc + '.json', j.kind, j.cites.p2.n, j.cites.p1.at, j.cites.p2.locs]; })()""")
+        eq('informe a Drive: un archivo por documento, sin subir dos veces lo mismo', r, [1, True, 'word', 3, ['Capítulo 2 › 2.3 Memoria'], ['5']])
+        if SHOTS: A.screenshot(path=SHOTS + '/word_documento.png')
         if SHOTS: A.click('.tabs button[data-tab=cite]'); A.screenshot(path=SHOTS + '/word_citar.png')
         A.evaluate("window.confirm = () => true"); A.click('.tabs button[data-tab=cfg]'); A.click('#bUnlink'); A.wait_for_timeout(300)
-        eq('quitar el complemento: sin controles y el texto se queda', A.evaluate("[DOC.filter(x => x.kind === 'cc').length, DOC.filter(x => x.kind === 'text').length]"), [0, 5])
+        eq('quitar el complemento: sin controles y el texto se queda', A.evaluate("[DOC.filter(x => x.kind === 'cc').length, DOC.filter(x => x.kind === 'text').length]"), [0, 7])
     finally:
         srv.terminate()
     eq('sin errores', [e for e in errs], [])

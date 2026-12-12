@@ -12,9 +12,12 @@
     DOC.push(cc); return cc;
   }
   const ctx = {document: {
-    getSelection: () => ({insertContentControl: () => mkCC(), insertParagraph: () => ({getRange: () => mkRange()})}),
+    getSelection: () => ({insertContentControl: () => mkCC(),
+      insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
+      insertParagraph: t => { const p = {kind: 'p', text: t || '', leftIndent: 0, getRange: () => mkRange()}; if (t) DOC.push(p); return p; }}),
     get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },
-    body: {get paragraphs() { return {load() {}, get items() { return DOC.map(x => x.kind === 'h' ? {text: x.text, styleBuiltIn: 'Heading' + x.lv} : {text: x.text || '', styleBuiltIn: 'Normal'}); }}; }}},
+    body: {get paragraphs() { return {load() {}, get items() { return DOC.map(x => ({text: x.kind === 'cc' ? x.text : x.text || '', styleBuiltIn: x.kind === 'h' ? 'Heading' + x.lv : 'Normal',
+      contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}})); }}; }}},
     sync: () => Promise.resolve()};
   window.Word = {run: fn => fn(ctx), InsertLocation: {end: 'End', replace: 'Replace'}};
   window.Office = {onReady: cb => setTimeout(() => cb({host: 'Word', platform: 'PC'})), AsyncResultStatus: {Succeeded: 'succeeded'}, EventType: {},
