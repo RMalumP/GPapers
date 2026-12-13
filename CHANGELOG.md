@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.22: instalar la app y el complemento de Word desde un botón
+- **⬇️ Instalar** (antes «Añadir app»): una ventana con las dos instalaciones. La aplicación (PWA) y **GPapers para Word**: «Descargar el complemento (.zip)» baja `GPapersWord.zip` con todo lo publicado en GitHub. Se descomprime y **doble clic en `instalar.cmd`**: registra el complemento en Word para tu usuario, sin carpeta compartida ni permisos de administrador. `desinstalar.cmd` lo quita.
+- El botón se puede ocultar en **Configuración → Apariencia**; el ajuste (`hideInstall`) se guarda en el JSON del proyecto.
+- Sale el archivo `.reg` (necesitaba una carpeta fija); `word/LEEME.md` explica la instalación nueva.
+
 ## v40.21: Word, más productivo
 - **📄 Ir al PDF**: en Documento, junto a cada página citada, y con **📄 PDF de la cita del cursor** (Ctrl+Alt+Mayús+P), se abre GPapers con ese PDF en esa página.
 - **✔ Revisar**: citas literales (entre comillas) sin página, papers sin año o sin autor, artículos sin DOI, retractados, borrados, posibles duplicados, falta de bibliografía o bibliografía sin actualizar y @claves sin convertir.

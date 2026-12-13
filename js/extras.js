@@ -1,14 +1,33 @@
 'use strict';
-/* ===== Instalar la aplicación (PWA) =====
-   «Añadir app» (Información, en la barra lateral) solo se ve si la aplicación se abre desde la web y aún no está instalada.
-   Chrome y Edge ofrecen la instalación con un evento (beforeinstallprompt); en los demás navegadores se explica cómo hacerlo. */
+/* ===== Instalar: la aplicación (PWA) y el complemento de Word (v40.22) =====
+   «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
+   (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
+   beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */
 let INST = null, INSTALLED = false;   // instalación ofrecida por el navegador · instalada en esta sesión
 const isInstalled = () => ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
-const instShow = () => { const b = $('#instBtn'); if (b) b.hidden = !location.protocol.startsWith('http') || INSTALLED || isInstalled(); };
+const instShow = () => { const b = $('#instBtn'); if (b) b.hidden = !location.protocol.startsWith('http') || !!db?.settings?.hideInstall; };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); INST = e; instShow(); });
 addEventListener('appinstalled', () => { INST = null; INSTALLED = true; instShow(); toast('Aplicación instalada: ábrela desde tu escritorio o tu pantalla de inicio.', [], 6000); });
 ['standalone', 'window-controls-overlay'].forEach(m => matchMedia(`(display-mode: ${m})`).addEventListener('change', instShow));
-async function appInstall() {
+function appInstall() {
+  const app = INSTALLED || isInstalled() ? '<p>✔ La aplicación ya está instalada en este dispositivo.</p>'
+    : `<p>Instalada, se abre en su propia ventana, desde tu escritorio o tu pantalla de inicio, y funciona sin conexión.</p><div class="row"><button class="pri" data-onclick="pwaInstall()">⬇️ Instalar la aplicación</button></div>`;
+  syDlg('Instalar', `<h4>📱 La aplicación</h4>${app}
+    <h4>📄 GPapers para Word (Windows)</h4><p>Un panel en Word para citar desde tu biblioteca, con bibliografía, subrayados y notas. Lee tus datos de Google Drive, así que necesita la sincronización activada.</p>
+    <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: en la pestaña Inicio aparece <b>GPapers</b>.</li></ol>
+    <div class="row"><button class="pri" data-onclick="wordZip()">⬇️ Descargar el complemento (.zip)</button></div>
+    <p><small>Necesita Word de Microsoft 365, 2016 o posterior. Para quitarlo, <b>desinstalar.cmd</b>. Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
+}
+async function wordZip() {   // v40.22: el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
+  try {
+    const N = ['manifest.xml', 'manifest-basico.xml', 'instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'];
+    const T = await Promise.all(N.map(async n => { const r = await fetch('word/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return r.text(); }));
+    const z = zipStore(N.map((n, i) => ['GPapersWord/' + n, T[i]]));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPapersWord.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Descargado GPapersWord.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
+  } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
+}
+async function pwaInstall() {
   if (INST) { const e = INST; INST = null; try { await e.prompt(); await e.userChoice; } catch (x) {} return instShow(); }   // el navegador pide confirmar
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), li = t => `<li>${t}</li>`;
   syDlg('Añadir la aplicación', `<p>Instalada, la aplicación se abre en su propia ventana, desde tu escritorio o tu pantalla de inicio, y funciona sin conexión.</p>
@@ -17,7 +36,7 @@ async function appInstall() {
     ${li('<b>Chrome en Android</b>: menú ⋮ → «Instalar aplicación» o «Añadir a la pantalla de inicio».')}
     ${ios ? '' : li('<b>Safari en iPhone o iPad</b>: botón Compartir → «Añadir a pantalla de inicio». <b>Safari en Mac</b>: Archivo → «Añadir al Dock».')}
     ${li('<b>Firefox</b> en ordenador no permite instalarla; en Android, menú ⋮ → «Instalar».')}</ul>
-    <p>Si ya la tienes instalada, ábrela desde su icono y este botón no aparecerá.</p>`, [['Entendido', null, true]]);
+    <p>Si ya la tienes instalada, ábrela desde su icono.</p>`, [['Volver', () => appInstall(), false], ['Entendido', null, true]]);
 }
 
 /* ===== Privacidad ===== */
@@ -460,6 +479,7 @@ const pjUnique = (n, skip) => { let o = n, i = 2; while (PJ.list.some(p => p.id 
 const pjSave = () => BOOTED && !TAB.sat ? idb('readwrite', st => st.put({v: 1, cur: PJ.cur, list: PJ.list, gone: PJ.gone}, 'projects')).catch(() => {}) : Promise.resolve();
 const pjDrop = id => { const N = syNames(id); return idb('readwrite', st => { ['proj:' + id, 'projbad:' + id, 'h:' + id, 'bk:' + id, 'fav:' + id, 'rec:' + id, 'syncBase' + N.key, 'syncCache' + N.key].forEach(k => st.delete(k)); st.delete(bkRange(id)); return st.count(); }).catch(() => {}); };
 function pjShow() {
+  instShow();   // v40.22: el botón Instalar depende del ajuste de cada proyecto
   const p = pjCur(), i = $('#pjName'); if (!p || !i) return;
   if (document.activeElement !== i) i.value = p.name; i.size = Math.max(6, i.value.length + 1); document.title = p.name + ' · Gestor de papers';
 }

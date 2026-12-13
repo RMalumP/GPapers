@@ -56,9 +56,8 @@ En pantallas táctiles estrechas (móvil en vertical, o en horizontal con poca a
 - **Pulsación larga** = clic derecho (también en iPhone). Los campos usan texto de 16 px para que el iPhone no amplíe la página.
 Todo vive en `movil.css` y `js/movil.js`, detrás de la clase `mv` de `<html>`, y reutiliza las funciones de siempre. Pruebas: `python3 pruebas/prueba_movil.py`.
 
-## Añadir app
-En la barra lateral, dentro de «Información» (plegada, bajo Configuración), el botón **Añadir app** (mismo estilo que Ayuda) instala la aplicación en el dispositivo. Solo se ve si se abre desde la web y aún no está instalada
-(se oculta al abrirla como app y al instalarse). En Chrome y Edge la instalación la ofrece el navegador; en los demás se explica cómo hacerlo.
+## Instalar
+En la barra lateral, dentro de «Información» (plegada, bajo Configuración), el botón **Instalar** abre una ventana con dos opciones: instalar la aplicación en el dispositivo (PWA) y descargar **GPapers para Word** en un `.zip` (`GPapersWord.zip`: descomprimir y doble clic en `instalar.cmd`, que registra el complemento en Word solo para tu usuario, sin carpeta compartida ni permisos de administrador). El botón se puede ocultar en Configuración → Apariencia; el ajuste (`hideInstall`) se guarda en el JSON del proyecto. Más detalles del complemento en [`word/LEEME.md`](word/LEEME.md).
 
 ## App Android (APK)
 La carpeta `android/` es una app Android (Trusted Web Activity) que abre `https://rmalump.github.io/GPapers/` con Chrome a pantalla completa, con su icono y sin barra de dirección. No lleva copia de la web: cada versión nueva de la web llega sola a la app, así que el APK solo hay que volver a compilarlo si cambia el nombre, el icono o la dirección (subir `versionCode` y `versionName` en `android/app/build.gradle`).

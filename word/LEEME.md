@@ -22,21 +22,21 @@ Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los d
 
 Los datos de las citas viajan dentro del propio .docx, así que el documento se puede abrir en otro PC: con el complemento instalado sigue funcionando, y sin él se ve como texto normal.
 
-## Instalar en Word para Windows (una vez)
+## Instalar en Word para Windows (una vez, un minuto)
 Necesita Word de Microsoft 365 o Word 2016 o posterior.
 
-1. Crea una carpeta, por ejemplo `C:\GPapersWord`, y guarda dentro [`manifest.xml`](manifest.xml) (botón «Download raw file» en GitHub).
-2. Clic derecho en la carpeta → **Propiedades** → **Compartir** → **Compartir…** → **Compartir**. Copia la ruta de red (algo como `\\MI-PC\GPapersWord`).
-3. En Word: **Archivo → Opciones → Centro de confianza → Configuración del Centro de confianza → Catálogos de complementos de confianza**. Pega la ruta en **URL del catálogo**, **Agregar catálogo**, marca **Mostrar en el menú** y **Aceptar**. Cierra y abre Word.
-4. **Inicio → Complementos → Más complementos** (o **Insertar → Mis complementos**) → **CARPETA COMPARTIDA** → **GPapers** → **Agregar**.
+1. En GPapers, botón **⬇️ Instalar** (barra lateral, en «Información») → **Descargar el complemento (.zip)**. También puedes bajar los archivos de esta carpeta de GitHub.
+2. Descomprime `GPapersWord.zip` (clic derecho → «Extraer todo»).
+3. Doble clic en **`instalar.cmd`**. Si Windows avisa («Windows protegió tu PC»), pulsa «Más información» → «Ejecutar de todas formas».
+4. Cierra Word y vuelve a abrirlo. En la pestaña **Inicio** aparece el botón **GPapers**. Si no lo ves: **Inicio → Complementos → Más complementos → Mis complementos → Complementos de desarrollador → GPapers**.
 
-Otra forma, sin carpeta compartida: [`instalar-gpapers-word.reg`](instalar-gpapers-word.reg) añade el manifiesto guardado en `C:\GPapersWord` desde el registro de tu usuario (`HKCU\Software\Microsoft\Office\16.0\WEF\Developer`). Doble clic, aceptar y reiniciar Word.
+Qué hace `instalar.cmd`: copia `manifest.xml` a `%LOCALAPPDATA%\GPapersWord` y lo registra en Word para tu usuario (`HKCU\Software\Microsoft\Office\16.0\WEF\Developer`). No necesita permisos de administrador ni carpeta compartida. Para quitarlo, **`desinstalar.cmd`**. El complemento se carga siempre desde GitHub Pages, así que se actualiza solo.
 
-**Atajos de teclado** (Ctrl+Alt+Mayús+1…5, C, P y G) y el botón **GPapers** en la pestaña Inicio: necesitan Word de Microsoft 365 versión 2408 o posterior (Archivo → Cuenta → Acerca de Word). Si tu Word no carga el complemento con `manifest.xml`, usa [`manifest-basico.xml`](manifest-basico.xml) (renómbralo a `manifest.xml`): es el mismo, sin botón ni atajos. Si un atajo choca con otro, Word te pregunta cuál usar.
+**Atajos de teclado** (Ctrl+Alt+Mayús+1…5, C, P y G) y el botón **GPapers** en Inicio: necesitan Word de Microsoft 365 versión 2408 o posterior (Archivo → Cuenta → Acerca de Word). Si tu Word no carga el complemento, renombra `manifest-basico.xml` a `manifest.xml` y vuelve a ejecutar `instalar.cmd`: es el mismo complemento, sin botón ni atajos. Si un atajo choca con otro, Word te pregunta cuál usar.
 
-Si ya tenías la versión de prueba, es el mismo complemento: basta con cambiar `manifest.xml` en la carpeta por el nuevo. Si Word sigue mostrando el panel viejo, cierra Word y borra la caché de complementos (`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`).
+Si ya lo tenías instalado con la carpeta compartida, quita ese catálogo en Word (Centro de confianza → Catálogos de complementos de confianza) para no verlo dos veces.
 
-Guía oficial: <https://learn.microsoft.com/es-es/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins>
+Otra forma (sin el .cmd): la carpeta compartida. Guarda `manifest.xml` en una carpeta, compártela y añade su ruta de red en **Archivo → Opciones → Centro de confianza → Configuración → Catálogos de complementos de confianza**; luego **Mis complementos → CARPETA COMPARTIDA**. Guía oficial: <https://learn.microsoft.com/es-es/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins>
 
 ## Primer uso
 1. Abre el panel y pulsa **Entrar con Google** (la misma cuenta que usas en GPapers).

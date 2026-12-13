@@ -130,6 +130,22 @@ with sync_playwright() as pw:
         eq('Configuración → Citas tiene el formato de «Como cita»', A.evaluate("[...document.querySelectorAll('select')].some(s => [...s.options].some(o => o.value === 'typst'))"), True)
         c.close()
         # ---- móvil
+        # ---- v40.22: botón Instalar (app y complemento de Word)
+        c, A = device()
+        eq('el botón Instalar se ve desde la web', A.evaluate("!$('#instBtn').hidden && $('#instBtn').textContent.includes('Instalar')"), True)
+        A.evaluate("appInstall()"); A.wait_for_timeout(200)
+        t = A.evaluate("$('#sy').textContent")
+        eq('la ventana ofrece la aplicación y el complemento de Word', ['La aplicación' in t, 'GPapers para Word' in t, 'instalar.cmd' in t], [True, True, True])
+        with A.expect_download() as dl: A.click('#sy button[data-onclick="wordZip()"]')
+        import zipfile, io
+        z = zipfile.ZipFile(dl.value.path()); names = sorted(z.namelist()); cmd = z.read('GPapersWord/instalar.cmd').decode()
+        eq('el zip lleva el manifiesto, el instalador y las instrucciones', [names, '\r\n' in cmd, 'WEF\\Developer' in cmd, '6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10' in cmd, b'<OfficeApp' in z.read('GPapersWord/manifest.xml')],
+           [['GPapersWord/LEEME.txt', 'GPapersWord/desinstalar.cmd', 'GPapersWord/instalar.cmd', 'GPapersWord/manifest-basico.xml', 'GPapersWord/manifest.xml'], True, True, True, True])
+        A.evaluate("$('#sy').close(); setCfg('hideInstall', true); instShow()"); A.wait_for_timeout(200)
+        eq('se oculta desde Configuración y se guarda en los datos', [A.evaluate("$('#instBtn').hidden"), A.evaluate("JSON.parse(dbJSON()).settings.hideInstall")], [True, True])
+        A.evaluate("const d = JSON.parse(dbJSON()); delete d.settings.hideInstall; validate(d); window.HI = d.settings.hideInstall")
+        eq('un JSON sin el ajuste lo deja visible', A.evaluate("HI"), False)
+        c.close()
         c, M = device(mobile=True)
         M.click('.card[data-id=p1] button[data-onclick*=pdfOpen]'); M.wait_for_timeout(2000)
         M.evaluate("vwPopOpen('a1')"); M.wait_for_timeout(300)
