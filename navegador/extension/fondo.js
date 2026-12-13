@@ -196,6 +196,13 @@ const ORDENES = {
   oa: m => oaInfo(m.doi),
   async texto(m) { const r = await fetch(m.url, {credentials: 'include'}); if (!r.ok) { const e = Error('error ' + r.status); e.estado = r.status; throw e; } return {url: r.url, texto: await r.text()}; },   // para Google Scholar
   async registra(m) { await registra(m.lineas || []); return {ok: true}; },
+  async ajGp(m) {   // ⚙ → En GPapers: el botón 🌐 Webs y mostrar las webs; GPapers lo aplica al sincronizar
+    const tok = await token(); if (!tok) { const e = Error('Conecta antes la extensión con tu Google Drive.'); e.estado = 401; throw e; }
+    const body = JSON.stringify({app: 'gpapers', kind: 'extaj', v: 1, webBtn: !!m.webBtn, showWebs: !!m.showWebs, at: new Date().toISOString()}), [f] = await drvLs(tok, "name = 'gpapers-ext-ajustes.json'");
+    if (f) await drv(tok, `/upload/drive/v3/files/${f.id}?uploadType=media`, {method: 'PATCH', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body});
+    else await drvSube(tok, 'gpapers-ext-ajustes.json', body, 'application/json');
+    return {ok: true};
+  },
   async registro() { return {texto: await regTexto()}; },
   async estado() { const t = await token(); return {conectado: !!t}; },
   async proyectos() { const t = await token(); if (!t) return null; const L = await proyectos(t); await B.storage.local.set({proyectos: L}); return L; },

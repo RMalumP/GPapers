@@ -316,6 +316,22 @@ function webRef(j) {   // la referencia del archivo → referencia de la app (co
     else if (typeof j.ris === 'string') r = parseRis(j.ris.slice(0, 100000))[0] || null; } catch (e) { r = null; }
   return r && r.title ? r : null;
 }
+/* ---- v40.32: las páginas web guardadas con la extensión: ocultas de la lista salvo con «🌐 Webs» (botón opcional en la cabecera) ---- */
+function webBtnDraw() {
+  const b = $('#webBtn'); if (!b) return; const s = db.settings, n = db.papers.filter(p => p.webExt).length;
+  b.hidden = !s.webBtn; b.querySelector('b').textContent = n || ''; b.setAttribute('aria-pressed', String(!!s.showWebs)); b.classList.toggle('on', !!s.showWebs);
+  b.title = (s.showWebs ? 'Ocultar' : 'Mostrar') + ` en la lista las páginas web guardadas con la extensión (${n})`;
+}
+function webToggle() { setCfg('showWebs', !db.settings.showWebs); render(); toast(db.settings.showWebs ? 'Se ven las páginas web guardadas con la extensión.' : 'Ocultas las páginas web guardadas con la extensión (siguen en tu biblioteca).', [], 3000); }
+async function extAjLoad(tok, pj = PJ.cur) {   // lo que cambias en la extensión (⚙ → En GPapers): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
+  try {
+    const [f] = await syLs(tok, "name = 'gpapers-ext-ajustes.json'"); if (!f || PJ.cur !== pj) return;
+    const j = await syGet(tok, f.id), k = 'gp-extaj-' + pj; let ya = ''; try { ya = localStorage.getItem(k) || ''; } catch (e) {}
+    if (!syOk(j) || j.kind !== 'extaj' || typeof j.at !== 'string' || j.at <= ya) return;
+    let ch = false; for (const c of ['webBtn', 'showWebs']) if (typeof j[c] === 'boolean' && db.settings[c] !== j[c]) { db.settings[c] = j[c]; ch = true; }
+    try { localStorage.setItem(k, j.at); } catch (e) {} if (ch) { markDirty(); render(); }
+  } catch (e) { if (e.estado === 401) throw e; }
+}
 /* ---- v40.32: el registro de consultas de la extensión (gpapers-consultas.txt en la carpeta oculta: lo que guardas, apuntas y buscas, con fecha y hora).
    Se baja desde Instalar → «GPapers para el navegador» y, con la copia en el Drive normal activada, se copia a la carpeta «GPapers» al sincronizar ---- */
 const REG_TXT = 'gpapers-consultas.txt', REG_VIS = 'Registro de consultas web.txt';
@@ -364,7 +380,7 @@ async function webLoad(tok, pj = PJ.cur) {
         } else {
           const p = NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
             sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
-            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {})});
+            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
           nNote(p); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
         }
       }

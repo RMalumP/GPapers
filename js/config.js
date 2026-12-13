@@ -109,6 +109,8 @@ function cfgBodies() {
     + cChk(c.showFile, "setCfg('showFile', this.checked)", 'Archivo abierto en la cabecera')
     + cChk(!c.hideInstall, "setCfg('hideInstall', !this.checked); instShow()", 'Botón «Instalar» en la barra lateral', 'Instala la aplicación y el complemento de Word. Se guarda con tus datos.')
     + cChk(c.showProgress, "setCfg('showProgress', this.checked)", 'Progreso de lectura junto al nombre del proyecto', 'Una barrita con los papers leídos.')
+    + cChk(c.webBtn, "setCfg('webBtn', this.checked);render()", 'Botón «🌐 Webs» en la cabecera', 'Muestra u oculta en la lista las páginas web guardadas con la extensión del navegador. También se cambia desde la extensión (⚙).')
+    + cChk(c.showWebs, "setCfg('showWebs', this.checked);render()", 'Mostrar en la lista las páginas web guardadas con la extensión', 'Apagado, no salen en la lista pero siguen en tu biblioteca y se pueden citar.')
     + cChk(c.showRev, "setCfg('showRev', this.checked);revDraw0()", '🧠 Repaso de subrayados en la barra lateral', 'Unos pocos subrayados al día, para no olvidarlos.')
     + cChk(c.showStats, "setCfg('showStats', this.checked);rlDraw0()", '📊 Estadísticas de lectura', 'Apagadas, no se guarda nada mientras lees.')),
     no: cfgBlk('cite', 'Citas', ci(`<label><span class="lt">Estilo de cita principal${hlpB('También es el de «Exportar» al elegirlo aquí, y decide qué campos salen en el modo Sencillo de «Datos».')}</span>${hlpT('También es el de «Exportar» al elegirlo aquí, y decide qué campos salen en el modo Sencillo de «Datos».')}<select data-onchange="setMainStyle(this.value)">${styOpts(mainSty())}</select></label>`)

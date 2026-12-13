@@ -279,9 +279,10 @@ async function rutas(ctx) {
   const regBajado = fs.readFileSync(await dlR.path()).toString();
   eq('⚙ «Descargar el registro» baja el .txt', [dlR.suggestedFilename(), regBajado.includes('Consultada | Una página leída')], ['GPapers - registro de consultas.txt', true]);
 
+  eq('⚙ «En GPapers»: botón 🌐 Webs y mostrar las webs, apagados de entrada', await pop.evaluate(() => [$('aWebBtn').checked, $('aWebs').checked]), [false, false]);
   // ---- 6. GPapers recoge todo al sincronizar
   const app = await ctx.newPage(); app.on('dialog', d => d.accept()); await app.goto('https://rmalump.github.io/GPapers/index.html'); await app.waitForTimeout(1500);
-  await app.evaluate(() => { db.papers = [NEWF({id: 'x1', title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.inbox = []; });
+  await app.evaluate(() => { db.papers = [NEWF({id: 'x1', rating: 0, title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.inbox = []; });
   const nWeb = nombres('gpapers-web-').length;
   await app.evaluate(() => webLoad('tok', 'main'));
   const P = await app.evaluate(() => db.papers.map(p => ({t: p.title, doi: p.doi, au: p.authors, y: p.year, v: p.venue, ty: p.type, pdf: p.pdf, pdf2: p.pdf2 || null, notas: p.notes.map(n => n.content), lect: p.reading, h: p.history?.[0]?.s})));
@@ -290,6 +291,13 @@ async function rutas(ctx) {
   const m = by('Memory consolidation during sleep');
   eq('el artículo, con sus datos, la nota y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2', '«El sueño REM consolida la memoria»\n\n— Subrayado en https://revista.ejemplo.org/articulo/77'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
   eq('la página web, con su dirección y la fecha de consulta', [by('Cómo dormir mejor').ty, by('Cómo dormir mejor').v, await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.url, p.accessed]; })], ['web', 'Blog del sueño', ['https://revista.ejemplo.org/blog/dormir', hoyIso]]);
+  eq('las webs de la extensión no salen en la lista de entrada, ni el botón 🌐', await app.evaluate(() => { render(); return [visible().some(p => p.title === 'Cómo dormir mejor'), db.papers.filter(p => !visible().includes(p)).map(p => p.title + ':' + p.type + ':' + !!p.webExt), $('#webBtn').hidden]; }), [false, ['Cómo dormir mejor:web:true'], true]);
+  await pop.check('#aWebBtn'); await pop.check('#aWebs'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('aGpEst').textContent), null, {timeout: 5000}).catch(() => {});
+  await app.evaluate(() => extAjLoad('tok', 'main'));
+  eq('activadas desde la extensión: GPapers las aplica al sincronizar', await app.evaluate(() => [db.settings.webBtn, db.settings.showWebs, !$('#webBtn').hidden, $('#webBtn').textContent, $('#webBtn').getAttribute('aria-pressed'), visible().some(p => p.title === 'Cómo dormir mejor')]), [true, true, true, '🌐1', 'true', true]);
+  await app.click('#webBtn');
+  eq('🌐 las vuelve a ocultar', await app.evaluate(() => [db.settings.showWebs, visible().some(p => p.title === 'Cómo dormir mejor'), $('#webBtn').getAttribute('aria-pressed')]), [false, false, 'false']);
+  if (CAP) { await app.evaluate(() => { db.settings.showWebs = true; render(); }); await app.locator('header').screenshot({path: path.join(CAP, '8_boton_webs.png')}); await app.evaluate(() => { db.settings.showWebs = false; render(); }); }
   eq('los importados del .bib y del .ris', [by('Siesta y memoria').au, by('Ritmos circadianos').y, by('Dreams and memory').au, by('Dreams and memory').v], [['Alba, Eva'], 2016, ['Soto, Luis'], 'Sleep Medicine']);
   eq('el libro de Scholar, desde el BibTeX', [by('El libro de los sueños').au, by('El libro de los sueños').ty, by('El libro de los sueños').y], [['Pérez, María'], 'libro', 2010]);
   eq('el que ya estaba no se duplica: se le pone el PDF', [P.filter(p => p.doi === '10.5555/neuro.2019').length, /^w-/.test(by('Neural replay in hippocampus').pdf?.from || '')], [1, true]);
