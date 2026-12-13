@@ -176,7 +176,8 @@ impl<'a> E<'a> {
                 let mut pre = String::new();
                 for id in &self.o.sin_cita { if let Some(k) = self.o.claves.get(id) { pre.push_str(&format!("#cite(<{k}>, form: none)\n")); } }
                 let tt = titulo.map(|t| format!("[{}]", esc(&t))).unwrap_or_else(|| "auto".into());
-                format!("{pre}#bibliography(\"{}\", title: {tt}, style: \"{}\")", esc_str(&self.o.bib), esc_str(st))
+                if self.o.plugin { format!("{pre}#gpbib(title: {tt}, style: \"{}\")", esc_str(st)) }   // el paquete pone el .bib que le dan
+                else { format!("{pre}#bibliography(\"{}\", title: {tt}, style: \"{}\")", esc_str(&self.o.bib), esc_str(st)) }
             }
             None => {
                 // texto fijo: el título como título sin número y cada obra con sangría francesa

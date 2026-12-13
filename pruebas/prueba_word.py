@@ -1,5 +1,5 @@
 # v40.15 y v40.16: complemento de Word (word/panel.html) con un Word falso (pruebas/word_falso.js): buscar e insertar citas, grupos, formas,
-# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento. v40.23: exportar a Typst.
+# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento. v40.23: exportar a Typst. v40.25: en vivo con el paquete de Typst.
 # Uso: python3 pruebas/prueba_word.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -206,7 +206,14 @@ with sync_playwright() as pw:
         eq('Typst: el .bib, las claves y los papers van a la carpeta privada de Drive', [len(u), u and u[0][1].startswith('gpapers-typst-'), u and u[0][2]['keys'] == ks, u and sorted(u[0][2]['ids']), u and u[0][2]['bib'] == rb.rstrip('\n') + '' or u and u[0][2]['bib'].strip() == rb.strip()], [1, True, True, ['p1', 'p2'], True])
         eq('Typst: el zip lleva LEEME.txt con typst.app y VS Code', [any(x.endswith('/LEEME.txt') for x in names)] + (lambda t: ['typst.app' in t, 'VS Code' in t])(Z.read([x for x in names if x.endswith('/LEEME.txt')][0]).decode() if Z else ''), [True, True, True])
         A.evaluate("db.papers.find(p => p.id === 'p1').key = ''; ZIPS.length = 0"); A.click('#bTyp'); A.wait_for_timeout(1500)
-        eq('Typst: al exportar otra vez se mantienen las claves y se sustituye el mismo archivo de Drive', A.evaluate("JSON.stringify(TYUP.at(-1)[2].keys) === JSON.stringify(DOCSET.gpk) && TYUP.at(-1)[0] === 'T1'"), True)
+        eq('Typst: al exportar otra vez se mantienen las claves y se sustituye el mismo archivo de Drive', A.evaluate("[JSON.stringify(TYUP.filter(x => x[2].kind === 'typst').at(-1)[2].keys) === JSON.stringify(DOCSET.gpk), TYUP.filter(x => x[2].kind === 'typst').every((x, i) => i === 0 || x[0] === 'T1')].every(Boolean)") and A.evaluate("DOCSET.gpk") == ks, True)
+        r = A.evaluate("""(async () => { const n0 = TYUP.filter(x => x[2].kind === 'typst').length; GPW.repSig = null; DOCSET.gpc.c5 = {ids: ['p3'], locs: [''], m: 'p'}; DOC.push({kind: 'cc', tag: 'gp:c5', text: 'c5'}); await docReport();
+          const u = TYUP.filter(x => x[2].kind === 'typst').at(-1)[2]; await docReport(); return [TYUP.filter(x => x[2].kind === 'typst').length - n0 >= 1, u.ids.sort(), !!DOCSET.gpk.p3, u.keys.p1 === DOCSET.gpk.p1, TYUP.filter(x => x[2].kind === 'typst').at(-1)[2] === u || TYUP.filter(x => x[2].kind === 'typst').length]; })()""")
+        eq('en vivo: tras citar otro, el .bib de Drive y las claves del documento se ponen al día solos', r[:4], [True, ['p1', 'p2', 'p3'], True, True])
+        r = A.evaluate("""(async () => { const n0 = TYUP.length; await docReport(); return TYUP.length - n0; })()""")
+        eq('en vivo: sin cambios no vuelve a subir', r, 0)
+        r = A.evaluate("""(async () => { DOCSET.gpk = null; GPW.tySig = null; const n0 = TYUP.length; await docReport(); const sin = TYUP.length - n0; $('#bTyV').click(); await new Promise(r => setTimeout(r, 500)); return [sin, TYUP.length - n0, !!DOCSET.gpk?.p1]; })()""")
+        eq('un documento que no usa Typst no sube nada; «🔗 En vivo con Typst» lo activa', r, [0, 1, True])
         TY = shutil.which('typst') or ('/tmp/typst/typst-x86_64-unknown-linux-musl/typst' if os.path.exists('/tmp/typst/typst-x86_64-unknown-linux-musl/typst') else None)
         if TY and Z:
             import tempfile

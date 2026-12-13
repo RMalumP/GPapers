@@ -1,0 +1,30 @@
+{
+  "name": "gpapers",
+  "displayName": "GPapers para Typst",
+  "description": "Cita desde tu biblioteca de GPapers mientras escribes en Typst: sugerencias al escribir @, buscador, página y referencia al pasar el ratón.",
+  "version": "0.1.0",
+  "publisher": "gpapers",
+  "license": "MIT",
+  "engines": {"vscode": "^1.80.0"},
+  "categories": ["Other"],
+  "keywords": ["typst", "citas", "bibliografía", "gpapers"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:typst", "workspaceContains:**/*.typ", "workspaceContains:**/*.bib"],
+  "contributes": {
+    "commands": [
+      {"command": "gpapers.citar", "title": "GPapers: citar"},
+      {"command": "gpapers.nuevo", "title": "GPapers: nuevo main.typ desde un documento de Word"},
+      {"command": "gpapers.recargar", "title": "GPapers: volver a leer las referencias"}
+    ],
+    "keybindings": [
+      {"command": "gpapers.citar", "key": "ctrl+alt+shift+c", "mac": "cmd+alt+shift+c", "when": "editorTextFocus"}
+    ],
+    "configuration": {
+      "title": "GPapers",
+      "properties": {
+        "gpapers.archivosBib": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Más archivos .bib (rutas completas), por ejemplo el de tu Drive: «G:\\Mi unidad\\GPapers\\Tesis.bib». Los .bib de la carpeta abierta se leen siempre."},
+        "gpapers.pagina": {"type": "boolean", "default": true, "description": "Al citar con el buscador, preguntar la página."}
+      }
+    }
+  }
+}

@@ -1,10 +1,24 @@
 # GPapers → Typst
 
 ## Qué hay aquí
-- `conversor/`: el lector de `.docx` en Rust. Lee el documento de Word con las citas del complemento y escribe Typst. Se compila a WebAssembly y se copia a `word/conversor.wasm`, que es lo que usa el complemento.
-- `plantillas/plantilla.typ`: dos plantillas, `tesis(...)` y `articulo(...)`.
+- `conversor/`: el lector de `.docx` en Rust. Lee el documento de Word con las citas del complemento y escribe Typst. Se compila a WebAssembly y se copia a `gpapers/conversor.wasm`, que usan el complemento de Word y el paquete.
+- `gpapers/`: el **paquete de Typst** (`lib.typ`, `plantilla.typ` con `tesis(...)` y `articulo(...)`, `conversor.wasm`, `typst.toml`).
+- `vscode/`: la **extensión de VS Code** (sin compilación). GPapers monta el `.vsix` al descargarla.
+- `instalar.cmd`, `desinstalar.cmd`, `LEEME.txt`: lo que va en «Instalar → Descargar para Typst (.zip)».
 
-## Usar el resultado
+## En vivo: el paquete gpapers
+```typst
+#import "@local/gpapers:0.1.0": *
+#let doc = read("Tesis.docx", encoding: none)
+#show: tesis.with(..metadatos(doc), universidad: [Universidad de …])
+#docx(doc, bib: read("refs.bib"))
+```
+- `docx(datos, bib: none, estilo: auto, en: false)`: el documento convertido. Sin `bib`, o con `estilo: "texto"`, las citas se copian de Word.
+- `metadatos(datos)`: título, subtítulo y autor para la portada. `avisos(datos)`: lo que no se pudo convertir.
+- En Word, «🔗 En vivo con Typst» guarda las claves en el documento y mantiene el `.bib` en Drive; GPapers escribe `refs.bib` junto al `.docx` (Configuración → Notas y citas → Typst → carpeta).
+- La extensión de VS Code crea este `main.typ` con «GPapers: nuevo main.typ desde un documento de Word».
+
+## Exportar (zip)
 El botón **⬇ Exportar a Typst** del complemento baja `<documento>-typst.zip`. Para sacar el PDF:
 - **typst.app**: crea un proyecto vacío, sube los archivos del zip y abre `main.typ`.
 - **VS Code**: instala la extensión Tinymist, abre la carpeta y luego `main.typ`, con la vista previa a la derecha.
@@ -40,6 +54,6 @@ Con otro estilo, o eligiendo «Texto fijo», las citas y la bibliografía se cop
 rustup target add wasm32-unknown-unknown
 cd typst/conversor
 cargo build --release --target wasm32-unknown-unknown
-cp target/wasm32-unknown-unknown/release/gpapers_conversor.wasm ../../word/conversor.wasm
+cp target/wasm32-unknown-unknown/release/gpapers_conversor.wasm ../gpapers/conversor.wasm
 cargo run --example convertir -- documento.docx      # prueba desde la terminal
 ```

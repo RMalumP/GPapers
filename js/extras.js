@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Instalar: la aplicación (PWA) y el complemento de Word (v40.22) =====
+/* ===== Instalar: la aplicación (PWA), el complemento de Word (v40.22) y GPapers para Typst (v40.25) =====
    «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
    (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
    beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */
@@ -16,7 +16,11 @@ function appInstall() {
     <h4>📄 GPapers para Word (Windows)</h4><p>Un panel en Word para citar desde tu biblioteca, con bibliografía, subrayados y notas. Lee tus datos de Google Drive, así que necesita la sincronización activada.</p>
     <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: en la pestaña Inicio aparece <b>GPapers</b>.</li></ol>
     <div class="row"><button class="pri" data-onclick="wordZip()">⬇️ Descargar el complemento (.zip)</button></div>
-    <p><small>Necesita Word de Microsoft 365, 2016 o posterior. Para quitarlo, <b>desinstalar.cmd</b>. Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
+    <p><small>Necesita Word de Microsoft 365, 2016 o posterior. Para quitarlo, <b>desinstalar.cmd</b>.</small></p>
+    <h4>📐 GPapers para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
+    <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>
+    <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
+    <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
 }
 async function wordZip() {   // v40.22: el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
   try {
@@ -25,6 +29,18 @@ async function wordZip() {   // v40.22: el complemento de Word en un .zip, con l
     const z = zipStore(N.map((n, i) => ['GPapersWord/' + n, T[i]]));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPapersWord.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('Descargado GPapersWord.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
+  } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
+}
+async function typstZip() {   // v40.25: el paquete gpapers de Typst, la extensión de VS Code (.vsix, montada aquí) y el instalador, tal como están publicados
+  try {
+    const get = async (n, bin) => { const r = await fetch('typst/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return bin ? new Uint8Array(await r.arrayBuffer()) : r.text(); };
+    const PK = ['typst.toml', 'lib.typ', 'plantilla.typ', 'conversor.wasm'], VX = [['package.json', 'package.json'], ['extension.js', 'extension.js'], ['README.md', 'readme.md'], ['LICENSE', 'LICENSE.txt']];
+    const [pk, vx, man, ct, T] = await Promise.all([Promise.all(PK.map(n => get('gpapers/' + n, n.endsWith('.wasm')))), Promise.all(VX.map(([n]) => get('vscode/' + n))), get('vscode/extension.vsixmanifest'), get('vscode/content-types.xml'), Promise.all(['instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'].map(n => get(n)))]);
+    const vsix = zipStore([['[Content_Types].xml', ct], ['extension.vsixmanifest', man], ...VX.map(([, as], i) => ['extension/' + as, vx[i]])]);
+    const z = zipStore([...PK.map((n, i) => ['GPapersTypst/gpapers/0.1.0/' + n, pk[i]]), ['GPapersTypst/gpapers-typst.vsix', vsix], ...['instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'].map((n, i) => ['GPapersTypst/' + n, T[i]])]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPapersTypst.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Descargado GPapersTypst.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
+    return z;
   } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
 }
 async function pwaInstall() {

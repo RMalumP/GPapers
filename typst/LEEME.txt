@@ -1,0 +1,35 @@
+GPapers para Typst
+==================
+
+Escribes en Word con el complemento GPapers y Typst maqueta tu documento con las plantillas de tesis o de artículo.
+Guardas en Word y la vista previa se rehace sola, con las citas y la bibliografía.
+
+INSTALAR (Windows, una vez)
+1. Descomprime este zip entero.
+2. Doble clic en instalar.cmd. Instala:
+   - el paquete de Typst «gpapers» (lee el .docx), en tu carpeta de usuario;
+   - en VS Code, la extensión GPapers para Typst y Tinymist (Typst con vista previa).
+   desinstalar.cmd lo quita.
+
+EMPEZAR
+1. En Word, pestaña Documento del panel GPapers: «⬇ Exportar a Typst» → «🔗 En vivo con Typst».
+   Así GPapers mantiene el refs.bib de ese documento en tu Drive privado.
+2. En GPapers: Configuración → Notas y citas → Typst (desde Word) → «Carpeta para VS Code»: elige la carpeta donde está tu .docx.
+   GPapers escribe ahí refs.bib y lo pone al día en cada sincronización.
+3. En VS Code: Archivo → Abrir carpeta (la del .docx). Ctrl+Mayús+P → «GPapers: nuevo main.typ desde un documento de Word».
+   Elige la plantilla. Se abre main.typ: pulsa el icono de vista previa (arriba a la derecha).
+4. Rellena en main.typ los datos de la portada (universidad, director…).
+
+ESCRIBIR DIRECTAMENTE EN TYPST
+- Al escribir @ salen tus referencias (autor, año, título). Ctrl+Alt+Mayús+C abre el buscador y pregunta la página.
+- Las referencias se leen de los .bib de la carpeta abierta. Para tener toda la biblioteca, activa en GPapers
+  «Mantener mis referencias (.bib) en mi Drive» y añade ese archivo en VS Code: Ajustes → GPapers → Archivos Bib.
+
+TYPST.APP (en el navegador)
+- Sube a tu proyecto los cuatro archivos de la carpeta gpapers\0.1.0, tu .docx y refs.bib.
+- En main.typ cambia la primera línea por:  #import "lib.typ": *
+- typst.app no puede leer tu ordenador: cuando cambies el Word, sube el .docx otra vez.
+
+MAC O LINUX
+- Copia la carpeta gpapers a ~/Library/Application Support/typst/packages/local/ (Mac) o ~/.local/share/typst/packages/local/ (Linux).
+- En VS Code: Extensiones → ··· → Instalar desde VSIX → gpapers-typst.vsix.

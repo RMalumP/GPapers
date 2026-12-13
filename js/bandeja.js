@@ -305,7 +305,8 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
 }
 /* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento
    (gpapers-typst-<id>.json: las claves de cita y los papers del documento). En cada sincronización GPapers rehace su refs.bib con la biblioteca
-   al día y las mismas claves, y si elegiste una carpeta del ordenador (para VS Code) lo escribe en <carpeta>/<documento>/refs.bib.
+   al día y las mismas claves, y si elegiste una carpeta del ordenador (para VS Code) lo escribe en <carpeta>/<documento>/refs.bib
+   (v40.25: o en <carpeta>/refs.bib si el .docx está en esa misma carpeta, para el paquete gpapers que lee el .docx en vivo).
    La carpeta se recuerda en este dispositivo (no va en el JSON); para typst.app, el botón «refs.bib» lo descarga. */
 const TY = {pj: null, docs: [], note: ''};
 const tyPre = pj => pj === 'main' ? 'gpapers-typst-' : `gpapers-p-${pj}-typst-`;
@@ -334,7 +335,7 @@ async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; a
   for (const d of await tyCache()) {
     const text = tyBib(d), sig = syHash(text), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
     if (!ask && await idb('readonly', st => st.get(k)).catch(() => null) === sig) continue;
-    try { const dir = await h.getDirectoryHandle(d.dir, {create: true}), fh = await dir.getFileHandle('refs.bib', {create: true}), w = await fh.createWritable(); await w.write(text); await w.close();
+    try { const dir = await h.getFileHandle(d.name).then(() => h, () => h.getDirectoryHandle(d.dir, {create: true})), fh = await dir.getFileHandle('refs.bib', {create: true}), w = await fh.createWritable(); await w.write(text); await w.close();
       await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; } catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; }
   }
   if (n) TY.note = ''; return n;

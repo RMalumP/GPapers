@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.25: GPapers para Typst (paquete y extensión de VS Code)
+- **Paquete de Typst `gpapers`** (`typst/gpapers`): lee tu `.docx` directamente con el mismo lector en Rust del complemento de Word. Guardas en Word y la vista previa de Typst se rehace sola, con la plantilla de tesis o de artículo, las citas con el estilo del documento y la bibliografía. Sin `refs.bib`, las citas salen tal como están en Word.
+  `#import "@local/gpapers:0.1.0": *` · `#show: tesis.with(..metadatos(doc))` · `#docx(doc, bib: read("refs.bib"))`.
+- **Extensión de VS Code «GPapers para Typst»**: sugerencias al escribir `@` con autor, año y título; buscador (Ctrl+Alt+Mayús+C) que pregunta la página y admite varias a la vez; la referencia al pasar el ratón; y «GPapers: nuevo main.typ desde un documento de Word».
+- **⬇️ Instalar → «Descargar para Typst (.zip)»**: el paquete, la extensión (.vsix, montada en el momento con lo publicado en GitHub), `instalar.cmd` (paquete en tu usuario y extensiones de VS Code, con Tinymist para la vista previa), `desinstalar.cmd` y `LEEME.txt` (también typst.app, Mac y Linux).
+- **Word, «🔗 En vivo con Typst»**: guarda las claves en el documento y, tras cada cambio, pone al día el `.bib` en tu Drive privado sin exportar. GPapers escribe `refs.bib` junto al `.docx` si eliges su carpeta.
+- La plantilla y el conversor pasan a `typst/gpapers/` (un solo sitio para Word y para el paquete).
+
 ## v40.24: el .bib de Typst en Drive y en los dos editores
 - Al **exportar a Typst** desde Word, el `.bib` del documento (con sus claves de cita) se guarda también en la **carpeta privada de tu Drive**, la misma de la sincronización: nadie más lo ve.
 - GPapers lo recoge al sincronizar y lo **rehace con tus datos al día** (mismas claves). En **Configuración → Notas y citas → Typst (desde Word)**:

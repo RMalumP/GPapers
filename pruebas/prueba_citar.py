@@ -1,5 +1,5 @@
 # v40.11 a v40.17: «Copiar como cita» papers citados , borrador en Word, .bib en Drive y «Citado en Word» (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
-# v40.24: refs.bib de Typst rehecho y escrito en la carpeta elegida.
+# v40.25: zip de GPapers para Typst. v40.24: refs.bib de Typst rehecho y escrito en la carpeta elegida.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -122,6 +122,9 @@ with sync_playwright() as pw:
           const b1 = await rd(); db.papers[0].authors = ['Gómez, Ana']; const n = await tyWrite(false); const b2 = await rd(); const n2 = await tyWrite(false); db.papers[0].authors = ['García, Ana', 'López, Luis'];
           return [gets, TY.docs.map(d => [d.name, d.dir, d.ids.length]), /@article\\{clavefija2021,/.test(b1) && /@article\\{otra2021,/.test(b1), n, /Gómez/.test(b2) && /clavefija2021/.test(b2), n2]; })()""")
         eq('Typst: lee los de este proyecto, escribe <carpeta>/Tesis/refs.bib con las claves del documento y lo rehace si cambia un paper', r, [1, [['Tesis.docx', 'Tesis', 2]], True, 1, True, 0])
+        r = A.evaluate("""(async () => { const root = await navigator.storage.getDirectory(); await (await root.getFileHandle('Tesis.docx', {create: true})).createWritable().then(w => w.close());
+          await tyWrite(true); const t = await (await (await root.getFileHandle('refs.bib')).getFile()).text(); return /clavefija2021/.test(t); })()""")
+        eq('Typst en vivo: si el .docx está en la carpeta elegida, refs.bib va a su lado', r, True)
         A.evaluate("CFG_OPEN.add('ty'); openCfg('no')"); A.wait_for_timeout(400)
         eq('Configuración → Citas → Typst: el documento, su botón refs.bib y la carpeta', A.evaluate("[$('#tyCfg').textContent.includes('Tesis.docx'), !!$('#tyCfg button[data-onclick^=tyGet]'), $('#tyCfg').textContent.includes('Cambiar carpeta')]"), [True, True, True])
         A.evaluate("window.DL0 = []; window.download = (d, n) => DL0.push([d, n]); 0"); A.click('#tyCfg button[data-onclick^=tyGet]'); A.wait_for_timeout(300)
@@ -156,6 +159,17 @@ with sync_playwright() as pw:
         z = zipfile.ZipFile(dl.value.path()); names = sorted(z.namelist()); cmd = z.read('GPapersWord/instalar.cmd').decode()
         eq('el zip lleva el manifiesto, el instalador y las instrucciones', [names, '\r\n' in cmd, 'WEF\\Developer' in cmd, '6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10' in cmd, b'<OfficeApp' in z.read('GPapersWord/manifest.xml')],
            [['GPapersWord/LEEME.txt', 'GPapersWord/desinstalar.cmd', 'GPapersWord/instalar.cmd', 'GPapersWord/manifest-basico.xml', 'GPapersWord/manifest.xml'], True, True, True, True])
+        # ---- v40.25: GPapers para Typst (paquete, extensión de VS Code e instalador)
+        eq('la ventana ofrece también GPapers para Typst', 'GPapers para Typst' in A.evaluate("$('#sy').textContent"), True)
+        with A.expect_download() as dl: A.click('#sy button[data-onclick="typstZip()"]')
+        z = zipfile.ZipFile(dl.value.path()); names = sorted(z.namelist())
+        eq('el zip de Typst: paquete, .vsix, instalador e instrucciones', names, ['GPapersTypst/LEEME.txt', 'GPapersTypst/desinstalar.cmd', 'GPapersTypst/gpapers-typst.vsix', 'GPapersTypst/gpapers/0.1.0/conversor.wasm', 'GPapersTypst/gpapers/0.1.0/lib.typ', 'GPapersTypst/gpapers/0.1.0/plantilla.typ', 'GPapersTypst/gpapers/0.1.0/typst.toml', 'GPapersTypst/instalar.cmd'])
+        eq('el paquete va tal cual (el .wasm sin estropear)', [z.read('GPapersTypst/gpapers/0.1.0/conversor.wasm') == (folder / 'typst/gpapers/conversor.wasm').read_bytes(), z.read('GPapersTypst/gpapers/0.1.0/lib.typ') == (folder / 'typst/gpapers/lib.typ').read_bytes()], [True, True])
+        v = zipfile.ZipFile(io.BytesIO(z.read('GPapersTypst/gpapers-typst.vsix'))); vn = sorted(v.namelist()); pj = json.loads(v.read('extension/package.json'))
+        eq('el .vsix como lo hace vsce: manifiesto, tipos y la extensión', [vn, f'Version="{pj["version"]}"' in v.read('extension.vsixmanifest').decode(), f'Id="{pj["name"]}"' in v.read('extension.vsixmanifest').decode() and f'Publisher="{pj["publisher"]}"' in v.read('extension.vsixmanifest').decode()],
+           [['[Content_Types].xml', 'extension.vsixmanifest', 'extension/LICENSE.txt', 'extension/extension.js', 'extension/package.json', 'extension/readme.md'], True, True])
+        cmd = z.read('GPapersTypst/instalar.cmd').decode()
+        eq('instalar.cmd: paquete local de Typst y extensiones de VS Code', ['\r\n' in cmd, '%APPDATA%\\typst\\packages\\local\\gpapers\\0.1.0' in cmd, 'gpapers-typst.vsix' in cmd, 'tinymist' in cmd], [True, True, True, True])
         A.evaluate("$('#sy').close(); setCfg('hideInstall', true); instShow()"); A.wait_for_timeout(200)
         eq('se oculta desde Configuración y se guarda en los datos', [A.evaluate("$('#instBtn').hidden"), A.evaluate("JSON.parse(dbJSON()).settings.hideInstall")], [True, True])
         A.evaluate("const d = JSON.parse(dbJSON()); delete d.settings.hideInstall; validate(d); window.HI = d.settings.hideInstall")
