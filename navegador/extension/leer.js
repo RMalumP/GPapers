@@ -122,10 +122,12 @@ var GPLeer = GPLeer || function () {
 
   if (doi) otros.delete(doi);
   const hay = !!(academico || doi || pmid);
-  const sel = String(getSelection?.() || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-  return {url, titulo: document.title, csl, doi, pmid, arxiv, pdf, esPdf, academico: hay, otros: [...otros].slice(0, 100).map(([d, t]) => ({doi: d, t})), sel};
+  const sel = String(getSelection?.() || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  const crudo = /^text\/(plain|x-bibtex|x-research-info-systems)|application\/(x-bibtex|x-research-info-systems)/.test(document.contentType) ? (document.body?.innerText || '') : '';
+  const fichero = /^\s*@\w+\s*\{/.test(crudo) ? 'bib' : /^\s*TY  - /m.test(crudo) ? 'ris' : '';   // un .bib o un .ris abierto en la pestaña
+  return {url, titulo: document.title, csl, doi, pmid, arxiv, pdf, esPdf, academico: hay && !fichero, otros: fichero ? [] : [...otros].slice(0, 100).map(([d, t]) => ({doi: d, t})), sel, fichero, texto: fichero ? crudo.slice(0, 2000000) : ''};
 };
 if (typeof chrome !== 'undefined' && chrome.runtime?.id && !globalThis.__gpAviso) {   // al cargar la página: enciende el icono si hay un paper
   globalThis.__gpAviso = true;
-  try { const r = GPLeer(); chrome.runtime.sendMessage({tipo: 'aviso', paper: r.academico, pdf: r.esPdf || !!r.pdf, otros: r.otros.length}).catch?.(() => {}); } catch (e) {}
+  try { const r = GPLeer(); chrome.runtime.sendMessage({tipo: 'aviso', paper: r.academico, pdf: r.esPdf || !!r.pdf, otros: r.otros.length, doi: r.doi, titulo: r.academico ? r.csl.title : '', fichero: r.fichero}).catch?.(() => {}); } catch (e) {}
 }

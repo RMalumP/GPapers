@@ -305,14 +305,15 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
 }
 /* ---- v40.30: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
    La extensión deja en la carpeta oculta de Drive un archivo por paper (gpapers-web-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-web-<id>.json)
-   con la referencia en CSL-JSON (o el BibTeX de Google Scholar), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
+   con la referencia en CSL-JSON (o en BibTeX o RIS), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
    En cada sincronización del proyecto, cada archivo pasa a la biblioteca y se borra. El PDF se queda en Drive y se abre desde ahí (pdf.from = 'w-<id>',
    como los de la bandeja). Si el paper ya estaba (mismo DOI o título), se le pone el PDF si no tenía y la nota; un PDF sin datos va a «PDF por citar». */
 const webPre = pj => pj === 'main' ? 'gpapers-web-' : `gpapers-p-${pj}-web-`;
 function webRef(j) {   // la referencia del archivo → referencia de la app (como al importar)
   let r = null;
   try { if (j.csl && typeof j.csl === 'object') { r = parseCsl(JSON.stringify([j.csl]))[0]; if (r) { if (!r.venue) r.venue = cleanText(j.csl.publisher || ''); if (r.publisher === r.venue) r.publisher = ''; if (!r.url && r.doi) r.url = 'https://doi.org/' + r.doi; } }
-    else if (typeof j.bib === 'string') r = parseBib(j.bib.slice(0, 100000))[0] || null; } catch (e) { r = null; }
+    else if (typeof j.bib === 'string') r = parseBib(j.bib.slice(0, 100000))[0] || null;
+    else if (typeof j.ris === 'string') r = parseRis(j.ris.slice(0, 100000))[0] || null; } catch (e) { r = null; }
   return r && r.title ? r : null;
 }
 async function webLoad(tok, pj = PJ.cur) {

@@ -9,7 +9,8 @@
 </header>
 <nav role="tablist">
   <button role="tab" id="tGuardar" aria-selected="true" aria-controls="pGuardar" type="button">＋ Guardar</button>
-  <button role="tab" id="tScholar" aria-selected="false" aria-controls="pScholar" type="button">🔎 Buscar</button>
+  <button role="tab" id="tScholar" aria-selected="false" aria-controls="pScholar" type="button"><span class="g">G</span> Scholar</button>
+  <button role="tab" id="tOtros" aria-selected="false" aria-controls="pScholar" type="button">🔎 Otros buscadores</button>
 </nav>
 <div id="aviso" class="aviso" hidden></div>
 
@@ -17,11 +18,12 @@
   <div id="cargando" class="cargando"><span class="spin"></span>Leyendo la página…</div>
   <div id="ficha" hidden>
     <div class="card">
-      <div class="meta"><span id="fTipo" class="chip"></span><span id="fYa" class="chip ok" hidden>✓ Ya está en tu biblioteca</span></div>
+      <div class="meta"><span id="fTipo" class="chip"></span><span id="fYa" class="chip ok" hidden>✓ Ya está en tu biblioteca</span><span id="fRet" class="chip mal" hidden title="Según OpenAlex, este paper se ha retractado">⚠ Retractado</span></div>
       <div id="fTit" class="tit" contenteditable="plaintext-only" spellcheck="false" title="Puedes corregir el título antes de guardar"></div>
       <div id="fAut" class="sub"></div>
       <div id="fRev" class="sub"></div>
       <div id="fDoi" class="sub doi"></div>
+      <div class="citaFila"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button></div>
     </div>
     <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> Guardar también el PDF <small id="fPdfN"></small></label>
     <div class="dos">
@@ -36,6 +38,7 @@
     <form id="fBus" class="bus"><input id="iBus" placeholder="DOI, arXiv, PubMed o título" aria-label="DOI, arXiv, PubMed o título"><button type="submit">Buscar</button></form>
     <div id="busRes"></div>
     <button id="bWeb" type="button" class="sec">Guardar como página web</button>
+    <button id="bFich" type="button" class="pri" hidden></button>
   </div>
   <div id="estado" class="estado" role="status" aria-live="polite"></div>
   <details id="otros" hidden><summary id="otrosT"></summary>
@@ -45,8 +48,8 @@
 </section>
 
 <section id="pScholar" role="tabpanel" aria-labelledby="tScholar" hidden>
-  <label class="gsFuente">Buscar en <select id="gsF">
-    <optgroup label="Resultados aquí"><option value="scholar">Google Scholar</option><option value="pubmed">PubMed (medicina y biología)</option><option value="europepmc">Europe PMC (ciencias de la vida)</option><option value="semantic">Semantic Scholar</option><option value="openalex">OpenAlex (todas las áreas)</option><option value="crossref">CrossRef (DOI)</option><option value="arxiv">arXiv (preprints)</option><option value="doaj">DOAJ (acceso abierto)</option></optgroup>
+  <label class="gsFuente" id="gsFL">Buscar en <select id="gsF">
+    <optgroup label="Resultados aquí"><option value="pubmed">PubMed (medicina y biología)</option><option value="europepmc">Europe PMC (ciencias de la vida)</option><option value="semantic">Semantic Scholar</option><option value="openalex">OpenAlex (todas las áreas)</option><option value="crossref">CrossRef (DOI)</option><option value="arxiv">arXiv (preprints)</option><option value="doaj">DOAJ (acceso abierto)</option></optgroup>
     <optgroup label="Abrir su web en una pestaña"><option value="web:dialnet">Dialnet ↗</option><option value="web:scielo">SciELO ↗</option><option value="web:redalyc">Redalyc ↗</option><option value="web:base">BASE ↗</option><option value="web:core">CORE ↗</option><option value="web:books">Google Libros ↗</option><option value="web:researchgate">ResearchGate ↗</option></optgroup></select></label>
   <form id="fGs" class="gsBus"><span aria-hidden="true">🔍</span><input id="iGs" type="search" placeholder="Buscar en Google Scholar" aria-label="Buscar en Google Scholar"></form>
   <div class="gsOpc"><label><select id="gsDesde" aria-label="Desde el año"><option value="">Cualquier año</option></select></label><label><input type="checkbox" id="gsRev"> Solo artículos de revisión</label></div>
@@ -65,7 +68,10 @@
   <h2>Ajustes</h2>
   <div id="cuenta" class="cuenta"></div>
   <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
-  <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre</label>
+  <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre (y, si la página no lo da, buscar uno gratuito)</label>
+  <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
+  <label class="campo">Proxy de la biblioteca de tu universidad<input id="aProxy" placeholder="https://proxy.tu-universidad.es/login?url="></label>
+  <p class="small">Lo da tu biblioteca (busca «EZproxy» o «acceso remoto»). Con él, «🔓 Con la biblioteca» abre la página como si estuvieras en la universidad.</p>
   <label class="fila"><input type="checkbox" id="aSel" checked> En Scholar, buscar primero el texto seleccionado</label>
   <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Con el clic derecho: «Abrir GPapers», guardar la página, copiar su DOI, guardar un enlace a un PDF o a un DOI, y con un texto seleccionado, guardarlo (DOI o título) o buscarlo en Scholar, PubMed, Dialnet y otros.</p>
   <h3 id="aGs">Google Scholar</h3>

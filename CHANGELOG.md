@@ -8,6 +8,12 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Editar bibliografía**: abre la lista de obras de la bibliografía en Documento.
 - Manifiesto 1.3: hay que volver a ejecutar `instalar.cmd` para ver los botones.
 
+## Extensión del navegador 1.1: tres pestañas y más ayudas
+- **Google Scholar tiene su propia pestaña**; los buscadores especializados (PubMed, OpenAlex, Dialnet…) van en otra, «Otros buscadores».
+- **PDF gratuito** (OpenAlex/Unpaywall) si la página no lo da, **aviso de retractados**, el icono se pone **✓** si el paper ya está en tu biblioteca.
+- **📋 Copiar cita** en APA, MLA, Chicago, Harvard, Vancouver, IEEE o UNE-ISO 690; **🔓 proxy de la universidad**; **nota desde lo subrayado**; **importar .bib y .ris**; en las listas de DOI, el título de cada uno.
+- GPapers acepta también referencias RIS que lleguen desde la extensión.
+
 ## v40.30: GPapers para el navegador (extensión para Chrome, Edge, Brave y Firefox)
 - **Guardar el paper de la página** con un clic, como el conector de Zotero: lee los datos de la página (`citation_*`, Dublin Core, PRISM, JSON-LD, COinS), busca el **DOI** y los completa con doi.org o PubMed. Reconoce arXiv. Se elige proyecto, sección y etiqueta, se puede corregir el título y añadir una nota, y avisa si el paper **ya está** en la biblioteca.
 - **El PDF, si lo encuentra**, con tus cookies (vale el acceso por la universidad); un PDF sin datos va a **«PDF por citar»**. En una página con varios DOI, los muestra para guardar los que marques.

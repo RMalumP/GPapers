@@ -112,3 +112,32 @@ const WEBS = {
   books: ['Google Libros', q => 'https://www.google.com/search?tbm=bks&q=' + encodeURIComponent(q)],
   researchgate: ['ResearchGate', q => 'https://www.researchgate.net/search/publication?q=' + encodeURIComponent(q)],
 };
+
+/* ---- OpenAlex: el PDF gratuito (los datos de Unpaywall) y si el paper está retractado ---- */
+async function oaInfo(doi) {
+  try { const r = await fetch(`https://api.openalex.org/works/doi:${encodeURIComponent(normDoi(doi))}?select=best_oa_location,locations,is_retracted`); if (!r.ok) return {};
+    const j = await r.json(), pdf = j.best_oa_location?.pdf_url || (j.locations || []).find(l => l.is_oa && l.pdf_url)?.pdf_url || '';
+    return {pdf, retractado: !!j.is_retracted}; } catch (e) { return {}; }
+}
+/* ---- La cita con formato: doi.org la da en cualquier estilo CSL; sin DOI, APA hecho aquí ---- */
+const ESTILOS = {apa: 'APA 7', 'modern-language-association': 'MLA', 'chicago-author-date': 'Chicago (autor-fecha)', 'harvard-cite-them-right': 'Harvard', vancouver: 'Vancouver', ieee: 'IEEE', 'iso690-author-date-es': 'UNE-ISO 690'};
+function apaLocal(c) {
+  const a = (c.author || []).map(x => x.literal || [x.family, (x.given || '').split(/[\s-]+/).filter(Boolean).map(g => g[0] + '.').join(' ')].filter(Boolean).join(', '));
+  const au = a.length > 20 ? a.slice(0, 19).join(', ') + ', … ' + a.at(-1) : a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a.at(-1) : a[0] || '';
+  const y = cslAnio(c) || 's. f.', t = String(c.title || '').replace(/<[^>]+>/g, ''), cont = c['container-title'] || '';
+  const vol = c.volume ? `, ${c.volume}` + (c.issue ? `(${c.issue})` : '') : '', pp = c.page ? `, ${c.page}` : '', id = c.DOI ? ` https://doi.org/${c.DOI}` : c.URL ? ` ${c.URL}` : '';
+  return `${au ? au + ' ' : ''}(${y}). ${t}${/[.?!]$/.test(t) ? '' : '.'}${cont ? ` ${cont}${vol}${pp}.` : c.publisher ? ` ${c.publisher}.` : ''}${id}`.replace(/\s+/g, ' ').trim();
+}
+async function citaTexto(c, estilo = 'apa') {
+  if (c?.DOI) try { const r = await fetch('https://doi.org/' + encodeURI(c.DOI), {headers: {Accept: `text/x-bibliography; style=${estilo}; locale=es-ES`}}); if (r.ok) { const t = (await r.text()).replace(/\s+/g, ' ').trim(); if (t && !/^</.test(t)) return t; } } catch (e) {}
+  return apaLocal(c || {});
+}
+/* ---- Proxy de la biblioteca (EZproxy y parecidos): https://proxy.uni.es/login?url=  o con {url} donde va la dirección ---- */
+const conProxy = (p, u) => p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + u;
+
+/* ---- Un .bib o un .ris con varias referencias → una por elemento ---- */
+function trocear(texto, tipo) {
+  if (tipo === 'bib') { const P = [...texto.matchAll(/@(\w+)\s*\{/g)].filter(m => !/^(comment|preamble|string)$/i.test(m[1])).map(m => m.index); return P.map((p, i) => texto.slice(p, P[i + 1] ?? texto.length).trim()).filter(Boolean); }
+  return texto.split(/^ER  -.*$/m).map(x => x.trim()).filter(x => /^TY  - /m.test(x)).map(x => x + '\nER  - ');
+}
+const tipoFichero = (url, texto) => /^\s*@\w+\s*\{/.test(texto) ? 'bib' : /^\s*TY  - /m.test(texto) ? 'ris' : '';
