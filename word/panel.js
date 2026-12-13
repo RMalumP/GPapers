@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.30', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.31', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -731,12 +731,12 @@ async function docReport() {
 }
 
 /* ---- v40.19: solo en la bibliografía, lo seleccionado y @claves ---- */
-async function editAtCursor() {   // v40.30: «Editar cita» de la cinta
+async function editAtCursor() {   // v40.31: «Editar cita» de la cinta
   const tag = await WD.citeAtCursor().catch(() => '');
   if (!tag || tag === 'gp:bib' || !docCites()[tag.slice(3)]) return toast('Pon el cursor dentro de una cita de GPapers y pulsa otra vez «Editar cita».', 4000);
   edOpen(tag);
 }
-async function addBib(ids) {   // v40.30: obras a la bibliografía sin citarlas (las que ya están, se quedan como están)
+async function addBib(ids) {   // v40.31: obras a la bibliografía sin citarlas (las que ya están, se quedan como están)
   const N = DS.get('gpn') || [], X = DS.get('gpx') || [], add = [], back = [], was = [];
   for (const id of ids) { if (!GPW.lib.has(id)) continue;
     if (X.includes(id)) { X.splice(X.indexOf(id), 1); back.push(id); } else if (GPW.docIds.has(id) || N.includes(id)) was.push(id); else { N.push(id); add.push(id); } }
@@ -748,13 +748,13 @@ async function addBib(ids) {   // v40.30: obras a la bibliografía sin citarlas 
   toast(n === 1 ? `${pName(p)} (${p.year || 's. f.'}) añadido a la bibliografía.` : `${n} obras añadidas a la bibliografía.`, 3500, async () => { const N2 = (DS.get('gpn') || []).filter(id => !add.includes(id)), X2 = [...(DS.get('gpx') || []), ...back]; DS.put('gpn', N2); DS.put('gpx', X2); await DS.save(); await updateAll(true); afterChange(); });
   afterChange();
 }
-async function addBibAsk() {   // v40.30: «Añadir a bibliografía» de la cinta: lo seleccionado, si es el título de un paper; si no, la ventana de búsqueda
+async function addBibAsk() {   // v40.31: «Añadir a bibliografía» de la cinta: lo seleccionado, si es el título de un paper; si no, la ventana de búsqueda
   await docIdsLoad();
   const t = await WD.selection(true).catch(() => ''), p = t && paperFromText(t);
   if (p) return addBib([p.id]);
   return openFinder('', true);
 }
-async function bibEditOpen() {   // v40.30: «Editar bibliografía» de la cinta
+async function bibEditOpen() {   // v40.31: «Editar bibliografía» de la cinta
   GPW.bbOpen = true; await drawDoc(); const d = $('#bibBox'); if (d) { d.open = true; d.scrollIntoView({block: 'start'}); } else toast('Aún no hay obras en el documento.');
 }
 function bbFind() {   // v40.29: buscar obras para añadirlas a la bibliografía sin citarlas
@@ -932,7 +932,7 @@ function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los b
   act('gpBib', () => insertBib());
   act('gpKeys', async () => { const n = await convertKeys(); if (n) await updateAll(true); });
   act('gpRev', async () => { show('doc'); await review(); });
-  act('gpEdit', async () => { show('cite'); await editAtCursor(); });   // v40.30: botones nuevos de la cinta
+  act('gpEdit', async () => { show('cite'); await editAtCursor(); });   // v40.31: botones nuevos de la cinta
   act('gpAddBib', async () => { await addBibAsk(); });
   act('gpBibEdit', async () => { show('doc'); await bibEditOpen(); });
   act('gpHl', async () => show('hl'));

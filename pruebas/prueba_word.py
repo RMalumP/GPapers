@@ -358,7 +358,7 @@ with sync_playwright() as pw:
         eq('notas al final del documento', A.evaluate("DOC.filter(x => x.enote).length"), 1)
         A.evaluate("delete window.REQ; DOCSET.gp_fnk = ''; DOCSET.gp_fn = null; DOCSET.gp_style = 'apa'; DOC.length = 0; DOCSET.gpc = {}; DOCSET.gpx = []; DOCSET.gp_autob = false")
 
-        # ---- v40.30: botones nuevos de la cinta: Editar cita, Añadir a bibliografía y Editar bibliografía
+        # ---- v40.31: botones nuevos de la cinta: Editar cita, Añadir a bibliografía y Editar bibliografía
         A.evaluate("wireShortcuts(); DOCSET.gp_autob = true; DOC.length = 0; DOCSET.gpc = {}; DOCSET.gpn = []; DOCSET.gpx = []; window.CURCC = null; insertCite(['p1'], ['4'], 'p')"); A.wait_for_timeout(600)
         A.evaluate("ACT.gpEdit({completed() {}})"); A.wait_for_timeout(300)
         eq('cinta, Editar cita sin cursor en una cita: avisa', [A.evaluate("$('#edit').hidden"), A.evaluate("$('#toast').textContent.includes('Pon el cursor')")], [True, True])

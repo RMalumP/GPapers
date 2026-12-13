@@ -2,7 +2,7 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v40.30: tres botones nuevos en la cinta de Word
+## v40.31: tres botones nuevos en la cinta de Word
 - **Editar cita**: abre en el panel la cita donde está el cursor.
 - **Añadir a bibliografía**: si tienes seleccionado en Word el título de un paper, lo pone en la bibliografía sin citarlo; si no, abre la ventana de búsqueda en modo «añadir a la bibliografía». Si la obra ya está, lo dice; si la habías quitado, vuelve.
 - **Editar bibliografía**: abre la lista de obras de la bibliografía en Documento.
