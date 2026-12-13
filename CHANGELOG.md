@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.29: lo que tenía el complemento de Zotero (editar citas, prefijos, ibid y más)
+- **Editar una cita ya puesta**: pon el cursor en una cita y el panel la abre. Cambia la página, el tipo, el prefijo y el sufijo, la forma (paréntesis, narrativa o año), añade o quita obras, o quita la cita. **Guardar** la rehace (con Deshacer).
+- **Prefijo y sufijo**: «＋ prefijo/sufijo» en Citar: (véase García, 2021, p. 4, cursiva añadida). En notas, igual.
+- **Tipo de localizador**: página, capítulo, sección, párrafo, figura, tabla, volumen o artículo (cap. 3, fig. 2…).
+- **Aviso si cambias una cita a mano**: Actualizar ya no pisa tu texto. Sale un aviso arriba con **Ir**, **Mantener mi texto** o **Volver a la de GPapers**.
+- **Editar la bibliografía** (Documento): desmarca una obra citada para que no salga, o busca y añade obras sin citarlas.
+- **Ajustes**: idioma de citas y bibliografía por documento (español o inglés), notas **al final del documento** en vez de al pie, **Ibid.** automático en Chicago notas, ordenar o no las obras de una misma cita y **rehacer solo al pulsar ↻ Actualizar** para documentos largos.
+- **ibid** en el buscador o `@ibi` en el texto: lo último que citaste.
+
 ## v40.28: sugerencias al escribir en Word (gris con Tab, ventana, símbolo y atajos a elegir)
 - **Sugerencia en gris**: al escribir `@gar`, detrás del cursor sale en gris lo que falta de la clave y la cita a la que lleva. **Tab** la acepta; si sigues escribiendo, cambia o se va.
 - **La clave que escribes, en color** (rosa fuerte) mientras buscas; si la dejas, vuelve a su color.

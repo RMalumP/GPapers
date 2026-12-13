@@ -39,6 +39,7 @@
       insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
       insertParagraph: t => mkPara(t, null, !t),
       insertFootnote: () => ({body: {search: () => ({load() {}, items: [{insertContentControl: () => { const cc = mkCC(); cc.fnote = true; return cc; }}]})}}),
+      insertEndnote: () => ({body: {search: () => ({load() {}, items: [{insertContentControl: () => { const cc = mkCC(); cc.enote = true; return cc; }}]})}}),
       insertTable: (r, c, where, V) => { const tb = {kind: 'table', V, headerRowCount: 0, getCell: () => ({body: {getRange: () => ({insertContentControl: () => mkCC()})}})}; DOC.push(tb); return tb; },
       get parentContentControlOrNullObject() { return {tag: window.CURCC?.tag || '', isNullObject: !window.CURCC, load() {}}; }}),
     get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },

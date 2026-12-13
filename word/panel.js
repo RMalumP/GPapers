@@ -38,10 +38,10 @@ const segs = t => String(t).replace(/\\\*/g, '\u0001').split(/(\*\*[^*]+\*\*|\*[
 const FN_OK = () => { try { return !!Office.context.requirements?.isSetSupported?.('WordApi', '1.5'); } catch (e) { return false; } };   // notas al pie (Word 2019 o posterior)
 async function ccAll(ctx, props = 'items/tag,items/text') {   // los controles del documento y, si Word no los cuenta ahí, los de las notas al pie
   const C = ctx.document.contentControls; C.load(props); let F = null;
-  if (FN_OK()) { F = ctx.document.body.footnotes; F.load('items'); }
+  let E = null; if (FN_OK()) { F = ctx.document.body.footnotes; F.load('items'); E = ctx.document.body.endnotes; E?.load?.('items'); }   // v40.29: y las notas al final
   await ctx.sync();
-  const out = [...C.items];
-  if (F?.items?.length) { const L = F.items.map(f => { const c = f.body.contentControls; c.load(props); return c; }); await ctx.sync(); const seen = new Set(out.map(c => c.tag)); for (const c of L) for (const x of c.items) if (!seen.has(x.tag)) { seen.add(x.tag); out.push(x); } }
+  const out = [...C.items], N = [...(F?.items || []), ...(E?.items || [])];
+  if (N.length) { const L = N.map(f => { const c = f.body.contentControls; c.load(props); return c; }); await ctx.sync(); const seen = new Set(out.map(c => c.tag)); for (const c of L) for (const x of c.items) if (!seen.has(x.tag)) { seen.add(x.tag); out.push(x); } }
   return out;
 }
 const WD = {
@@ -112,7 +112,7 @@ const WD = {
       return out.filter(x => x.t.length > 25); });
   },
   async insertNote(tag, t) {   // v40.21: la cita como nota al pie (el control va dentro de la nota)
-    await Word.run(async ctx => { const fn = ctx.document.getSelection().insertFootnote('·'), M = fn.body.search('·'); M.load('items'); await ctx.sync();
+    await Word.run(async ctx => { const sel = ctx.document.getSelection(), fn = DS.get('gp_fnk') === 'end' ? sel.insertEndnote('·') : sel.insertFootnote('·'), M = fn.body.search('·'); M.load('items'); await ctx.sync();
       const cc = M.items[0].insertContentControl(); cc.tag = tag; cc.title = 'Cita de GPapers'; cc.appearance = 'BoundingBox'; WD.fill(cc, t); await ctx.sync(); });
   },
   async insertTable(head, rows) {   // v40.21: tabla de síntesis; una celda {tag, t} lleva una cita viva
@@ -262,12 +262,19 @@ const affix = (t, pre, suf) => {   // v40.29: prefijo y sufijo de una obra dentr
 const items = c => c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || '', pre: c.pre?.[i] || '', suf: c.suf?.[i] || ''}));
 function noteText(c, X) {   // la cita dentro de una nota al pie: Chicago, completa la primera vez y abreviada después; los demás estilos, sin paréntesis
   const P = items(c); if (P.some(x => !x.p)) return '[paper que ya no está en GPapers].';
+  const prev = X.lastN; X.lastN = P.length === 1 ? P[0].p.id + '|' + (P[0].loc || '') : '';
+  if (X.o.style === 'chicago_nb' && ibidOn() && P.length === 1 && prev && prev.split('|')[0] === P[0].p.id && X.seen.has(P[0].p.id)) {   // Chicago: misma obra que la nota anterior
+    const {loc, pre, suf} = P[0], same = (prev.split('|')[1] || '') === (loc || ''), t = (same || !loc ? 'Ibid' : `Ibid., ${locLbl(loc, true)}`).replace(/\.$/, '');
+    return (pre ? pre + ' ' + t.toLowerCase() : t) + (suf ? ', ' + suf : '') + '.'; }
   const T = P.map(({p, loc, pre, suf}) => { const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[X.o.style].inText(p, o, loc);
     let t; if (X.o.style === 'chicago_nb') { t = (X.seen.has(p.id) ? V[1] || V[0] : V[0]).t; X.seen.add(p.id); }
     else t = V[0].t.replace(/^\((.*)\)$/, '$1').replace(/^\[(.*)\]$/, '$1');
     t = t.replace(/\.\s*$/, ''); return (pre ? pre + ' ' : '') + t + (suf ? ', ' + suf : ''); });
   const out = T.join('; ') + '.'; return out[0] ? out[0].toUpperCase() + out.slice(1) : out;
 }
+const lastIds = () => (DS.get('gp_last') || []).filter(id => GPW.lib?.has(id));   // v40.29: lo último que citaste («ibid»)
+const isIbid = q => { q = nrm(q).replace(/ /g, ''); return q.length >= 3 && 'ibid'.startsWith(q) && lastIds().length > 0; };
+const ibidOn = () => DS.get('gp_ibid') !== false;   // notas: «Ibid.» si la nota es de la misma obra que la anterior
 const keepSorted = () => DS.get('gp_sort') !== false;   // v40.29: las obras de un grupo, ordenadas (APA 8.12); se puede apagar
 function citeText(c, X) {   // c = {ids, locs, m, fn, pre, suf}
   if (c.fn) return noteText(c, X);
@@ -300,17 +307,19 @@ function bibHtml(X) {
 }
 
 /* ---- Insertar y actualizar ---- */
+const manualUpd = () => !!DS.get('gp_man');
 const autoBib = () => DS.get('gp_autob') !== false;   // v40.27: cada obra citada entra sola en la bibliografía (por defecto, sí)
 async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [...]} (v40.29)
   const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {})};
   C[cid] = fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af}; DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([C[cid]]), X = citeCtx(all);
-  const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
+  if (fn) for (const o of all.slice(0, -1)) if (o.fn) noteText(o, X);   // las notas de antes: abreviada e «Ibid.» salen bien a la primera
+  const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gp_last')(ids); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
   const bib = await bibAfter();
   toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
 }
 async function bibAfter() {   // v40.27: tras citar, la bibliografía al día (y creada al final si aún no hay); las demás citas, también (letras y números)
-  if (!autoBib() || !GPW.lib) return false;
+  if (!autoBib() || !GPW.lib || manualUpd()) return false;   // v40.29: en documentos largos, solo al pulsar Actualizar
   try { return await updateAll(true, 'end'); } catch (e) { console.debug('[bib]', e); return false; }
 }
 async function undoCites(tags, orig) {   // v40.27: Deshacer: quita las citas recién puestas (o, con orig, vuelve a dejar el texto que había)
@@ -617,6 +626,11 @@ async function drawDoc() {   // v40.27: revisión con botones, cifras, avisos, l
   const W1 = G.W.filter(x => x.h), secOf = t => db.sections.find(s => nrm(s.name) === nrm(t) || (nrm(t).includes(nrm(s.name)) && nrm(s.name).length > 3));
   if (W1.length) h += '<h5>Por capítulo</h5>' + W1.map(x => { const s = secOf(x.h), cited = new Set([...by.entries()].filter(([, L]) => L.some(y => y.h1 === x.h)).map(([id]) => id)), M = s ? db.papers.filter(p => p.sectionIds.includes(s.id) && !cited.has(p.id)) : [];
     return `<div class="dl"><b>${esc(x.h)}</b> · ${x.n.toLocaleString('es-ES')} palabras${s ? ` · <small>sección «${esc(s.name)}»: ${M.length ? 'faltan por citar ' + M.slice(0, 8).map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ') + (M.length > 8 ? '…' : '') : 'todos citados ✔'}</small>` : ''}</div>`; }).join('');
+  { const EX = new Set(DS.get('gpx') || []), NCb = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));   // v40.29: editar qué obras salen en la bibliografía
+    h += `<details class="tbf" id="bibBox"${GPW.bbOpen ? ' open' : ''}><summary>✎ Editar la bibliografía (${ok.filter(p => !EX.has(p.id)).length + NCb.length} obras)</summary><p class="small">Desmarca una obra citada para que no salga en la bibliografía. Las añadidas sin cita llevan 📚.</p>`
+      + ok.map(p => `<label class="chk"><input type="checkbox" data-bbx="${esc(p.id)}"${EX.has(p.id) ? '' : ' checked'}> ${esc(lb(p))}</label>`).join('')
+      + NCb.map(p => `<label class="chk"><input type="checkbox" data-nc="${esc(p.id)}" checked> 📚 ${esc(lb(p))}</label>`).join('')
+      + `<input id="bbQ" type="search" placeholder="＋ Añadir una obra sin citarla: busca autor o título" autocomplete="off"><div id="bbR"></div></details>`; }
   h += `<h5>Herramientas</h5><details class="tbf" id="tbBox"${GPW.tbOpen ? ' open' : ''}><summary>▦ Tabla de síntesis</summary><p class="small">Una tabla donde está el cursor, con una fila por paper y su cita viva.</p><label>Papers <select id="tbSrc"><option value="l">Los de la lista de Citar</option>${S.map(s => `<option value="s:${esc(s.id)}">Sección: ${esc(s.name)}</option>`).join('')}${db.tags.map(t => `<option value="t:${esc(t.id)}">Etiqueta: ${esc(t.name)}</option>`).join('')}</select></label>
     <div id="tbCols" class="opts"><label><input type="checkbox" value="venue" checked> Revista</label> <label><input type="checkbox" value="type"> Tipo</label> <label><input type="checkbox" value="tags"> Etiquetas</label> <label><input type="checkbox" value="snotes" checked> Notas de la sección</label> <label><input type="checkbox" value="gen"> Notas generales</label></div>
     <button id="bTbl" class="pri">Insertar tabla donde está el cursor</button></details>`;
@@ -624,6 +638,7 @@ async function drawDoc() {   // v40.27: revisión con botones, cifras, avisos, l
     + (sec ? (miss.length ? miss.map(p => `<div class="dl"><button class="add" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">❝</button> ${esc(pName(p))} (${esc(p.year || 's. f.')}) · <small>${esc(p.alias || p.title)}</small></div>`).join('') : '<p class="small">Todos los de esa sección están citados.</p>') : '');
   $('#docInfo').innerHTML = h;
   $('#tbBox').ontoggle = e => { GPW.tbOpen = e.target.open; };
+  if ($('#bibBox')) { $('#bibBox').ontoggle = e => { GPW.bbOpen = e.target.open; }; $('#bbQ').oninput = bbFind; }
   if ($('#citBox')) $('#citBox').ontoggle = e => { GPW.citOpen = e.target.open; };
   $('#dSec').onchange = e => { GPW.docSec = e.target.value; drawDoc(); };
 }
@@ -716,6 +731,14 @@ async function docReport() {
 }
 
 /* ---- v40.19: solo en la bibliografía, lo seleccionado y @claves ---- */
+function bbFind() {   // v40.29: buscar obras para añadirlas a la bibliografía sin citarlas
+  const q = $('#bbQ').value.trim(), N = new Set(docNoCite()), L = q.length < 2 ? [] : db.papers.filter(p => matches(p, q) && !GPW.docIds.has(p.id) && !N.has(p.id)).slice(0, 8);
+  $('#bbR').innerHTML = L.map(p => `<div class="dl"><button class="add" data-bba="${esc(p.id)}" title="Añadirla a la bibliografía sin cita">＋</button> ${esc(pName(p))} (${esc(p.year || 's. f.')}) <small>${esc(shortT(p.title, 8))}</small></div>`).join('') || (q.length >= 2 ? '<p class="small">Nada que añadir con eso.</p>' : '');
+}
+async function bibExclude(id) {   // v40.29: una obra citada sale o no de la bibliografía
+  const X = DS.get('gpx') || [], i = X.indexOf(id); if (i >= 0) X.splice(i, 1); else X.push(id); DS.put('gpx', X);
+  await updateAll(true); const p = GPW.lib.get(id); toast(i >= 0 ? `${pName(p)} vuelve a la bibliografía.` : `${pName(p)} ya no sale en la bibliografía (la cita sigue en el texto).`, 3500, () => bibExclude(id)); drawDoc();
+}
 function toggleNoCite(id) {
   const N = DS.get('gpn') || [], i = N.indexOf(id); if (i >= 0) N.splice(i, 1); else N.push(id); DS.put('gpn', N);
   const p = GPW.lib.get(id); toast(i >= 0 ? 'Ya no va en la bibliografía sin cita.' : `${pName(p)} (${p.year || 's. f.'}) irá en la bibliografía aunque no lo cites en el texto.`, 3500, () => toggleNoCite(id));
@@ -756,7 +779,7 @@ async function convertKeys(quiet) {
     if (kind === 'a' && failed.has(t.toLowerCase())) return null;
     const c = parseKeys(t, kind); if (!c) return null;
     if (c.bad) { if (kind === 'b') { (t.match(/@[-A-Za-z0-9_:]+/g) || []).forEach(k => failed.add(k.toLowerCase())); bad.push(...c.bad); } else if (keyResolve(t.slice(1)) === null && /^@[a-z]/i.test(t) && t.length > 4) bad.push(t); return null; }
-    const cid = uid(), t0 = citeText(c, citeCtx([c])); c.tx = citeTxt(t0); C[cid] = c; return {tag: 'gp:' + cid, t: t0};
+    const cid = uid(), t0 = citeText(c, citeCtx([c])); c.tx = citeTxt(t0); C[cid] = c; DS.set('gp_last')(c.ids); return {tag: 'gp:' + cid, t: t0};
   });
   if (out.length) { DS.set('gpc')(C); await DS.save(); }
   const undo = out.length ? () => undoCites(out.map(x => x.tag), new Map(out.map(x => [x.tag, x.orig]))) : null;
@@ -769,6 +792,7 @@ async function convertKeys(quiet) {
    clic en uno, o Ctrl+Alt+Mayús+1…5 sin salir del texto (Word 2408 o posterior), y «@gar» se cambia por la cita. */
 const SUG = {tok: '', q: '', y: false, L: [], t: 0};
 function sugFind(q) {
+  if (isIbid(q)) return lastIds().map(id => GPW.lib.get(id)).slice(0, 5);   // v40.29: @ibid → lo último que citaste
   const qq = q.toLowerCase(), sur = qq.replace(/\d.*$/, ''), yr = (/\d{1,4}/.exec(qq) || [''])[0];
   return db.papers.map(p => { const k = (p.key || keyGuess(p)).toLowerCase(), a = nrm(pAuthP(p)[0]?.l || p.title).replace(/ /g, '');
       const sc = !qq ? 1 : k.startsWith(qq) ? 4 : (sur && a.startsWith(sur) && (!yr || String(p.year || '').startsWith(yr))) ? 3 : (sur.length > 2 && nrm(p.title).includes(nrm(sur))) ? 1 : 0;
@@ -813,7 +837,7 @@ async function keyAuto(p, tok, y) {   // v40.27: la @clave escrita entera pasa a
   try { SUG.busy = false; await sugClear(); SUG.busy = true;
     const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [''], m: y ? 'y' : 'n'}; DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-    const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0, true); await DS.save(); sugHide(true);
+    const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0, true); await DS.save(); sugHide(true);
     const bib = await bibAfter(); toast(`${tok} → cita${bib ? ' y a la bibliografía' : ''}.`, 3000, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
@@ -830,7 +854,7 @@ async function sugPick(i, tab) {
   try { const tok = SUG.tok; SUG.busy = false; await sugClear(); SUG.busy = true;
     const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [locNow()], m: SUG.y ? 'y' : modeNow()}; DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-    const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gpc')(C); await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, t0); await DS.save();
+    const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, t0); await DS.save();
     locClear(); sugHide(true); const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
@@ -855,7 +879,7 @@ async function citeFromTok(tok, ids, locs, m) {   // v40.28: lo que devuelve la 
   await sugClear();
   const cid = uid(), C = docCites(), c = C[cid] = {ids, locs, m: tok.includes('-') && ids.length === 1 ? 'y' : m}; DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-  const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0); await DS.save(); sugHide(true);
+  const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0); await DS.save(); sugHide(true);
   const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
 }
 /* v40.28: atajos que se pueden cambiar en Ajustes (Office.actions.replaceShortcuts, Word de Microsoft 365) */
@@ -905,7 +929,7 @@ function drawCite() {
   $('#bFlt').textContent = '⚲ Filtros' + (nf ? ` (${nf})` : '') + ($('#flt').hidden ? ' ▾' : ' ▴');
   $('#onlyBar').hidden = !only; if (only) $('#onlyBar').innerHTML = (only === 'doc' ? 'Solo los papers de este documento' : 'El paper de lo seleccionado') + ' <button class="lnk" id="bAllP">Ver todos</button>';
   $('#fDoc').checked = only === 'doc';
-  const L = db.papers.filter(p => (only === 'doc' ? GPW.docIds.has(p.id) : !only || p.id === only) && matches(p, q) && (!s || p.sectionIds.includes(s)) && (!t || p.tagIds.includes(t))).sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0));
+  const IB = isIbid(q) ? new Set(lastIds()) : null, L = IB ? [...IB].map(id => GPW.lib.get(id)) : db.papers.filter(p => (only === 'doc' ? GPW.docIds.has(p.id) : !only || p.id === only) && matches(p, q) && (!s || p.sectionIds.includes(s)) && (!t || p.tagIds.includes(t))).sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0));
   const R = {leido: 'Leído', leyendo: 'Leyendo', por_leer: 'Por leer'}, ty = p => TYPES[p.type] || CTYPES.get(p.type)?.name || '';
   const chips = p => { const n = GPW.docCnt.get(p.id) || 0, A = annsOf(p).length, pdf = p.pdf || p.pdf2;
     return [n ? `<i class="c" title="Veces que lo citas en este documento">❝ ${n === 1 ? 'citado 1 vez' : `citado ${n} veces`}</i>` : '', N.has(p.id) ? '<i class="n">📚 solo bibliografía</i>' : '', p.retracted ? '<i class="w">⚠ Retractado</i>' : '',
@@ -1001,6 +1025,7 @@ function drawCfg() {
   const st = docStyle(), O = Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(s.name)}</option>`).join(''); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O;
   $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPapers para Word ' + GPW.v;
   $('#cTheme').value = themeGet();
+  $('#cLang').value = ['es', 'en'].includes(DS.get('gp_lang')) ? DS.get('gp_lang') : ''; $('#cFnK').value = DS.get('gp_fnk') === 'end' ? 'end' : ''; $('#cIbid').checked = ibidOn(); $('#cSort').checked = keepSorted(); $('#cMan').checked = manualUpd();
   $('#cTrig').value = trig(); $('#cSMode').value = sMode(); $('#cSColor').checked = sColor(); $('#cAutoK').checked = autoKey();
   const S = scGet(); $('#scSug').value = S.gpSug1; $('#scBus').value = S.gpBuscar; $('#scPdf').value = S.gpPdf;
   $('#acct').innerHTML = GPW.tok ? '<p class="small"><span class="dot"></span>Conectado con Google Drive.</p>' : '<p class="small"><span class="dot off"></span>Sin conectar con Google. <button class="lnk" id="bConn2">Entrar con Google</button></p>';
@@ -1065,11 +1090,17 @@ function wire() {
   $('#hlC').onclick = e => { const b = e.target.closest('[data-col]'); if (b) { GPW.hlCol = b.dataset.col; drawHl(); } };
   $('#hlList').onclick = e => { const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt, nt.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a, a.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
   $('#hlList').onkeydown = e => { if (e.key === 'Enter' && e.target.closest('[data-a],[data-nt]')) { e.preventDefault(); e.target.click(); } };
-  $('#docInfo').onclick = e => { const fx = e.target.closest('[data-fix]'); if (fx) return revFix(fx.dataset.fix).catch(er => toast('No se pudo: ' + er.message, 4000)); const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) { e.preventDefault(); return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); } const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
+  $('#docInfo').onclick = e => { const fx = e.target.closest('[data-fix]'); if (fx) return revFix(fx.dataset.fix).catch(er => toast('No se pudo: ' + er.message, 4000)); const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) { e.preventDefault(); return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); } const bx = e.target.closest('[data-bbx]'); if (bx) return bibExclude(bx.dataset.bbx).catch(er => toast('No se pudo: ' + er.message, 4000)); const ba = e.target.closest('[data-bba]'); if (ba) { GPW.bbOpen = true; toggleNoCite(ba.dataset.bba); return setTimeout(drawDoc, 300); } const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
   $('#expInfo').onclick = e => { const id = e.target.closest('button')?.id, E = er => toast('No se pudo exportar: ' + er.message, 5000);
     if (id === 'bCopy') return exportClean().catch(E); if (id === 'bTyV') return tyLive().catch(E); if (id === 'bTyp') return exportTypst().catch(E); if (id === 'bTex') return exportLatex().catch(E); if (id === 'bBbD') return bibOnly(false).catch(E); if (id === 'bBbC') return bibOnly(true).catch(E); };
   $('#bRev').onclick = () => review().catch(e => toast('No se pudo revisar: ' + e.message, 4000));
   $('#bTblO').onclick = () => { GPW.tbOpen = true; const d = $('#tbBox'); if (d) { d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); } };
+  $('#bBibE').onclick = () => { GPW.bbOpen = true; const d = $('#bibBox'); if (d) { d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); } else toast('Aún no hay obras en el documento.'); };
+  $('#cLang').onchange = e => { DS.put('gp_lang', e.target.value); updateAll(true).then(() => toast('Idioma cambiado: citas y bibliografía rehechas.')).catch(() => {}); };
+  $('#cFnK').onchange = e => { DS.put('gp_fnk', e.target.value); toast(e.target.value === 'end' ? 'Las próximas notas irán al final del documento.' : 'Las próximas notas irán al pie de la página.'); };
+  $('#cIbid').onchange = e => { DS.put('gp_ibid', e.target.checked); updateAll(true).catch(() => {}); };
+  $('#cSort').onchange = e => { DS.put('gp_sort', e.target.checked); updateAll(true).catch(() => {}); };
+  $('#cMan').onchange = e => { DS.put('gp_man', e.target.checked); toast(e.target.checked ? 'Las citas nuevas se ponen, pero el resto y la bibliografía se rehacen al pulsar ↻ Actualizar.' : 'Todo al día cada vez que citas.', 4500); };
   $('#bMark').onclick = () => insertBib(true).catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#bOut').onclick = () => insertOutline().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#bPdfC').onclick = () => pdfAtCursor();
