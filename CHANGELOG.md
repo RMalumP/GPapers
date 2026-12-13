@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.19: citar más rápido en Word
+- **Enter** en el buscador inserta el primer resultado (Mayús+Enter, al grupo); con las flechas te mueves por la lista.
+- **@claves en el texto**: escribe `@clave` (Autor (año)), `[@clave, p. 45; @otra]` ((Autor, año, p. 45; …)) o `[-@clave]` ((año)) y pulsa «@ Convertir claves» o «Actualizar todo». Vale el principio de la clave si solo hay un paper (`@garcia2021`). Avisa de las que no encuentra.
+- **⤵ Buscar lo seleccionado**: con el cursor en una entrada de la bibliografía (o un trozo seleccionado), el panel muestra su paper para citarlo donde quieras. **Solo los de este documento** filtra la lista a lo ya citado.
+- **📚 Solo en la bibliografía**: una obra que va en la bibliografía sin citarla en el texto. Se ve y se quita en Documento.
+- **Aviso de obras sin cita**: en Documento, las obras de la bibliografía que no se citan en el texto (la de GPapers sin actualizar o una escrita a mano bajo «Referencias»), con clic para citarlas, y las referencias escritas a mano que no están en GPapers.
+
 ## v40.18: guía del complemento de Word
 - Nueva guía `word/LEEME.md`: qué hace cada pestaña, cómo instalarlo (carpeta compartida o archivo `.reg`), cómo pasar de la versión de prueba y el primer uso.
 - La ayuda de la app explica «❝ Como cita», los filtros de citados y GPapers para Word.

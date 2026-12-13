@@ -36,3 +36,6 @@ label{display:block;margin:8px 0 2px}label.chk{display:flex;gap:6px;align-items:
 .warn{background:#fff4e5;border:1px solid #f3c27a;border-radius:4px;padding:6px 8px;margin:6px 0}
 .toast{position:fixed;left:8px;right:8px;bottom:8px;background:#1f2328;color:#fff;padding:8px 10px;border-radius:6px;font-size:12px;z-index:5}
 hr{border:0;border-top:1px solid var(--bd);margin:12px 0}
+.it .nc{opacity:.45}.it .nc.on{opacity:1;background:var(--hl)}
+.onlyb{background:var(--hl);border-radius:4px;padding:4px 8px;font-size:12px;margin:4px 0}
+.dl .add{padding:0 6px}

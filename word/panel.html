@@ -19,7 +19,7 @@
 </header>
 <main>
   <section id="t-cite" class="tab on">
-    <input id="q" type="search" placeholder="Buscar: autor, año, título o etiqueta" autocomplete="off">
+    <input id="q" type="search" placeholder="Buscar: autor, año, título o clave" autocomplete="off">
     <div class="row"><select id="fSec" aria-label="Sección"></select><select id="fTag" aria-label="Etiqueta"></select></div>
     <div class="row opts">
       <label>Página <input id="loc" size="6" placeholder="45"></label>
@@ -27,6 +27,8 @@
       <label><input type="radio" name="mode" value="n"> Autor (año)</label>
       <label><input type="radio" name="mode" value="y"> (año)</label>
     </div>
+    <div class="row opts"><label><input type="checkbox" id="fDoc"> Solo los de este documento</label><button class="lnk" id="bSel" title="Lee lo seleccionado en Word, o la entrada de la bibliografía donde está el cursor, y busca su paper">⤵ Buscar lo seleccionado</button></div>
+    <div id="onlyBar" class="onlyb" hidden></div>
     <div id="grp" class="grp" hidden></div>
     <div id="list" class="list"></div>
   </section>
@@ -35,7 +37,8 @@
     <div id="hlList" class="list"></div>
   </section>
   <section id="t-doc" class="tab">
-    <div class="row"><button class="pri" id="bUpd">↻ Actualizar todo</button><button id="bBib">Insertar bibliografía</button></div>
+    <div class="row"><button class="pri" id="bUpd">↻ Actualizar todo</button><button id="bBib">Insertar bibliografía</button><button id="bKeys" title="Convierte en citas lo que escribiste en el texto como @clave (Autor (año)) o [@clave, p. 45] ((Autor, año, p. 45)); [-@clave] = (año)">@ Convertir claves</button></div>
+    <p class="small">Escribe en el texto <b>@clave</b> o <b>[@clave, p. 45; @otra]</b> y pulsa «@ Convertir claves» (o «Actualizar todo»). Vale el principio de la clave si solo hay un paper: @garcia2021.</p>
     <div id="docInfo"></div>
   </section>
   <section id="t-cfg" class="tab">
