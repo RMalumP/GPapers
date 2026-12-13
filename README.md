@@ -59,6 +59,9 @@ Todo vive en `movil.css` y `js/movil.js`, detrás de la clase `mv` de `<html>`, 
 ## Instalar
 En la barra lateral, dentro de «Información» (plegada, bajo Configuración), el botón **Instalar** abre una ventana con dos opciones: instalar la aplicación en el dispositivo (PWA) y descargar **GPapers para Word** en un `.zip` (`GPapersWord.zip`: descomprimir y doble clic en `instalar.cmd`, que registra el complemento en Word solo para tu usuario, sin carpeta compartida ni permisos de administrador). El botón se puede ocultar en Configuración → Apariencia; el ajuste (`hideInstall`) se guarda en el JSON del proyecto. Más detalles del complemento en [`word/LEEME.md`](word/LEEME.md).
 
+## Extensión del navegador
+La carpeta `navegador/` es **GPapers para el navegador** (Chrome, Edge, Brave y Firefox): guarda el paper de la página que lees (datos, DOI y PDF) y busca en Google Scholar, todo en una. Escribe en la carpeta privada de Google Drive y GPapers lo añade al sincronizar. Instalación, cómo entra con Google y cómo se empaqueta: [navegador/LEEME.md](navegador/LEEME.md).
+
 ## App Android (APK)
 La carpeta `android/` es una app Android (Trusted Web Activity) que abre `https://rmalump.github.io/GPapers/` con Chrome a pantalla completa, con su icono y sin barra de dirección. No lleva copia de la web: cada versión nueva de la web llega sola a la app, así que el APK solo hay que volver a compilarlo si cambia el nombre, el icono o la dirección (subir `versionCode` y `versionName` en `android/app/build.gradle`).
 - **Verificación**: `https://rmalump.github.io/.well-known/assetlinks.json` (en el repositorio `rmalump.github.io`) lleva la huella SHA-256 de la clave de firma. Sin él, la app funciona igual pero muestra una barra con la dirección arriba.

@@ -185,7 +185,7 @@ async function syPdfs(tok, files, m, N, pj = PJ.cur) {
       await syUploadFile(tok, f && f.id, N.pdf + key, file); await idb('readwrite', st => st.put(sig, k)).catch(() => {});
     }
     const used = new Set(pdfSlots(m, true).flatMap(({key, pf}) => pf.from ? [key, pf.from] : [key]));
-    for (const [id, f] of have) if (!used.has(id) && Date.parse(f.modifiedTime) < old) await syDel(tok, f.id);   // el paper ya no tiene PDF
+    for (const [id, f] of have) if (!used.has(id) && Date.parse(f.modifiedTime) < (/^w-/.test(id) ? Date.now() - 30 * 864e5 : old)) await syDel(tok, f.id);   // el paper ya no tiene PDF (v40.30: los de la extensión del navegador esperan 30 días a que se abra su proyecto)
   } catch (e) { if (e.estado === 401) throw e; if (!SY.pdfWarned) { SY.pdfWarned = true; toast(e.estado === 403 ? 'No se pudo subir un PDF: puede que tu Google Drive esté lleno.' : 'No se pudo subir un PDF a Google Drive; se reintentará.', [], 6000); } }
 }
 const pdfSlots = (m, trash) => [...(trash ? syPapersOf(m) : m.papers || []).flatMap(p => pdfsOf(p).map(n => ({key: pdfKey(p.id, n), pf: p[pdfF(n)], p, n}))),
@@ -230,7 +230,7 @@ async function syPool(items, fn, n = 6) {   // fn sobre cada elemento, hasta n a
 let SY_PDF = Promise.resolve();   // los PDF de cada vuelta, en cola y en segundo plano
 function syPdfJob(j) {
   const run = SY_PDF.then(async () => { if (PJ.cur !== j.id || !syOn()) return;
-    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); await wordCitesLoad(j.tok, j.id); await tyLoad(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
+    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); await wordCitesLoad(j.tok, j.id); await tyLoad(j.tok, j.id); await webLoad(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
   SY_PDF = run.catch(() => {}); return run;
 }
 async function syUnwire(tok, w, files, N) {   // deja cada imagen como su huella (ver syTokS) y trae a SY.img las que este dispositivo no tiene

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPapers · Conectar la extensión</title><link rel="icon" href="../icon-192.png">
+<style>
+:root{color-scheme:light dark;--ac:#3b5bdb;--fg:#1f2328;--mu:#59636e;--bg:#fff;--bd:#d0d7de}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--mu:#9198a1;--bg:#16181d;--bd:#30363d;--ac:#7c9cff}}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg);margin:0;display:grid;place-items:center;min-height:100vh}
+main{max-width:360px;padding:28px 24px;text-align:center}
+img{width:56px;height:56px;border-radius:12px}
+h1{font-size:19px;margin:12px 0 6px}
+p{color:var(--mu);margin:8px 0}
+button{font:inherit;font-weight:600;background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 20px;cursor:pointer;margin-top:10px}
+button:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 40%,transparent);outline-offset:2px}
+.est{margin-top:16px;font-weight:600;color:var(--fg)}
+.ok{color:#2f9e44}.mal{color:#e03131}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:g .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes g{to{transform:rotate(360deg)}}
+small{display:block;color:var(--mu);margin-top:18px;font-size:12.5px}
+</style></head>
+<body><main>
+<img src="../icon-192.png" alt="">
+<h1 id="tit">Conectar GPapers para el navegador</h1>
+<p id="txt">Un momento…</p>
+<div id="btn" hidden><button id="entrar" type="button">Entrar con Google</button></div>
+<p class="est" id="est" role="status" aria-live="polite"></p>
+<small>La extensión guarda los papers en la carpeta privada de tu Google Drive, la misma que usa GPapers. No ve el resto de tu Drive.</small>
+</main>
+<script src="conectar.js"></script>
+</body></html>
