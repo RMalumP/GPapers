@@ -25,6 +25,7 @@
     <button data-tab="cfg" role="tab"><i>⚙</i>Ajustes</button>
   </nav>
   <div id="sug" class="sug" hidden></div>
+  <div id="modb" class="warn" hidden></div>
 </header>
 <section id="wel" class="wel" hidden>
   <h3>Bienvenido a GPapers</h3>
@@ -35,6 +36,8 @@
 </section>
 <main id="main">
   <section id="t-cite" class="tab on">
+    <div id="edit" class="edit" hidden></div>
+    <div id="citeMain">
     <div id="first" class="first" hidden></div>
     <input id="q" type="search" placeholder="🔎 Buscar autor, año, título o clave" autocomplete="off">
     <div class="seg" role="radiogroup" aria-label="Forma de la cita">
@@ -42,7 +45,8 @@
       <label title="Narrativa: García (2021)"><input type="radio" name="mode" value="n"><span>Autor (año)</span></label>
       <label title="Solo el año: (2021)"><input type="radio" name="mode" value="y"><span>(año)</span></label>
     </div>
-    <div class="row opts"><label class="pg">Página <input id="loc" size="6" placeholder="45"></label><span class="grow"></span><button class="lnk" id="bFlt" aria-expanded="false" title="Sección, etiqueta y solo los papers de este documento">⚲ Filtros</button></div>
+    <div class="row opts"><select id="locT" aria-label="Tipo de localizador" title="Página, capítulo, sección…"></select><input id="loc" size="6" placeholder="45" aria-label="Número"><button class="lnk" id="bAff" aria-expanded="false" title="Texto antes o después de la cita: (véase García, 2021, p. 4, cursiva añadida)">＋ prefijo/sufijo</button><span class="grow"></span><button class="lnk" id="bFlt" aria-expanded="false" title="Sección, etiqueta y solo los papers de este documento">⚲ Filtros</button></div>
+    <div id="aff" class="row" hidden><input id="pre" placeholder="Prefijo: véase" aria-label="Prefijo"><input id="suf" placeholder="Sufijo: cursiva añadida" aria-label="Sufijo"></div>
     <div id="flt" class="flt" hidden>
       <div class="row"><select id="fSec" aria-label="Sección"></select><select id="fTag" aria-label="Etiqueta"></select></div>
       <label class="chk"><input type="checkbox" id="fDoc"> Solo los que ya están en este documento</label>
@@ -52,6 +56,7 @@
     <div id="onlyBar" class="onlyb" hidden></div>
     <div id="grp" class="grp" hidden></div>
     <div id="list" class="list"></div>
+    </div>
   </section>
   <section id="t-hl" class="tab">
     <input id="hlQ" type="search" placeholder="🔎 Buscar en todos tus subrayados y notas" autocomplete="off">

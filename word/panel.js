@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.28', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.29', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -30,7 +30,7 @@ const DS = {
 const docCites = () => DS.get('gpc') || {};   // id de la cita → {ids: [...], locs: [...], m: 'p' | 'n' | 'y'}
 const docNoCite = () => (DS.get('gpn') || []).filter(id => GPW.lib?.has(id));   // v40.19: obras solo en la bibliografía (sin cita en el texto)
 const docStyle = () => { const s = DS.get('gp_style'); return STYLES[s] ? s : (STYLES[db.settings.mainStyle] ? db.settings.mainStyle : 'apa'); };
-const docOpts = () => ({...defSettings().export, ...db.settings.export, style: docStyle()});
+const docOpts = () => ({...defSettings().export, ...db.settings.export, style: docStyle(), ...(['es', 'en'].includes(DS.get('gp_lang')) ? {lang: DS.get('gp_lang')} : {})});   // v40.29: idioma por documento
 function docId() { let d = DS.get('gp_doc'); if (!d) { d = uid(); DS.put('gp_doc', d); } return d; }
 
 /* ---- Word: todo lo que toca el documento ---- */
@@ -251,24 +251,35 @@ function citeCtx(C) {   // lo que hace falta para escribir todas las citas: esti
 }
 const noteSt = () => docStyle() === 'chicago_nb';
 const fnMode = () => { const v = DS.get('gp_fn'); return v == null ? noteSt() : !!v; };   // v40.21: citas como notas al pie (por defecto, con Chicago notas)
+const affix = (t, pre, suf) => {   // v40.29: prefijo y sufijo de una obra dentro de su cita: (véase García, 2021, p. 4, cursiva añadida)
+  pre = String(pre || '').trim(); suf = String(suf || '').trim(); if (!pre && !suf) return t;
+  const m = /^([(\[])(.*)([)\]])$/s.exec(t);
+  if (m) return m[1] + (pre ? pre + ' ' : '') + m[2] + (suf ? ', ' + suf : '') + m[3];
+  const n = /^(.*)\(([^()]*)\)$/s.exec(t);   // narrativa: García (2021) → véase García (2021, cursiva añadida)
+  if (n) return (pre ? pre + ' ' : '') + n[1] + '(' + n[2] + (suf ? ', ' + suf : '') + ')';
+  return (pre ? pre + ' ' : '') + t + (suf ? ', ' + suf : '');
+};
+const items = c => c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || '', pre: c.pre?.[i] || '', suf: c.suf?.[i] || ''}));
 function noteText(c, X) {   // la cita dentro de una nota al pie: Chicago, completa la primera vez y abreviada después; los demás estilos, sin paréntesis
-  const P = c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || ''})); if (P.some(x => !x.p)) return '[paper que ya no está en GPapers].';
-  const T = P.map(({p, loc}) => { const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[X.o.style].inText(p, o, loc);
-    if (X.o.style === 'chicago_nb') { const t = (X.seen.has(p.id) ? V[1] || V[0] : V[0]).t; X.seen.add(p.id); return t; }
-    return V[0].t.replace(/^\((.*)\)$/, '$1').replace(/^\[(.*)\]$/, '$1'); });
-  return T.map(t => t.replace(/\.\s*$/, '')).join('; ') + '.';
+  const P = items(c); if (P.some(x => !x.p)) return '[paper que ya no está en GPapers].';
+  const T = P.map(({p, loc, pre, suf}) => { const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[X.o.style].inText(p, o, loc);
+    let t; if (X.o.style === 'chicago_nb') { t = (X.seen.has(p.id) ? V[1] || V[0] : V[0]).t; X.seen.add(p.id); }
+    else t = V[0].t.replace(/^\((.*)\)$/, '$1').replace(/^\[(.*)\]$/, '$1');
+    t = t.replace(/\.\s*$/, ''); return (pre ? pre + ' ' : '') + t + (suf ? ', ' + suf : ''); });
+  const out = T.join('; ') + '.'; return out[0] ? out[0].toUpperCase() + out.slice(1) : out;
 }
-function citeText(c, X) {   // c = {ids, locs, m, fn}
+const keepSorted = () => DS.get('gp_sort') !== false;   // v40.29: las obras de un grupo, ordenadas (APA 8.12); se puede apagar
+function citeText(c, X) {   // c = {ids, locs, m, fn, pre, suf}
   if (c.fn) return noteText(c, X);
   const st = X.o.style, numSt = isNum(X.o) || STYLES[st].order === 'list';
-  let P = c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || ''}));
+  let P = items(c);
   if (P.some(x => !x.p)) return '[paper que ya no está en GPapers]';
-  if (P.length > 1) P.sort(numSt ? (a, b) => X.num.get(a.p.id) - X.num.get(b.p.id) : (a, b) => COLLW.compare(sortK(a.p), sortK(b.p)) || (+a.p.year || 0) - (+b.p.year || 0));   // en un grupo: por orden alfabético (APA 8.12) o por número
-  const one = ({p, loc}) => {
+  if (P.length > 1 && keepSorted()) P.sort(numSt ? (a, b) => X.num.get(a.p.id) - X.num.get(b.p.id) : (a, b) => COLLW.compare(sortK(a.p), sortK(b.p)) || (+a.p.year || 0) - (+b.p.year || 0));   // en un grupo: por orden alfabético (APA 8.12) o por número
+  const one = ({p, loc, pre, suf}) => {
     const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[st].inText(p, o, loc);
     let t = c.m === 'n' ? (V.find(v => /Narrativa|Creador|mencionado/.test(v.k)) || V[0]).t : V[0].t;
     if (c.m === 'y' && !numSt) t = `(${p.year || (o.lang === 'en' ? 'n.d.' : 's. f.')}${o.ys || ''}${loc ? ', ' + locLbl(loc) : ''})`;
-    return t.replace(/([[(])n\b/, '$1' + X.num.get(p.id)).replace(/^ⁿ$/, String(X.num.get(p.id)));
+    return affix(t.replace(/([[(])n\b/, '$1' + X.num.get(p.id)).replace(/^ⁿ$/, String(X.num.get(p.id))), pre, suf);
   };
   const T = P.map(one);
   if (T.length === 1) return T[0];
@@ -279,7 +290,7 @@ function citeText(c, X) {   // c = {ids, locs, m, fn}
 }
 function bibHtml(X) {
   const o = X.o, st = o.style, S = STYLES[st], en = o.lang === 'en', F = "font-family:'Times New Roman',serif;font-size:12pt";
-  let L = X.L.filter(p => !(S.omit && S.omit(p)));
+  const EX = new Set(DS.get('gpx') || []); let L = X.L.filter(p => !(S.omit && S.omit(p)) && !EX.has(p.id));   // v40.29: obras quitadas a mano de la bibliografía
   const num = isNum(o) || S.order === 'list';
   if (!num) L = [...L].sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0) || String(X.sx.get(a.id) || '').localeCompare(X.sx.get(b.id) || '') || COLLW.compare(a.title, b.title));
   const entry = (p, i) => `<p style="${F};margin:0 0 6pt 36pt;text-indent:-36pt">${num ? esc(numLbl(i + 1, o)) : ''}${citeHtml(p.cites?.[st] ?? S.fn(p, X.sx.get(p.id) ? {...o, ys: X.sx.get(p.id)} : o))}</p>`;
@@ -290,10 +301,11 @@ function bibHtml(X) {
 
 /* ---- Insertar y actualizar ---- */
 const autoBib = () => DS.get('gp_autob') !== false;   // v40.27: cada obra citada entra sola en la bibliografía (por defecto, sí)
-async function insertCite(ids, locs, m) {
-  const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(); C[cid] = fn ? {ids, locs, m: 'p', fn: true} : {ids, locs, m}; DS.set('gpc')(C);
+async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [...]} (v40.29)
+  const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {})};
+  C[cid] = fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af}; DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([C[cid]]), X = citeCtx(all);
-  await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, citeText(C[cid], X)); await DS.save();
+  const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
   const bib = await bibAfter();
   toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
 }
@@ -307,14 +319,32 @@ async function undoCites(tags, orig) {   // v40.27: Deshacer: quita las citas re
   if (autoBib()) await updateAll(true).catch(() => {});
   toast('Deshecho.'); afterChange();
 }
-async function updateAll(quiet, create) {
+async function updateAll(quiet, create, force) {   // v40.29: no pisa las citas que cambiaste a mano (avisa); force = rehacerlas también
   if (!GPW.lib) return;
   const C = docCites(), L = await WD.list(), on = L.filter(x => x.tag !== 'gp:bib' && C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)]));
-  const M = new Map(on.map(x => [x.tag, citeText(C[x.tag.slice(3)], X)]).filter(([tag, t]) => citeTxt(t) !== (L.find(y => y.tag === tag)?.text ?? '')));   // solo las que cambian
+  const M = new Map(), mods = []; let dirty = false;
+  for (const x of on) { const c = C[x.tag.slice(3)], t = citeText(c, X), nt = citeTxt(t), cur = x.text ?? '';
+    if (!force && (c.keep || (c.tx && cur !== c.tx && cur !== nt))) { if (!c.keep) mods.push({tag: x.tag, cur, nt}); continue; }   // tocada a mano
+    if (nt !== cur) M.set(x.tag, t);
+    if (c.tx !== nt || (force && c.keep)) { c.tx = nt; delete c.keep; dirty = true; } }
   if (M.size) await WD.setCites(M);
+  if (dirty) { DS.set('gpc')(C); await DS.save(); }
+  GPW.mods = mods; drawMods();
   const bib = X.L.length || L.some(x => x.tag === 'gp:bib') ? await WD.setBib(bibHtml(X), create && X.L.length ? create : false) : false;
-  if (!quiet) toast(`${on.length} ${on.length === 1 ? 'cita actualizada' : 'citas actualizadas'}${bib ? ' y la bibliografía' : ''}.`);
+  if (!quiet) toast(`${on.length - mods.length} ${on.length - mods.length === 1 ? 'cita actualizada' : 'citas actualizadas'}${bib ? ' y la bibliografía' : ''}.` + (mods.length ? ` ${mods.length} cambiada${mods.length === 1 ? '' : 's'} a mano: mira el aviso de arriba.` : ''), mods.length ? 5000 : 2500);
   afterChange(); return bib;
+}
+function drawMods() {   // v40.29: aviso de citas cambiadas a mano: ir, mantener tu texto o volver a la de GPapers
+  const b = $('#modb'), M = GPW.mods || []; b.hidden = !M.length; if (!M.length) return;
+  b.innerHTML = `<b>✎ ${M.length === 1 ? 'Has cambiado a mano una cita' : `Has cambiado a mano ${M.length} citas`}</b><br><small>${M.slice(0, 2).map(m => `«${esc(m.cur)}» (GPapers: «${esc(m.nt)}»)`).join('<br>')}${M.length > 2 ? '…' : ''}</small>
+    <div class="acts2"><button class="mini" data-mod="go">Ir</button><button class="mini" data-mod="keep" title="Actualizar no las tocará más">Mantener mi texto</button><button class="mini" data-mod="redo">Volver a la de GPapers</button></div>`;
+}
+async function modDo(a) {
+  const M = GPW.mods || []; if (!M.length) return;
+  if (a === 'go') return WD.goTo(M[0].tag, 0);
+  if (a === 'keep') { const C = docCites(); for (const m of M) if (C[m.tag.slice(3)]) C[m.tag.slice(3)].keep = true; DS.set('gpc')(C); await DS.save(); GPW.mods = []; drawMods(); return toast('Tu texto se queda. Para que GPapers la vuelva a hacer, edita la cita (cursor en ella).', 5000); }
+  const C = docCites(); for (const m of M) if (C[m.tag.slice(3)]) delete C[m.tag.slice(3)].tx; DS.set('gpc')(C); await DS.save(); await updateAll(true);
+  toast('Citas rehechas por GPapers.');
 }
 async function insertBib(here) {
   const C = docCites(), on = (await WD.list()).filter(x => C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)]));
@@ -726,7 +756,7 @@ async function convertKeys(quiet) {
     if (kind === 'a' && failed.has(t.toLowerCase())) return null;
     const c = parseKeys(t, kind); if (!c) return null;
     if (c.bad) { if (kind === 'b') { (t.match(/@[-A-Za-z0-9_:]+/g) || []).forEach(k => failed.add(k.toLowerCase())); bad.push(...c.bad); } else if (keyResolve(t.slice(1)) === null && /^@[a-z]/i.test(t) && t.length > 4) bad.push(t); return null; }
-    const cid = uid(); C[cid] = c; return {tag: 'gp:' + cid, t: citeText(c, citeCtx([c]))};
+    const cid = uid(), t0 = citeText(c, citeCtx([c])); c.tx = citeTxt(t0); C[cid] = c; return {tag: 'gp:' + cid, t: t0};
   });
   if (out.length) { DS.set('gpc')(C); await DS.save(); }
   const undo = out.length ? () => undoCites(out.map(x => x.tag), new Map(out.map(x => [x.tag, x.orig]))) : null;
@@ -783,7 +813,7 @@ async function keyAuto(p, tok, y) {   // v40.27: la @clave escrita entera pasa a
   try { SUG.busy = false; await sugClear(); SUG.busy = true;
     const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [''], m: y ? 'y' : 'n'}; DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-    await WD.replaceBefore(tok, 'gp:' + cid, citeText(c, citeCtx(all)), true); await DS.save(); sugHide(true);
+    const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0, true); await DS.save(); sugHide(true);
     const bib = await bibAfter(); toast(`${tok} → cita${bib ? ' y a la bibliografía' : ''}.`, 3000, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
@@ -798,13 +828,13 @@ async function sugPick(i, tab) {
   const p = SUG.L[i]; if (!p) return toast(SUG.tok ? 'No hay sugerencia ' + (i + 1) + '.' : `Escribe ${trig()} y el principio del autor o de la clave.`);
   SUG.busy = true;
   try { const tok = SUG.tok; SUG.busy = false; await sugClear(); SUG.busy = true;
-    const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [$('#loc').value.trim()], m: SUG.y ? 'y' : modeNow()}; DS.set('gpc')(C);
+    const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [locNow()], m: SUG.y ? 'y' : modeNow()}; DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-    await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, citeText(c, citeCtx(all))); await DS.save();
-    $('#loc').value = ''; sugHide(true); const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
+    const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gpc')(C); await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, t0); await DS.save();
+    locClear(); sugHide(true); const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
-const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}), 250); };
+const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}).then(() => edCheck()).catch(() => {}), 250); };
 
 /* ---- v40.20: ventana de búsqueda (buscar.html), como una ventanita aparte: escribes, flechas y Enter ---- */
 function openFinder(tok) {   // v40.28: con tok (al escribir el símbolo), lo elegido sustituye a lo escrito
@@ -825,7 +855,7 @@ async function citeFromTok(tok, ids, locs, m) {   // v40.28: lo que devuelve la 
   await sugClear();
   const cid = uid(), C = docCites(), c = C[cid] = {ids, locs, m: tok.includes('-') && ids.length === 1 ? 'y' : m}; DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-  await WD.replaceBefore(tok, 'gp:' + cid, citeText(c, citeCtx(all))); await DS.save(); sugHide(true);
+  const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0); await DS.save(); sugHide(true);
   const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
 }
 /* v40.28: atajos que se pueden cambiar en Ajustes (Office.actions.replaceShortcuts, Word de Microsoft 365) */
@@ -887,7 +917,7 @@ function drawCite() {
 }
 function drawPrev() {   // v40.27: «Se insertará: (García, 2021, p. 45)», con la forma, la página y el grupo de ahora
   const b = $('#prev'), id = GPW.prevId; if (!GPW.lib || !id || !GPW.lib.has(id)) { b.hidden = true; return; }
-  const G = [...GPW.group, {id, loc: $('#loc').value.trim()}], fn = fnMode() && FN_OK(), c = {ids: G.map(x => x.id), locs: G.map(x => x.loc), m: fn ? 'p' : modeNow(), ...(fn ? {fn: true} : {})};
+  const G = [...GPW.group, {id, loc: locNow(), pre: $('#pre').value.trim(), suf: $('#suf').value.trim()}], fn = fnMode() && FN_OK(), c = {ids: G.map(x => x.id), locs: G.map(x => x.loc), pre: G.map(x => x.pre || ''), suf: G.map(x => x.suf || ''), m: fn ? 'p' : modeNow(), ...(fn ? {fn: true} : {})};
   let t = ''; try { t = citeTxt(citeText(c, citeCtx([...GPW.docAll, c]))); } catch (e) { b.hidden = true; return; }
   b.hidden = false; b.innerHTML = `Se insertará${fn ? ' como nota al pie' : ''}${G.length > 1 ? ` (grupo de ${G.length})` : ''}: <b>${esc(t)}</b>`;
 }
@@ -899,18 +929,70 @@ function drawFirst() {   // v40.27: los primeros pasos, la primera vez que se us
 }
 function drawGroup() {
   const g = $('#grp'); g.hidden = !GPW.group.length;
-  g.innerHTML = 'Grupo: ' + GPW.group.map((x, i) => `<span class="chip">${esc(pName(GPW.lib.get(x.id)))}${x.loc ? ', ' + esc(x.loc) : ''} <button data-rm="${i}" aria-label="Quitar">✕</button></span>`).join('') + `<button class="pri" id="bGrp">Insertar grupo (${GPW.group.length})</button>`;
+  g.innerHTML = 'Grupo: ' + GPW.group.map((x, i) => `<span class="chip">${x.pre ? esc(x.pre) + ' ' : ''}${esc(pName(GPW.lib.get(x.id)))}${x.loc ? ', ' + esc(x.loc) : ''} <button data-rm="${i}" aria-label="Quitar">✕</button></span>`).join('') + `<button class="pri" id="bGrp">Insertar grupo (${GPW.group.length})</button>`;
   drawPrev();
 }
 const modeNow = () => document.querySelector('input[name=mode]:checked').value;
 function pick(id, add) {
-  const loc = $('#loc').value.trim();
-  if (add) { GPW.group.push({id, loc}); $('#loc').value = ''; drawGroup(); return; }
-  if (GPW.group.length) { GPW.group.push({id, loc}); return insertGroup(); }
-  insertCite([id], [loc], modeNow()).catch(e => toast('No se pudo insertar: ' + e.message, 4000)); $('#loc').value = '';
+  if (GPW.ed && GPW.edAdd) return edAddPaper(id);   // v40.29: añadir una obra a la cita que estás editando
+  const it = {id, loc: locNow(), pre: $('#pre').value.trim(), suf: $('#suf').value.trim()};
+  if (add) { GPW.group.push(it); locClear(); drawGroup(); return; }
+  if (GPW.group.length) { GPW.group.push(it); return insertGroup(); }
+  insertCite([id], [it.loc], modeNow(), {pre: [it.pre], suf: [it.suf]}).catch(e => toast('No se pudo insertar: ' + e.message, 4000)); locClear();
   if (GPW.only && GPW.only !== 'doc') { GPW.only = ''; drawCite(); }
 }
-function insertGroup() { const G = GPW.group; GPW.group = []; drawGroup(); $('#loc').value = ''; insertCite(G.map(x => x.id), G.map(x => x.loc), modeNow()).catch(e => toast('No se pudo insertar: ' + e.message, 4000)); }
+function insertGroup() { const G = GPW.group; GPW.group = []; drawGroup(); locClear(); insertCite(G.map(x => x.id), G.map(x => x.loc), modeNow(), {pre: G.map(x => x.pre || ''), suf: G.map(x => x.suf || '')}).catch(e => toast('No se pudo insertar: ' + e.message, 4000)); }
+
+/* ---- v40.29: tipo de localizador, prefijo y sufijo, y editar una cita ya puesta ---- */
+const LOCT = [['', 'Página'], ['cap.', 'Capítulo'], ['sec.', 'Sección'], ['párr.', 'Párrafo'], ['fig.', 'Figura'], ['tabla', 'Tabla'], ['vol.', 'Volumen'], ['art.', 'Artículo']];
+const locOpts = v => LOCT.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
+const locJoin = (t, v) => { v = String(v || '').trim(); return v ? (t ? t + ' ' : '') + v : ''; };
+const locSplit = loc => { const m = /^(cap\.|sec\.|párr\.|fig\.|tabla|vol\.|art\.)\s*(.*)$/i.exec(String(loc || '').trim()); return m ? [m[1].toLowerCase(), m[2]] : ['', String(loc || '').trim()]; };
+const locNow = () => locJoin($('#locT').value, $('#loc').value);
+function locClear() { $('#loc').value = ''; $('#pre').value = ''; $('#suf').value = ''; }
+async function edCheck() {   // el cursor está dentro de una cita de GPapers: el panel la ofrece para editarla
+  if (!GPW.lib || GPW.edAdd) return;
+  const tag = await WD.citeAtCursor().catch(() => ''), c = tag && docCites()[tag.slice(3)];
+  if (!c || !/^gp:/.test(tag) || tag === 'gp:bib') { if (GPW.ed && !GPW.edDirty) { GPW.ed = null; drawEd(); } return; }
+  if (GPW.ed?.tag === tag) return;
+  if (GPW.ed && GPW.edDirty) return;   // estás cambiando otra: no la pisa
+  GPW.ed = {tag, c: JSON.parse(JSON.stringify(c))}; GPW.edDirty = false; drawEd();
+}
+function edOpen(tag) { const c = docCites()[tag.slice(3)]; if (!c) return; GPW.ed = {tag, c: JSON.parse(JSON.stringify(c))}; GPW.edDirty = false; tabGo('cite'); drawEd(); }
+function drawEd() {
+  const b = $('#edit'), E = GPW.ed; b.hidden = !E; $('#citeMain').hidden = !!E && !GPW.edAdd; if (!E) return;
+  const c = E.c, X = citeCtx([...GPW.docAll.filter(x => x !== docCites()[E.tag.slice(3)]), c]), pv = citeTxt(citeText(c, X)), mod = c.keep || (c.tx && GPW.mods?.some(m => m.tag === E.tag));
+  b.innerHTML = `<div class="edh"><b>✎ Cita donde está el cursor</b><button class="ico x" data-ed="close" aria-label="Cerrar">✕</button></div><div class="prev">Quedará así: <b>${esc(pv)}</b></div>`
+    + (mod ? '<p class="small">✎ Esta cita la cambiaste a mano. Al guardar, GPapers la vuelve a hacer.</p>' : '')
+    + c.ids.map((id, i) => { const p = GPW.lib.get(id), [t, v] = locSplit(c.locs?.[i]); return `<div class="edi"><div class="ch"><b>${p ? esc(pName(p)) + ' (' + esc(p.year || 's. f.') + ')' : '[ya no está en GPapers]'}</b>${c.ids.length > 1 ? `<button class="lnk" data-ed="rm" data-i="${i}" title="Quitar esta obra de la cita">✕ quitar</button>` : ''}</div>
+      <div class="row"><select data-edf="lt" data-i="${i}" aria-label="Tipo">${locOpts(t)}</select><input data-edf="loc" data-i="${i}" value="${esc(v)}" placeholder="45" size="6" aria-label="Número"></div>
+      <div class="row"><input data-edf="pre" data-i="${i}" value="${esc(c.pre?.[i] || '')}" placeholder="Prefijo (véase…)"><input data-edf="suf" data-i="${i}" value="${esc(c.suf?.[i] || '')}" placeholder="Sufijo (cursiva añadida…)"></div></div>`; }).join('')
+    + (c.fn ? '<p class="small">Va como nota al pie.</p>' : `<div class="seg">${[['p', '(Autor, año)'], ['n', 'Autor (año)'], ['y', '(año)']].map(([k, n]) => `<label><input type="radio" name="edm" value="${k}"${c.m === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>`)
+    + `<p>${GPW.edAdd ? '<b>Haz clic en el paper que quieres añadir (abajo).</b> <button class="lnk" data-ed="addno">Cancelar</button>' : '<button class="lnk" data-ed="add">＋ Añadir otra obra a esta cita</button>'}</p>`
+    + `<div class="acts2"><button class="pri" data-ed="ok">Guardar</button><button data-ed="close">Cancelar</button><button class="danger" data-ed="del">Quitar la cita</button></div>`;
+}
+function edField(e) {   // cambios en el editor (sin guardar todavía)
+  const E = GPW.ed, f = e.target.dataset.edf, i = +e.target.dataset.i; if (!E) return;
+  if (e.target.name === 'edm') { E.c.m = e.target.value; GPW.edDirty = true; return drawEd(); }
+  if (!f) return; const c = E.c, n = c.ids.length;
+  if (f === 'lt' || f === 'loc') { const row = e.target.closest('.edi'); (c.locs ||= Array(n).fill(''))[i] = locJoin(row.querySelector('[data-edf=lt]').value, row.querySelector('[data-edf=loc]').value); }
+  else (c[f] ||= Array(n).fill(''))[i] = e.target.value;
+  GPW.edDirty = true; const pv = $('#edit .prev b'); if (pv) { const X = citeCtx([...GPW.docAll, c]); pv.textContent = citeTxt(citeText(c, X)); }
+}
+function edAddPaper(id) { const c = GPW.ed.c, n = c.ids.length; c.ids.push(id); (c.locs ||= Array(n).fill('')).push(''); if (c.pre) c.pre.push(''); if (c.suf) c.suf.push(''); GPW.edAdd = false; GPW.edDirty = true; drawEd(); }
+async function edDo(a, i) {
+  const E = GPW.ed; if (!E) return;
+  if (a === 'close') { GPW.ed = null; GPW.edAdd = false; GPW.edDirty = false; return drawEd(); }
+  if (a === 'add') { GPW.edAdd = true; drawEd(); return $('#q').focus(); }
+  if (a === 'addno') { GPW.edAdd = false; return drawEd(); }
+  if (a === 'rm') { for (const k of ['ids', 'locs', 'pre', 'suf']) E.c[k]?.splice(i, 1); GPW.edDirty = true; return drawEd(); }
+  const C = docCites(), cid = E.tag.slice(3);
+  if (a === 'del') { const old = C[cid]; await WD.removeCc(E.tag); delete C[cid]; DS.set('gpc')(C); await DS.save(); GPW.ed = null; drawEd(); if (autoBib()) await updateAll(true);
+    toast('Cita quitada.', 3000, async () => { await insertCite(old.ids, old.locs || [], old.m, {pre: old.pre, suf: old.suf}); }); return afterChange(); }
+  if (a === 'ok') { const c = {...E.c}; delete c.tx; delete c.keep; for (const k of ['pre', 'suf']) if (c[k] && !c[k].some(Boolean)) delete c[k];
+    const old = C[cid]; C[cid] = c; DS.set('gpc')(C); await DS.save(); GPW.ed = null; GPW.edDirty = false; drawEd();
+    await updateAll(true, autoBib() ? 'end' : false); toast('Cita cambiada.', 3000, async () => { const D = docCites(); D[cid] = {...old}; delete D[cid].tx; DS.set('gpc')(D); await DS.save(); await updateAll(true); }); }
+}
 
 /* ---- Ajustes ---- */
 function drawCfg() {
@@ -963,6 +1045,11 @@ function wire() {
   $('#list').onclick = e => { const hl = e.target.closest('[data-hl]'); if (hl) { GPW.hlPid = hl.dataset.hl; $('#hlQ').value = ''; return tabGo('hl'); } const nc = e.target.closest('[data-nc]'); if (nc) return toggleNoCite(nc.dataset.nc); const a = e.target.closest('[data-add]'); if (a) return pick(a.dataset.add, true); const it = e.target.closest('.it'); if (it) pick(it.dataset.id, e.shiftKey); };
   const prevOn = e => { const it = e.target.closest?.('.it'); if (it && it.dataset.id !== GPW.prevId) { GPW.prevId = it.dataset.id; drawPrev(); } };
   $('#list').onmouseover = prevOn; $('#list').addEventListener('focusin', prevOn);
+  $('#locT').innerHTML = locOpts(''); $('#locT').onchange = drawPrev; $('#pre').oninput = drawPrev; $('#suf').oninput = drawPrev;
+  $('#bAff').onclick = () => { const a = $('#aff'); a.hidden = !a.hidden; $('#bAff').setAttribute('aria-expanded', String(!a.hidden)); if (!a.hidden) $('#pre').focus(); };
+  $('#edit').onclick = e => { const b = e.target.closest('[data-ed]'); if (b) edDo(b.dataset.ed, +b.dataset.i).catch(er => toast('No se pudo: ' + er.message, 4000)); };
+  $('#edit').oninput = edField; $('#edit').onchange = e => { if (e.target.name === 'edm' || e.target.dataset.edf === 'lt') edField(e); };
+  $('#modb').onclick = e => { const b = e.target.closest('[data-mod]'); if (b) modDo(b.dataset.mod).catch(er => toast('No se pudo: ' + er.message, 4000)); };
   $('#loc').oninput = drawPrev; $$('input[name=mode]').forEach(r => r.onchange = drawPrev);
   $('#list').onkeydown = e => { const it = e.target.closest('.it'); if (!it) return; if (e.key === 'Enter') { e.preventDefault(); pick(it.dataset.id, e.shiftKey); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = e.key === 'ArrowDown' ? it.nextElementSibling : it.previousElementSibling; if (n?.classList.contains('it')) n.focus(); else if (e.key === 'ArrowUp') $('#q').focus(); } };
