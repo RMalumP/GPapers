@@ -20,16 +20,21 @@ function appInstall() {
     <h4>🧩 GPapers para el navegador (Chrome, Edge, Brave y Firefox)</h4><p>Como el conector de Zotero: guarda con un clic el paper de la página que lees (sus datos, el DOI y el PDF si lo encuentra) y busca en Google Scholar sin salir de la página. Lo guardado llega a GPapers al sincronizar con Google Drive.</p>
     <ol><li><b>Chrome, Edge o Brave</b>: descarga el zip y descomprímelo en una carpeta que no vayas a borrar. Abre <code>chrome://extensions</code>, activa «Modo de desarrollador» (arriba a la derecha), pulsa «Cargar descomprimida» y elige esa carpeta.</li>
       <li><b>Firefox</b>: descarga el .xpi. Mientras no esté firmado por Mozilla, se carga en <code>about:debugging</code> → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).</li><li>Fija el icono de GPapers en la barra (🧩 → 📌). La primera vez te pedirá entrar con tu cuenta de Google.</li></ol>
-    <div class="row"><button class="pri" data-onclick="extBaja('chrome')">⬇️ Para Chrome, Edge y Brave (.zip)</button><button data-onclick="extBaja('firefox')">⬇️ Para Firefox (.xpi)</button></div>
+    <div class="row"><label>Navegador y archivo <select id="extSel" aria-label="Qué archivo de la extensión descargar">
+      <option value="chrome.zip">Chrome, Edge, Brave u Opera (.zip, para «Cargar descomprimida»)</option>
+      <option value="chrome.crx">Chrome firmado (.crx, solo con política de empresa)</option>
+      <option value="firefox.xpi">Firefox (.xpi)</option>
+      <option value="firefox.zip">Firefox, para firmarlo en addons.mozilla.org (.zip)</option></select></label>
+      <button class="pri" data-onclick="extBaja()">⬇️ Descargar</button></div>
     <p><small>Más detalles en <a href="https://github.com/rmalump/gpapers/blob/main/navegador/LEEME.md" target="_blank" rel="noopener">navegador/LEEME.md</a>.</small></p>
     <h4>📐 GPapers para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
     <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
 }
-function extBaja(k) {   // v40.30: la extensión del navegador, ya empaquetada (navegador/empaquetar.py → navegador/dist)
-  const a = document.createElement('a'); a.href = k === 'firefox' ? 'navegador/dist/gpapers-firefox.xpi' : 'navegador/dist/gpapers-chrome.zip'; a.download = a.href.split('/').pop(); a.click();
-  toast(k === 'firefox' ? 'Descargado gpapers-firefox.xpi: cárgalo en about:debugging → Este Firefox.' : 'Descargado gpapers-chrome.zip: descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', [], 7000);
+function extBaja() {   // v40.30: la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)
+  const k = $('#extSel')?.value || 'chrome.zip', f = 'gpapers-' + k, a = document.createElement('a'); a.href = 'navegador/dist/' + f; a.download = f; a.click();
+  toast({'chrome.zip': 'Descargado ' + f + ': descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', 'chrome.crx': 'Descargado ' + f + '.', 'firefox.xpi': 'Descargado ' + f + ': cárgalo en about:debugging → Este Firefox (o, firmado, arrástralo a Firefox).', 'firefox.zip': 'Descargado ' + f + ': súbelo en addons.mozilla.org para que lo firmen.'}[k], [], 7000);
 }
 async function wordZip() {   // v40.22: el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
   try {

@@ -174,9 +174,8 @@ async function rutas(ctx) {
   eq('el PDF suelto, a la bandeja «PDF por citar»', await app.evaluate(() => db.inbox.map(x => [x.name, /^w-/.test(x.from)])), [['suelto.pdf', true]]);
   eq('el PDF del paper se abre desde Drive', await app.evaluate(async () => { localStorage.setItem('gp-sync', JSON.stringify({on: true})); localStorage.setItem('gp-sync-token', JSON.stringify({t: 'tok', exp: Date.now() + 3e6, c: SY_CFG.clientId})); const p = db.papers.find(x => x.title.startsWith('Memory')); const f = await pdfFile(pdfKey(p.id, 1), p.pdf, false); return f ? [f.name, f.size] : null; }), ['García 2021 - Memory consolidation during sleep.pdf', PDF.length]);
   await app.evaluate(() => appInstall()); await app.waitForTimeout(200);
-  eq('Instalar ofrece la extensión para Chrome y Firefox', await app.evaluate(() => [$('#sy').textContent.includes('GPapers para el navegador'), [...document.querySelectorAll('#sy button')].filter(b => /extBaja/.test(b.dataset.onclick || '')).length]), [true, 2]);
-  const [dl] = await Promise.all([app.waitForEvent('download'), app.click('#sy button[data-onclick="extBaja(\'chrome\')"]')]);
-  eq('y la descarga', dl.suggestedFilename(), 'gpapers-chrome.zip');
+  eq('Instalar ofrece la extensión para Chrome y Firefox', await app.evaluate(() => [$('#sy').textContent.includes('GPapers para el navegador'), [...document.querySelectorAll('#sy button')].filter(b => /extBaja/.test(b.dataset.onclick || '')).length, [...document.querySelectorAll('#extSel option')].map(o => o.value)]), [true, 1, ['chrome.zip', 'chrome.crx', 'firefox.xpi', 'firefox.zip']]);
+  for (const k of ['chrome.zip', 'firefox.xpi', 'chrome.crx']) { await app.selectOption('#extSel', k); const [dl] = await Promise.all([app.waitForEvent('download'), app.click('#sy button[data-onclick="extBaja()"]')]); eq('descarga el elegido: ' + k, [dl.suggestedFilename(), dl.url()], ['gpapers-' + k, 'https://rmalump.github.io/GPapers/navegador/dist/gpapers-' + k]); eq('… y el archivo existe', fs.existsSync(path.join(RAIZ, 'navegador/dist/gpapers-' + k)), true); }
   eq('sin errores en las páginas', errs.filter(e => !/favicon|ResizeObserver/.test(e)), []);
   await ctx.close();
   console.log(`\n${n - fallos} de ${n} pruebas bien.`); process.exit(fallos ? 1 : 0);
