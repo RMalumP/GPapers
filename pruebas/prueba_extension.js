@@ -98,12 +98,17 @@ async function rutas(ctx) {
   // ---- 1. Página de un artículo: datos, DOI y PDF
   const art = await ctx.newPage(); await art.goto('https://revista.ejemplo.org/articulo/77'); await art.waitForTimeout(600);
   const tabId = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/*'}))[0].id);
-  eq('el icono se enciende con «+» en la página de un paper', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId), '+');
+  eq('de entrada no lee la página sola (el icono no cambia)', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId), '');
   const pop = await ctx.newPage(); await pop.setViewportSize({width: 400, height: 600});
-  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(500);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#leerB:not([hidden])');
+  eq('… y la ventana ofrece «📄 Leer esta página»', await pop.evaluate(() => [$('cargando').hidden, $('ficha').hidden, $('bLeer').textContent, $('aAuto').checked]), [true, true, '📄 Leer esta página', false]);
+  await pop.click('#bLeer'); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(500);
   eq('lee título, autores, año, revista y DOI', await pop.evaluate(() => [$('fTit').textContent, $('fAut').textContent, $('fRev').textContent, $('fTipo').textContent, $('fDoi').textContent.includes('10.1234/jsr.2021.77')]),
     ['Memory consolidation during sleep', 'García y Smith (2021)', 'Journal of Sleep Research, vol. 30, n.º 2, pp. 101-118', 'Artículo', true]);
   eq('ve el PDF (marcado) y los otros DOI de la página', await pop.evaluate(() => [!$('fPdfF').hidden, $('fPdf').checked, $('fPdfN').textContent, $('otrosT').textContent]), [true, true, 'revista.ejemplo.org', 'Otros 2 DOI en esta página']);
+  await pop.click('#bAjustes'); await pop.check('#aAuto'); await pop.click('#bVolver');
+  await art.reload(); await art.waitForTimeout(600);
+  eq('con «leer sin pulsar» en ⚙, el icono se enciende con «+» en la página de un paper', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId), '+');
   eq('sin conectar, avisa y ofrece conectar', await pop.evaluate(() => [!$('aviso').hidden, $('aviso').textContent.includes('Conectar')]), [true, true]);
   await pop.evaluate(() => { window.__cb = []; navigator.clipboard.writeText = t => (window.__cb.push(t), Promise.resolve()); });
   await pop.selectOption('#fEst', 'vancouver'); await pop.click('#bCopiar'); await pop.waitForFunction(() => window.__cb.length);
@@ -257,6 +262,9 @@ async function rutas(ctx) {
   const antes = nombres('gpapers-pdf-w-').length;
   await gsp.click('.gs_r[data-cid="CID1"] .gp-bt'); await gsp.waitForSelector('.gs_r[data-cid="CID1"] .gp-ok', {timeout: 6000}).catch(() => {});
   eq('lo guarda con los datos del DOI (CrossRef) y el [PDF]', [await gsp.textContent('.gs_r[data-cid="CID1"] .gp-bt'), nombres('gpapers-pdf-w-').length - antes], ['✓ En GPapers', 1]);
+  const tabGs = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://scholar.google.com/*'}))[0].id);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabGs}`); await pop.waitForSelector('#leerB:not([hidden])', {timeout: 4000}).catch(() => {});
+  eq('en Google Scholar no lee la página: explica que se guarda con «＋ GPapers»', await pop.evaluate(() => [!$('leerB').hidden, $('cargando').hidden, $('leerTxt').textContent.startsWith('Estás en Google Scholar')]), [true, true, true]);
   if (CAP) { await gsp.setViewportSize({width: 900, height: 420}); await gsp.screenshot({path: path.join(CAP, '5_scholar_pagina.png')}); }
 
   // ---- 5. Un PDF suelto (sin datos): va a la bandeja

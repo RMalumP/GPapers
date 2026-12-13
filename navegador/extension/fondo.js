@@ -187,8 +187,11 @@ async function guardar(trabajo, progreso = () => {}) {
 const ORDENES = {
   async leer(m) {   // los datos del paper de la pestaña
     const tabId = m.tabId;
-    try { await B.scripting.executeScript({target: {tabId}, files: ['leer.js']}); const [{result}] = await B.scripting.executeScript({target: {tabId}, func: () => GPLeer()}); return result; }
-    catch (e) { const t = await B.tabs.get(tabId).catch(() => null); return {url: t?.url || '', titulo: t?.title || '', csl: null, otros: [], sinAcceso: true, esPdf: /\.pdf(?:$|[?#])/i.test(t?.url || ''), pdf: /\.pdf(?:$|[?#])/i.test(t?.url || '') ? t.url : ''}; }
+    const tarde = (ms, que) => new Promise((_, ko) => setTimeout(() => ko(Object.assign(Error(que), {lento: true})), ms));   // una página que no contesta no deja la ventana «leyendo» para siempre
+    try { const lee = (async () => { await B.scripting.executeScript({target: {tabId}, files: ['leer.js']}); const [{result}] = await B.scripting.executeScript({target: {tabId}, func: () => GPLeer()}); return result; })();
+      return await Promise.race([lee, tarde(12000, 'lenta')]); }
+    catch (e) { const t = await B.tabs.get(tabId).catch(() => null); if (e.lento) return {url: t?.url || '', titulo: t?.title || '', csl: null, otros: [], lenta: true};
+      return {url: t?.url || '', titulo: t?.title || '', csl: null, otros: [], sinAcceso: true, esPdf: /\.pdf(?:$|[?#])/i.test(t?.url || ''), pdf: /\.pdf(?:$|[?#])/i.test(t?.url || '') ? t.url : ''}; }
   },
   csl: m => m.doi ? cslDeDoi(m.doi) : cslDePmid(m.pmid),
   doiDeTitulo: m => doiDeTitulo(m.titulo, m.autor, m.anio),

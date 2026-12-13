@@ -128,6 +128,8 @@ var GPLeer = GPLeer || function () {
   return {url, titulo: document.title, csl, doi, pmid, arxiv, pdf, esPdf, academico: hay && !fichero, otros: fichero ? [] : [...otros].slice(0, 100).map(([d, t]) => ({doi: d, t})), sel, fichero, texto: fichero ? crudo.slice(0, 2000000) : ''};
 };
 if (typeof chrome !== 'undefined' && chrome.runtime?.id && !globalThis.__gpAviso) {   // al cargar la página: enciende el icono si hay un paper
-  globalThis.__gpAviso = true;
+  globalThis.__gpAviso = true;   // solo si en ⚙ activas «leer la página sin pulsar el botón»
+  chrome.storage?.local.get('autoLeer').then(o => { if (!o?.autoLeer || /^https:\/\/scholar\.google\./.test(location.href)) return;
   try { const r = GPLeer(); chrome.runtime.sendMessage({tipo: 'aviso', paper: r.academico, pdf: r.esPdf || !!r.pdf, otros: r.otros.length, doi: r.doi, titulo: r.academico ? r.csl.title : '', fichero: r.fichero}).catch?.(() => {}); } catch (e) {}
+  }).catch?.(() => {});
 }
