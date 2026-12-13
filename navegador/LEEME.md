@@ -27,6 +27,6 @@ Google solo da acceso a las direcciones autorizadas del proyecto «Gestor de pap
 ## Archivos
 - `extension/`: el código. `leer.js` (lee la página), `fondo.js` (acceso a Google, Drive, PDF, icono y menú), `popup.*` (la ventana), `scholar.js` y `scholar-pagina.js` (Google Scholar), `puente.js` (con `conectar.html`), `comun.js` (lo compartido).
 - `conectar.html` y `conectar.js`: la ventanita para entrar con Google (se publica con la web en GitHub Pages).
-- `empaquetar.py`: hace `dist/gpapers-chrome.zip`, `dist/gpapers-firefox.xpi` y `dist/gpapers-firefox.zip` (y `gpapers-chrome.crx` con `--clave`). En GPapers, Instalar deja elegir cuál de los cuatro descargar. El manifiesto se genera aquí, uno para cada navegador. Sube `VERSION` en cada versión nueva.
+- `empaquetar.py`: hace `dist/gpapers-chrome.zip`, `dist/gpapers-firefox.xpi` y `dist/gpapers-firefox.zip` (y, con `--clave`, `gpapers-chrome.crx` y el mismo dentro de `gpapers-chrome-crx.zip`). En GPapers, Instalar deja elegir cuál de los cuatro descargar. El manifiesto se genera aquí, uno para cada navegador. Sube `VERSION` en cada versión nueva.
 - `clave-publica.txt`: fija el identificador de la extensión en Chrome. La clave privada (`gpapers-extension.pem`) **no** va en el repositorio; está guardada aparte y se usa para firmar el .crx.
 - Pruebas: `node pruebas/prueba_extension.js [carpeta-de-capturas]` (Chromium con la extensión cargada; la revista, doi.org, CrossRef, Scholar, Google y Drive simulados).
