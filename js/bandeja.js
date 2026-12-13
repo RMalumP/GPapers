@@ -303,6 +303,60 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
 }
+/* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento
+   (gpapers-typst-<id>.json: las claves de cita y los papers del documento). En cada sincronización GPapers rehace su refs.bib con la biblioteca
+   al día y las mismas claves, y si elegiste una carpeta del ordenador (para VS Code) lo escribe en <carpeta>/<documento>/refs.bib.
+   La carpeta se recuerda en este dispositivo (no va en el JSON); para typst.app, el botón «refs.bib» lo descarga. */
+const TY = {pj: null, docs: [], note: ''};
+const tyPre = pj => pj === 'main' ? 'gpapers-typst-' : `gpapers-p-${pj}-typst-`;
+const tyDirOk = s => String(s || '').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 120) || 'documento';
+function tyBib(d) { const P = d.ids.map(id => db.papers.find(p => p.id === id)).filter(Boolean); return P.length ? bibtex(P.map(p => d.keys[p.id] ? {...p, key: d.keys[p.id]} : p)) + '\n' : d.bib || ''; }
+async function tyLoad(tok, pj = PJ.cur) {
+  if (PJ.cur !== pj) return;
+  const pre = tyPre(pj), files = (await syLs(tok, `name contains '-typst-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
+  const old = await idb('readonly', st => st.get('ty:' + pj)).catch(() => null) || [], docs = [];
+  for (const f of files) {
+    const prev = old.find(d => d.fid === f.id && d.ver === syVer(f)); if (prev) { docs.push(prev); continue; }
+    try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'typst' && j.keys && typeof j.keys === 'object' && Array.isArray(j.ids))
+      docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), dir: tyDirOk(j.doc?.dir || j.doc?.name), at: String(j.at || ''), keys: j.keys, ids: j.ids.map(String), bib: typeof j.bib === 'string' ? j.bib : ''}); } catch (e) { if (e.estado === 401) throw e; }
+  }
+  if (PJ.cur !== pj) return;
+  TY.pj = pj; TY.docs = docs; await idb('readwrite', st => st.put(docs, 'ty:' + pj)).catch(() => {});
+  await tyWrite(false);
+}
+async function tyCache() { if (TY.pj !== PJ.cur) { TY.pj = PJ.cur; TY.docs = await idb('readonly', st => st.get('ty:' + PJ.cur)).catch(() => null) || []; } return TY.docs; }
+async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; ask: viene de un clic (puede pedir permiso al navegador)
+  const h = await idb('readonly', st => st.get('tyDir')).catch(() => null); if (!h) return 0;
+  let perm = await h.queryPermission?.({mode: 'readwrite'}).catch(() => 'denied');
+  if (perm !== 'granted' && ask) perm = await h.requestPermission?.({mode: 'readwrite'}).catch(() => 'denied');
+  if (perm !== 'granted') { TY.note = 'Pulsa «Escribir ahora» para dar permiso a la carpeta.'; return 0; }
+  let n = 0;
+  for (const d of await tyCache()) {
+    const text = tyBib(d), sig = syHash(text), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
+    if (!ask && await idb('readonly', st => st.get(k)).catch(() => null) === sig) continue;
+    try { const dir = await h.getDirectoryHandle(d.dir, {create: true}), fh = await dir.getFileHandle('refs.bib', {create: true}), w = await fh.createWritable(); await w.write(text); await w.close();
+      await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; } catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; }
+  }
+  if (n) TY.note = ''; return n;
+}
+async function tyPick() {
+  if (!window.showDirectoryPicker) return toast('Este navegador no deja elegir carpetas. Usa Chrome o Edge (mejor con GPapers instalado) o baja el refs.bib con su botón.', [], 6000);
+  let h; try { h = await showDirectoryPicker({id: 'gpapers-typst', mode: 'readwrite'}); } catch (e) { return; }
+  await idb('readwrite', st => st.put(h, 'tyDir')).catch(() => {});
+  const n = await tyWrite(true); toast(`Carpeta «${h.name}»: ${n} refs.bib escritos. Se actualizan solos al sincronizar.`, [], 5000); tyDraw();
+}
+async function tyNow() { const n = await tyWrite(true); toast(TY.note || `${n} refs.bib escritos.`, [], 4000); tyDraw(); }
+async function tyForget() { await idb('readwrite', st => st.delete('tyDir')).catch(() => {}); tyDraw(); }
+async function tyGet(id) { const d = (await tyCache()).find(x => x.id === id); if (d) download(tyBib(d), 'refs.bib', 'text/plain'); }
+async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
+  const el = document.getElementById('tyCfg'); if (!el) return;
+  const D = await tyCache(), h = await idb('readonly', st => st.get('tyDir')).catch(() => null);
+  el.innerHTML = !D.length ? '<p class="cfgnote2"><small>Aún no hay documentos. En Word, «⬇ Exportar a Typst» (pestaña Documento) con Google conectado; aparecen aquí al sincronizar.</small></p>'
+    : `<p class="cfgnote2"><small>El refs.bib de cada documento se rehace con tus datos al día (mismas claves de cita). Para <b>typst.app</b>, bájalo y súbelo al proyecto; para <b>VS Code</b>, elige la carpeta donde descomprimiste los zip y se escribe solo al sincronizar.</small></p>`
+    + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('')
+    + `<p class="row"><button data-onclick="tyPick()">📁 ${h ? 'Cambiar carpeta' : 'Carpeta para VS Code'}</button>${h ? `<span><small>«${esc(h.name)}»</small></span><button data-onclick="tyNow()">Escribir ahora</button><button title="Olvidar la carpeta" data-onclick="tyForget()">✕</button>` : ''}</p>`
+    + (TY.note ? `<p class="cfgnote2"><small>${esc(TY.note)}</small></p>` : '');
+}
 function wcHTML(id) {
   return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString('es-ES'))})</small>` : ''}</p>`
     + (x.at?.length || x.locs?.length ? `<ul class="wcl">${(Array.isArray(x.at) ? x.at : []).map(h => `<li>${esc(h)}</li>`).join('')}${x.locs?.length ? `<li><small>Páginas citadas: ${esc([...new Set(x.locs)].join(', '))}</small></li>` : ''}</ul>` : '')).join('')

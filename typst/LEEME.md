@@ -10,6 +10,11 @@ El botón **⬇ Exportar a Typst** del complemento baja `<documento>-typst.zip`.
 - **VS Code**: instala la extensión Tinymist, abre la carpeta y luego `main.typ`, con la vista previa a la derecha.
 - **Terminal**: `typst compile main.typ`.
 
+## El .bib al día (Drive y los dos editores)
+Al exportar con Google conectado, el complemento guarda en la carpeta privada de Drive (la de la sincronización) un archivo por documento con sus claves de cita y sus papers. En cada sincronización GPapers rehace ese `refs.bib` con los datos al día y las mismas claves. En **Configuración → Notas y citas → Typst (desde Word)**:
+- **typst.app**: «⬇ refs.bib» lo baja; súbelo al proyecto (sustituye al anterior).
+- **VS Code**: «📁 Carpeta para VS Code» → elige la carpeta donde descomprimes los zip. GPapers escribe `<documento>/refs.bib` solo al sincronizar. Funciona en Chrome o Edge (mejor con GPapers instalado como app); la carpeta se recuerda en ese ordenador y, si el navegador vuelve a pedir permiso, basta con «Escribir ahora».
+
 Los datos de la portada (universidad, director, fecha…) se rellenan en la cabecera de `main.typ`, con los nombres de los parámetros de `plantilla.typ`.
 
 ## Qué se convierte

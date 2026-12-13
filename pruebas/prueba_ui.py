@@ -68,7 +68,7 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(100); pg.evaluate("setCfg('appName', 'Papers'); drawCfg()")
     eq('al redibujar se conserva abierto', pg.evaluate("[...document.querySelectorAll('#cfg details.cs:not(.cblk):not(.vffun)')].map(d => d.open)"), [True])
     pg.evaluate("cfgTab('no')")
-    eq('Notas y citas: apartados plegados', pg.evaluate("[...document.querySelectorAll('#cfg details.cs:not(.cblk)')].map(d => [d.querySelector('summary').textContent, d.open])"), [['Tipos de documento propios', False], ['Estilos de cita personalizados', False], ['Plantillas de nota', False]])
+    eq('Notas y citas: apartados plegados', pg.evaluate("[...document.querySelectorAll('#cfg details.cs:not(.cblk)')].map(d => [d.querySelector('summary').textContent, d.open])"), [['Typst (desde Word)', False], ['Tipos de documento propios', False], ['Estilos de cita personalizados', False], ['Plantillas de nota', False]])
     pg.evaluate("cfgTab('ap')")
     pg.evaluate("['ct', 'cu', 'tpl'].forEach(k => CFG_OPEN.add(k)); cfgTab('no'); $('#cfg').scrollTop = 400"); pg.wait_for_timeout(500)
     eq('al bajar, la cabecera se estrecha y queda fija arriba sin hueco', pg.evaluate("(d => { const h = d.querySelector('.dh'); return [h.classList.contains('sm'), Math.abs(h.getBoundingClientRect().top - (d.getBoundingClientRect().top + d.clientTop)) < 2]; })($('#cfg'))"), [True, True])

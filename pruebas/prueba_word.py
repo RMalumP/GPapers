@@ -190,17 +190,23 @@ with sync_playwright() as pw:
           Office.context.document.getFileAsync = (t, o, cb) => { const n = 3, sz = Math.ceil(b.length / n); cb({status: 'succeeded', value: {sliceCount: n, getSliceAsync: (i, cb2) => cb2({status: 'succeeded', value: {data: [...b.slice(i * sz, (i + 1) * sz)]}}), closeAsync() {}}}); };
           window.ZIPS = []; const co = URL.createObjectURL; URL.createObjectURL = o => { if (o instanceof Blob && o.type === 'application/zip') ZIPS.push(o); return co(o); };
           DOC.length = 0; DOCSET.gpc = {c1: {ids: ['p1'], locs: ['45'], m: 'p'}, c2: {ids: ['p2'], locs: [''], m: 'n'}, c3: {ids: ['p1', 'p2'], locs: ['', ''], m: 'p'}, c4: {ids: ['p2'], locs: [''], m: 'y'}}; DOCSET.gpn = [];
-          for (const c of ['c1', 'c2', 'c3', 'c4']) DOC.push({kind: 'cc', tag: 'gp:' + c, text: c}); }""", DX)
+          for (const c of ['c1', 'c2', 'c3', 'c4']) DOC.push({kind: 'cc', tag: 'gp:' + c, text: c});
+          window.TYUP = []; GPW.tok = 't'; GPW.files = []; window.syLs = async () => []; window.syUpload = async (tok, id, name, body) => { TYUP.push([id, name, JSON.parse(body)]); return {id: 'T1'}; }; }""", DX)
         A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(300); A.click('#tyBox summary'); A.select_option('#tyPl', 'tesis'); A.click('#bTyp'); A.wait_for_timeout(1500)
         zb = bytes(A.evaluate("ZIPS.length ? ZIPS[0].arrayBuffer().then(b => [...new Uint8Array(b)]) : []"))
         Z = zipfile.ZipFile(io.BytesIO(zb)) if zb else None
         names = sorted(Z.namelist()) if Z else []
-        eq('Typst: el zip lleva main.typ, plantilla, refs.bib y la imagen', [len(names) == 4, any(x.endswith('/main.typ') for x in names), any(x.endswith('/plantilla.typ') for x in names), any(x.endswith('/refs.bib') for x in names), any(x.endswith('.png') for x in names)], [True] * 5)
+        eq('Typst: el zip lleva main.typ, plantilla, refs.bib y la imagen', [len(names) == 5, any(x.endswith('/main.typ') for x in names), any(x.endswith('/plantilla.typ') for x in names), any(x.endswith('/refs.bib') for x in names), any(x.endswith('.png') for x in names)], [True] * 5)
         mt = Z.read([x for x in names if x.endswith('/main.typ')][0]).decode() if Z else ''
         rb = Z.read([x for x in names if x.endswith('/refs.bib')][0]).decode() if Z else ''
         ks = A.evaluate("DOCSET.gpk || {}")
         eq('Typst: plantilla tesis, títulos, citas con las claves del .bib y bibliografía', ['#import "plantilla.typ": tesis' in mt, '= Introducción' in mt, ('@' + ks.get('p1', '?') + '[p. 45]') in mt, ('@' + ks.get('p1', '?')) in rb.replace('{', '@', 1) or ('{' + ks.get('p1', '?') + ',') in rb, '#bibliography("refs.bib"' in mt, 'style: "apa"' in mt], [True] * 6)
         eq('Typst: las claves quedan guardadas en el documento', sorted(ks.keys()), ['p1', 'p2'])
+        u = A.evaluate("TYUP.filter(x => x[2].kind === 'typst')")
+        eq('Typst: el .bib, las claves y los papers van a la carpeta privada de Drive', [len(u), u and u[0][1].startswith('gpapers-typst-'), u and u[0][2]['keys'] == ks, u and sorted(u[0][2]['ids']), u and u[0][2]['bib'] == rb.rstrip('\n') + '' or u and u[0][2]['bib'].strip() == rb.strip()], [1, True, True, ['p1', 'p2'], True])
+        eq('Typst: el zip lleva LEEME.txt con typst.app y VS Code', [any(x.endswith('/LEEME.txt') for x in names)] + (lambda t: ['typst.app' in t, 'VS Code' in t])(Z.read([x for x in names if x.endswith('/LEEME.txt')][0]).decode() if Z else ''), [True, True, True])
+        A.evaluate("db.papers.find(p => p.id === 'p1').key = ''; ZIPS.length = 0"); A.click('#bTyp'); A.wait_for_timeout(1500)
+        eq('Typst: al exportar otra vez se mantienen las claves y se sustituye el mismo archivo de Drive', A.evaluate("JSON.stringify(TYUP.at(-1)[2].keys) === JSON.stringify(DOCSET.gpk) && TYUP.at(-1)[0] === 'T1'"), True)
         TY = shutil.which('typst') or ('/tmp/typst/typst-x86_64-unknown-linux-musl/typst' if os.path.exists('/tmp/typst/typst-x86_64-unknown-linux-musl/typst') else None)
         if TY and Z:
             import tempfile

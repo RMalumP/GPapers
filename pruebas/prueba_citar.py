@@ -1,4 +1,5 @@
 # v40.11 a v40.17: «Copiar como cita» papers citados , borrador en Word, .bib en Drive y «Citado en Word» (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
+# v40.24: refs.bib de Typst rehecho y escrito en la carpeta elegida.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -112,6 +113,20 @@ with sync_playwright() as pw:
           const p = db.papers[1], n0 = p.notes.length; await wordCitesLoad('t'); await wordCitesLoad('t');
           const nn = p.notes.filter(x => x.id === 'zz9'); return [p.notes.length - n0, nn[0]?.content, DEL]; })()""")
         eq('nota mandada desde Word: entra en las notas del paper una vez y su archivo se borra', r, [1, 'Escrito en Word\n\n— Desde Word: Tesis.docx', ['n9', 'n9']])
+        # ---- v40.24: Typst. El complemento deja en Drive las claves y los papers de cada documento exportado; GPapers rehace refs.bib y lo escribe en la carpeta elegida
+        r = A.evaluate("""(async () => { const F = [{id: 'y1', name: 'gpapers-typst-abc.json', md5Checksum: 't1'}, {id: 'y2', name: 'gpapers-p-otro-typst-q.json', md5Checksum: 't2'}];
+          window.syLs = async () => F; let gets = 0; window.syGet = async (tok, id) => { gets++; return {app: 'gpapers', kind: 'typst', v: 1, doc: {id: 'abc', name: 'Tesis.docx', dir: 'Tesis'}, keys: {p1: 'clavefija2021', p2: 'otra2021'}, ids: ['p1', 'p2'], bib: '@misc{viejo}'}; };
+          const root = await navigator.storage.getDirectory(); await idb('readwrite', st => st.put(root, 'tyDir'));
+          await tyLoad('t'); await tyLoad('t');
+          const rd = async () => (await (await (await root.getDirectoryHandle('Tesis')).getFileHandle('refs.bib')).getFile()).text();
+          const b1 = await rd(); db.papers[0].authors = ['Gómez, Ana']; const n = await tyWrite(false); const b2 = await rd(); const n2 = await tyWrite(false); db.papers[0].authors = ['García, Ana', 'López, Luis'];
+          return [gets, TY.docs.map(d => [d.name, d.dir, d.ids.length]), /@article\\{clavefija2021,/.test(b1) && /@article\\{otra2021,/.test(b1), n, /Gómez/.test(b2) && /clavefija2021/.test(b2), n2]; })()""")
+        eq('Typst: lee los de este proyecto, escribe <carpeta>/Tesis/refs.bib con las claves del documento y lo rehace si cambia un paper', r, [1, [['Tesis.docx', 'Tesis', 2]], True, 1, True, 0])
+        A.evaluate("CFG_OPEN.add('ty'); openCfg('no')"); A.wait_for_timeout(400)
+        eq('Configuración → Citas → Typst: el documento, su botón refs.bib y la carpeta', A.evaluate("[$('#tyCfg').textContent.includes('Tesis.docx'), !!$('#tyCfg button[data-onclick^=tyGet]'), $('#tyCfg').textContent.includes('Cambiar carpeta')]"), [True, True, True])
+        A.evaluate("window.DL0 = []; window.download = (d, n) => DL0.push([d, n]); 0"); A.click('#tyCfg button[data-onclick^=tyGet]'); A.wait_for_timeout(300)
+        eq('⬇ refs.bib (para typst.app) lo baja al día', A.evaluate("[DL0[0]?.[1], /clavefija2021/.test(DL0[0]?.[0] || '')]"), ['refs.bib', True])
+        A.evaluate("$('#cfg').close(); idb('readwrite', st => st.delete('tyDir'))")
         # ---- v40.13: borrador en Word
         A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
         eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])

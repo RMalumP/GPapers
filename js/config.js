@@ -114,6 +114,7 @@ function cfgBodies() {
     no: cfgBlk('cite', 'Citas', ci(`<label><span class="lt">Estilo de cita principal${hlpB('También es el de «Exportar» al elegirlo aquí, y decide qué campos salen en el modo Sencillo de «Datos».')}</span>${hlpT('También es el de «Exportar» al elegirlo aquí, y decide qué campos salen en el modo Sencillo de «Datos».')}<select data-onchange="setMainStyle(this.value)">${styOpts(mainSty())}</select></label>`)
     + ci(`<label><span class="lt">Formato de «❝ Como cita»${hlpB('Al copiar un subrayado del visor o una nota como cita: el texto entre comillas con la cita en el texto del estilo principal y la página. Para LaTeX, Typst y Markdown se usa la clave de cita (se fija al copiar).')}</span>${hlpT('Al copiar un subrayado del visor o una nota como cita: el texto entre comillas con la cita en el texto del estilo principal y la página. Para LaTeX, Typst y Markdown se usa la clave de cita (se fija al copiar).')}<select data-onchange="setCfg('citeFmt', this.value)">${CITE_FMTS.map(([k, t]) => `<option value="${k}" ${c.citeFmt === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`)
     + cChk(c.bibDrive, 'setBibDrive(this.checked)', 'Mantener mis referencias (.bib) en mi Drive', 'Un archivo «<proyecto>.bib» en la carpeta «GPapers» de tu Drive, que se rehace solo al sincronizar. Para Overleaf, Typst o TeXstudio con Google Drive para ordenador: las claves de cita no cambian.')
+    + ci(cfgSec('ty', 'Typst (desde Word)', '<div id="tyCfg"></div>'))
     + cChk(c.citeOnlyMain, "setCfg('citeOnlyMain', this.checked)", 'En «Cita», solo el estilo principal', 'Si no, salen todos, con el principal primero.')
     + cChk(c.export.inText, 'setInText(this.checked)', 'En «Cita», también la cita en el texto y las notas (Chicago)')
     + cChk(c.aliasInMore, "setCfg('aliasInMore', this.checked)", 'En «Datos», esconder el «Título personalizado» vacío en modo Sencillo', 'Si no, sale siempre bajo el título; si tiene texto, se ve igualmente.')
@@ -135,6 +136,7 @@ function cfgBodies() {
     + cChk(c.jsonPretty, "setCfg('jsonPretty', this.checked)", 'Guardar el archivo JSON con sangría', 'Más fácil de leer a mano, pero más grande y algo más lento.'))};
 }
 function cfgBody() {   // con texto en el buscador: los ajustes de todas las pestañas que coinciden, con los bloques abiertos
+  queueMicrotask(() => typeof tyDraw === "function" && tyDraw().catch(() => {}));   // v40.24: el bloque Typst se rellena aparte (lee el navegador)
   const B = cfgBodies(), q = norm(CFG_Q).trim();
   if (!q) return B[CFG_TAB] + `<p class="cfgfoot"><small>Estos ajustes son comunes a todos los proyectos y se guardan en el JSON de cada uno, salvo los que llevan ${cDev}.</small></p>`;
   return CFG_TABS.map(([k, t]) => `<section class="cfgsr" data-t="${k}"><h3>${t}</h3>${B[k]}</section>`).join('') + '<p class="empty cfgnone" hidden>Ningún ajuste coincide.</p>';

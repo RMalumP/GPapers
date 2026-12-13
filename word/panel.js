@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.23', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.24', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T;
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.hidden = true, ms); }
@@ -334,7 +334,7 @@ async function exportTypst() {
   const st = $('#tyCit').value, pl = $('#tyPl').value, C = docCites();
   const L = await WD.list().catch(() => []), ids = new Set(docNoCite());
   for (const x of L) for (const id of C[x.tag.slice(3)]?.ids || []) ids.add(id);
-  const P = [...ids].map(id => GPW.lib.get(id)).filter(Boolean), bib = P.length ? bibtex(P) : '', gpk = Object.fromEntries(BIB_KEYS);
+  const K0 = DS.get('gpk') || {}, P = [...ids].map(id => GPW.lib.get(id)).filter(Boolean), bib = P.length ? bibtex(P.map(p => K0[p.id] ? {...p, key: K0[p.id]} : p)) : '', gpk = Object.fromEntries(BIB_KEYS);   // las claves de la vez anterior se mantienen
   DS.put('gpk', gpk);   // las claves van en el documento: Typst podrá leerlo directamente
   const [docx, cv, plant] = await Promise.all([WD.docx(), conv(), fetch(new URL('../typst/plantillas/plantilla.typ', location.href)).then(r => { if (!r.ok) throw Error('plantilla'); return r.text(); })]);
   const o = {gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
@@ -342,13 +342,42 @@ async function exportTypst() {
   const nom = docName().replace(/\.docx?$/i, '') || 'documento', lang = o.en ? 'en' : 'es';
   const head = `// Exportado de Word con GPapers (${new Date().toLocaleDateString('es-ES')}). El diseño está en plantilla.typ.\n#import "plantilla.typ": ${pl}\n#show: ${pl}.with(\n  titulo: [${j.titulo || typEsc(nom)}],\n` + (j.subtitulo ? `  subtitulo: [${j.subtitulo}],\n` : '') + (j.autor ? `  autor: [${typEsc(j.autor)}],\n` : '') + (pl === 'tesis' ? `  indice: ${!j.typ.includes('#outline()')},\n` : '') + `  lang: "${lang}",\n)\n\n`;
   const files = [[nom + '/main.typ', head + j.typ + '\n'], [nom + '/plantilla.typ', plant]];
+  files.push([nom + '/LEEME.txt', TY_LEEME.replace(/\n/g, '\r\n')]);
   if (bib) files.push([nom + '/refs.bib', bib + '\n']);
   for (const im of j.imagenes) { try { files.push([nom + '/' + im.archivo, cv.call('parte', docx, im.parte)]); } catch (e) { j.avisos.push('No se pudo sacar la imagen ' + im.parte); } }
   const z = zipStore(files), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = nom + '-typst.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  GPW.tyAv = j.avisos; toast(`Descargado ${nom}-typst.zip: ábrelo en typst.app o en VS Code.` + (j.avisos.length ? ` ${j.avisos.length} avisos en Documento.` : ''), 5000);
+  let dr = '';
+  if (GPW.tok) try { await tyDrive({doc: {id: docId(), name: docName(), dir: nom}, keys: gpk, ids: P.map(p => p.id), bib}); dr = ' El .bib queda en tu Drive.'; } catch (e) { j.avisos.push('No se pudo guardar el .bib en Drive: ' + e.message); }
+  else j.avisos.push('Sin conectar con Google, el .bib no se ha guardado en Drive.');
+  GPW.tyAv = j.avisos; toast(`Descargado ${nom}-typst.zip: ábrelo en typst.app o en VS Code.` + dr + (j.avisos.length ? ` ${j.avisos.length} avisos en Documento.` : ''), 5000);
   if ($('#t-doc').classList.contains('on')) drawDoc();
   return {files: files.map(f => f[0]), j};
 }
+
+/* ---- v40.24: el .bib de cada documento exportado, en la carpeta privada de Drive (solo lo ve GPapers). GPapers lo rehace con la biblioteca
+   al día (mismas claves) y lo escribe en la carpeta del ordenador que elijas para VS Code, o lo baja para typst.app. ---- */
+const tyName = () => (GPW.pj === 'main' ? 'gpapers-typst-' : `gpapers-p-${GPW.pj}-typst-`) + docId() + '.json';
+async function tyDrive(o) {
+  const name = tyName(), body = JSON.stringify({app: 'gpapers', kind: 'typst', v: 1, pj: GPW.pj, at: new Date().toISOString(), ...o});
+  const f = (GPW.files || []).find(x => x.name === name) || (await syLs(GPW.tok, `name = '${name}'`))[0];
+  const r = await syUpload(GPW.tok, f?.id, name, body, 'application/json'); if (!f && r?.id) (GPW.files ||= []).push({id: r.id, name});
+}
+const TY_LEEME = `Exportado de Word con GPapers. main.typ es tu texto, plantilla.typ el diseño y refs.bib las referencias.
+
+EN TYPST.APP (en el navegador)
+1. Entra en typst.app y crea un proyecto vacío.
+2. Arrastra todos los archivos de esta carpeta al panel de archivos (izquierda).
+3. Abre main.typ: la vista previa sale a la derecha.
+Si cambias datos de un paper en GPapers: GPapers > Configuración > Citas > Typst > «refs.bib» y sube el archivo otra vez (sustituye al anterior).
+
+EN VS CODE (en tu ordenador)
+1. Descomprime esta carpeta donde quieras (por ejemplo, en Documentos).
+2. En VS Code instala la extensión «Tinymist Typst».
+3. Archivo > Abrir carpeta, abre main.typ y pulsa el icono de vista previa (arriba a la derecha).
+Para que refs.bib se actualice solo: GPapers > Configuración > Citas > Typst > «Carpeta para VS Code» y elige la carpeta que CONTIENE esta (GPapers escribe <esta carpeta>/refs.bib al sincronizar).
+
+Los datos de la portada (universidad, director, fecha...) se escriben en la cabecera de main.typ.
+`;
 
 /* ---- v40.21: ir al PDF en la página citada ---- */
 function openPdf(pid, loc) {

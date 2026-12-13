@@ -230,7 +230,7 @@ async function syPool(items, fn, n = 6) {   // fn sobre cada elemento, hasta n a
 let SY_PDF = Promise.resolve();   // los PDF de cada vuelta, en cola y en segundo plano
 function syPdfJob(j) {
   const run = SY_PDF.then(async () => { if (PJ.cur !== j.id || !syOn()) return;
-    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); await wordCitesLoad(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
+    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); await wordCitesLoad(j.tok, j.id); await tyLoad(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
   SY_PDF = run.catch(() => {}); return run;
 }
 async function syUnwire(tok, w, files, N) {   // deja cada imagen como su huella (ver syTokS) y trae a SY.img las que este dispositivo no tiene

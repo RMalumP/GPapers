@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.24: el .bib de Typst en Drive y en los dos editores
+- Al **exportar a Typst** desde Word, el `.bib` del documento (con sus claves de cita) se guarda también en la **carpeta privada de tu Drive**, la misma de la sincronización: nadie más lo ve.
+- GPapers lo recoge al sincronizar y lo **rehace con tus datos al día** (mismas claves). En **Configuración → Notas y citas → Typst (desde Word)**:
+  - **typst.app**: «⬇ refs.bib» baja el archivo para subirlo al proyecto.
+  - **VS Code**: «📁 Carpeta para VS Code» elige la carpeta donde descomprimes los zip; GPapers escribe `<documento>/refs.bib` solo en cada sincronización (Chrome o Edge, mejor con GPapers instalado). La carpeta se recuerda en ese ordenador.
+- El zip lleva un `LEEME.txt` con los pasos para typst.app y para VS Code. Al volver a exportar se mantienen las claves de la vez anterior.
+
 ## v40.23: de Word a Typst
 - **⬇ Exportar a Typst** (complemento de Word, pestaña Documento): baja un `.zip` con `main.typ` (el texto con títulos, negritas y cursivas, listas, citas en bloque, tablas, notas al pie, figuras con su pie e imágenes), `plantilla.typ`, `refs.bib` y las imágenes. Se abre en typst.app o en VS Code y da un PDF maquetado.
 - Las **citas de GPapers pasan a citas de Typst** (`@clave[p. 45]`, narrativas y solo año) con el estilo equivalente (APA, IEEE, Chicago, MLA, Vancouver, UNE/ISO 690). Con «Texto fijo» se copian tal como salen en Word, útil para estilos sin equivalente.
