@@ -1,0 +1,183 @@
+// Pruebas de la extensión del navegador (navegador/): leer un paper, guardarlo con su PDF en un Google Drive simulado,
+// buscar en Google Scholar y que GPapers lo recoja al sincronizar.   node pruebas/prueba_extension.js [carpeta-de-capturas]
+// Todo lo de fuera (la revista, doi.org, CrossRef, Scholar, Google y Drive) está simulado: no hace falta conexión.
+const {chromium} = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), {execSync} = require('child_process');
+const RAIZ = path.resolve(__dirname, '..'), CAP = process.argv[2] || '', DIST = fs.mkdtempSync(path.join(os.tmpdir(), 'gpext-'));
+let fallos = 0, n = 0; const errs = [];
+const eq = (nombre, got, want) => { n++; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fallos++; console.log((ok ? '  ok  ' : '  MAL ') + nombre + (ok ? '' : `\n        sale:   ${JSON.stringify(got)}\n        espera: ${JSON.stringify(want)}`)); };
+
+/* ---- Google Drive simulado (carpeta privada) ---- */
+const STORE = new Map(); let SEQ = 1; const UPS = new Map();
+const CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-upload-content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE', 'access-control-expose-headers': 'Location'};
+const meta = id => { const f = STORE.get(id); return {id, name: f.name, md5Checksum: require('crypto').createHash('md5').update(f.body).digest('hex'), modifiedTime: f.mt, size: String(f.body.length)}; };
+const nuevo = (name, body) => { const id = 'f' + SEQ++; STORE.set(id, {name, body: Buffer.from(body), mt: new Date().toISOString()}); return id; };
+const nombres = pre => [...STORE.values()].map(f => f.name).filter(x => x.startsWith(pre)).sort();
+async function drive(route) {
+  const req = route.request(), u = new URL(req.url()), m = req.method(), p = u.pathname, q = u.searchParams, ok = (j, h = {}) => route.fulfill({status: 200, headers: {...CORS, 'content-type': 'application/json', ...h}, body: JSON.stringify(j)});
+  if (m === 'OPTIONS') return route.fulfill({status: 204, headers: CORS});
+  if (m === 'PUT' && q.get('upload_id')) { const up = UPS.get(q.get('upload_id')); const id = nuevo(up.name, req.postDataBuffer()); return ok(meta(id)); }
+  if (req.headers().authorization !== 'Bearer tok') return route.fulfill({status: 401, headers: CORS, body: '{}'});
+  if (m === 'GET' && p === '/drive/v3/files') {
+    const qs = q.get('q') || '', ts = [...qs.matchAll(/name (=|contains) '([^']*)'/g)];
+    return ok({files: [...STORE.keys()].filter(id => !ts.length || ts.some(([, o, v]) => o === '=' ? STORE.get(id).name === v : STORE.get(id).name.includes(v))).map(meta)});
+  }
+  if (m === 'GET' && p.startsWith('/drive/v3/files/') && q.get('alt') === 'media') { const f = STORE.get(p.split('/').pop()); return f ? route.fulfill({status: 200, headers: CORS, body: f.gz ? require('zlib').gzipSync(f.body) : f.body}) : route.fulfill({status: 404, headers: CORS, body: '{}'}); }
+  if (q.get('uploadType') === 'resumable') { const md = JSON.parse(req.postData() || '{}'), k = String(SEQ++); UPS.set(k, md); return ok({}, {location: 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=' + k}); }
+  if (m === 'POST' && p === '/upload/drive/v3/files') {
+    const bd = req.headers()['content-type'].split('boundary=')[1], raw = req.postDataBuffer().toString('latin1'), parts = raw.split('--' + bd).filter(x => x.includes('\r\n\r\n')).map(x => x.split('\r\n\r\n').slice(1).join('\r\n\r\n'));
+    const md = JSON.parse(parts[0].trim()), body = parts[1].replace(/\r\n$/, ''); return ok(meta(nuevo(md.name, Buffer.from(body, 'latin1'))));
+  }
+  if (m === 'DELETE') { STORE.delete(p.split('/').pop()); return route.fulfill({status: 204, headers: CORS}); }
+  return route.fulfill({status: 404, headers: CORS, body: '{}'});
+}
+const GIS = `window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => { window.__pedido = c.client_id; setTimeout(() => c.callback({access_token: 'tok', expires_in: 3600}), 5); }})}}};`;
+
+/* ---- La revista, doi.org, CrossRef y Google Scholar simulados ---- */
+const ARTICULO = `<!DOCTYPE html><html lang="en"><head><title>Memory and sleep | Revista</title>
+<meta name="citation_title" content="Memory consolidation during sleep"><meta name="citation_author" content="García, Ana"><meta name="citation_author" content="Bob Smith">
+<meta name="citation_publication_date" content="2021/03/15"><meta name="citation_journal_title" content="Journal of Sleep Research"><meta name="citation_volume" content="30">
+<meta name="citation_issue" content="2"><meta name="citation_firstpage" content="101"><meta name="citation_lastpage" content="118"><meta name="citation_doi" content="10.1234/jsr.2021.77">
+<meta name="citation_pdf_url" content="https://revista.ejemplo.org/articulo.pdf"><meta name="citation_abstract" content="We study how sleep consolidates memory."></head>
+<body><h1>Memory consolidation during sleep</h1><p>References</p><ol><li>Walker M. Why we sleep. <a href="https://doi.org/10.5555/walker.2017">https://doi.org/10.5555/walker.2017</a></li><li>Stickgold R. Sleep-dependent memory. doi:10.5555/stick.2005.</li></ol></body></html>`;
+const LISTA = `<!DOCTYPE html><html><head><title>Resultados</title></head><body><ul><li>Primer resultado <a href="https://doi.org/10.5555/uno">doi</a></li><li>Segundo resultado <a href="https://doi.org/10.5555/dos">doi</a></li></ul></body></html>`;
+const CSL = {'10.1234/jsr.2021.77': {type: 'article-journal', title: 'Memory consolidation during sleep', author: [{family: 'García', given: 'Ana'}, {family: 'Smith', given: 'Bob'}], issued: {'date-parts': [[2021, 3, 15]]}, 'container-title': 'Journal of Sleep Research', volume: '30', issue: '2', page: '101-118', DOI: '10.1234/JSR.2021.77', publisher: 'Wiley'},
+  '10.5555/walker.2017': {type: 'book', title: 'Why we sleep', author: [{family: 'Walker', given: 'Matthew'}], issued: {'date-parts': [[2017]]}, publisher: 'Scribner', DOI: '10.5555/walker.2017'},
+  '10.5555/stick.2005': {type: 'article-journal', title: 'Sleep-dependent memory consolidation', author: [{family: 'Stickgold', given: 'Robert'}], issued: {'date-parts': [[2005]]}, 'container-title': 'Nature', DOI: '10.5555/stick.2005'},
+  '10.5555/neuro.2019': {type: 'article-journal', title: 'Neural replay in hippocampus', author: [{family: 'Lee', given: 'Kim'}], issued: {'date-parts': [[2019]]}, 'container-title': 'Neuron', DOI: '10.5555/neuro.2019'}};
+const GS_HTML = `<html><body><div id="gs_ab_md"><div class="gs_ab_mdw">Aproximadamente 2 resultados (0,05 s)</div></div><div id="gs_res_ccl_mid">
+<div class="gs_r gs_or gs_scl" data-cid="CID1"><div class="gs_ggs gs_fl"><div class="gs_ggsd"><div class="gs_or_ggsm"><a href="https://repo.ejemplo.org/neuro.pdf"><span class="gs_ctg2">[PDF]</span> ejemplo.org</a></div></div></div>
+<div class="gs_ri"><h3 class="gs_rt"><a id="CID1" href="https://revista.ejemplo.org/neuro">Neural replay in hippocampus</a></h3><div class="gs_a">K Lee, J Park - Neuron, 2019 - cell.com</div><div class="gs_rs">Replay of place cell sequences during sleep…</div>
+<div class="gs_fl gs_flb"><a href="javascript:void(0)" class="gs_or_sav">Guardar</a><a href="javascript:void(0)" class="gs_or_cit">Citar</a><a href="/scholar?cites=111&as_sdt=2005&sciodt=0,5&hl=es">Citado por 250</a><a href="/scholar?q=related:CID1:scholar.google.com/&hl=es">Artículos relacionados</a><a href="/scholar?cluster=111&hl=es">Las 4 versiones</a></div></div></div>
+<div class="gs_r gs_or gs_scl" data-cid="CID2"><div class="gs_ri"><h3 class="gs_rt"><span class="gs_ctc"><span class="gs_ct1">[LIBRO]</span></span> <a id="CID2" href="https://libros.ejemplo.org/suenos">El libro de los sueños</a></h3><div class="gs_a">M Pérez - 2010 - Editorial Ejemplo</div><div class="gs_rs">Un libro.</div>
+<div class="gs_fl gs_flb"><a class="gs_or_cit">Citar</a></div></div></div></div><div id="gs_n"><table><tr><td><a href="/scholar?start=10&q=x">Siguiente</a></td></tr></table></div></body></html>`;
+const GS_CITA = cid => `<div id="gs_citt"><table><tr><th class="gs_cith">MLA</th><td><div class="gs_citr">Lee, K. "<i>Neural replay</i>." 2019.</div></td></tr><tr><th class="gs_cith">APA</th><td><div class="gs_citr">Lee, K. (2019). Neural replay. <i>Neuron</i>.</div></td></tr></table></div>
+<div id="gs_citi"><a class="gs_citi" href="https://scholar.googleusercontent.com/scholar.bib?q=info:${cid}:scholar.google.com/&output=citation&hl=es">BibTeX</a><a class="gs_citi" href="https://scholar.googleusercontent.com/scholar.enw?q=info:${cid}">EndNote</a></div>`;
+const BIB = `@book{perez2010libro,\n  title={El libro de los sue{\\~n}os},\n  author={P{\\'e}rez, Mar{\\'\\i}a},\n  year={2010},\n  publisher={Editorial Ejemplo}\n}`;
+const PDF = fs.readFileSync(path.join(__dirname, 'prueba.pdf'));
+const tipos = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.pdf': 'application/pdf', '.mjs': 'text/javascript', '.wasm': 'application/wasm'};
+async function rutas(ctx) {
+  await ctx.route('https://www.googleapis.com/**', drive);
+  await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({contentType: 'text/javascript', body: GIS}));
+  await ctx.route('https://rmalump.github.io/GPapers/**', r => { const f = path.join(RAIZ, decodeURIComponent(new URL(r.request().url()).pathname.replace('/GPapers/', '')) || 'index.html'); try { r.fulfill({status: 200, contentType: tipos[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(fs.statSync(f).isDirectory() ? path.join(f, 'index.html') : f)}); } catch (e) { r.fulfill({status: 404, body: ''}); } });
+  await ctx.route('https://revista.ejemplo.org/**', r => { const p = new URL(r.request().url()).pathname; r.fulfill(p.endsWith('.pdf') ? {contentType: 'application/pdf', body: PDF} : {contentType: 'text/html', body: p === '/lista' ? LISTA : ARTICULO}); });
+  await ctx.route('https://repo.ejemplo.org/**', r => r.fulfill({contentType: 'application/pdf', body: PDF}));
+  await ctx.route('https://doi.org/**', r => { const d = decodeURIComponent(new URL(r.request().url()).pathname.slice(1)).toLowerCase(); r.fulfill(CSL[d] ? {status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(CSL[d])} : {status: 404, headers: CORS, body: ''}); });
+  await ctx.route('https://api.crossref.org/**', r => { const q = new URL(r.request().url()).searchParams.get('query.bibliographic') || ''; r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({message: {items: /Neural replay/.test(q) ? [{DOI: '10.5555/neuro.2019', title: ['Neural replay in hippocampus']}] : [{DOI: '10.9999/otro', title: ['Algo distinto']}]}})}); });
+  await ctx.route('https://scholar.google.com/**', r => { const u = new URL(r.request().url()); r.fulfill({contentType: 'text/html', body: u.searchParams.get('output') === 'cite' ? GS_CITA(u.searchParams.get('q').split(':')[1]) : u.searchParams.get('q') === 'robot' ? '<div id="gs_captcha_ccl">captcha</div>' : GS_HTML}); });
+  await ctx.route('https://scholar.googleusercontent.com/**', r => r.fulfill({contentType: 'text/plain', body: BIB}));
+}
+
+(async () => {
+  execSync(`python3 ${path.join(RAIZ, 'navegador/empaquetar.py')} --salida ${DIST}`, {stdio: 'ignore'});
+  const ext = path.join(DIST, 'chrome'); fs.mkdirSync(ext); execSync(`cd ${ext} && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('.')" ${path.join(DIST, 'gpapers-chrome.zip')}`);
+  eq('se hacen el .zip de Chrome y el .xpi y .zip de Firefox', fs.readdirSync(DIST).filter(f => /\./.test(f)).sort(), ['gpapers-chrome.zip', 'gpapers-firefox.xpi', 'gpapers-firefox.zip']);
+  const mf = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'))), mff = JSON.parse(execSync(`python3 -c "import zipfile,sys; print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())" ${path.join(DIST, 'gpapers-firefox.xpi')}`).toString());
+  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
+
+  const ctx = await chromium.launchPersistentContext('', {channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: {width: 1100, height: 800}, deviceScaleFactor: CAP ? 2 : 1});
+  await rutas(ctx);
+  ctx.on('page', p => { p.on('pageerror', e => errs.push(p.url() + ': ' + e.message)); });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  eq('la extensión se carga con el identificador fijo', id, 'agabhccdhabdhmoeifaigcphlpcjmooi');
+
+  // ---- 1. Página de un artículo: datos, DOI y PDF
+  const art = await ctx.newPage(); await art.goto('https://revista.ejemplo.org/articulo/77'); await art.waitForTimeout(600);
+  const tabId = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/*'}))[0].id);
+  eq('el icono se enciende con «+» en la página de un paper', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId), '+');
+  const pop = await ctx.newPage(); await pop.setViewportSize({width: 400, height: 600});
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(500);
+  eq('lee título, autores, año, revista y DOI', await pop.evaluate(() => [$('fTit').textContent, $('fAut').textContent, $('fRev').textContent, $('fTipo').textContent, $('fDoi').textContent.includes('10.1234/jsr.2021.77')]),
+    ['Memory consolidation during sleep', 'García y Smith (2021)', 'Journal of Sleep Research, vol. 30, n.º 2, pp. 101-118', 'Artículo', true]);
+  eq('ve el PDF (marcado) y los otros DOI de la página', await pop.evaluate(() => [!$('fPdfF').hidden, $('fPdf').checked, $('fPdfN').textContent, $('otrosT').textContent]), [true, true, 'revista.ejemplo.org', 'Otros 2 DOI en esta página']);
+  eq('sin conectar, avisa y ofrece conectar', await pop.evaluate(() => [!$('aviso').hidden, $('aviso').textContent.includes('Conectar')]), [true, true]);
+  if (CAP) await pop.screenshot({path: path.join(CAP, '1_guardar_paper.png')});
+  await pop.click('#fNotaD summary'); await pop.fill('#fNota', 'Para el capítulo 2');
+  const [ven] = await Promise.all([ctx.waitForEvent('page'), pop.click('#bGuardar')]);
+  await ven.waitForLoadState(); await ven.waitForSelector('#entrar', {state: 'visible'});
+  eq('sin acceso, se abre la ventanita de GPapers para entrar con Google', [new URL(ven.url()).pathname, await ven.textContent('#entrar')], ['/GPapers/navegador/conectar.html', 'Entrar con Google']);
+  eq('y la ventana de la extensión lo explica', await pop.textContent('#estado'), 'Se ha abierto una ventana para entrar con Google. En cuanto entres, se guarda solo.');
+  if (CAP) { await ven.setViewportSize({width: 440, height: 520}); await ven.screenshot({path: path.join(CAP, '2_entrar_con_google.png')}); }
+  await ven.click('#entrar');
+  await ven.waitForFunction(() => /Guardado/.test(document.getElementById('est').textContent), null, {timeout: 8000}).catch(() => {});
+  eq('al entrar, guarda lo pendiente y lo dice en la ventanita', (await ven.textContent('#est').catch(() => '')).replace(/\s+/g, ' '), '✓ Guardado «Memory consolidation during sleep». GPapers lo añade al sincronizar.');
+  if (CAP) await ven.screenshot({path: path.join(CAP, '3_guardado.png')}).catch(() => {});
+  await new Promise(r => setTimeout(r, 3000));
+  eq('y la ventanita se cierra sola', ven.isClosed(), true);
+  const web = nombres('gpapers-web-'), pdfs = nombres('gpapers-pdf-w-');
+  eq('en Drive: un archivo con el paper y el PDF aparte', [web.length, pdfs.length], [1, 1]);
+  const J = JSON.parse([...STORE.values()].find(f => f.name === web[0]).body);
+  eq('el archivo lleva la referencia (datos del DOI), la nota y el PDF', [J.app, J.kind, J.csl.title, J.csl.DOI, J.csl.publisher, J.csl.abstract, J.note, J.pdf.name, J.pdf.key === 'w-' + J.id, pdfs[0] === 'gpapers-pdf-w-' + J.id],
+    ['gpapers', 'web', 'Memory consolidation during sleep', '10.1234/jsr.2021.77', 'Wiley', 'We study how sleep consolidates memory.', 'Para el capítulo 2', 'García 2021 - Memory consolidation during sleep.pdf', true, true]);
+  eq('el PDF se sube entero', Buffer.compare([...STORE.values()].find(f => f.name === pdfs[0]).body, PDF), 0);
+
+  // ---- 2. Ya conectado: proyectos, secciones y «ya está»; guardar varios DOI de una lista
+  nuevo('gpapers-projects.json', JSON.stringify({app: 'gpapers', idx: {projects: [{id: 'main', name: 'Tesis'}, {id: 'p2', name: 'Artículo'}], settings: {}}}));
+  const snap = nuevo('gpapers-snap.json', JSON.stringify({app: 'gpapers', db: {papers: [{id: 'x1', title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019'}], sections: [{id: 's1', name: 'Capítulo 1'}, {id: 's2', name: 'Capítulo 2'}], tags: [{id: 't1', name: 'sueño'}]}, inc: []}));
+  STORE.get(snap).gz = true;
+  const lista = await ctx.newPage(); await lista.goto('https://revista.ejemplo.org/lista'); await lista.waitForTimeout(400);
+  const tab2 = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/lista'}))[0].id);
+  eq('en una lista de resultados, el icono dice cuántos DOI hay', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tab2), '2');
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tab2}`); await pop.waitForSelector('#nada:not([hidden])'); await pop.waitForTimeout(700);
+  eq('conectado: lee los proyectos de Drive', await pop.evaluate(() => [$('aviso').hidden, [...$('pj').options].map(o => o.textContent)]), [true, ['Tesis', 'Artículo']]);
+  eq('y la lista de DOI, abierta, para marcar', await pop.evaluate(() => [$('nadaTxt').textContent, $('otros').open, $('otrosL').children.length]), ['Esta página no es un paper, pero tiene DOI: mira abajo.', true, 2]);
+  await pop.check('#oTodos'); eq('marcar todos', await pop.textContent('#bOtros'), 'Guardar 2');
+  CSL['10.5555/uno'] = {type: 'article-journal', title: 'Primero', DOI: '10.5555/uno'}; CSL['10.5555/dos'] = {type: 'article-journal', title: 'Segundo', DOI: '10.5555/dos'};
+  await pop.click('#bOtros'); await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
+  eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPapers lo añade al sincronizar.', 3]);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(900);
+  eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTag').options].map(o => o.textContent)]), [['Sin sección', 'Capítulo 1', 'Capítulo 2'], ['Sin etiqueta', 'sueño']]);
+
+  // ---- 3. Google Scholar
+  await pop.click('#tScholar'); await pop.fill('#iGs', 'memory sleep'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsL li');
+  eq('Scholar: resultados con título, autores, PDF, citas y versiones', await pop.evaluate(() => [...document.querySelectorAll('#gsL li')].map(li => [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, !!li.querySelector('.gsPdf'), li.querySelector('.gsB').textContent.replace(/\s+/g, ' ').trim()])),
+    [['Neural replay in hippocampus', 'K Lee, J Park - Neuron, 2019', true, '✓ En tu biblioteca [PDF] ❝ Citar Citado por 250 Relacionados 4 versiones'], ['[LIBRO]El libro de los sueños', 'M Pérez - Editorial Ejemplo, 2010', false, '＋ GPapers ❝ Citar']]);
+  eq('número de resultados y «Más resultados»', await pop.evaluate(() => [$('gsMsg').textContent, !$('gsMas').hidden]), ['Aproximadamente 2 resultados (0,05 s)', true]);
+  await pop.click('#gsL li:first-child [data-a="c"]'); await pop.waitForSelector('.gsCit');
+  eq('❝ Citar muestra los estilos de Scholar y los enlaces', await pop.evaluate(() => [...document.querySelectorAll('.gsCit b')].map(b => b.textContent)), ['MLA', 'APA', 'Bajar']);
+  if (CAP) await pop.screenshot({path: path.join(CAP, '4_scholar.png')});
+  await pop.click('#gsL li:nth-child(2) [data-a="g"]'); await pop.waitForSelector('#gsL li:nth-child(2) .gsB .ok', {timeout: 6000}).catch(() => {});
+  eq('＋ GPapers en un libro sin DOI: guarda el BibTeX de Scholar', await pop.textContent('#gsL li:nth-child(2) .gsB span').catch(() => ''), '✓ Guardado');
+  const Jb = JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('perez2010')));
+  eq('… con su BibTeX', [!!Jb.bib, Jb.csl, Jb.pdf], [true, undefined, null]);
+  await pop.fill('#iGs', 'robot'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsRob');
+  eq('si Scholar pide comprobar que no eres un robot, lo dice y ofrece abrirlo', (await pop.textContent('#gsMsg')).startsWith('Google Scholar pide comprobar que no eres un robot'), true);
+
+  // ---- 4. Botón «＋ GPapers» en la página de resultados de Scholar
+  const gsp = await ctx.newPage(); await gsp.goto('https://scholar.google.com/scholar?hl=es&q=memory'); await gsp.waitForSelector('.gp-bt');
+  eq('Scholar: un «＋ GPapers» en cada resultado', await gsp.locator('.gp-bt').count(), 2);
+  const antes = nombres('gpapers-pdf-w-').length;
+  await gsp.click('.gs_r[data-cid="CID1"] .gp-bt'); await gsp.waitForSelector('.gs_r[data-cid="CID1"] .gp-ok', {timeout: 6000}).catch(() => {});
+  eq('lo guarda con los datos del DOI (CrossRef) y el [PDF]', [await gsp.textContent('.gs_r[data-cid="CID1"] .gp-bt'), nombres('gpapers-pdf-w-').length - antes], ['✓ En GPapers', 1]);
+  if (CAP) { await gsp.setViewportSize({width: 900, height: 420}); await gsp.screenshot({path: path.join(CAP, '5_scholar_pagina.png')}); }
+
+  // ---- 5. Un PDF suelto (sin datos): va a la bandeja
+  const pdfTab = await ctx.newPage(); await pdfTab.goto('https://repo.ejemplo.org/suelto.pdf').catch(() => {}); await pdfTab.waitForTimeout(800);
+  const tab3 = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://repo.ejemplo.org/*'}))[0]?.id);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tab3}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(300);
+  eq('una pestaña con un PDF sin datos: irá a «PDF por citar»', await pop.evaluate(() => [$('fTipo').textContent, $('fRev').textContent.includes('PDF por citar')]), ['PDF', true]);
+  await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
+  eq('y lo guarda', (await pop.textContent('#estado')).startsWith('✓ Guardado'), true);
+
+  // ---- 6. GPapers recoge todo al sincronizar
+  const app = await ctx.newPage(); app.on('dialog', d => d.accept()); await app.goto('https://rmalump.github.io/GPapers/index.html'); await app.waitForTimeout(1500);
+  await app.evaluate(() => { db.papers = [NEWF({id: 'x1', title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.inbox = []; });
+  const nWeb = nombres('gpapers-web-').length;
+  await app.evaluate(() => webLoad('tok', 'main'));
+  const P = await app.evaluate(() => db.papers.map(p => ({t: p.title, doi: p.doi, au: p.authors, y: p.year, v: p.venue, ty: p.type, pdf: p.pdf, pdf2: p.pdf2 || null, notas: p.notes.map(n => n.content), lect: p.reading, h: p.history?.[0]?.s})));
+  const by = t => P.find(p => p.t === t) || {};
+  eq(`GPapers añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [5, 0]);
+  const m = by('Memory consolidation during sleep');
+  eq('el artículo, con sus datos, la nota y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
+  eq('el libro de Scholar, desde el BibTeX', [by('El libro de los sueños').au, by('El libro de los sueños').ty, by('El libro de los sueños').y], [['Pérez, María'], 'libro', 2010]);
+  eq('el que ya estaba no se duplica: se le pone el PDF', [P.filter(p => p.doi === '10.5555/neuro.2019').length, /^w-/.test(by('Neural replay in hippocampus').pdf?.from || '')], [1, true]);
+  eq('el PDF suelto, a la bandeja «PDF por citar»', await app.evaluate(() => db.inbox.map(x => [x.name, /^w-/.test(x.from)])), [['suelto.pdf', true]]);
+  eq('el PDF del paper se abre desde Drive', await app.evaluate(async () => { localStorage.setItem('gp-sync', JSON.stringify({on: true})); localStorage.setItem('gp-sync-token', JSON.stringify({t: 'tok', exp: Date.now() + 3e6, c: SY_CFG.clientId})); const p = db.papers.find(x => x.title.startsWith('Memory')); const f = await pdfFile(pdfKey(p.id, 1), p.pdf, false); return f ? [f.name, f.size] : null; }), ['García 2021 - Memory consolidation during sleep.pdf', PDF.length]);
+  await app.evaluate(() => appInstall()); await app.waitForTimeout(200);
+  eq('Instalar ofrece la extensión para Chrome y Firefox', await app.evaluate(() => [$('#sy').textContent.includes('GPapers para el navegador'), [...document.querySelectorAll('#sy button')].filter(b => /extBaja/.test(b.dataset.onclick || '')).length]), [true, 2]);
+  const [dl] = await Promise.all([app.waitForEvent('download'), app.click('#sy button[data-onclick="extBaja(\'chrome\')"]')]);
+  eq('y la descarga', dl.suggestedFilename(), 'gpapers-chrome.zip');
+  eq('sin errores en las páginas', errs.filter(e => !/favicon|ResizeObserver/.test(e)), []);
+  await ctx.close();
+  console.log(`\n${n - fallos} de ${n} pruebas bien.`); process.exit(fallos ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

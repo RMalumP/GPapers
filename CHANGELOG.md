@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.29: GPapers para el navegador (extensión para Chrome, Edge, Brave y Firefox)
+- **Guardar el paper de la página** con un clic, como el conector de Zotero: lee los datos de la página (`citation_*`, Dublin Core, PRISM, JSON-LD, COinS), busca el **DOI** y los completa con doi.org o PubMed. Reconoce arXiv. Se elige proyecto, sección y etiqueta, se puede corregir el título y añadir una nota, y avisa si el paper **ya está** en la biblioteca.
+- **El PDF, si lo encuentra**, con tus cookies (vale el acceso por la universidad); un PDF sin datos va a **«PDF por citar»**. En una página con varios DOI, los muestra para guardar los que marques.
+- **Google Scholar** dentro de la extensión: buscar (con lo seleccionado), filtros de año y revisiones, **❝ Citar** con los estilos de Scholar y BibTeX, Citado por, Relacionados, Versiones y **＋ GPapers** en cada resultado. En la página de resultados de Scholar, un botón **＋ GPapers** en cada uno.
+- **Cómo llega**: la extensión deja cada paper en la carpeta privada de Google Drive y **GPapers lo añade al sincronizar** (con su PDF, que se abre desde Drive). Si ya estaba, le pone el PDF si no tenía y la nota.
+- **Instalar → GPapers para el navegador** descarga la extensión. Detalles en `navegador/LEEME.md`.
+
 ## v40.28: sugerencias al escribir en Word (gris con Tab, ventana, símbolo y atajos a elegir)
 - **Sugerencia en gris**: al escribir `@gar`, detrás del cursor sale en gris lo que falta de la clave y la cita a la que lleva. **Tab** la acepta; si sigues escribiendo, cambia o se va.
 - **La clave que escribes, en color** (rosa fuerte) mientras buscas; si la dejas, vuelve a su color.

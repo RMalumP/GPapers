@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Instalar: la aplicación (PWA), el complemento de Word (v40.22) y GPapers para Typst (v40.25) =====
+/* ===== Instalar: la aplicación (PWA), el complemento de Word (v40.22), GPapers para Typst (v40.25) y la extensión del navegador (v40.29) =====
    «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
    (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
    beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */
@@ -17,10 +17,19 @@ function appInstall() {
     <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: aparece la pestaña <b>GPapers</b> en la cinta (y el botón GPapers en Inicio). Si ya lo tenías, vuelve a ejecutar <b>instalar.cmd</b> para ver la pestaña nueva.</li></ol>
     <div class="row"><button class="pri" data-onclick="wordZip()">⬇️ Descargar el complemento (.zip)</button></div>
     <p><small>Necesita Word de Microsoft 365, 2016 o posterior. Para quitarlo, <b>desinstalar.cmd</b>.</small></p>
+    <h4>🧩 GPapers para el navegador (Chrome, Edge, Brave y Firefox)</h4><p>Como el conector de Zotero: guarda con un clic el paper de la página que lees (sus datos, el DOI y el PDF si lo encuentra) y busca en Google Scholar sin salir de la página. Lo guardado llega a GPapers al sincronizar con Google Drive.</p>
+    <ol><li><b>Chrome, Edge o Brave</b>: descarga el zip y descomprímelo en una carpeta que no vayas a borrar. Abre <code>chrome://extensions</code>, activa «Modo de desarrollador» (arriba a la derecha), pulsa «Cargar descomprimida» y elige esa carpeta.</li>
+      <li><b>Firefox</b>: descarga el .xpi. Mientras no esté firmado por Mozilla, se carga en <code>about:debugging</code> → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).</li><li>Fija el icono de GPapers en la barra (🧩 → 📌). La primera vez te pedirá entrar con tu cuenta de Google.</li></ol>
+    <div class="row"><button class="pri" data-onclick="extBaja('chrome')">⬇️ Para Chrome, Edge y Brave (.zip)</button><button data-onclick="extBaja('firefox')">⬇️ Para Firefox (.xpi)</button></div>
+    <p><small>Más detalles en <a href="https://github.com/rmalump/gpapers/blob/main/navegador/LEEME.md" target="_blank" rel="noopener">navegador/LEEME.md</a>.</small></p>
     <h4>📐 GPapers para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
     <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
+}
+function extBaja(k) {   // v40.29: la extensión del navegador, ya empaquetada (navegador/empaquetar.py → navegador/dist)
+  const a = document.createElement('a'); a.href = k === 'firefox' ? 'navegador/dist/gpapers-firefox.xpi' : 'navegador/dist/gpapers-chrome.zip'; a.download = a.href.split('/').pop(); a.click();
+  toast(k === 'firefox' ? 'Descargado gpapers-firefox.xpi: cárgalo en about:debugging → Este Firefox.' : 'Descargado gpapers-chrome.zip: descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', [], 7000);
 }
 async function wordZip() {   // v40.22: el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
   try {

@@ -1,0 +1,32 @@
+# GPapers para el navegador
+
+Una extensión para Chrome, Chromium, Edge, Brave y Firefox que hace lo del conector de Zotero y lo de la extensión de Google Scholar, todo en una:
+
+- **Guardar el paper de la página** con un clic: lee los datos de la página (etiquetas `citation_*` de Google Scholar/Highwire, Dublin Core, PRISM, bepress, JSON-LD de schema.org y COinS), busca el **DOI** (en las etiquetas, en la dirección, en los enlaces y en el texto) y completa los datos con doi.org (CrossRef, DataCite y las demás agencias) o PubMed. También reconoce arXiv.
+- **El PDF, si lo encuentra** (la pestaña es un PDF, la página dice dónde está o lo enlaza): lo baja con tus cookies, así que vale el acceso por la universidad, y lo sube a tu Google Drive junto al paper. Un PDF sin datos va a la bandeja **«PDF por citar»**, donde GPapers busca el DOI dentro.
+- **Varios DOI en una página** (una lista de resultados, las referencias de un artículo): los muestra para guardar los que marques.
+- **Google Scholar** en la misma ventana: buscar (con lo seleccionado en la página, como la extensión de Scholar), filtrar por año o solo revisiones, **❝ Citar** con los estilos de Scholar (MLA, APA, Chicago, Harvard, Vancouver) y BibTeX/EndNote, **Citado por**, **Relacionados** y **Versiones**, y **＋ GPapers** en cada resultado (con su [PDF]).
+- En la página de resultados de Scholar, un botón **＋ GPapers** en cada resultado.
+- **Clic derecho**: sobre un texto, «Buscar en Google Scholar»; sobre un enlace a un PDF, «Guardar este PDF en GPapers».
+- Antes de guardar eliges **proyecto, sección y etiqueta**, puedes corregir el título y añadir una **nota**. Avisa si el paper **ya está** en tu biblioteca (y si no tenía PDF, se lo añade).
+- El icono se enciende: **+** verde si la página es un paper, **PDF** si es un PDF y un número si hay varios DOI.
+- Atajo para abrirla: **Alt+Mayús+G** (se cambia en `chrome://extensions/shortcuts`).
+
+## Cómo llega a GPapers
+Como el complemento de Word: la extensión escribe en la **carpeta privada de la app en tu Google Drive** (la misma cuenta, el mismo permiso `drive.appdata`; no ve el resto de tu Drive). Deja un archivo por paper (`gpapers-web-<id>.json`, o `gpapers-p-<proyecto>-web-<id>.json` en los demás proyectos) con los datos en CSL-JSON (o el BibTeX de Scholar), y el PDF aparte (`gpapers-pdf-w-<id>`). **GPapers lo añade a la biblioteca al sincronizar** ese proyecto y borra el archivo (`webLoad` en `js/bandeja.js`). El PDF se queda en Drive y se abre desde ahí en cualquier dispositivo. Por eso hace falta tener activada la sincronización con Google Drive en GPapers.
+
+## Entrar con Google
+Google solo da acceso a las direcciones autorizadas del proyecto «Gestor de papers», así que la extensión abre una ventanita de la web de GPapers (`navegador/conectar.html`) que consigue el acceso y se lo pasa (por `puente.js`). Si GPapers ya está abierto y conectado en ese navegador, usa su acceso sin preguntar; si no, pide **Entrar con Google** (un clic). El acceso dura una hora.
+
+**Opcional, para no tener que entrar cada hora**: en Google Cloud Console → APIs y servicios → Credenciales → el ID de cliente de GPapers → «URI de redireccionamiento autorizados», añade la dirección que sale en la extensión (⚙ → Avanzado). En Chrome es `https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/`; la de Firefox sale en la misma pantalla. Con eso la extensión renueva el acceso sola, sin ventanas.
+
+## Instalar
+- **Chrome, Edge, Brave, Opera**: descomprime `gpapers-chrome.zip` en una carpeta que no vayas a borrar → `chrome://extensions` → activa «Modo de desarrollador» → «Cargar descomprimida» → elige la carpeta. Chrome no deja instalar archivos `.crx` que no vengan de la Chrome Web Store (salvo con una política de empresa), por eso se usa el .zip. Para que no haga falta el modo de desarrollador, se puede publicar en la Chrome Web Store (pago único de 5 $) subiendo el mismo .zip.
+- **Firefox**: Firefox solo instala de forma permanente extensiones firmadas por Mozilla. La firma es gratis y no hace falta publicarla: en <https://addons.mozilla.org/developers/> → «Enviar un complemento» → «En tu propio sitio» → sube `gpapers-firefox.zip`; en unos minutos devuelve el `.xpi` firmado, que se instala arrastrándolo a Firefox. Sin firmar, se puede probar en `about:debugging` → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).
+
+## Archivos
+- `extension/`: el código. `leer.js` (lee la página), `fondo.js` (acceso a Google, Drive, PDF, icono y menú), `popup.*` (la ventana), `scholar.js` y `scholar-pagina.js` (Google Scholar), `puente.js` (con `conectar.html`), `comun.js` (lo compartido).
+- `conectar.html` y `conectar.js`: la ventanita para entrar con Google (se publica con la web en GitHub Pages).
+- `empaquetar.py`: hace `dist/gpapers-chrome.zip`, `dist/gpapers-firefox.xpi` y `dist/gpapers-firefox.zip` (y `gpapers-chrome.crx` con `--clave`). El manifiesto se genera aquí, uno para cada navegador. Sube `VERSION` en cada versión nueva.
+- `clave-publica.txt`: fija el identificador de la extensión en Chrome. La clave privada (`gpapers-extension.pem`) **no** va en el repositorio; está guardada aparte y se usa para firmar el .crx.
+- Pruebas: `node pruebas/prueba_extension.js [carpeta-de-capturas]` (Chromium con la extensión cargada; la revista, doi.org, CrossRef, Scholar, Google y Drive simulados).

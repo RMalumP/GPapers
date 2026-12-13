@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>GPapers</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header>
+  <img src="iconos/icono-32.png" alt="" width="22" height="22"><b>GPapers</b>
+  <label class="pj" title="Proyecto donde se guarda"><span class="vh">Proyecto</span><select id="pj"></select></label>
+  <button id="bAjustes" class="ico" type="button" title="Ajustes" aria-label="Ajustes">⚙</button>
+</header>
+<nav role="tablist">
+  <button role="tab" id="tGuardar" aria-selected="true" aria-controls="pGuardar" type="button">＋ Guardar</button>
+  <button role="tab" id="tScholar" aria-selected="false" aria-controls="pScholar" type="button"><span class="g">G</span> Google Scholar</button>
+</nav>
+<div id="aviso" class="aviso" hidden></div>
+
+<section id="pGuardar" role="tabpanel" aria-labelledby="tGuardar">
+  <div id="cargando" class="cargando"><span class="spin"></span>Leyendo la página…</div>
+  <div id="ficha" hidden>
+    <div class="card">
+      <div class="meta"><span id="fTipo" class="chip"></span><span id="fYa" class="chip ok" hidden>✓ Ya está en tu biblioteca</span></div>
+      <div id="fTit" class="tit" contenteditable="plaintext-only" spellcheck="false" title="Puedes corregir el título antes de guardar"></div>
+      <div id="fAut" class="sub"></div>
+      <div id="fRev" class="sub"></div>
+      <div id="fDoi" class="sub doi"></div>
+    </div>
+    <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> Guardar también el PDF <small id="fPdfN"></small></label>
+    <div class="dos">
+      <label>Sección<select id="fSec"><option value="">Sin sección</option></select></label>
+      <label>Etiqueta<select id="fTag"><option value="">Sin etiqueta</option></select></label>
+    </div>
+    <details id="fNotaD"><summary>Añadir una nota</summary><textarea id="fNota" rows="3" placeholder="Por qué te interesa, dónde lo viste…"></textarea></details>
+    <button id="bGuardar" class="pri" type="button">Guardar en GPapers</button>
+  </div>
+  <div id="nada" hidden>
+    <p id="nadaTxt">No encuentro los datos de un paper en esta página.</p>
+    <form id="fBus" class="bus"><input id="iBus" placeholder="DOI, arXiv, PubMed o título" aria-label="DOI, arXiv, PubMed o título"><button type="submit">Buscar</button></form>
+    <div id="busRes"></div>
+    <button id="bWeb" type="button" class="sec">Guardar como página web</button>
+  </div>
+  <div id="estado" class="estado" role="status" aria-live="polite"></div>
+  <details id="otros" hidden><summary id="otrosT"></summary>
+    <div class="otrosBar"><label><input type="checkbox" id="oTodos"> Todos</label><button id="bOtros" type="button" class="pri peq" disabled>Guardar los marcados</button></div>
+    <ul id="otrosL"></ul>
+  </details>
+</section>
+
+<section id="pScholar" role="tabpanel" aria-labelledby="tScholar" hidden>
+  <form id="fGs" class="bus"><input id="iGs" type="search" placeholder="Buscar en Google Scholar" aria-label="Buscar en Google Scholar"><button type="submit">Buscar</button></form>
+  <div class="gsOpc"><label><select id="gsDesde" aria-label="Desde el año"><option value="">Cualquier año</option></select></label><label><input type="checkbox" id="gsRev"> Solo artículos de revisión</label></div>
+  <div id="gsMsg" class="gsMsg"></div>
+  <ol id="gsL" class="gsL"></ol>
+  <div class="gsPie"><button id="gsMas" type="button" class="sec" hidden>Más resultados</button><a id="gsAbrir" href="#" hidden>Abrir en Google Scholar ↗</a></div>
+</section>
+
+<section id="pAjustes" hidden>
+  <h2>Ajustes</h2>
+  <div id="cuenta" class="cuenta"></div>
+  <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
+  <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre</label>
+  <label class="fila"><input type="checkbox" id="aSel" checked> En Scholar, buscar primero el texto seleccionado</label>
+  <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Clic derecho sobre un texto: «Buscar en Google Scholar». Clic derecho sobre un enlace a un PDF: «Guardar este PDF en GPapers».</p>
+  <h3>Guardados hace poco</h3><ul id="aHechos" class="hechos"></ul>
+  <details><summary>Avanzado</summary><label class="campo">Dirección de GPapers<input id="aWeb" placeholder="https://rmalump.github.io/GPapers/"></label>
+    <p class="small">Dirección para Google Cloud (opcional, para no tener que entrar cada hora): <code id="aRedir"></code></p></details>
+  <div class="pieAj"><a id="aAbrir" href="#">Abrir GPapers ↗</a><button id="bVolver" type="button" class="pri peq">Hecho</button></div>
+</section>
+<script src="comun.js"></script><script src="scholar.js"></script><script src="popup.js"></script>
+</body></html>

@@ -303,6 +303,56 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
 }
+/* ---- v40.29: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
+   La extensión deja en la carpeta oculta de Drive un archivo por paper (gpapers-web-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-web-<id>.json)
+   con la referencia en CSL-JSON (o el BibTeX de Google Scholar), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
+   En cada sincronización del proyecto, cada archivo pasa a la biblioteca y se borra. El PDF se queda en Drive y se abre desde ahí (pdf.from = 'w-<id>',
+   como los de la bandeja). Si el paper ya estaba (mismo DOI o título), se le pone el PDF si no tenía y la nota; un PDF sin datos va a «PDF por citar». */
+const webPre = pj => pj === 'main' ? 'gpapers-web-' : `gpapers-p-${pj}-web-`;
+function webRef(j) {   // la referencia del archivo → referencia de la app (como al importar)
+  let r = null;
+  try { if (j.csl && typeof j.csl === 'object') { r = parseCsl(JSON.stringify([j.csl]))[0]; if (r) { if (!r.venue) r.venue = cleanText(j.csl.publisher || ''); if (r.publisher === r.venue) r.publisher = ''; if (!r.url && r.doi) r.url = 'https://doi.org/' + r.doi; } }
+    else if (typeof j.bib === 'string') r = parseBib(j.bib.slice(0, 100000))[0] || null; } catch (e) { r = null; }
+  return r && r.title ? r : null;
+}
+async function webLoad(tok, pj = PJ.cur) {
+  if (PJ.cur !== pj) return;
+  const pre = webPre(pj), files = (await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))
+    .sort((a, b) => a.modifiedTime < b.modifiedTime ? -1 : 1);
+  if (!files.length) return;
+  const now = new Date().toISOString(), used = keysUsed(), added = [], upd = [], inb = [];
+  const dois = new Map(db.papers.filter(p => p.doi).map(p => [normDoi(p.doi), p])), tits = new Map(db.papers.filter(p => p.title).map(p => [normTitle(p.title), p]));
+  for (const f of files) {
+    let j; try { j = await syGet(tok, f.id); } catch (e) { if (e.estado === 401) throw e; continue; }
+    if (PJ.cur !== pj) return;   // cambiaste de proyecto: sigue la próxima vez
+    if (syOk(j) && j.kind === 'web') {
+      const pdf = j.pdf && typeof j.pdf.name === 'string' && /^w-[a-z0-9]{4,40}$/.test(j.pdf.key || '') ? {name: j.pdf.name.replace(/[\\/:*?"<>|\n\r]+/g, ' ').slice(0, 260), from: j.pdf.key} : null;
+      const r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tag = db.tags.some(t => t.id === j.tag) ? j.tag : '';
+      const nNote = p => note && !p.notes.some(x => x.content === note) && p.notes.push({id: uid(), sectionId: sec || p.sectionIds?.[0] || '', content: note});
+      if (!r) { if (pdf) inb.push({id: uid(), ...pdf, at: now, up: now}); }
+      else {
+        const ex = (r.doi && dois.get(normDoi(r.doi))) || tits.get(normTitle(r.title));
+        if (ex) {   // ya estaba: el PDF si no tenía, la nota, la sección y la etiqueta
+          let ch = false; if (pdf && !ex.pdf) { ex.pdf = pdf; ch = true; } else if (pdf && !ex.pdf2 && ex.pdf.from !== pdf.from) { ex.pdf2 = pdf; ch = true; }
+          if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } if (tag && !ex.tagIds.includes(tag)) { ex.tagIds.push(tag); ch = true; }
+          if (ch) { ex.modified = now; logChange(ex, 'Desde el navegador'); upd.push(ex); }
+        } else {
+          const p = NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
+            sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
+            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {})});
+          nNote(p); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
+        }
+      }
+    }
+    await syDel(tok, f.id);   // borrado: no entra dos veces (tampoco en otro dispositivo)
+  }
+  if (inb.length) { db.inbox = [...(db.inbox || []), ...inb]; inboxDraw(); }
+  if (!added.length && !upd.length && !inb.length) return;
+  markDirty(); if (VW.open) RENDER_VW = true; else render();
+  const t = [added.length ? (added.length === 1 ? `«${shortTxt(added[0].title)}»` : `${added.length} papers`) : '', upd.length ? `${upd.length === 1 ? '1 que ya tenías' : upd.length + ' que ya tenías'} (con lo nuevo)` : '', inb.length ? `${inb.length} PDF a «PDF por citar»` : ''].filter(Boolean);
+  toast('Desde el navegador: ' + t.join(', ') + '.', [{t: 'Deshacer', fn: undo}], 7000);
+  for (const it of inb) if (vwCan()) try { const file = await pdfFile(inKey(it.id), it, false); if (file) await inboxScan(it.id, file); } catch (e) {}   // busca el DOI dentro del PDF
+}
 /* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento
    (gpapers-typst-<id>.json: las claves de cita y los papers del documento). En cada sincronización GPapers rehace su refs.bib con la biblioteca
    al día y las mismas claves, y si elegiste una carpeta del ordenador (para VS Code) lo escribe en <carpeta>/<documento>/refs.bib
