@@ -3,7 +3,7 @@
 ## Qué hay aquí
 - `conversor/`: el lector de `.docx` en Rust. Lee el documento de Word con las citas del complemento y escribe Typst. Se compila a WebAssembly y se copia a `gpapers/conversor.wasm`, que usan el complemento de Word y el paquete.
 - `gpapers/`: el **paquete de Typst** (`lib.typ`, `plantilla.typ` con `tesis(...)` y `articulo(...)`, `conversor.wasm`, `typst.toml`).
-- `vscode/`: la **extensión de VS Code** (sin compilación). GPapers monta el `.vsix` al descargarla.
+- `vscode/`: la **extensión de VS Code** (sin compilación). GPapers monta el `.vsix` al descargarla. Avisa de las citas `@clave` que no están en ningún `.bib`.
 - `instalar.cmd`, `desinstalar.cmd`, `LEEME.txt`: lo que va en «Instalar → Descargar para Typst (.zip)».
 
 ## En vivo: el paquete gpapers
@@ -23,6 +23,20 @@ El botón **⬇ Exportar a Typst** del complemento baja `<documento>-typst.zip`.
 - **typst.app**: crea un proyecto vacío, sube los archivos del zip y abre `main.typ`.
 - **VS Code**: instala la extensión Tinymist, abre la carpeta y luego `main.typ`, con la vista previa a la derecha.
 - **Terminal**: `typst compile main.typ`.
+
+## Exportar a LaTeX
+El botón **⬇ Exportar a LaTeX** del complemento baja `<documento>-latex.zip` con `main.tex` (documento completo), `refs.bib` y las imágenes. Mismo lector que Typst (`"formato": "latex"` en las opciones de `convertir`; `src/latex.rs`). En Overleaf: New Project → Upload Project. En el ordenador: `pdflatex main`, `biber main` y dos veces `pdflatex main`.
+
+| GPapers | biblatex |
+|---|---|
+| APA | `apa` |
+| IEEE | `ieee` |
+| Chicago autor-fecha | `authoryear` |
+| Chicago notas | `verbose-note` |
+| MLA | `mla` |
+| Vancouver | `numeric-comp` |
+| UNE/ISO 690 autor-fecha | `iso-authoryear` |
+| UNE/ISO 690 numérico | `iso-numeric` |
 
 ## El .bib al día (Drive y los dos editores)
 Al exportar con Google conectado, el complemento guarda en la carpeta privada de Drive (la de la sincronización) un archivo por documento con sus claves de cita y sus papers. En cada sincronización GPapers rehace ese `refs.bib` con los datos al día y las mismas claves. En **Configuración → Notas y citas → Typst (desde Word)**:
@@ -56,4 +70,5 @@ cd typst/conversor
 cargo build --release --target wasm32-unknown-unknown
 cp target/wasm32-unknown-unknown/release/gpapers_conversor.wasm ../gpapers/conversor.wasm
 cargo run --example convertir -- documento.docx      # prueba desde la terminal
+cargo run --example convertir -- documento.docx '{"formato":"latex"}' salida   # main.tex
 ```

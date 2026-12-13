@@ -2,7 +2,7 @@
   "name": "gpapers",
   "displayName": "GPapers para Typst",
   "description": "Cita desde tu biblioteca de GPapers mientras escribes en Typst: sugerencias al escribir @, buscador, página y referencia al pasar el ratón.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "gpapers",
   "license": "MIT",
   "engines": {"vscode": "^1.80.0"},

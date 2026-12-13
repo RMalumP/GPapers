@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.26: exportar a LaTeX y avisos de citas en VS Code
+- **Word, «⬇ Exportar a LaTeX»**: un .zip con `main.tex` completo (clase report para tesis o article para artículos), `refs.bib` y las imágenes, listo para subir a Overleaf. Usa el mismo lector que Typst: títulos, listas, tablas, notas al pie, figuras con su pie, enlaces y citas de GPapers como `\parencite`, `\textcite` o `\citeyear` de biblatex, con la página. Estilos: APA → `apa`, IEEE → `ieee`, MLA → `mla`, Chicago autor-fecha → `authoryear`, Chicago notas → `verbose-note`, Vancouver → `numeric-comp`, UNE/ISO 690 → `iso-authoryear` / `iso-numeric`. Con «Igual que en Word», las citas y la bibliografía se copian como texto.
+- **VS Code**: aviso amarillo en las citas `@clave` cuya clave no está en ningún `.bib` (ni es una etiqueta del documento). Extensión 0.1.1.
+
 ## v40.25: GPapers para Typst (paquete y extensión de VS Code)
 - **Paquete de Typst `gpapers`** (`typst/gpapers`): lee tu `.docx` directamente con el mismo lector en Rust del complemento de Word. Guardas en Word y la vista previa de Typst se rehace sola, con la plantilla de tesis o de artículo, las citas con el estilo del documento y la bibliografía. Sin `refs.bib`, las citas salen tal como están en Word.
   `#import "@local/gpapers:0.1.0": *` · `#show: tesis.with(..metadatos(doc))` · `#docx(doc, bib: read("refs.bib"))`.

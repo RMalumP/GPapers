@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.25', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.26', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T;
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.hidden = true, ms); }
@@ -350,6 +350,40 @@ async function exportTypst() {
   return {files: files.map(f => f[0]), j};
 }
 
+/* ---- v40.26: exportar a LaTeX con el mismo lector (formato «latex»): main.tex completo (biblatex con el estilo equivalente), refs.bib e imágenes ---- */
+const TEX_ST = {apa: 'apa', apa2: 'apa', ieee: 'ieee', chicago_af: 'authoryear', chicago_nb: 'verbose-note', mla: 'mla', vancouver: 'numeric-comp', vancouver2: 'numeric-comp', une_nf: 'iso-authoryear', une_num: 'iso-numeric'};
+async function exportLatex() {
+  if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
+  const st = $('#txCit').value, pl = $('#txPl').value, C = docCites(), {bib, gpk} = await tyKeys();
+  const [docx, cv] = await Promise.all([WD.docx(), conv()]);
+  const o = {formato: 'latex', plantilla: pl, gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
+  const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
+  const nom = docName().replace(/\.docx?$/i, '') || 'documento';
+  const files = [[nom + '/main.tex', j.tex], [nom + '/LEEME.txt', TX_LEEME.replace(/\n/g, '\r\n')]];
+  if (bib && j.estilo) files.push([nom + '/refs.bib', bib + '\n']);
+  for (const im of j.imagenes) { try { files.push([nom + '/' + im.archivo, cv.call('parte', docx, im.parte)]); } catch (e) { j.avisos.push('No se pudo sacar la imagen ' + im.parte); } }
+  const z = zipStore(files), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = nom + '-latex.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  GPW.tyAv = j.avisos; toast(`Descargado ${nom}-latex.zip: súbelo a Overleaf o compílalo con pdfLaTeX y Biber.` + (j.avisos.length ? ` ${j.avisos.length} avisos en Documento.` : ''), 5000);
+  if ($('#t-doc').classList.contains('on')) drawDoc();
+  return {files: files.map(f => f[0]), j};
+}
+const TX_LEEME = `Exportado de Word con GPapers. main.tex es tu documento, refs.bib las referencias e imagenes/ las figuras.
+
+EN OVERLEAF (en el navegador)
+1. Entra en overleaf.com > New Project > Upload Project y sube este .zip tal cual.
+2. Abre main.tex y pulsa Recompile. Overleaf ya usa Biber para la bibliografía.
+Si cambias datos de un paper en GPapers, vuelve a exportar y sustituye refs.bib.
+
+EN TU ORDENADOR (TeX Live o MiKTeX)
+pdflatex main
+biber main
+pdflatex main
+pdflatex main
+
+Las citas usan biblatex con el estilo más parecido al de GPapers (se cambia en la línea \\usepackage[style=...]{biblatex}).
+Con «Igual que en Word», las citas y la bibliografía se copian como texto y no hace falta Biber.
+`;
+
 /* ---- v40.24: el .bib de cada documento exportado, en la carpeta privada de Drive (solo lo ve GPapers). GPapers lo rehace con la biblioteca
    al día (mismas claves) y lo escribe en la carpeta del ordenador que elijas para VS Code, o lo baja para typst.app. ---- */
 async function tyKeys() {   // los papers del documento (citados y solo en la bibliografía), su BibTeX y sus claves; las claves ya usadas se mantienen
@@ -489,6 +523,12 @@ async function drawDoc() {
     <label>Citas <select id="tyCit">${tySt ? `<option value="typst">De Typst (@clave), estilo ${tySt}</option>` : ''}<option value="texto">Igual que en Word (texto fijo)</option></select></label>
     ${tySt ? '' : '<p class="small">Tu estilo no tiene equivalente en Typst: las citas y la bibliografía salen tal como están en Word.</p>'}
     <button id="bTyp" class="pri">⬇ Typst (.zip)</button> <button id="bTyV" title="Para el paquete gpapers de Typst, que lee este .docx directamente: guarda las claves en el documento y mantiene refs.bib al día en tu Drive">🔗 En vivo con Typst</button>${GPW.tyAv?.length ? `<div class="warn"><ul>${GPW.tyAv.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}</details>`;
+  const txSt = TEX_ST[docStyle()];
+  h += `<details class="tbf tyf" id="txBox"${GPW.txOpen ? ' open' : ''}><summary>⬇ Exportar a LaTeX</summary><p class="small">Un .zip con <code>main.tex</code> (el documento completo, con títulos, listas, tablas, notas, figuras y citas de biblatex), <code>refs.bib</code> y las imágenes. Se sube tal cual a Overleaf.</p>
+    <label>Clase <select id="txPl"><option value="tesis">Tesis o TFG (report, con capítulos)</option><option value="articulo">Artículo (article)</option></select></label>
+    <label>Citas <select id="txCit">${txSt ? `<option value="latex">De biblatex (\\cite), estilo ${txSt}</option>` : ''}<option value="texto">Igual que en Word (texto fijo)</option></select></label>
+    ${txSt ? '' : '<p class="small">Tu estilo no tiene equivalente en biblatex: las citas y la bibliografía salen tal como están en Word.</p>'}
+    <button id="bTex" class="pri">⬇ LaTeX (.zip)</button></details>`;
   h += `<details class="tbf"><summary>▦ Tabla de síntesis</summary><label>Papers <select id="tbSrc"><option value="l">Los de la lista de Citar</option>${S.map(s => `<option value="s:${esc(s.id)}">Sección: ${esc(s.name)}</option>`).join('')}${db.tags.map(t => `<option value="t:${esc(t.id)}">Etiqueta: ${esc(t.name)}</option>`).join('')}</select></label>
     <div id="tbCols" class="opts"><label><input type="checkbox" value="venue" checked> Revista</label> <label><input type="checkbox" value="type"> Tipo</label> <label><input type="checkbox" value="tags"> Etiquetas</label> <label><input type="checkbox" value="snotes" checked> Notas de la sección</label> <label><input type="checkbox" value="gen"> Notas generales</label></div>
     <button id="bTbl">Insertar tabla donde está el cursor</button></details>`;
@@ -496,6 +536,7 @@ async function drawDoc() {
     + (sec ? (miss.length ? miss.map(p => `<div class="dl">${esc(pName(p))} (${esc(p.year || 's. f.')}) · <small>${esc(p.alias || p.title)}</small></div>`).join('') : '<p class="small">Todos los de esa sección están citados.</p>') : '');
   $('#docInfo').innerHTML = h;
   $('#tyBox').ontoggle = e => { GPW.tyOpen = e.target.open; };
+  $('#txBox').ontoggle = e => { GPW.txOpen = e.target.open; };
   $('#dSec').onchange = e => { GPW.docSec = e.target.value; drawDoc(); };
 }
 
@@ -680,7 +721,7 @@ function wire() {
   $('#bUpd').onclick = () => connect(false).then(() => convertKeys(true)).then(() => updateAll()).catch(e => toast(e.message, 4000));
   $('#hlP').onchange = e => { GPW.hlPid = e.target.value; drawHl(); };
   $('#hlList').onclick = e => { const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
-  $('#docInfo').onclick = e => { const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTyV') return tyLive().catch(er => toast('No se pudo: ' + er.message, 5000)); if (e.target.id === 'bTyp') return exportTypst().catch(er => toast('No se pudo exportar: ' + er.message, 5000)); if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
+  $('#docInfo').onclick = e => { const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTyV') return tyLive().catch(er => toast('No se pudo: ' + er.message, 5000)); if (e.target.id === 'bTyp') return exportTypst().catch(er => toast('No se pudo exportar: ' + er.message, 5000)); if (e.target.id === 'bTex') return exportLatex().catch(er => toast('No se pudo exportar: ' + er.message, 5000)); if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
   $('#bRev').onclick = () => review().catch(e => toast('No se pudo revisar: ' + e.message, 4000));
   $('#bOut').onclick = () => insertOutline().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#bPdfC').onclick = () => pdfAtCursor();

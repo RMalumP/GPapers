@@ -1,4 +1,4 @@
-// v40.25: la extensión de VS Code (typst/vscode/extension.js) con un VS Code falso: .bib, sugerencias al escribir @, ratón, buscador y nuevo main.typ.
+// v40.25 (v40.26: avisos de claves que faltan): la extensión de VS Code (typst/vscode/extension.js) con un VS Code falso: .bib, sugerencias al escribir @, ratón, buscador y nuevo main.typ.
 // Uso: node pruebas/prueba_vscode.js .
 const path = require('path'), fs = require('fs'), os = require('os'), Module = require('module');
 const root = path.resolve(process.argv[2] || '.');
@@ -16,18 +16,20 @@ fs.writeFileSync(path.join(tmp, 'refs.bib'), `@article{garcia2021memoria,
 @misc{oms2020, author = {{Organización Mundial de la Salud}}, title = "Informe", year = {2020}}
 `);
 fs.writeFileSync(path.join(tmp, 'Tesis.docx'), 'x');
-const REG = {cmd: {}, comp: null, hover: null}, OUT = {edits: [], files: {}, info: []}, Q = {pick: [], input: []};
+const REG = {cmd: {}, comp: null, hover: null, diag: {}}, OUT = {edits: [], files: {}, info: []}, Q = {pick: [], input: []};
 class Range { constructor(a, b, c, d) { Object.assign(this, {a, b, c, d}); } }
 const Uri = {file: p => ({fsPath: p, path: p}), joinPath: (u, ...x) => { const p = path.join(u.fsPath, ...x); return {fsPath: p, path: p}; }};
 const vscode = {
   Range, Uri, CompletionItemKind: {Reference: 17}, MarkdownString: class { constructor(v) { this.value = v; } }, Hover: class { constructor(c, r) { this.c = c; this.r = r; } },
   CompletionItem: class { constructor(l, k) { this.label = l; this.kind = k; } },
+  Diagnostic: class { constructor(r, m, s) { Object.assign(this, {range: r, message: m, severity: s}); } }, DiagnosticSeverity: {Warning: 1},
   workspace: {
     findFiles: async glob => { const ext = glob.split('.').pop(); return fs.readdirSync(tmp).filter(f => f.endsWith('.' + ext)).map(f => Uri.file(path.join(tmp, f))); },
     fs: {readFile: async u => fs.readFileSync(u.fsPath), writeFile: async (u, b) => { fs.writeFileSync(u.fsPath, b); OUT.files[path.basename(u.fsPath)] = String(b); }, stat: async u => fs.statSync(u.fsPath)},
     getConfiguration: () => ({get: k => k === 'archivosBib' ? [] : true}), asRelativePath: u => path.basename(u.fsPath),
-    createFileSystemWatcher: () => ({onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {}}), onDidChangeConfiguration: () => ({dispose() {}})},
-  languages: {registerCompletionItemProvider: (s, p) => (REG.comp = p, {}), registerHoverProvider: (s, p) => (REG.hover = p, {})},
+    createFileSystemWatcher: () => ({onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {}}), onDidChangeConfiguration: () => ({dispose() {}}),
+    textDocuments: [], onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidCloseTextDocument: () => ({})},
+  languages: {createDiagnosticCollection: () => ({set: (u, d) => { REG.diag[u] = d; }, delete() {}, dispose() {}}), registerCompletionItemProvider: (s, p) => (REG.comp = p, {}), registerHoverProvider: (s, p) => (REG.hover = p, {})},
   commands: {registerCommand: (k, f) => (REG.cmd[k] = f, {})},
   window: {activeTextEditor: null, showQuickPick: async (items, o) => { const f = Q.pick.shift(); return f && f(items, o); }, showInputBox: async () => Q.input.shift(),
     showWarningMessage: async (...a) => (OUT.info.push(a[0]), undefined), showInformationMessage: async m => OUT.info.push(m), showTextDocument: async () => {}}
@@ -59,6 +61,10 @@ const doc = line => ({lineAt: () => ({text: line}), getWordRangeAtPosition: (p, 
   Q.pick.push(items => items[0]); await REG.cmd['gpapers.nuevo']();
   const m = OUT.files['main.typ'] || '';
   eq('nuevo main.typ: paquete, el .docx, la plantilla elegida y refs.bib', [m.includes('#import "@local/gpapers:0.1.0": *'), m.includes('read("Tesis.docx", encoding: none)'), m.includes('#show: tesis.with('), m.includes('#docx(doc, bib: read("refs.bib"))')], [true, true, true, true]);
+  const F = T.faltan('Según @garcia2021memoria y @nadie2020[p. 3].\n// @comentario2019\n#figure(x) <fig1>\nVer @fig1, a@b.com y #cite(<otro2018>).');
+  eq('avisos: solo las claves que no están en los .bib ni son etiquetas del documento', F.map(f => [f.k, f.linea, f.ini]), [['nadie2020', 0, 28], ['otro2018', 3, 28]]);
+  await T.revisar({languageId: 'typst', uri: 'u1', getText: () => 'Hola @wolf2018lectura y @falta2000.'});
+  eq('avisos en VS Code: un aviso amarillo por clave que falta', (REG.diag.u1 || []).map(d => [d.message.includes('«falta2000»'), d.severity, d.range.b, d.range.d]), [[true, 1, 25, 34]]);
   fs.rmSync(tmp, {recursive: true});
   console.log(`${n - fail}/${n} pruebas bien`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('ERROR', e); process.exit(1); });

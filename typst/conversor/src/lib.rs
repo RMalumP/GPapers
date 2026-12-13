@@ -2,7 +2,9 @@
 //! El mismo .wasm sirve al complemento de Word (lo carga panel.js) y a Typst como plugin (paquete «gpapers»):
 //! las dos funciones siguen el protocolo de plugins de Typst (wasm-minimal-protocol).
 //!   convertir(docx, opciones_json) → json {typ, titulo, subtitulo, autor, estilo, imagenes: [{parte, archivo}], avisos}
+//!     con {"formato": "latex", "plantilla": "tesis"|"articulo"}: {tex, …} (documento LaTeX completo, citas con biblatex)
 //!   parte(docx, nombre)            → los bytes de una parte del paquete (las imágenes)
+pub mod latex;
 pub mod leer;
 pub mod paquete;
 pub mod typst;
@@ -34,11 +36,13 @@ pub fn convertir(docx: &[u8], opciones: &[u8]) -> Result<Vec<u8>, String> {
     let citas: HashMap<String, typst::Cita> = aj("gpc").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
     let claves: HashMap<String, String> = aj("gpk").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
     let sin_cita: Vec<String> = aj("gpn").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
-    // estilo: el que se pida (de Typst, o «texto» = como en Word), o el del documento traducido
+    let latex = o.get("formato").and_then(|v| v.as_str()) == Some("latex");
+    // estilo: el que se pida (de Typst o de biblatex, o «texto» = como en Word), o el del documento traducido
+    let traducir = if latex { latex::estilo_biblatex } else { estilo_typst };
     let estilo = match o.get("estilo").and_then(|v| v.as_str()) {
         Some("texto") => None,
         Some(s) if !s.is_empty() => Some(s.to_string()),
-        _ => aj("gp_style").and_then(|v| v.as_str()).and_then(estilo_typst).map(String::from),
+        _ => aj("gp_style").and_then(|v| v.as_str()).and_then(traducir).map(String::from),
     };
     let op = typst::Opc {
         estilo,
@@ -49,6 +53,17 @@ pub fn convertir(docx: &[u8], opciones: &[u8]) -> Result<Vec<u8>, String> {
         plugin: o.get("plugin").and_then(|v| v.as_bool()).unwrap_or(false),
         bib: o.get("bib").and_then(|v| v.as_str()).unwrap_or("refs.bib").to_string(),
     };
+    if latex {
+        let tesis = o.get("plantilla").and_then(|v| v.as_str()) != Some("articulo");
+        let s = latex::escribir(&d.bloques, &op, tesis);
+        let tex = latex::documento(&s.typ, &s, &d.autor, op.estilo.as_deref(), tesis, op.en, &op.bib);
+        let r = json!({
+            "tex": tex, "titulo": s.titulo, "autor": d.autor, "subtitulo": s.subtitulo, "estilo": op.estilo,
+            "imagenes": s.imagenes.iter().map(|(p, a)| json!({"parte": p, "archivo": a})).collect::<Vec<_>>(),
+            "avisos": s.avisos,
+        });
+        return Ok(r.to_string().into_bytes());
+    }
     let s = typst::escribir(&d.bloques, &op);
     let r = json!({
         "typ": s.typ, "titulo": s.titulo, "autor": d.autor, "subtitulo": s.subtitulo, "estilo": op.estilo,

@@ -1,5 +1,5 @@
 # v40.15 y v40.16: complemento de Word (word/panel.html) con un Word falso (pruebas/word_falso.js): buscar e insertar citas, grupos, formas,
-# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento. v40.23: exportar a Typst. v40.25: en vivo con el paquete de Typst.
+# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento. v40.23: exportar a Typst. v40.25: en vivo con el paquete de Typst. v40.26: exportar a LaTeX.
 # Uso: python3 pruebas/prueba_word.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -221,6 +221,26 @@ with sync_playwright() as pw:
                 Z.extractall(td); m = [x for x in names if x.endswith('/main.typ')][0]
                 r = subprocess.run([TY, 'compile', os.path.join(td, m)], capture_output=True, text=True)
                 eq('Typst: main.typ compila', [r.returncode, r.stderr.strip()[:300]], [0, ''])
+        # ---- v40.26: exportar a LaTeX con el mismo lector
+        A.evaluate("ZIPS.length = 0"); A.click('#txBox summary'); A.select_option('#txPl', 'articulo'); A.click('#bTex'); A.wait_for_timeout(1500)
+        zb = bytes(A.evaluate("ZIPS.length ? ZIPS[0].arrayBuffer().then(b => [...new Uint8Array(b)]) : []"))
+        ZL = zipfile.ZipFile(io.BytesIO(zb)) if zb else None
+        nl = sorted(ZL.namelist()) if ZL else []
+        eq('LaTeX: el zip lleva main.tex, refs.bib, LEEME.txt y la imagen', [len(nl), any(x.endswith('/main.tex') for x in nl), any(x.endswith('/refs.bib') for x in nl), any(x.endswith('/LEEME.txt') for x in nl), any(x.endswith('.png') for x in nl)], [4, True, True, True, True])
+        tx = ZL.read([x for x in nl if x.endswith('/main.tex')][0]).decode() if ZL else ''
+        ks = A.evaluate("DOCSET.gpk || {}")
+        eq('LaTeX: clase article, biblatex APA, secciones, citas con las claves y bibliografía', ['\\documentclass[12pt,a4paper]{article}' in tx, '\\usepackage[style=apa,backend=biber]{biblatex}' in tx, '\\section{Introducción}' in tx, ('\\parencite[45]{' + ks.get('p1', '?') + '}') in tx, ('\\textcite{' + ks.get('p2', '?') + '}') in tx, '\\printbibliography' in tx, '\\includegraphics' in tx], [True] * 7)
+        A.select_option('#txCit', 'texto'); A.evaluate("ZIPS.length = 0"); A.click('#bTex'); A.wait_for_timeout(1500)
+        zb = bytes(A.evaluate("ZIPS.length ? ZIPS[0].arrayBuffer().then(b => [...new Uint8Array(b)]) : []"))
+        ZT = zipfile.ZipFile(io.BytesIO(zb)) if zb else None
+        tt = ZT.read([x for x in ZT.namelist() if x.endswith('/main.tex')][0]).decode() if ZT else ''
+        eq('LaTeX con «Igual que en Word»: sin biblatex ni refs.bib', ['biblatex' in tt, any(x.endswith('/refs.bib') for x in (ZT.namelist() if ZT else [])), 'c1' in tt or '\\parencite' not in tt], [False, False, True])
+        if shutil.which('pdflatex') and shutil.which('biber') and ZL:
+            import tempfile
+            with tempfile.TemporaryDirectory() as td:
+                ZL.extractall(td); d = os.path.dirname(os.path.join(td, [x for x in nl if x.endswith('/main.tex')][0]))
+                rs = [subprocess.run(c, cwd=d, capture_output=True, text=True).returncode for c in (['pdflatex', '-interaction=nonstopmode', 'main.tex'], ['biber', 'main'], ['pdflatex', '-interaction=nonstopmode', 'main.tex'])]
+                eq('LaTeX: main.tex compila con pdfLaTeX y Biber', rs, [0, 0, 0])
     finally:
         srv.terminate()
     eq('sin errores', [e for e in errs], [])

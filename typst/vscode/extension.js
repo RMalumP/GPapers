@@ -1,5 +1,5 @@
 'use strict';
-/* GPapers para Typst (v40.25): citas desde los .bib que escribe GPapers (refs.bib de cada documento, gpapers-biblioteca.bib con toda la
+/* GPapers para Typst (v40.26): citas desde los .bib que escribe GPapers (refs.bib de cada documento, gpapers-biblioteca.bib con toda la
    biblioteca, o los que pongas en Ajustes → GPapers). Sin dependencias ni compilación: se instala tal cual (.vsix). */
 const vscode = require('vscode');
 const fs = require('fs');
@@ -116,6 +116,30 @@ async function nuevo() {
   try { await vscode.workspace.fs.stat(vscode.Uri.joinPath(dir, 'refs.bib')); } catch (e) { vscode.window.showInformationMessage('Falta refs.bib: en Word pulsa «🔗 En vivo con Typst» y en GPapers elige esta carpeta en Configuración → Notas y citas → Typst.'); }
 }
 
+/* ---- v40.26: avisos de citas cuya clave no está en ningún .bib (ni es una etiqueta <…> del propio documento) ---- */
+let DIAG = null;
+function faltan(txt) {
+  const out = [], lineas = String(txt).split('\n'), propias = new Set();
+  for (const m of String(txt).matchAll(/(?<!cite\()<([\w:.-]+)>/g)) propias.add(m[1]);
+  lineas.forEach((l, i) => {
+    if (/^\s*\/\//.test(l)) return;
+    for (const m of l.matchAll(/(^|[^\w@\\])@([\w:.-]*\w)|cite\(<([\w:.-]+)>/g)) {
+      const k = m[2] || m[3], ini = m.index + (m[2] ? m[1].length + 1 : 6);
+      if (!REFS.has(k) && !propias.has(k)) out.push({k, linea: i, ini, fin: ini + k.length});
+    }
+  });
+  return out;
+}
+async function revisar(doc) {
+  if (!DIAG || !doc || !(doc.languageId === 'typst' || /\.typ$/i.test(doc.fileName || ''))) return;
+  await refs();
+  if (!REFS.size) return DIAG.set(doc.uri, []);
+  DIAG.set(doc.uri, faltan(doc.getText()).map(f => {
+    const d = new vscode.Diagnostic(new vscode.Range(f.linea, f.ini, f.linea, f.fin), `GPapers: «${f.k}» no está en tus .bib. Cítalo desde GPapers o revisa la clave.`, vscode.DiagnosticSeverity.Warning);
+    d.source = 'GPapers'; return d; }));
+}
+const revisarTodo = () => (vscode.workspace.textDocuments || []).forEach(d => revisar(d).catch(() => {}));
+
 function activate(ctx) {
   const sel = [{language: 'typst'}, {pattern: '**/*.typ'}];
   ctx.subscriptions.push(
@@ -124,9 +148,14 @@ function activate(ctx) {
     vscode.commands.registerCommand('gpapers.citar', citar),
     vscode.commands.registerCommand('gpapers.nuevo', nuevo),
     vscode.commands.registerCommand('gpapers.recargar', async () => { CARGA = null; const M = await refs(); vscode.window.showInformationMessage(`GPapers: ${M.size} referencias.`); }));
-  const w = vscode.workspace.createFileSystemWatcher('**/*.bib'), re = () => { CARGA = null; refs(); };
+  DIAG = vscode.languages.createDiagnosticCollection('gpapers'); ctx.subscriptions.push(DIAG);
+  let espera = null;
+  ctx.subscriptions.push(vscode.workspace.onDidOpenTextDocument(d => revisar(d).catch(() => {})),
+    vscode.workspace.onDidChangeTextDocument(e => { clearTimeout(espera); espera = setTimeout(() => revisar(e.document).catch(() => {}), 400); }),
+    vscode.workspace.onDidCloseTextDocument(d => DIAG.delete(d.uri)));
+  const w = vscode.workspace.createFileSystemWatcher('**/*.bib'), re = () => { CARGA = null; refs().then(revisarTodo); };
   w.onDidChange(re); w.onDidCreate(re); w.onDidDelete(re); ctx.subscriptions.push(w, vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('gpapers') && re()));
-  refs();
+  refs().then(revisarTodo);
 }
 function deactivate() {}
-module.exports = {activate, deactivate, _prueba: {bibParse, etq, ref, textoCita, mainTyp, completar, hover, refs: () => REFS, cargar}};
+module.exports = {activate, deactivate, _prueba: {faltan, revisar, etq, ref, textoCita, mainTyp, completar, hover, refs: () => REFS, cargar}};
