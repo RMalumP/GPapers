@@ -116,7 +116,7 @@ with sync_playwright() as pw:
            [['García y López (2021a)', '(García y López, 2021b; Lozano, 2019, p. 12)', '(2019)'], 'Como dice |, y también | y |; escribe a ana@uni.es o a @nadie99.'])
         eq('avisa de las claves que no encuentra', A.evaluate("$('#toast').textContent"), '3 claves convertidas en cita. Sin encontrar: @nadie99.')
         # ---- v40.20: sugerencias al escribir @, atajos y ventana de búsqueda
-        eq('atajos registrados', A.evaluate("Object.keys(window.ACT || {}).sort()"), ['gpBib', 'gpBuscar', 'gpExp', 'gpHl', 'gpKeys', 'gpPanel', 'gpPdf', 'gpRev', 'gpSt_apa', 'gpSt_chicago_af', 'gpSt_chicago_nb', 'gpSt_ieee', 'gpSt_mla', 'gpSt_une_nf', 'gpSt_vancouver', 'gpSug1', 'gpSug2', 'gpSug3', 'gpSug4', 'gpSug5', 'gpUpd'])
+        eq('atajos registrados', A.evaluate("Object.keys(window.ACT || {}).sort()"), ['gpAddBib', 'gpBib', 'gpBibEdit', 'gpBuscar', 'gpEdit', 'gpExp', 'gpHl', 'gpKeys', 'gpPanel', 'gpPdf', 'gpRev', 'gpSt_apa', 'gpSt_chicago_af', 'gpSt_chicago_nb', 'gpSt_ieee', 'gpSt_mla', 'gpSt_une_nf', 'gpSt_vancouver', 'gpSug1', 'gpSug2', 'gpSug3', 'gpSug4', 'gpSug5', 'gpUpd'])
         A.evaluate("DOC.length = 0; DOCSET.gpc = {}; window.CUR = {kind: 'text', text: 'Como señala @gar'}; DOC.push(CUR); sugCheck()"); A.wait_for_timeout(300)
         eq('al escribir @gar el panel sugiere los García', [A.evaluate("!$('#sug').hidden"), A.evaluate("SUG.L.map(p => p.id).sort()")], [True, ['p1', 'p3']])
         A.evaluate("CUR.text = 'Como señala @garcia2021mem'; sugCheck()"); A.wait_for_timeout(300)
@@ -357,6 +357,24 @@ with sync_playwright() as pw:
         A.evaluate("DOCSET.gp_fnk = 'end'; insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(500)
         eq('notas al final del documento', A.evaluate("DOC.filter(x => x.enote).length"), 1)
         A.evaluate("delete window.REQ; DOCSET.gp_fnk = ''; DOCSET.gp_fn = null; DOCSET.gp_style = 'apa'; DOC.length = 0; DOCSET.gpc = {}; DOCSET.gpx = []; DOCSET.gp_autob = false")
+
+        # ---- v40.31: botones nuevos de la cinta: Editar cita, Añadir a bibliografía y Editar bibliografía
+        A.evaluate("wireShortcuts(); DOCSET.gp_autob = true; DOC.length = 0; DOCSET.gpc = {}; DOCSET.gpn = []; DOCSET.gpx = []; window.CURCC = null; insertCite(['p1'], ['4'], 'p')"); A.wait_for_timeout(600)
+        A.evaluate("ACT.gpEdit({completed() {}})"); A.wait_for_timeout(300)
+        eq('cinta, Editar cita sin cursor en una cita: avisa', [A.evaluate("$('#edit').hidden"), A.evaluate("$('#toast').textContent.includes('Pon el cursor')")], [True, True])
+        A.evaluate("window.CURCC = DOC.find(x => x.kind === 'cc' && x.tag !== 'gp:bib'); ACT.gpEdit({completed() {}})"); A.wait_for_timeout(300)
+        eq('cinta, Editar cita: abre el editor de esa cita', [A.evaluate("!$('#edit').hidden"), A.evaluate("GPW.ed.c.ids")], [True, ['p1']])
+        A.evaluate("edDo('close'); window.CURCC = null; window.SELTEXT = 'Carga cognitiva en el aula'; ACT.gpAddBib({completed() {}})"); A.wait_for_timeout(700)
+        eq('cinta, Añadir a bibliografía con el título seleccionado: entra sin cita', [A.evaluate("DOCSET.gpn"), A.evaluate("DOC.find(x => x.tag === 'gp:bib').html.includes('Carga cognitiva')"), A.evaluate("DOC.filter(x => x.kind === 'cc' && x.tag !== 'gp:bib').length")], [['p3'], True, 1])
+        A.evaluate("ACT.gpAddBib({completed() {}})"); A.wait_for_timeout(500)
+        eq('…y si ya está, lo dice', A.evaluate("$('#toast').textContent.includes('ya está en la bibliografía')"), True)
+        A.evaluate("window.SELTEXT = ''; DLG.url = ''; ACT.gpAddBib({completed() {}})"); A.wait_for_timeout(400)
+        eq('sin selección: la ventana de búsqueda en modo bibliografía', A.evaluate("DLG.url.includes('buscar.html') && DLG.url.includes('nc=1')"), True)
+        A.evaluate("DLG.h({message: JSON.stringify({ids: ['p2'], locs: [''], m: 'p'})})"); A.wait_for_timeout(700)
+        eq('lo elegido en la ventana entra en la bibliografía sin cita', [A.evaluate("DOCSET.gpn"), A.evaluate("DOC.filter(x => x.kind === 'cc' && x.tag !== 'gp:bib').length")], [['p3', 'p2'], 1])
+        A.evaluate("ACT.gpBibEdit({completed() {}})"); A.wait_for_timeout(700)
+        eq('cinta, Editar bibliografía: abre la lista en Documento', [A.evaluate("$('#t-doc').classList.contains('on')"), A.evaluate("$('#bibBox').open"), A.evaluate("document.querySelectorAll('#bibBox input[type=checkbox]').length")], [True, True, 3])
+        A.evaluate("DOCSET.gp_autob = false; DOCSET.gpn = []; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
         if SHOTS:
             A.evaluate("DOCSET.gp_style = 'apa'; drawCfg(); DOC.length = 0; DOCSET.gpc = {}; insertCite(['p1'], ['45'], 'p')"); A.wait_for_timeout(400)
             for t in ['cite', 'hl', 'doc', 'exp', 'cfg']:

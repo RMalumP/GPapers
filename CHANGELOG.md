@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.31: tres botones nuevos en la cinta de Word
+- **Editar cita**: abre en el panel la cita donde está el cursor.
+- **Añadir a bibliografía**: si tienes seleccionado en Word el título de un paper, lo pone en la bibliografía sin citarlo; si no, abre la ventana de búsqueda en modo «añadir a la bibliografía». Si la obra ya está, lo dice; si la habías quitado, vuelve.
+- **Editar bibliografía**: abre la lista de obras de la bibliografía en Documento.
+- Manifiesto 1.3: hay que volver a ejecutar `instalar.cmd` para ver los botones.
+
 ## v40.29: lo que tenía el complemento de Zotero (editar citas, prefijos, ibid y más)
 - **Editar una cita ya puesta**: pon el cursor en una cita y el panel la abre. Cambia la página, el tipo, el prefijo y el sufijo, la forma (paréntesis, narrativa o año), añade o quita obras, o quita la cita. **Guardar** la rehace (con Deshacer).
 - **Prefijo y sufijo**: «＋ prefijo/sufijo» en Citar: (véase García, 2021, p. 4, cursiva añadida). En notas, igual.
