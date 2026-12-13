@@ -2,6 +2,18 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.27: panel de Word rediseñado y bibliografía automática
+- **Barra fija arriba** en todas las pestañas: proyecto (punto verde si está conectado), **estilo del documento** (se cambia con un clic) y **↻ Actualizar**. Pestañas nuevas con icono: Citar, Lecturas, Documento, **Exportar** y Ajustes.
+- **Citar**: la forma de cita en tres botones, la línea **«Se insertará: (García, 2021, p. 45)»**, los filtros recogidos y cada paper con etiquetas (cuántas veces lo citas, tipo, lectura, PDF y subrayados, retractado).
+- **Bibliografía automática** (activada por defecto, en Ajustes): cada obra que citas, desde el panel o con **@**, entra sola en la bibliografía con el estilo del documento. Si aún no hay, se crea al final. **📍 La bibliografía va aquí** (Documento) la pone o la mueve donde está el cursor.
+- **@clave escrita entera** seguida de un espacio o un signo (`@garcia2021memoria,`) se convierte sola en cita, sin pulsar nada.
+- **Deshacer** en el aviso tras citar, convertir claves o poner una obra solo en la bibliografía.
+- **Documento**: acciones en tarjetas, cifras grandes, **avisos de Revisar con botón** (Ir, Insertar, Arreglar, Convertir), papers citados plegables y herramientas aparte.
+- **Exportar**: **Copia para entregar** (un .docx con citas y bibliografía como texto normal, sin tocar el original), Typst, LaTeX y **solo la bibliografía** (texto con el estilo, BibTeX o copiar con formato).
+- **Lecturas**: buscar en todos los subrayados y notas a la vez y filtrar por color.
+- **Primera vez guiada** (conectar, proyecto y estilo, primera cita), **? Ayuda** con los atajos y las @claves, y **modo oscuro** automático según Word (o a elegir).
+- **Pestaña GPapers en la cinta de Word** (Microsoft 365): Citar, Buscar y citar, Actualizar todo, Bibliografía, Convertir claves, Revisar, Abrir PDF, Subrayados, Exportar y el menú Estilo. Manifiesto 1.2: hay que volver a ejecutar `instalar.cmd`.
+
 ## v40.26: exportar a LaTeX y avisos de citas en VS Code
 - **Word, «⬇ Exportar a LaTeX»**: un .zip con `main.tex` completo (clase report para tesis o article para artículos), `refs.bib` y las imágenes, listo para subir a Overleaf. Usa el mismo lector que Typst: títulos, listas, tablas, notas al pie, figuras con su pie, enlaces y citas de GPapers como `\parencite`, `\textcite` o `\citeyear` de biblatex, con la página. Estilos: APA → `apa`, IEEE → `ieee`, MLA → `mla`, Chicago autor-fecha → `authoryear`, Chicago notas → `verbose-note`, Vancouver → `numeric-comp`, UNE/ISO 690 → `iso-authoryear` / `iso-numeric`. Con «Igual que en Word», las citas y la bibliografía se copian como texto.
 - **VS Code**: aviso amarillo en las citas `@clave` cuya clave no está en ningún `.bib` (ni es una etiqueta del documento). Extensión 0.1.1.
