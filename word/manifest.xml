@@ -4,7 +4,7 @@
      Si tu Word no lo carga, usa manifest-basico.xml (el mismo complemento, sin botón ni atajos). -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10</Id>
-  <Version>1.2.0.0</Version>
+  <Version>1.3.0.0</Version>
   <ProviderName>GPapers</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   <DisplayName DefaultValue="GPapers"/>
@@ -80,6 +80,18 @@
                   <Icon><bt:Image size="16" resid="I.buscar.16"/><bt:Image size="32" resid="I.buscar.32"/><bt:Image size="80" resid="I.buscar.80"/></Icon>
                   <Action xsi:type="ExecuteFunction"><FunctionName>gpBuscar</FunctionName></Action>
                 </Control>
+                <Control xsi:type="Button" id="gpEditB">
+                  <Label resid="L.gpEditB"/>
+                  <Supertip><Title resid="L.gpEditB"/><Description resid="T.gpEditB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.editar.16"/><bt:Image size="32" resid="I.editar.32"/><bt:Image size="80" resid="I.editar.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpEdit</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpAddB">
+                  <Label resid="L.gpAddB"/>
+                  <Supertip><Title resid="L.gpAddB"/><Description resid="T.gpAddB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.anadir.16"/><bt:Image size="32" resid="I.anadir.32"/><bt:Image size="80" resid="I.anadir.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpAddBib</FunctionName></Action>
+                </Control>
               </Group>
               <Group id="gpGDoc">
                 <Label resid="L.gpGDoc"/>
@@ -95,6 +107,12 @@
                   <Supertip><Title resid="L.gpBibB"/><Description resid="T.gpBibB"/></Supertip>
                   <Icon><bt:Image size="16" resid="I.biblio.16"/><bt:Image size="32" resid="I.biblio.32"/><bt:Image size="80" resid="I.biblio.80"/></Icon>
                   <Action xsi:type="ExecuteFunction"><FunctionName>gpBib</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpBibEB">
+                  <Label resid="L.gpBibEB"/>
+                  <Supertip><Title resid="L.gpBibEB"/><Description resid="T.gpBibEB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.editbib.16"/><bt:Image size="32" resid="I.editbib.32"/><bt:Image size="80" resid="I.editbib.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpBibEdit</FunctionName></Action>
                 </Control>
                 <Control xsi:type="Button" id="gpKeysB">
                   <Label resid="L.gpKeysB"/>
@@ -178,6 +196,15 @@
         <bt:Image id="I.revisar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-16.png"/>
         <bt:Image id="I.revisar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-32.png"/>
         <bt:Image id="I.revisar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-80.png"/>
+        <bt:Image id="I.editar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editar-16.png"/>
+        <bt:Image id="I.editar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editar-32.png"/>
+        <bt:Image id="I.editar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editar-80.png"/>
+        <bt:Image id="I.anadir.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/anadir-16.png"/>
+        <bt:Image id="I.anadir.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/anadir-32.png"/>
+        <bt:Image id="I.anadir.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/anadir-80.png"/>
+        <bt:Image id="I.editbib.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editbib-16.png"/>
+        <bt:Image id="I.editbib.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editbib-32.png"/>
+        <bt:Image id="I.editbib.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editbib-80.png"/>
         <bt:Image id="I.pdf.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-16.png"/>
         <bt:Image id="I.pdf.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-32.png"/>
         <bt:Image id="I.pdf.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-80.png"/>
@@ -205,6 +232,9 @@
         <bt:String id="L.gpBibB" DefaultValue="Bibliografía"/>
         <bt:String id="L.gpKeysB" DefaultValue="Convertir claves"/>
         <bt:String id="L.gpRevB" DefaultValue="Revisar"/>
+        <bt:String id="L.gpEditB" DefaultValue="Editar cita"/>
+        <bt:String id="L.gpAddB" DefaultValue="Añadir a bibliografía"/>
+        <bt:String id="L.gpBibEB" DefaultValue="Editar bibliografía"/>
         <bt:String id="L.gpPdfB" DefaultValue="Abrir PDF"/>
         <bt:String id="L.gpHlB" DefaultValue="Subrayados"/>
         <bt:String id="L.gpExpB" DefaultValue="Exportar"/>
@@ -231,6 +261,9 @@
         <bt:String id="T.gpBibB" DefaultValue="Inserta la bibliografía donde está el cursor, o la rehace si ya está."/>
         <bt:String id="T.gpKeysB" DefaultValue="Convierte en citas lo escrito como @clave o [@clave, p. 45]."/>
         <bt:String id="T.gpRevB" DefaultValue="Repasa el documento antes de entregar: citas sin página, retractados, bibliografía…"/>
+        <bt:String id="T.gpEditB" DefaultValue="Abre en el panel la cita donde está el cursor: página, prefijo, sufijo, forma, añadir o quitar obras."/>
+        <bt:String id="T.gpAddB" DefaultValue="Busca una obra y la pone en la bibliografía sin citarla en el texto. Si lo seleccionado en Word es el título de un paper, lo añade directamente."/>
+        <bt:String id="T.gpBibEB" DefaultValue="Elige qué obras salen en la bibliografía: quita alguna citada o añade otras."/>
         <bt:String id="T.gpPdfB" DefaultValue="Abre en GPapers el PDF de la cita donde está el cursor, en su página (Ctrl+Alt+Mayús+P)."/>
         <bt:String id="T.gpHlB" DefaultValue="Tus subrayados y notas, para insertarlos con su cita."/>
         <bt:String id="T.gpExpB" DefaultValue="Copia para entregar, Typst, LaTeX o solo la bibliografía."/>

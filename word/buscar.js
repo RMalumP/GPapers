@@ -29,6 +29,7 @@ function start() {
   const U = new URLSearchParams(location.search), pj = U.get('pj') || 'main'; FD.m = U.get('m') || 'p';
   try { const t = localStorage.getItem('gpw-theme') || ''; document.body.classList.toggle('dark', t === 'dark' || (!t && !!matchMedia('(prefers-color-scheme: dark)').matches)); } catch (e) {}   // v40.27: como el panel
   const r = document.querySelector(`input[name=mode][value="${FD.m}"]`); if (r) r.checked = true;
+  if (U.get('nc')) { document.title = 'Añadir a la bibliografía · GPapers'; $('#q').placeholder = 'Busca la obra que quieres en la bibliografía (sin citarla)'; document.querySelector('.seg').hidden = true; const h = document.querySelector('main > p.small'); if (h) h.innerHTML = '↑↓ elegir · <b>Enter</b> añadir a la bibliografía · <b>Mayús+Enter</b> elegir varias · <b>Esc</b> cerrar'; }   // v40.30
   idb('readonly', st => st.get('gpw-lib:' + pj)).catch(() => null).then(c => {
     if (!c?.w) { $('#list').innerHTML = '<p class="small">Abre primero el panel de GPapers para que lea tu biblioteca.</p>'; return; }
     const S = c.idx?.settings || {};
