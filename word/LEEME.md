@@ -1,24 +1,34 @@
-# GPapers para Word · prueba de conexión (v0.1)
+# GPapers para Word
 
-Panel mínimo para comprobar, antes de construir el complemento completo, que Word puede:
+Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los datos de Google Drive con la misma cuenta y el mismo permiso que la app, así que no hay servidor aparte ni nada que configurar en Google Cloud. Todo se sirve desde GitHub Pages.
 
-1. **Entrar con Google** y leer la biblioteca que GPapers guarda en Drive (mismo ID de cliente y mismo permiso `drive.appdata` que la app: no hay que tocar Google Cloud, porque se sirve desde el mismo origen `https://rmalump.github.io`).
-   - Botón **1**: la ventana de Google se abre desde el propio panel.
-   - Botón **1b**: si la 1 falla, se abre en una ventana aparte de Office (`login.html`).
-   - Botón **1c**: si las dos fallan, se abre a mano el JSON del proyecto (plan B que funciona siempre).
-2. **Insertar citas «vivas»**: cada cita va en un control de contenido con la etiqueta `gp:<id del paper>`; **Actualizar** las rehace con los datos actuales de la biblioteca.
+## Qué hace
+- **❝ Citar**: buscas por autor, año, título, etiqueta o clave, con filtros por sección y etiqueta. Hay campo **Página** y tres formas de cita: (Autor, año), Autor (año) y (año). Clic para insertar. **＋** o Mayús+clic añade el paper a un grupo, que se inserta ordenado.
+- **Citas vivas**: cada cita es un control de contenido de Word. **Actualizar** rehace todas las citas y la bibliografía con los datos y el estilo actuales, con letras 2021a/2021b y numeración si el estilo es numérico. **Bibliografía** inserta o rehace la lista al final del documento.
+- **🖍 Subrayados**: eliges un paper y ves sus subrayados por página. Clic para insertar el texto entre comillas con su cita y página. Con 40 palabras o más, en APA va en bloque con sangría. Los ya usados quedan marcados.
+- **📄 Documento**: cuántos papers y citas hay, dónde se cita cada uno (capítulo › apartado y página), avisos de papers borrados o retractados y los papers de una sección que aún no has citado.
+- **⚙**: proyecto, estilo (los mismos de la app, incluidos los tuyos), actualizar solo al abrir y **Quitar vínculos**, que convierte las citas en texto normal antes de entregar.
+- **Vuelta a GPapers**: el panel guarda en Drive qué papers citas, cuántas veces y dónde. Al sincronizar, GPapers lo muestra en la ficha (**Cita → 📄 Citado en Word**) y marca esos papers como **❝ Citados**.
 
-Solo lee: no escribe nada en Drive ni en GPapers. Lee la copia completa del proyecto (`gpapers-snap.json`), no los cambios sueltos de los últimos minutos. Las citas de prueba son un formato simple (Autor, año); la versión de verdad usará `js/citas.js`.
+Los datos de las citas viajan dentro del propio .docx, así que el documento se puede abrir en otro PC: con el complemento instalado sigue funcionando, y sin él se ve como texto normal.
 
-## Instalar en Word para Windows (una vez, unos 5 minutos)
-Necesita Word de Microsoft 365 o Word 2016 o posterior. Los archivos tienen que estar publicados en GitHub Pages (rama `main`).
+## Instalar en Word para Windows (una vez)
+Necesita Word de Microsoft 365 o Word 2016 o posterior.
 
 1. Crea una carpeta, por ejemplo `C:\GPapersWord`, y guarda dentro [`manifest.xml`](manifest.xml) (botón «Download raw file» en GitHub).
-2. Clic derecho en la carpeta → **Propiedades** → pestaña **Compartir** → **Compartir…** → **Compartir**. Copia la ruta de red que aparece (algo como `\\MI-PC\GPapersWord`).
-3. En Word: **Archivo → Opciones → Centro de confianza → Configuración del Centro de confianza → Catálogos de complementos de confianza**. Pega la ruta en **URL del catálogo**, pulsa **Agregar catálogo**, marca **Mostrar en el menú** y **Aceptar**. Cierra y vuelve a abrir Word.
-4. En Word: **Inicio → Complementos → Más complementos** (o **Insertar → Mis complementos**) → pestaña **CARPETA COMPARTIDA** → **GPapers (prueba)** → **Agregar**. Se abre el panel a la derecha.
+2. Clic derecho en la carpeta → **Propiedades** → **Compartir** → **Compartir…** → **Compartir**. Copia la ruta de red (algo como `\\MI-PC\GPapersWord`).
+3. En Word: **Archivo → Opciones → Centro de confianza → Configuración del Centro de confianza → Catálogos de complementos de confianza**. Pega la ruta en **URL del catálogo**, **Agregar catálogo**, marca **Mostrar en el menú** y **Aceptar**. Cierra y abre Word.
+4. **Inicio → Complementos → Más complementos** (o **Insertar → Mis complementos**) → **CARPETA COMPARTIDA** → **GPapers** → **Agregar**.
+
+Otra forma, sin carpeta compartida: [`instalar-gpapers-word.reg`](instalar-gpapers-word.reg) añade el manifiesto guardado en `C:\GPapersWord` desde el registro de tu usuario (`HKCU\Software\Microsoft\Office\16.0\WEF\Developer`). Doble clic, aceptar y reiniciar Word.
+
+Si ya tenías la versión de prueba, es el mismo complemento: basta con cambiar `manifest.xml` en la carpeta por el nuevo. Si Word sigue mostrando el panel viejo, cierra Word y borra la caché de complementos (`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`).
 
 Guía oficial: <https://learn.microsoft.com/es-es/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins>
 
-## Qué mirar
-Pulsa los botones en orden y copia lo que salga en el cuadro de abajo (verde = funciona, rojo = falla).
+## Primer uso
+1. Abre el panel y pulsa **Entrar con Google** (la misma cuenta que usas en GPapers).
+2. Elige el proyecto y el estilo en **⚙**. Se guardan en el documento.
+3. Cita desde **❝ Citar**. Al terminar, pulsa **Bibliografía**.
+
+Si no hay conexión, el panel usa la última copia de la biblioteca que descargó.

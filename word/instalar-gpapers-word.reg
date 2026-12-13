@@ -1,0 +1,4 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\WEF\Developer]
+"6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10"="C:\\GPapersWord\\manifest.xml"

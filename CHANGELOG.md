@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.18: guía del complemento de Word
+- Nueva guía `word/LEEME.md`: qué hace cada pestaña, cómo instalarlo (carpeta compartida o archivo `.reg`), cómo pasar de la versión de prueba y el primer uso.
+- La ayuda de la app explica «❝ Como cita», los filtros de citados y GPapers para Word.
+
 ## v40.17: «Citado en Word» dentro de GPapers
 - Al sincronizar, GPapers lee lo que el complemento de Word guarda en Drive (solo los documentos de este proyecto, y solo si cambiaron) sin tocar tus datos.
 - **Ficha → Citar → 📄 Citado en Word**: en qué documento, cuántas veces, en qué capítulo › apartado y qué páginas se citan.
