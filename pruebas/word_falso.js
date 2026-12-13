@@ -12,8 +12,15 @@
       delete(keep) { const i = DOC.indexOf(cc); if (i >= 0) DOC.splice(i, 1, ...(keep ? [{kind: 'text', text: cc.text}] : [])); }};
     if (at == null) DOC.push(cc); else DOC.splice(at, 0, cc); return cc;
   }
+  function curRange() {   // del principio del párrafo al cursor: el trozo de texto window.CUR (el cursor está al final)
+    return {get text() { return window.CUR?.text || ''; }, load() {},
+      search(tok) { const n = window.CUR, M = []; if (!n) return {load() {}, items: M}; const t = n.text.toLowerCase(), q = tok.toLowerCase(); let i = -1;
+        while ((i = t.indexOf(q, i + 1)) >= 0) { const r = {start: i, end: i + q.length, insertContentControl() { const x = n.text, k = DOC.indexOf(n), after = {kind: 'text', text: x.slice(r.end)}; n.text = x.slice(0, r.start); DOC.splice(k + 1, 0, after); window.CUR = after; return mkCC(k + 1); }}; M.push(r); }
+        return {load() {}, items: M}; }};
+  }
   const ctx = {document: {
-    getSelection: () => ({insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {}, paragraphs: {getFirst: () => ({text: window.SELPARA || '', load() {}})},
+    getSelection: () => ({insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {}, getRange: () => ({}),
+      paragraphs: {getFirst: () => ({text: window.SELPARA || '', load() {}, getRange: () => ({expandTo: () => curRange()})})},
       insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
       insertParagraph: t => { const p = {kind: 'p', text: t || '', leftIndent: 0, getRange: () => mkRange()}; if (t) DOC.push(p); return p; }}),
     get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },
@@ -28,6 +35,8 @@
       contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}})); }}; }}},
     sync: () => Promise.resolve()};
   window.Word = {run: fn => fn(ctx), InsertLocation: {end: 'End', replace: 'Replace'}};
-  window.Office = {onReady: cb => setTimeout(() => cb({host: 'Word', platform: 'PC'})), AsyncResultStatus: {Succeeded: 'succeeded'}, EventType: {},
-    context: {document: {settings: {get: k => SET[k] === undefined ? null : JSON.parse(JSON.stringify(SET[k])), set: (k, v) => { SET[k] = JSON.parse(JSON.stringify(v)); }, saveAsync: cb => cb && cb({status: 'succeeded'})}}, ui: {}}};
+  window.Office = {onReady: cb => setTimeout(() => cb({host: 'Word', platform: 'PC'})), AsyncResultStatus: {Succeeded: 'succeeded'}, EventType: {DialogMessageReceived: 'dialogMessageReceived', DocumentSelectionChanged: 'documentSelectionChanged'},
+    context: {requirements: {isSetSupported: () => false}, document: {addHandlerAsync() {}, settings: {get: k => SET[k] === undefined ? null : JSON.parse(JSON.stringify(SET[k])), set: (k, v) => { SET[k] = JSON.parse(JSON.stringify(v)); }, saveAsync: cb => cb && cb({status: 'succeeded'})}},
+      ui: {displayDialogAsync(url, opt, cb) { const D = window.DLG = {url, h: null, closed: false}; cb({status: 'succeeded', value: {addEventHandler(t, h) { D.h = h; }, close() { D.closed = true; }}}); }, messageParent(m) { (window.MSG ||= []).push(m); }}},
+    actions: {associate(id, fn) { (window.ACT ||= {})[id] = fn; }}, addin: {showAsTaskpane: () => Promise.resolve()}};
 })();

@@ -6,6 +6,8 @@ Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los d
 - **❝ Citar**: buscas por autor, año, título, etiqueta o clave, con filtros por sección y etiqueta. Hay campo **Página** y tres formas de cita: (Autor, año), Autor (año) y (año). Clic para insertar. **＋** o Mayús+clic añade el paper a un grupo, que se inserta ordenado.
 - **Citas vivas**: cada cita es un control de contenido de Word. **Actualizar** rehace todas las citas y la bibliografía con los datos y el estilo actuales, con letras 2021a/2021b y numeración si el estilo es numérico. **Bibliografía** inserta o rehace la lista al final del documento.
 - **Más rápido**: Enter en el buscador inserta el primero. **⤵ Buscar lo seleccionado** encuentra el paper de una entrada de la bibliografía (pon el cursor en ella), para citarlo donde quieras. **Solo los de este documento** deja en la lista lo ya citado. **📚** pone una obra en la bibliografía sin citarla en el texto.
+- **Sugerencias al escribir @**: escribe en el documento `@` y el principio del autor o de la clave (`@gar`). El panel muestra arriba hasta 5 papers que encajan, y se afinan según escribes. Clic en uno, o **Ctrl+Alt+Mayús+1** (2, 3…) sin salir del texto, y `@gar` se cambia por la cita. Word no deja que un complemento ponga una lista junto al cursor, por eso aparece en el panel.
+- **🔎 Ventana de búsqueda** (o **Ctrl+Alt+Mayús+C**): una ventanita para buscar con el teclado. Escribe (`wolf, 12` lleva la página 12), elige con ↑↓ y **Enter** inserta. **Mayús+Enter** añade al grupo, **Tab** cambia la forma y **Esc** cierra.
 - **@claves**: escribe en el texto `@clave` → Autor (año), `[@clave, p. 45; @otra]` → (Autor, año, p. 45; Otro, año) o `[-@clave]` → (año), y pulsa **@ Convertir claves** (en Documento) o **Actualizar todo**. Basta el principio de la clave si solo coincide un paper (`@garcia2021`).
 - **🖍 Subrayados**: eliges un paper y ves sus subrayados por página. Clic para insertar el texto entre comillas con su cita y página. Con 40 palabras o más, en APA va en bloque con sangría. Los ya usados quedan marcados.
 - **📄 Documento**: cuántos papers y citas hay, dónde se cita cada uno (capítulo › apartado y página; ❝ lo cita otra vez), avisos de papers borrados o retractados, **obras de la bibliografía sin cita en el texto** (también en una bibliografía escrita a mano bajo «Referencias») y los papers de una sección que aún no has citado.
@@ -23,6 +25,8 @@ Necesita Word de Microsoft 365 o Word 2016 o posterior.
 4. **Inicio → Complementos → Más complementos** (o **Insertar → Mis complementos**) → **CARPETA COMPARTIDA** → **GPapers** → **Agregar**.
 
 Otra forma, sin carpeta compartida: [`instalar-gpapers-word.reg`](instalar-gpapers-word.reg) añade el manifiesto guardado en `C:\GPapersWord` desde el registro de tu usuario (`HKCU\Software\Microsoft\Office\16.0\WEF\Developer`). Doble clic, aceptar y reiniciar Word.
+
+**Atajos de teclado** (Ctrl+Alt+Mayús+1…5, C y G) y el botón **GPapers** en la pestaña Inicio: necesitan Word de Microsoft 365 versión 2408 o posterior (Archivo → Cuenta → Acerca de Word). Si tu Word no carga el complemento con `manifest.xml`, usa [`manifest-basico.xml`](manifest-basico.xml) (renómbralo a `manifest.xml`): es el mismo, sin botón ni atajos. Si un atajo choca con otro, Word te pregunta cuál usar.
 
 Si ya tenías la versión de prueba, es el mismo complemento: basta con cambiar `manifest.xml` en la carpeta por el nuevo. Si Word sigue mostrando el panel viejo, cierra Word y borra la caché de complementos (`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`).
 

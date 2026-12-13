@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citar · GPapers</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body class="fnd">
+<main>
+  <input id="q" type="search" placeholder="Autor, año, título o clave · «, 45» = página" autocomplete="off" autofocus>
+  <div class="row opts">
+    <label><input type="radio" name="mode" value="p" checked> (Autor, año)</label>
+    <label><input type="radio" name="mode" value="n"> Autor (año)</label>
+    <label><input type="radio" name="mode" value="y"> (año)</label>
+  </div>
+  <div id="grp" class="grp" hidden></div>
+  <div id="list" class="list"></div>
+  <p class="small">↑↓ elegir · <b>Enter</b> insertar · <b>Mayús+Enter</b> añadir al grupo · <b>Tab</b> cambia la forma · <b>Esc</b> cerrar</p>
+</main>
+<script src="../js/modelo.js"></script>
+<script src="../js/citas.js"></script>
+<script src="../js/persistencia.js"></script>
+<script src="buscar.js"></script>
+</body>
+</html>

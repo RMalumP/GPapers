@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.20: sugerencias al escribir @ en Word
+- **Escribe @ en el documento** y el principio del autor o de la clave (`@gar`, `@garcia2021`): el panel muestra arriba hasta 5 papers posibles, que se afinan según escribes. Clic en uno, o **Ctrl+Alt+Mayús+1…5** sin salir del texto, y lo escrito se cambia por la cita (con la forma y la página del panel; `[-@…` = solo el año). Word no deja poner la lista junto al cursor, por eso sale en el panel.
+- **🔎 Ventana de búsqueda** (o **Ctrl+Alt+Mayús+C**): una ventanita aparte; escribes (`wolf, 12` = con página), ↑↓, **Enter** inserta, **Mayús+Enter** añade al grupo, **Tab** cambia la forma, **Esc** cierra.
+- **Ctrl+Alt+Mayús+G** abre el panel, y hay un botón **GPapers** en la pestaña Inicio.
+- Los atajos necesitan Word 2408 o posterior y el nuevo `manifest.xml` (v1.1). Si tu Word no lo carga, `manifest-basico.xml` es el de antes.
+
 ## v40.19: citar más rápido en Word
 - **Enter** en el buscador inserta el primer resultado (Mayús+Enter, al grupo); con las flechas te mueves por la lista.
 - **@claves en el texto**: escribe `@clave` (Autor (año)), `[@clave, p. 45; @otra]` ((Autor, año, p. 45; …)) o `[-@clave]` ((año)) y pulsa «@ Convertir claves» o «Actualizar todo». Vale el principio de la clave si solo hay un paper (`@garcia2021`). Avisa de las que no encuentra.

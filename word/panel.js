@@ -1,5 +1,5 @@
 'use strict';
-/* ===== GPapers para Word (v40.15; v40.16: subrayados, documento y lo citado a Drive; v40.19: Enter, lo seleccionado, solo en la bibliografía y @claves) =====
+/* ===== GPapers para Word (v40.15; v40.16: subrayados, documento y lo citado a Drive; v40.19: Enter, lo seleccionado, solo en la bibliografía y @claves; v40.20: sugerencias al escribir @, atajos y ventana de búsqueda) =====
    Panel lateral de Word que lee la biblioteca de GPapers desde la carpeta oculta de Google Drive (el mismo ID de cliente y el mismo
    permiso drive.appdata que la app, servido desde el mismo origen) y usa los mismos archivos de la app (js/modelo.js, js/citas.js,
    js/persistencia.js, js/drive.js): las citas salen idénticas a las de GPapers, con los estilos propios incluidos.
@@ -10,7 +10,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.19', docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.20', docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T;
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.hidden = true, ms); }
@@ -88,6 +88,15 @@ const WD = {
         if (lv) { lvB = /^(referencias|bibliograf|references|bibliography|obras citadas|works cited|fuentes)/i.test(t) ? lv : (lvB && lv <= lvB ? 0 : lvB); return; }
         if (lvB && t && !inGp.has(t) && !CC[i].items.some(c => c.tag === 'gp:bib')) out.push({t, gp: false}); });
       return out.filter(x => x.t.length > 25); });
+  },
+  async beforeCursor() {   // v40.20: el texto del párrafo desde su principio hasta el cursor
+    return Word.run(async ctx => { const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')); r.load('text'); await ctx.sync(); return r.text || ''; });
+  },
+  async replaceBefore(tok, tag, t) {   // v40.20: cambia el último «tok» antes del cursor por una cita; si no lo encuentra, la pone en el cursor
+    return Word.run(async ctx => {
+      const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')), M = r.search(tok, {matchCase: false}); M.load('items'); await ctx.sync();
+      const cc = M.items.length ? M.items[M.items.length - 1].insertContentControl() : sel.insertContentControl(); cc.tag = tag; cc.title = 'Cita de GPapers'; cc.appearance = 'BoundingBox';
+      WD.fill(cc, t); cc.getRange('After').select(); await ctx.sync(); return M.items.length > 0; });
   },
   async replaceKeys(conv) {   // v40.19: @claves y [@clave, p. 45] escritos en el texto → citas de GPapers. conv(texto, 'b' | 'a') → {tag, t} o nada
     return Word.run(async ctx => {
@@ -311,6 +320,62 @@ async function convertKeys(quiet) {
   return out.length;
 }
 
+/* ---- v40.20: sugerencias al escribir @ en el documento ----
+   Word no deja poner nada junto al cursor: al escribir «@gar» el panel lo ve (cada vez que se mueve el cursor) y propone los papers;
+   clic en uno, o Ctrl+Alt+Mayús+1…5 sin salir del texto (Word 2408 o posterior), y «@gar» se cambia por la cita. */
+const SUG = {tok: '', q: '', y: false, L: [], t: 0};
+function sugFind(q) {
+  const qq = q.toLowerCase(), sur = qq.replace(/\d.*$/, ''), yr = (/\d{1,4}/.exec(qq) || [''])[0];
+  return db.papers.map(p => { const k = (p.key || keyGuess(p)).toLowerCase(), a = nrm(pAuthP(p)[0]?.l || p.title).replace(/ /g, '');
+      const sc = !qq ? 1 : k.startsWith(qq) ? 4 : (sur && a.startsWith(sur) && (!yr || String(p.year || '').startsWith(yr))) ? 3 : (sur.length > 2 && nrm(p.title).includes(nrm(sur))) ? 1 : 0;
+      return {p, sc: sc + (sc && GPW.docIds.has(p.id) ? .5 : 0)}; })
+    .filter(x => x.sc).filter((x, _, A) => !A.some(y => y.sc >= 4) || x.sc >= 4).sort((a, b) => b.sc - a.sc || COLLW.compare(sortK(a.p), sortK(b.p)) || (+a.p.year || 0) - (+b.p.year || 0)).slice(0, 5).map(x => x.p);
+}
+async function sugCheck() {
+  if (!GPW.lib) return sugHide();
+  const before = await WD.beforeCursor().catch(() => ''), m = /(^|[\s(\[;])(\[?)(-?)@([-A-Za-z0-9_:]*)$/.exec(before);
+  if (!m) return sugHide();
+  SUG.tok = m[2] + m[3] + '@' + m[4]; SUG.q = m[4]; SUG.y = !!m[3]; SUG.L = sugFind(m[4]); drawSug();
+}
+function sugHide() { SUG.tok = ''; SUG.L = []; const b = $('#sug'); if (b) b.hidden = true; }
+function drawSug() {
+  const b = $('#sug'), X = citeCtx([]);
+  b.hidden = false;
+  b.innerHTML = `<small>${esc(SUG.tok)} · clic o <b>Ctrl+Alt+Mayús+número</b></small>` + (SUG.L.length ? SUG.L.map((p, i) => `<div class="sg" data-sg="${i}" title="${esc(p.title)}"><kbd>${i + 1}</kbd> <b>${esc(citeTxt(STYLES[X.o.style].inText(p, X.o, '').slice(-1)[0]?.t || pName(p)))}</b> <span>${esc(shortT(p.alias || p.title, 6))}</span></div>`).join('') : '<p class="small">Ningún paper empieza así.</p>');
+}
+async function sugPick(i) {
+  if (!SUG.tok) await sugCheck();
+  const p = SUG.L[i]; if (!p) return toast(SUG.tok ? 'No hay sugerencia ' + (i + 1) + '.' : 'Escribe @ y el principio del autor o de la clave.');
+  const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [$('#loc').value.trim()], m: SUG.y ? 'y' : modeNow()}; DS.set('gpc')(C);
+  const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
+  await WD.replaceBefore(SUG.tok, 'gp:' + cid, citeText(c, citeCtx(all))); await DS.save();
+  $('#loc').value = ''; sugHide(); toast('Cita insertada.'); afterChange();
+}
+const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}), 250); };
+
+/* ---- v40.20: ventana de búsqueda (buscar.html), como una ventanita aparte: escribes, flechas y Enter ---- */
+function openFinder() {
+  if (!Office.context?.ui?.displayDialogAsync) return toast('Este Word no abre ventanas de complementos.');
+  const u = new URL('buscar.html', location.href); u.searchParams.set('pj', GPW.pj); u.searchParams.set('st', docStyle()); u.searchParams.set('m', modeNow());
+  return new Promise(ok => Office.context.ui.displayDialogAsync(u.href, {height: 55, width: 32, displayInIframe: false}, r => {
+    if (r.status !== 'succeeded') { toast('No se pudo abrir la ventana: ' + (r.error?.message || ''), 4000); return ok(false); }
+    const d = r.value;
+    d.addEventHandler(Office.EventType.DialogMessageReceived, a => { let m = {}; try { m = JSON.parse(a.message); } catch (e) {} d.close();
+      if (m.ids?.length) insertCite(m.ids.filter(id => GPW.lib.has(id)), m.locs || [], ['p', 'n', 'y'].includes(m.m) ? m.m : 'p').catch(e => toast('No se pudo insertar: ' + e.message, 4000)); });
+    ok(true); }));
+}
+function wireShortcuts() {   // atajos de teclado (atajos.json): solo con el panel en «tiempo de ejecución compartido» (Word 2408 o posterior)
+  const A = Office.actions; if (!A?.associate) return false;
+  for (let i = 0; i < 5; i++) A.associate('gpSug' + (i + 1), () => sugPick(i).catch(e => toast(e.message, 4000)));
+  A.associate('gpBuscar', () => openFinder());
+  A.associate('gpPanel', () => Office.addin?.showAsTaskpane?.());
+  return true;
+}
+function watchTyping() {
+  try { Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, sugSoon); } catch (e) {}
+  try { if (Office.context.requirements?.isSetSupported?.('WordApi', '1.6')) Word.run(async ctx => { ctx.document.onParagraphChanged.add(async () => sugSoon()); await ctx.sync(); }).catch(() => {}); } catch (e) {}
+}
+
 /* ---- Pestaña Citar ---- */
 const tagName = id => db.tags.find(t => t.id === id)?.name || '';
 function matches(p, q) {
@@ -359,6 +424,8 @@ function drawAll() { docIdsLoad().then(() => GPW.only === 'doc' && drawCite()); 
 function wire() {
   $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + b.dataset.tab)); if (b.dataset.tab === 'doc') drawDoc(); if (b.dataset.tab === 'hl') drawHl(); });
   $('#q').oninput = drawCite;
+  $('#sug').onclick = e => { const g = e.target.closest('[data-sg]'); if (g) sugPick(+g.dataset.sg).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
+  $('#bFind').onclick = () => openFinder();
   $('#q').onkeydown = e => { const f = $('#list .it'); if (!f) return; if (e.key === 'Enter') { e.preventDefault(); pick(f.dataset.id, e.shiftKey); } else if (e.key === 'ArrowDown') { e.preventDefault(); f.focus(); } };   // v40.19: Enter = el primero
   $('#fDoc').onchange = e => { GPW.only = e.target.checked ? 'doc' : ''; docIdsLoad().then(drawCite); };
   $('#onlyBar').onclick = e => { if (e.target.id === 'bAllP') { GPW.only = ''; drawCite(); } };
@@ -378,5 +445,5 @@ function wire() {
   $('#cAuto').onchange = e => DS.put('gp_auto', e.target.checked);
   $('#bUnlink').onclick = async () => { if (!confirm('¿Dejar todas las citas y la bibliografía como texto normal? El panel ya no podrá actualizarlas.')) return; const n = await WD.unlink(); DS.put('gpc', {}); toast(`Listo: ${n || 'todas las'} citas quedan como texto.`, 4000); };
 }
-function start() { wire(); docId(); GPW.pj = DS.get('gp_pj') || 'main'; GPW.autoPend = !!DS.get('gp_auto'); libFromCache().finally(() => connect(false)); }
+function start() { wire(); wireShortcuts(); watchTyping(); docId(); GPW.pj = DS.get('gp_pj') || 'main'; GPW.autoPend = !!DS.get('gp_auto'); libFromCache().finally(() => connect(false)); }
 if (window.Office && Office.onReady) Office.onReady(() => start()); else document.addEventListener('DOMContentLoaded', start);
