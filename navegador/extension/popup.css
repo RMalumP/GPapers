@@ -6,8 +6,10 @@ body{width:400px;min-height:200px;max-height:590px;margin:0;font:13.5px/1.45 sys
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 header{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--bd)}
 header b{font-size:15px}
-header .pj{margin-left:auto;min-width:0}
-header select{max-width:170px}
+header .pj{min-width:0}
+header .abrir{margin-left:auto;background:var(--ac2);color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 35%,transparent);border-radius:14px;padding:3px 10px;font-weight:650;font-size:12.5px;white-space:nowrap}
+header .abrir:hover{background:var(--ac);color:#fff}
+header select{max-width:120px}
 select,input,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:5px 7px}
 textarea{width:100%;resize:vertical;margin-top:6px}
 button{font:inherit;cursor:pointer;color:inherit;background:var(--bg2);border:1px solid var(--bd);border-radius:6px;padding:6px 10px}
@@ -94,3 +96,30 @@ kbd{font:inherit;font-size:11.5px;border:1px solid var(--bd);border-radius:4px;p
 .pieAj a{color:var(--ac)}
 .campo{margin-top:8px}
 .campo input,.campo select{color:var(--fg)}
+
+.gsBus{display:flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:20px;padding:3px 12px;background:var(--bg)}
+.gsBus:focus-within{border-color:var(--ac)}
+.gsBus input{border:0;flex:1;padding:5px 0;background:none;outline:none}
+.gsAcc{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:5px;font-size:12px;align-items:center}
+.gsAcc button{background:none;border:0;padding:0;color:var(--ac);font-size:12px;cursor:pointer}
+.gsAcc button:hover{text-decoration:underline}
+.gsAcc .est{font-size:15px;line-height:1;color:var(--mu);text-decoration:none!important}
+.gsAcc .est.si{color:#f59f00}
+.gsAcc .ok{color:var(--ok);font-weight:600}.gsAcc .mal{color:var(--mal)}
+.gsDocs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.gsDocs a{font-size:12px;color:var(--ac);text-decoration:none;border:1px solid var(--bd);background:var(--ac2);border-radius:4px;padding:2px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsDocs a:hover{border-color:var(--ac)}
+.gsBarra{display:flex;justify-content:space-around;border-top:1px solid var(--bd);padding:4px 6px;background:var(--bg)}
+.gsBarra button{background:none;border:0;font-size:18px;color:var(--mu);padding:3px 12px;border-radius:6px}
+.gsBarra button:hover:not(:disabled){background:var(--bg2);color:var(--fg)}
+#pScholar{max-height:430px}
+button.peq{padding:2px 8px;font-size:12px}
+.gsFuente{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);margin-bottom:7px}
+.gsFuente select{flex:1;font-size:12.5px;color:var(--fg);padding:4px 6px}
+.chip.mal{background:color-mix(in srgb,var(--mal) 15%,transparent);color:var(--mal)}
+.citaFila{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.citaFila select{font-size:12px;padding:3px 5px;max-width:150px}
+.citaFila button{font-size:12px;padding:3px 8px}
+#bFich{margin-top:10px;width:100%}
+#otrosL li .tt{font-weight:600;color:var(--fg)}
+.doi a.url{word-break:break-all}

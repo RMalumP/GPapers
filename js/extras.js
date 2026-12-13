@@ -26,6 +26,7 @@ function appInstall() {
       <option value="firefox.xpi">Firefox (.xpi)</option>
       <option value="firefox.zip">Firefox, para firmarlo en addons.mozilla.org (.zip)</option></select></label>
       <button class="pri" data-onclick="extBaja()">⬇️ Descargar</button></div>
+    <p>📒 <b>Registro de consultas</b>: la extensión apunta, con fecha y hora, lo que guardas, lo que buscas y las páginas que marcas con «Solo apuntar». <button data-onclick="regBaja()">⬇️ Descargar el registro (.txt)</button><br><small>Si copias los PDF a tu Drive normal, también está en la carpeta «GPapers» como «Registro de consultas web.txt».</small></p>
     <p><small>Más detalles en <a href="https://github.com/rmalump/gpapers/blob/main/navegador/LEEME.md" target="_blank" rel="noopener">navegador/LEEME.md</a>.</small></p>
     <h4>📐 GPapers para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
     <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>

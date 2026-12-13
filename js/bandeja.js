@@ -305,15 +305,56 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
 }
 /* ---- v40.30: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
    La extensión deja en la carpeta oculta de Drive un archivo por paper (gpapers-web-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-web-<id>.json)
-   con la referencia en CSL-JSON (o el BibTeX de Google Scholar), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
+   con la referencia en CSL-JSON (o en BibTeX o RIS), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
    En cada sincronización del proyecto, cada archivo pasa a la biblioteca y se borra. El PDF se queda en Drive y se abre desde ahí (pdf.from = 'w-<id>',
    como los de la bandeja). Si el paper ya estaba (mismo DOI o título), se le pone el PDF si no tenía y la nota; un PDF sin datos va a «PDF por citar». */
 const webPre = pj => pj === 'main' ? 'gpapers-web-' : `gpapers-p-${pj}-web-`;
 function webRef(j) {   // la referencia del archivo → referencia de la app (como al importar)
   let r = null;
   try { if (j.csl && typeof j.csl === 'object') { r = parseCsl(JSON.stringify([j.csl]))[0]; if (r) { if (!r.venue) r.venue = cleanText(j.csl.publisher || ''); if (r.publisher === r.venue) r.publisher = ''; if (!r.url && r.doi) r.url = 'https://doi.org/' + r.doi; } }
-    else if (typeof j.bib === 'string') r = parseBib(j.bib.slice(0, 100000))[0] || null; } catch (e) { r = null; }
+    else if (typeof j.bib === 'string') r = parseBib(j.bib.slice(0, 100000))[0] || null;
+    else if (typeof j.ris === 'string') r = parseRis(j.ris.slice(0, 100000))[0] || null; } catch (e) { r = null; }
   return r && r.title ? r : null;
+}
+/* ---- v40.32: las páginas web guardadas con la extensión: ocultas de la lista salvo con «🌐 Webs» (botón opcional en la cabecera) ---- */
+function webBtnDraw() {
+  const b = $('#webBtn'); if (!b) return; const s = db.settings, n = db.papers.filter(p => p.webExt).length;
+  b.hidden = !s.webBtn; b.querySelector('b').textContent = n || ''; b.setAttribute('aria-pressed', String(!!s.showWebs)); b.classList.toggle('on', !!s.showWebs);
+  b.title = (s.showWebs ? 'Ocultar' : 'Mostrar') + ` en la lista las páginas web guardadas con la extensión (${n})`;
+}
+function webToggle() { setCfg('showWebs', !db.settings.showWebs); render(); toast(db.settings.showWebs ? 'Se ven las páginas web guardadas con la extensión.' : 'Ocultas las páginas web guardadas con la extensión (siguen en tu biblioteca).', [], 3000); }
+async function extAjLoad(tok, pj = PJ.cur) {   // lo que cambias en la extensión (⚙ → En GPapers): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
+  try {
+    const [f] = await syLs(tok, "name = 'gpapers-ext-ajustes.json'"); if (!f || PJ.cur !== pj) return;
+    const j = await syGet(tok, f.id), k = 'gp-extaj-' + pj; let ya = ''; try { ya = localStorage.getItem(k) || ''; } catch (e) {}
+    if (!syOk(j) || j.kind !== 'extaj' || typeof j.at !== 'string' || j.at <= ya) return;
+    let ch = false; for (const c of ['webBtn', 'showWebs']) if (typeof j[c] === 'boolean' && db.settings[c] !== j[c]) { db.settings[c] = j[c]; ch = true; }
+    try { localStorage.setItem(k, j.at); } catch (e) {} if (ch) { markDirty(); render(); }
+  } catch (e) { if (e.estado === 401) throw e; }
+}
+/* ---- v40.32: el registro de consultas de la extensión (gpapers-consultas.txt en la carpeta oculta: lo que guardas, apuntas y buscas, con fecha y hora).
+   Se baja desde Instalar → «GPapers para el navegador» y, con la copia en el Drive normal activada, se copia a la carpeta «GPapers» al sincronizar ---- */
+const REG_TXT = 'gpapers-consultas.txt', REG_VIS = 'Registro de consultas web.txt';
+async function regVis(tok) {
+  if (!syP().fileScope) return;
+  try {
+    const [f] = await syLs(tok, `name = '${REG_TXT}'`); if (!f) return;
+    let mt = null, id = null; try { mt = localStorage.getItem('gp-reg-mt'); id = localStorage.getItem('gp-reg-vid'); } catch (e) {}
+    if (mt === syVer(f) && id) return;
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), folder = await syVisFolder(tok);
+    let r; try { r = await syBibUp(tok, id, folder, REG_VIS, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, REG_VIS, text); else throw e; }   // lo borraste de Drive: se crea otro
+    try { if (r.id) localStorage.setItem('gp-reg-vid', r.id); localStorage.setItem('gp-reg-mt', syVer(f)); } catch (e) {}
+  } catch (e) { if (e.estado === 401) throw e; console.debug('[registro]', e); }
+}
+async function regBaja() {
+  if (!syAvail() || !syOn()) return toast('Para ver el registro, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
+  try {
+    const tok = await syToken(true), [f] = await syLs(tok, `name = '${REG_TXT}'`);
+    if (!f) return toast('Aún no hay registro: la extensión lo empieza al guardar, apuntar o buscar algo.', [], 6000);
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
+  } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
 }
 async function webLoad(tok, pj = PJ.cur) {
   if (PJ.cur !== pj) return;
@@ -339,7 +380,7 @@ async function webLoad(tok, pj = PJ.cur) {
         } else {
           const p = NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
             sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
-            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {})});
+            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
           nNote(p); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
         }
       }

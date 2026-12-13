@@ -7,9 +7,22 @@ Una extensión para Chrome, Chromium, Edge, Brave y Firefox que hace lo del cone
 - **Varios DOI en una página** (una lista de resultados, las referencias de un artículo): los muestra para guardar los que marques.
 - **Google Scholar** en la misma ventana: buscar (con lo seleccionado en la página, como la extensión de Scholar), filtrar por año o solo revisiones, **❝ Citar** con los estilos de Scholar (MLA, APA, Chicago, Harvard, Vancouver) y BibTeX/EndNote, **Citado por**, **Relacionados** y **Versiones**, y **＋ GPapers** en cada resultado (con su [PDF]).
 - En la página de resultados de Scholar, un botón **＋ GPapers** en cada resultado.
-- **Clic derecho**: sobre un texto, «Buscar en Google Scholar»; sobre un enlace a un PDF, «Guardar este PDF en GPapers».
+- **Tres pestañas**: Guardar, **Google Scholar** (con su apartado propio) y **Otros buscadores**; cada una recuerda su búsqueda.
+- **Buscadores especializados** en la pestaña «Otros buscadores» («Buscar en»): con resultados dentro de la extensión, PubMed, Europe PMC, Semantic Scholar, OpenAlex, CrossRef, arXiv y DOAJ (☆ guarda por el DOI o el PMID, con el PDF de acceso abierto si lo hay); y abriendo su web, Dialnet, SciELO, Redalyc, BASE, CORE, Google Libros y ResearchGate.
+- **Botón «Abrir GPapers ↗»** arriba en la ventana.
+- **Clic derecho**: «📚 Abrir GPapers» (también en el icono); en la página, «Guardar esta página en GPapers» (sin abrir la ventana; el icono se pone ✓), «Copiar el DOI» y «Buscar el título en Google Scholar»; sobre un enlace, «Guardar este PDF» o «Guardar el paper de este enlace (DOI, arXiv o PubMed)»; con un texto seleccionado, «Guardar en GPapers» (si es un DOI o un título), «Buscar en Google Scholar» y «Buscar en…» cualquiera de los buscadores.
 - Antes de guardar eliges **proyecto, sección y etiqueta**, puedes corregir el título y añadir una **nota**. Avisa si el paper **ya está** en tu biblioteca (y si no tenía PDF, se lo añade).
-- El icono se enciende: **+** verde si la página es un paper, **PDF** si es un PDF y un número si hay varios DOI.
+- **PDF gratuito**: si la página no da el PDF, busca uno de acceso abierto (OpenAlex, que incluye lo de Unpaywall) y lo marca «gratuito».
+- **Aviso de retractados**: si OpenAlex dice que el paper se ha retractado, sale «⚠ Retractado» y pregunta antes de guardarlo.
+- **📋 Copiar cita** con un clic en el estilo elegido (APA 7, MLA, Chicago, Harvard, Vancouver, IEEE, UNE-ISO 690), en la ventana y en el clic derecho.
+- **🔓 Proxy de la universidad**: pon en ⚙ la dirección del proxy de tu biblioteca (p. ej. `https://proxy.tu-universidad.es/login?url=`, o con `{url}`) y abre la página o un enlace a través de él.
+- **Páginas web en la bibliografía**: una web que no es un paper se guarda como referencia de página web, con su dirección y la **fecha de consulta**.
+- **Webs ocultas en la lista**: las páginas web guardadas con la extensión no salen en la lista de GPapers salvo que actives «Mostrar las webs»; el botón **🌐 Webs** de la cabecera (también apagado de entrada) las muestra u oculta. Los dos se cambian en GPapers (Configuración → Apariencia) o en la extensión (⚙ → En GPapers).
+- **Registro de consultas** (`gpapers-consultas.txt` en tu Google Drive): lo que guardas, lo que buscas y las páginas que marcas con **📒 Solo apuntar**, con fecha y hora. Se descarga en ⚙ y en GPapers (Instalar → «GPapers para el navegador»); se puede desactivar en ⚙.
+- **Nota desde lo subrayado**: subraya un texto y, en el clic derecho, «📝 Mandar a GPapers como nota del paper de esta página». En la ventana, lo subrayado sale ya en la nota.
+- **Importar .bib y .ris**: clic derecho sobre un enlace a un .bib o .ris, o abre el archivo en la pestaña y pulsa «Importar». Cada referencia entra aparte.
+- **Listas de DOI con título**: en una página con varios DOI, cada uno sale con su título, autor y año para elegir.
+- El icono se enciende: **✓** azul si el paper ya está en tu biblioteca, **+** verde si la página es un paper, **PDF** si es un PDF y un número si hay varios DOI.
 - Atajo para abrirla: **Alt+Mayús+G** (se cambia en `chrome://extensions/shortcuts`).
 
 ## Cómo llega a GPapers

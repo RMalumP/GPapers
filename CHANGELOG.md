@@ -8,6 +8,17 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Editar bibliografía**: abre la lista de obras de la bibliografía en Documento.
 - Manifiesto 1.3: hay que volver a ejecutar `instalar.cmd` para ver los botones.
 
+## v40.32: páginas web en la bibliografía y registro de consultas (extensión 1.2)
+- **Una web cualquiera se guarda como referencia de página web**, con su dirección y la **fecha de consulta** (en vez de guardar una copia de la página). La ventana de la extensión la muestra directamente.
+- **Registro de consultas** en tu Google Drive: la extensión apunta, con fecha y hora, lo que guardas, lo que buscas (Scholar, PubMed, Dialnet…, con cuántos resultados) y las páginas que marcas con **📒 Solo apuntar** (también en el clic derecho). Se descarga desde la extensión (⚙) o desde Instalar → «GPapers para el navegador», y con la copia en el Drive normal activada queda en la carpeta «GPapers» como «Registro de consultas web.txt».
+- **Botón «🌐 Webs»** (opcional, apagado de entrada, en Configuración → Apariencia → Qué se ve): las páginas web guardadas con la extensión **no salen en la lista** salvo que lo actives; siguen en la biblioteca y se pueden citar. Las dos cosas se cambian también desde la extensión (⚙ → En GPapers) y GPapers lo aplica al sincronizar.
+
+## Extensión del navegador 1.1: tres pestañas y más ayudas
+- **Google Scholar tiene su propia pestaña**; los buscadores especializados (PubMed, OpenAlex, Dialnet…) van en otra, «Otros buscadores».
+- **PDF gratuito** (OpenAlex/Unpaywall) si la página no lo da, **aviso de retractados**, el icono se pone **✓** si el paper ya está en tu biblioteca.
+- **📋 Copiar cita** en APA, MLA, Chicago, Harvard, Vancouver, IEEE o UNE-ISO 690; **🔓 proxy de la universidad**; **nota desde lo subrayado**; **importar .bib y .ris**; en las listas de DOI, el título de cada uno.
+- GPapers acepta también referencias RIS que lleguen desde la extensión.
+
 ## v40.30: GPapers para el navegador (extensión para Chrome, Edge, Brave y Firefox)
 - **Guardar el paper de la página** con un clic, como el conector de Zotero: lee los datos de la página (`citation_*`, Dublin Core, PRISM, JSON-LD, COinS), busca el **DOI** y los completa con doi.org o PubMed. Reconoce arXiv. Se elige proyecto, sección y etiqueta, se puede corregir el título y añadir una nota, y avisa si el paper **ya está** en la biblioteca.
 - **El PDF, si lo encuentra**, con tus cookies (vale el acceso por la universidad); un PDF sin datos va a **«PDF por citar»**. En una página con varios DOI, los muestra para guardar los que marques.

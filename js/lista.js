@@ -126,7 +126,8 @@ function hl(s, terms) {
 }
 function visible() {
   const T = qParse(F.q); hlSet(T);
-  return sortList(db.papers.filter(p => (!T.length || qTest(p, T))
+  const webOff = !db.settings.showWebs;   // v40.32: las webs guardadas con la extensión, solo con «🌐 Webs» activado
+  return sortList(db.papers.filter(p => (!webOff || !p.webExt) && (!T.length || qTest(p, T))
     && (!F.secs.size || p.sectionIds.some(s => F.secs.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
     && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
@@ -464,7 +465,7 @@ function render() {
   vwSatNotify();
   epDbChanged();   // lector de EPUB abierto: sus subrayados y marcadores
   if (VW.open) return vwDbChanged();   // con el visor abierto, la lista se repinta al cerrarlo
-  hdr();
+  hdr(); webBtnDraw();
   filtDraw();
   const tg = (id, open, label, active) => { const b = $(id); b.textContent = `${label} ${open ? '▾' : '▸'}${!open && active ? ' •' : ''}`; b.classList.toggle('on', open); };   // «•» = hay filtro activo con la lista plegada
   tg('#tbSec', F.tbSec, 'Sección', F.secs.size || F.noSec); tg('#tbTag', F.tbTag, 'Etiquetas', F.tags.size || F.exTags.size || F.noTag);
