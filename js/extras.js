@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Instalar: la aplicación (PWA), el complemento de Word (v40.22), GPapers para Typst (v40.25) y la extensión del navegador (v40.29) =====
+/* ===== Instalar: la aplicación (PWA), el complemento de Word (v40.22), GPapers para Typst (v40.25) y la extensión del navegador (v40.30) =====
    «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
    (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
    beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */
@@ -27,7 +27,7 @@ function appInstall() {
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
 }
-function extBaja(k) {   // v40.29: la extensión del navegador, ya empaquetada (navegador/empaquetar.py → navegador/dist)
+function extBaja(k) {   // v40.30: la extensión del navegador, ya empaquetada (navegador/empaquetar.py → navegador/dist)
   const a = document.createElement('a'); a.href = k === 'firefox' ? 'navegador/dist/gpapers-firefox.xpi' : 'navegador/dist/gpapers-chrome.zip'; a.download = a.href.split('/').pop(); a.click();
   toast(k === 'firefox' ? 'Descargado gpapers-firefox.xpi: cárgalo en about:debugging → Este Firefox.' : 'Descargado gpapers-chrome.zip: descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', [], 7000);
 }

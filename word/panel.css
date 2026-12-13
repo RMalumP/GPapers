@@ -123,3 +123,11 @@ hr{border:0;border-top:1px solid var(--bd);margin:12px 0}
 .fnd main{padding:10px}.fnd .it.sel{background:var(--hl);outline:2px solid var(--b)}
 code{font-size:11px;background:var(--chip);padding:0 3px;border-radius:3px}
 .sc label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0}.sc input{width:130px;padding:4px 6px;border:1px solid var(--bd);border-radius:4px;background:var(--card)}
+/* v40.29: editar una cita ya puesta, prefijo/sufijo y aviso de citas cambiadas a mano */
+.edit{background:var(--bg2);border:1px solid var(--bd);border-radius:8px;padding:8px;margin:4px 0 8px}
+.edh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.edi{border-top:1px solid var(--bd);padding:6px 0}.edi .ch{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.edi .row,#aff{display:flex;gap:4px;margin-top:4px}.edi input:not([size]),#aff input{flex:1;min-width:0}
+#locT{width:100px;flex:none}
+.acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button.danger{color:#b3261e}

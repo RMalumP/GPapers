@@ -303,7 +303,7 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
 }
-/* ---- v40.29: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
+/* ---- v40.30: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
    La extensión deja en la carpeta oculta de Drive un archivo por paper (gpapers-web-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-web-<id>.json)
    con la referencia en CSL-JSON (o el BibTeX de Google Scholar), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
    En cada sincronización del proyecto, cada archivo pasa a la biblioteca y se borra. El PDF se queda en Drive y se abre desde ahí (pdf.from = 'w-<id>',

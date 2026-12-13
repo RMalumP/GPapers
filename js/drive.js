@@ -185,7 +185,7 @@ async function syPdfs(tok, files, m, N, pj = PJ.cur) {
       await syUploadFile(tok, f && f.id, N.pdf + key, file); await idb('readwrite', st => st.put(sig, k)).catch(() => {});
     }
     const used = new Set(pdfSlots(m, true).flatMap(({key, pf}) => pf.from ? [key, pf.from] : [key]));
-    for (const [id, f] of have) if (!used.has(id) && Date.parse(f.modifiedTime) < (/^w-/.test(id) ? Date.now() - 30 * 864e5 : old)) await syDel(tok, f.id);   // el paper ya no tiene PDF (v40.29: los de la extensión del navegador esperan 30 días a que se abra su proyecto)
+    for (const [id, f] of have) if (!used.has(id) && Date.parse(f.modifiedTime) < (/^w-/.test(id) ? Date.now() - 30 * 864e5 : old)) await syDel(tok, f.id);   // el paper ya no tiene PDF (v40.30: los de la extensión del navegador esperan 30 días a que se abra su proyecto)
   } catch (e) { if (e.estado === 401) throw e; if (!SY.pdfWarned) { SY.pdfWarned = true; toast(e.estado === 403 ? 'No se pudo subir un PDF: puede que tu Google Drive esté lleno.' : 'No se pudo subir un PDF a Google Drive; se reintentará.', [], 6000); } }
 }
 const pdfSlots = (m, trash) => [...(trash ? syPapersOf(m) : m.papers || []).flatMap(p => pdfsOf(p).map(n => ({key: pdfKey(p.id, n), pf: p[pdfF(n)], p, n}))),

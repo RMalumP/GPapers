@@ -2,12 +2,20 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v40.29: GPapers para el navegador (extensión para Chrome, Edge, Brave y Firefox)
+## v40.30: GPapers para el navegador (extensión para Chrome, Edge, Brave y Firefox)
 - **Guardar el paper de la página** con un clic, como el conector de Zotero: lee los datos de la página (`citation_*`, Dublin Core, PRISM, JSON-LD, COinS), busca el **DOI** y los completa con doi.org o PubMed. Reconoce arXiv. Se elige proyecto, sección y etiqueta, se puede corregir el título y añadir una nota, y avisa si el paper **ya está** en la biblioteca.
 - **El PDF, si lo encuentra**, con tus cookies (vale el acceso por la universidad); un PDF sin datos va a **«PDF por citar»**. En una página con varios DOI, los muestra para guardar los que marques.
 - **Google Scholar** dentro de la extensión: buscar (con lo seleccionado), filtros de año y revisiones, **❝ Citar** con los estilos de Scholar y BibTeX, Citado por, Relacionados, Versiones y **＋ GPapers** en cada resultado. En la página de resultados de Scholar, un botón **＋ GPapers** en cada uno.
 - **Cómo llega**: la extensión deja cada paper en la carpeta privada de Google Drive y **GPapers lo añade al sincronizar** (con su PDF, que se abre desde Drive). Si ya estaba, le pone el PDF si no tenía y la nota.
 - **Instalar → GPapers para el navegador** descarga la extensión. Detalles en `navegador/LEEME.md`.
+## v40.29: lo que tenía el complemento de Zotero (editar citas, prefijos, ibid y más)
+- **Editar una cita ya puesta**: pon el cursor en una cita y el panel la abre. Cambia la página, el tipo, el prefijo y el sufijo, la forma (paréntesis, narrativa o año), añade o quita obras, o quita la cita. **Guardar** la rehace (con Deshacer).
+- **Prefijo y sufijo**: «＋ prefijo/sufijo» en Citar: (véase García, 2021, p. 4, cursiva añadida). En notas, igual.
+- **Tipo de localizador**: página, capítulo, sección, párrafo, figura, tabla, volumen o artículo (cap. 3, fig. 2…).
+- **Aviso si cambias una cita a mano**: Actualizar ya no pisa tu texto. Sale un aviso arriba con **Ir**, **Mantener mi texto** o **Volver a la de GPapers**.
+- **Editar la bibliografía** (Documento): desmarca una obra citada para que no salga, o busca y añade obras sin citarlas.
+- **Ajustes**: idioma de citas y bibliografía por documento (español o inglés), notas **al final del documento** en vez de al pie, **Ibid.** automático en Chicago notas, ordenar o no las obras de una misma cita y **rehacer solo al pulsar ↻ Actualizar** para documentos largos.
+- **ibid** en el buscador o `@ibi` en el texto: lo último que citaste.
 
 ## v40.28: sugerencias al escribir en Word (gris con Tab, ventana, símbolo y atajos a elegir)
 - **Sugerencia en gris**: al escribir `@gar`, detrás del cursor sale en gris lo que falta de la clave y la cita a la que lleva. **Tab** la acepta; si sigues escribiendo, cambia o se va.
