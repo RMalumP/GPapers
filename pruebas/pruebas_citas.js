@@ -6,7 +6,6 @@ const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));
 const code = `
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let OPT = {lang:'es', dateFmt:'long', vanAll:false, ppChap:true}; const ex = () => OPT; const uid = () => 'u' + Math.random().toString(36).slice(2);
-const normDoi = s => String(s || '').trim().replace(/^(https?:\\/\\/(dx\\.)?doi\\.org\\/|doi:\\s*)/i, '').trim().toLowerCase();
 ${cut('const TYPES', 'function NEWF')}
 ${cut('/* ===== Citas', '/* ===== Persistencia')}
 return {TYPES, shows, NEWS, typeWarn, TYPE_WARN, STYLES, chiFn, isNum, yE, citeTxt, citeHtml, ini, isOrg, fdate, citeLink, pAuth, edLbl, numLbl, yearSuffixes, abcLetters, syncStyles, cuNew, setOpt: o => OPT = {...OPT, ...o}, reset: () => OPT = {lang:'es', dateFmt:'long', vanAll:false, ppChap:true}};`;

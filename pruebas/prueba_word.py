@@ -1,5 +1,5 @@
 # v40.15 y v40.16: complemento de Word (word/panel.html) con un Word falso (pruebas/word_falso.js): buscar e insertar citas, grupos, formas,
-# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento.
+# letras 2020a/2020b, bibliografía, cambio de estilo, actualizar tras cambiar la biblioteca, subrayados, documento, informe a Drive y quitar el complemento. v40.23: exportar a Typst.
 # Uso: python3 pruebas/prueba_word.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -168,7 +168,7 @@ with sync_playwright() as pw:
         r = A.evaluate("""(async () => { const UP = []; GPW.tok = 't'; window.syUpload = async (tok, id, name, body) => { UP.push([id, name, JSON.parse(body)]); return {id: 'N1'}; }; window.SELTEXT = 'Esto lo escribí en Word'; await sendNote(); return [UP[0][0], /^gpapers-word-n-.+\\.json$/.test(UP[0][1]), UP[0][2].kind, UP[0][2].pid, UP[0][2].text]; })()""")
         eq('lo seleccionado va a Drive como nota del paper', r, [None, True, 'wordnote', 'p3', 'Esto lo escribí en Word'])
         A.evaluate("DOC.length = 0; DOCSET.gpc = {}"); A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(300)
-        A.click('#docInfo .tbf summary'); A.select_option('#tbSrc', 's:s1'); A.click('#bTbl'); A.wait_for_timeout(400)
+        A.click('#docInfo .tbf:not(.tyf) summary'); A.select_option('#tbSrc', 's:s1'); A.click('#bTbl'); A.wait_for_timeout(400)
         t = A.evaluate("DOC.find(x => x.kind === 'table')")
         eq('tabla de síntesis: cabecera, filas y citas vivas', [t['V'][0], [r[1] for r in t['V'][1:]], [r[2] for r in t['V'][1:]], A.evaluate(cc)], [['Autor (año)', 'Revista o editorial', 'Notas de la sección'], ['Pirámide', 'Revista de Psicología'], ['Idea central del libro.', ''], ['García y López (2021a)', 'García y López (2021b)']])
         A.evaluate("DOC.length = 0; DOCSET.gpc = {}; window.REQ = {'WordApi 1.5': true}"); A.click('.tabs button[data-tab=cfg]'); A.select_option('#cSty', 'chicago_nb'); A.wait_for_timeout(300)
@@ -183,6 +183,31 @@ with sync_playwright() as pw:
         A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(400)
         d = A.evaluate("$('#docInfo').textContent")
         eq('por capítulo: palabras y lo que falta de su sección; progreso del día', ['Capítulo 2 · 10 palabras' in d, 'faltan por citar García (2021)' in d, 'Hoy: 10 palabras de 10' in d, A.evaluate("$('#docInfo .prog i').style.width")], [True, True, True, '100%'])
+        # ---- v40.23: exportar a Typst (lector en Rust → word/conversor.wasm) con un .docx de prueba (pruebas/hacer_docx_typst.py)
+        import base64, zipfile, io, shutil
+        DX = base64.b64encode((folder / 'pruebas' / 'prueba_typst.docx').read_bytes()).decode()
+        A.evaluate("""DX => { const b = Uint8Array.from(atob(DX), c => c.charCodeAt(0)); Office.FileType = {Compressed: 'compressed'};
+          Office.context.document.getFileAsync = (t, o, cb) => { const n = 3, sz = Math.ceil(b.length / n); cb({status: 'succeeded', value: {sliceCount: n, getSliceAsync: (i, cb2) => cb2({status: 'succeeded', value: {data: [...b.slice(i * sz, (i + 1) * sz)]}}), closeAsync() {}}}); };
+          window.ZIPS = []; const co = URL.createObjectURL; URL.createObjectURL = o => { if (o instanceof Blob && o.type === 'application/zip') ZIPS.push(o); return co(o); };
+          DOC.length = 0; DOCSET.gpc = {c1: {ids: ['p1'], locs: ['45'], m: 'p'}, c2: {ids: ['p2'], locs: [''], m: 'n'}, c3: {ids: ['p1', 'p2'], locs: ['', ''], m: 'p'}, c4: {ids: ['p2'], locs: [''], m: 'y'}}; DOCSET.gpn = [];
+          for (const c of ['c1', 'c2', 'c3', 'c4']) DOC.push({kind: 'cc', tag: 'gp:' + c, text: c}); }""", DX)
+        A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(300); A.click('#tyBox summary'); A.select_option('#tyPl', 'tesis'); A.click('#bTyp'); A.wait_for_timeout(1500)
+        zb = bytes(A.evaluate("ZIPS.length ? ZIPS[0].arrayBuffer().then(b => [...new Uint8Array(b)]) : []"))
+        Z = zipfile.ZipFile(io.BytesIO(zb)) if zb else None
+        names = sorted(Z.namelist()) if Z else []
+        eq('Typst: el zip lleva main.typ, plantilla, refs.bib y la imagen', [len(names) == 4, any(x.endswith('/main.typ') for x in names), any(x.endswith('/plantilla.typ') for x in names), any(x.endswith('/refs.bib') for x in names), any(x.endswith('.png') for x in names)], [True] * 5)
+        mt = Z.read([x for x in names if x.endswith('/main.typ')][0]).decode() if Z else ''
+        rb = Z.read([x for x in names if x.endswith('/refs.bib')][0]).decode() if Z else ''
+        ks = A.evaluate("DOCSET.gpk || {}")
+        eq('Typst: plantilla tesis, títulos, citas con las claves del .bib y bibliografía', ['#import "plantilla.typ": tesis' in mt, '= Introducción' in mt, ('@' + ks.get('p1', '?') + '[p. 45]') in mt, ('@' + ks.get('p1', '?')) in rb.replace('{', '@', 1) or ('{' + ks.get('p1', '?') + ',') in rb, '#bibliography("refs.bib"' in mt, 'style: "apa"' in mt], [True] * 6)
+        eq('Typst: las claves quedan guardadas en el documento', sorted(ks.keys()), ['p1', 'p2'])
+        TY = shutil.which('typst') or ('/tmp/typst/typst-x86_64-unknown-linux-musl/typst' if os.path.exists('/tmp/typst/typst-x86_64-unknown-linux-musl/typst') else None)
+        if TY and Z:
+            import tempfile
+            with tempfile.TemporaryDirectory() as td:
+                Z.extractall(td); m = [x for x in names if x.endswith('/main.typ')][0]
+                r = subprocess.run([TY, 'compile', os.path.join(td, m)], capture_output=True, text=True)
+                eq('Typst: main.typ compila', [r.returncode, r.stderr.strip()[:300]], [0, ''])
     finally:
         srv.terminate()
     eq('sin errores', [e for e in errs], [])

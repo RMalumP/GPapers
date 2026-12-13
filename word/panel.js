@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.21', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.23', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T;
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.hidden = true, ms); }
@@ -126,6 +126,22 @@ const WD = {
       return out.filter(x => x.h || x.n); });
   },
   async bodyText() { return Word.run(async ctx => { const b = ctx.document.body; b.load('text'); await ctx.sync(); return b.text || ''; }); },
+  docx() {   // v40.23: el documento entero (.docx, como está ahora); si este Word no lo da, el OOXML del cuerpo
+    return new Promise((ok, ko) => {
+      const plano = () => Word.run(async ctx => { const x = ctx.document.body.getOoxml(); await ctx.sync(); return new TextEncoder().encode(x.value); }).then(ok, ko);
+      try {
+        Office.context.document.getFileAsync(Office.FileType?.Compressed || 'compressed', {sliceSize: 4 << 20}, r => {
+          if (r.status !== 'succeeded') return plano();
+          const f = r.value, partes = []; let i = 0;
+          const sig = () => f.getSliceAsync(i, s => {
+            if (s.status !== 'succeeded') { f.closeAsync?.(); return plano(); }
+            partes.push(new Uint8Array(s.value.data)); i++;
+            if (i < f.sliceCount) return sig();
+            f.closeAsync?.(); const n = partes.reduce((a, b) => a + b.length, 0), out = new Uint8Array(n); let p = 0; for (const b of partes) { out.set(b, p); p += b.length; } ok(out); });
+          sig(); });
+      } catch (e) { plano(); }
+    });
+  },
   async citeAtCursor() {   // v40.21: la cita de GPapers donde está el cursor (su etiqueta)
     return Word.run(async ctx => { const c = ctx.document.getSelection().parentContentControlOrNullObject; c.load('tag'); await ctx.sync(); return c.isNullObject ? '' : c.tag || ''; });
   },
@@ -297,6 +313,43 @@ async function insertHl(aid) {
   await insertCite([p.id], [(a.ep ? 'cap. ' : '') + (a.p + 1)], 'p');
 }
 
+/* ---- v40.23: exportar a Typst. El lector del documento está en Rust (typst/conversor) compilado a WebAssembly (word/conversor.wasm):
+   el mismo archivo lo usará Typst como plugin para leer el .docx directamente. Aquí se le habla con el protocolo de plugins de Typst. ---- */
+let CONV = null;
+async function conv() {
+  if (CONV) return CONV;
+  let mem = null, args = [], res = null;
+  const env = {typst_env: {
+    wasm_minimal_protocol_write_args_to_buffer: ptr => { const m = new Uint8Array(mem.buffer); let o = ptr; for (const a of args) { m.set(a, o); o += a.length; } },
+    wasm_minimal_protocol_send_result_to_host: (ptr, len) => { res = new Uint8Array(mem.buffer, ptr, len).slice(); }}};
+  const r = await fetch(new URL('conversor.wasm', location.href)); if (!r.ok) throw Error('no se pudo cargar el conversor');
+  const {instance: I} = await WebAssembly.instantiate(await r.arrayBuffer(), env); mem = I.exports.memory;
+  const enc = new TextEncoder();
+  const call = (fn, ...A) => { args = A.map(a => typeof a === 'string' ? enc.encode(a) : a); res = null; const c = I.exports[fn](...args.map(a => a.length)); const out = res || new Uint8Array(); if (c !== 0) throw Error(new TextDecoder().decode(out)); return out; };
+  return CONV = {call};
+}
+const typEsc = t => String(t || '').replace(/[\\#*_`$<>@\[\]~]/g, '\\$&');
+async function exportTypst() {
+  if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
+  const st = $('#tyCit').value, pl = $('#tyPl').value, C = docCites();
+  const L = await WD.list().catch(() => []), ids = new Set(docNoCite());
+  for (const x of L) for (const id of C[x.tag.slice(3)]?.ids || []) ids.add(id);
+  const P = [...ids].map(id => GPW.lib.get(id)).filter(Boolean), bib = P.length ? bibtex(P) : '', gpk = Object.fromEntries(BIB_KEYS);
+  DS.put('gpk', gpk);   // las claves van en el documento: Typst podrá leerlo directamente
+  const [docx, cv, plant] = await Promise.all([WD.docx(), conv(), fetch(new URL('../typst/plantillas/plantilla.typ', location.href)).then(r => { if (!r.ok) throw Error('plantilla'); return r.text(); })]);
+  const o = {gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
+  const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
+  const nom = docName().replace(/\.docx?$/i, '') || 'documento', lang = o.en ? 'en' : 'es';
+  const head = `// Exportado de Word con GPapers (${new Date().toLocaleDateString('es-ES')}). El diseño está en plantilla.typ.\n#import "plantilla.typ": ${pl}\n#show: ${pl}.with(\n  titulo: [${j.titulo || typEsc(nom)}],\n` + (j.subtitulo ? `  subtitulo: [${j.subtitulo}],\n` : '') + (j.autor ? `  autor: [${typEsc(j.autor)}],\n` : '') + (pl === 'tesis' ? `  indice: ${!j.typ.includes('#outline()')},\n` : '') + `  lang: "${lang}",\n)\n\n`;
+  const files = [[nom + '/main.typ', head + j.typ + '\n'], [nom + '/plantilla.typ', plant]];
+  if (bib) files.push([nom + '/refs.bib', bib + '\n']);
+  for (const im of j.imagenes) { try { files.push([nom + '/' + im.archivo, cv.call('parte', docx, im.parte)]); } catch (e) { j.avisos.push('No se pudo sacar la imagen ' + im.parte); } }
+  const z = zipStore(files), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = nom + '-typst.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  GPW.tyAv = j.avisos; toast(`Descargado ${nom}-typst.zip: ábrelo en typst.app o en VS Code.` + (j.avisos.length ? ` ${j.avisos.length} avisos en Documento.` : ''), 5000);
+  if ($('#t-doc').classList.contains('on')) drawDoc();
+  return {files: files.map(f => f[0]), j};
+}
+
 /* ---- v40.21: ir al PDF en la página citada ---- */
 function openPdf(pid, loc) {
   const p = GPW.lib?.get(pid); if (!p) return;
@@ -386,12 +439,19 @@ async function drawDoc() {
   const W1 = G.W.filter(x => x.h), secOf = t => db.sections.find(s => nrm(s.name) === nrm(t) || (nrm(t).includes(nrm(s.name)) && nrm(s.name).length > 3));
   if (W1.length) h += '<h4>Por capítulo</h4>' + W1.map(x => { const s = secOf(x.h), cited = new Set([...by.entries()].filter(([, L]) => L.some(y => y.h1 === x.h)).map(([id]) => id)), M = s ? db.papers.filter(p => p.sectionIds.includes(s.id) && !cited.has(p.id)) : [];
     return `<div class="dl"><b>${esc(x.h)}</b> · ${x.n.toLocaleString('es-ES')} palabras${s ? ` · <small>sección «${esc(s.name)}»: ${M.length ? 'faltan por citar ' + M.slice(0, 8).map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ') + (M.length > 8 ? '…' : '') : 'todos citados'}</small>` : ''}</div>`; }).join('');
+  const tySt = ({apa: 'APA', apa2: 'APA', ieee: 'IEEE', chicago_af: 'Chicago autor-fecha', chicago_nb: 'Chicago notas', mla: 'MLA', vancouver: 'Vancouver', vancouver2: 'Vancouver', une_nf: 'ISO 690 autor-fecha', une_num: 'ISO 690 numérico'})[docStyle()];
+  h += `<details class="tbf tyf" id="tyBox"${GPW.tyOpen ? ' open' : ''}><summary>⬇ Exportar a Typst</summary><p class="small">Un .zip con <code>main.typ</code> (el texto, con títulos, listas, tablas, notas, figuras y citas), <code>plantilla.typ</code> (el diseño), <code>refs.bib</code> y las imágenes. Se abre en typst.app o en VS Code.</p>
+    <label>Plantilla <select id="tyPl"><option value="tesis">Tesis o TFG (portada, índice, capítulos)</option><option value="articulo">Artículo</option></select></label>
+    <label>Citas <select id="tyCit">${tySt ? `<option value="typst">De Typst (@clave), estilo ${tySt}</option>` : ''}<option value="texto">Igual que en Word (texto fijo)</option></select></label>
+    ${tySt ? '' : '<p class="small">Tu estilo no tiene equivalente en Typst: las citas y la bibliografía salen tal como están en Word.</p>'}
+    <button id="bTyp" class="pri">⬇ Typst (.zip)</button>${GPW.tyAv?.length ? `<div class="warn"><ul>${GPW.tyAv.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}</details>`;
   h += `<details class="tbf"><summary>▦ Tabla de síntesis</summary><label>Papers <select id="tbSrc"><option value="l">Los de la lista de Citar</option>${S.map(s => `<option value="s:${esc(s.id)}">Sección: ${esc(s.name)}</option>`).join('')}${db.tags.map(t => `<option value="t:${esc(t.id)}">Etiqueta: ${esc(t.name)}</option>`).join('')}</select></label>
     <div id="tbCols" class="opts"><label><input type="checkbox" value="venue" checked> Revista</label> <label><input type="checkbox" value="type"> Tipo</label> <label><input type="checkbox" value="tags"> Etiquetas</label> <label><input type="checkbox" value="snotes" checked> Notas de la sección</label> <label><input type="checkbox" value="gen"> Notas generales</label></div>
     <button id="bTbl">Insertar tabla donde está el cursor</button></details>`;
   h += `<label>Papers de una sección aún sin citar <select id="dSec"><option value="">Elige una sección…</option>${S.map(s => `<option value="${esc(s.id)}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`
     + (sec ? (miss.length ? miss.map(p => `<div class="dl">${esc(pName(p))} (${esc(p.year || 's. f.')}) · <small>${esc(p.alias || p.title)}</small></div>`).join('') : '<p class="small">Todos los de esa sección están citados.</p>') : '');
   $('#docInfo').innerHTML = h;
+  $('#tyBox').ontoggle = e => { GPW.tyOpen = e.target.open; };
   $('#dSec').onchange = e => { GPW.docSec = e.target.value; drawDoc(); };
 }
 
@@ -575,7 +635,7 @@ function wire() {
   $('#bUpd').onclick = () => connect(false).then(() => convertKeys(true)).then(() => updateAll()).catch(e => toast(e.message, 4000));
   $('#hlP').onchange = e => { GPW.hlPid = e.target.value; drawHl(); };
   $('#hlList').onclick = e => { const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
-  $('#docInfo').onclick = e => { const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
+  $('#docInfo').onclick = e => { const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTyp') return exportTypst().catch(er => toast('No se pudo exportar: ' + er.message, 5000)); if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
   $('#bRev').onclick = () => review().catch(e => toast('No se pudo revisar: ' + e.message, 4000));
   $('#bOut').onclick = () => insertOutline().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#bPdfC').onclick = () => pdfAtCursor();

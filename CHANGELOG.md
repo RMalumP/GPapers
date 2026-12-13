@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.23: de Word a Typst
+- **⬇ Exportar a Typst** (complemento de Word, pestaña Documento): baja un `.zip` con `main.typ` (el texto con títulos, negritas y cursivas, listas, citas en bloque, tablas, notas al pie, figuras con su pie e imágenes), `plantilla.typ`, `refs.bib` y las imágenes. Se abre en typst.app o en VS Code y da un PDF maquetado.
+- Las **citas de GPapers pasan a citas de Typst** (`@clave[p. 45]`, narrativas y solo año) con el estilo equivalente (APA, IEEE, Chicago, MLA, Vancouver, UNE/ISO 690). Con «Texto fijo» se copian tal como salen en Word, útil para estilos sin equivalente.
+- **Dos plantillas** (`typst/plantillas/plantilla.typ`): **tesis** (portada, índice, capítulos en página nueva, números romanos y luego arábigos) y **artículo** (título, resumen, palabras clave).
+- **Claves compartidas**: las claves BibTeX se guardan en el documento (`gpk`), así el texto y el `.bib` siempre coinciden. El código de claves, BibTeX y zip pasa a `js/bib.js`, común a la app y al complemento.
+- El lector del `.docx` está escrito en **Rust** (`typst/conversor`) y compilado a WebAssembly (`word/conversor.wasm`). Más adelante Typst podrá usar el mismo archivo para leer el `.docx` directamente.
+
 ## v40.22: instalar la app y el complemento de Word desde un botón
 - **⬇️ Instalar** (antes «Añadir app»): una ventana con las dos instalaciones. La aplicación (PWA) y **GPapers para Word**: «Descargar el complemento (.zip)» baja `GPapersWord.zip` con todo lo publicado en GitHub. Se descomprime y **doble clic en `instalar.cmd`**: registra el complemento en Word para tu usuario, sin carpeta compartida ni permisos de administrador. `desinstalar.cmd` lo quita.
 - El botón se puede ocultar en **Configuración → Apariencia**; el ajuste (`hideInstall`) se guarda en el JSON del proyecto.

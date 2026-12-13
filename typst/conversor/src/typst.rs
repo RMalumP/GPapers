@@ -1,0 +1,308 @@
+//! De la estructura leída a texto de Typst.
+use crate::leer::{Bl, Fmt, In, Tipo};
+use serde::Deserialize;
+use std::collections::HashMap;
+
+#[derive(Deserialize, Debug, Clone, Default)]
+pub struct Cita { #[serde(default)] pub ids: Vec<String>, #[serde(default)] pub locs: Vec<String>, #[serde(default)] pub m: String, #[serde(default)] pub r#fn: bool }
+
+#[derive(Debug, Default)]
+pub struct Opc {
+    /// estilo de Typst («apa», «chicago-notes»…); None = citas y bibliografía tal como están en Word (texto fijo)
+    pub estilo: Option<String>,
+    pub claves: HashMap<String, String>,
+    pub citas: HashMap<String, Cita>,
+    pub sin_cita: Vec<String>,
+    pub en: bool,
+    /// «archivos»: imágenes en imagenes/…; «plugin»: gpimg("parte") (las lee el paquete desde el .docx)
+    pub plugin: bool,
+    pub bib: String,
+}
+
+#[derive(Default)]
+pub struct Salida { pub typ: String, pub titulo: String, pub subtitulo: String, pub imagenes: Vec<(String, String)>, pub avisos: Vec<String> }
+
+pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool }
+
+pub fn escribir(bl: &[Bl], o: &Opc) -> Salida {
+    let mut e = E { o, s: Salida::default(), nota_estilo: o.estilo.as_deref().map(|s| s.contains("notes")).unwrap_or(false), bib_dada: false };
+    let cuerpo = e.bloques(bl, true);
+    let mut s = e.s;
+    s.typ = cuerpo;
+    s
+}
+
+fn es_etq(c: char) -> bool { c.is_alphanumeric() || matches!(c, '_' | '-') }
+
+/// texto normal con lo que Typst interpretaría escapado (sin ensuciar los guiones y barras normales)
+pub fn esc(t: &str) -> String {
+    let mut s = String::with_capacity(t.len() + 8);
+    let v: Vec<char> = t.chars().collect();
+    for (i, &c) in v.iter().enumerate() {
+        let sig = v.get(i + 1).copied();
+        let e = match c {
+            '\\' | '#' | '*' | '_' | '`' | '$' | '<' | '>' | '@' | '[' | ']' | '~' => true,
+            '-' => matches!(sig, Some('-') | Some('?')),
+            '/' => matches!(sig, Some('/') | Some('*')),
+            '\u{c}' => continue,
+            _ => false,
+        };
+        if e { s.push('\\'); }
+        s.push(c);
+    }
+    s
+}
+fn esc_str(t: &str) -> String { t.replace('\\', "\\\\").replace('"', "\\\"") }
+
+pub fn loc_lbl(loc: &str) -> String {
+    let l = loc.trim();
+    let n = l.trim_start_matches(|c: char| c == 'p' || c == '.' || c == ' ').trim();
+    if l.is_empty() { return String::new(); }
+    let low = l.to_lowercase();
+    if ["cap", "párr", "parr", "sec", "fig", "tabla", "vol", "art", "ch"].iter().any(|k| low.starts_with(k)) { return l.to_string(); }
+    if n.chars().all(|c| c.is_ascii_alphanumeric()) && n.chars().any(|c| c.is_ascii_digit()) { return format!("p. {n}"); }
+    if n.chars().any(|c| matches!(c, '-' | '–' | ',')) { return format!("pp. {}", n.replace('-', "–")); }
+    l.to_string()
+}
+
+impl<'a> E<'a> {
+    fn bloques(&mut self, bl: &[Bl], raiz: bool) -> String {
+        let mut out = String::new();
+        let mut prev_lista = false;
+        let mut i = 0;
+        while i < bl.len() {
+            let b = &bl[i];
+            let mut t = String::new();
+            let mut lista = false;
+            match b {
+                Bl::P { tipo, lista: l, centro, ins } => {
+                    let solo_img = !ins.is_empty() && ins.iter().all(|x| matches!(x, In::Imagen { .. }) || matches!(x, In::T(s, _) if s.trim().is_empty()));
+                    let sig_ley = matches!(bl.get(i + 1), Some(Bl::P { tipo: Tipo::Leyenda, .. }));
+                    if solo_img && l.is_none() && !matches!(tipo, Tipo::Titulo(_)) {
+                        let img = ins.iter().find_map(|x| if let In::Imagen { parte, ancho_cm } = x { Some(self.imagen(parte, *ancho_cm)) } else { None }).unwrap_or_default();
+                        if sig_ley {
+                            let Bl::P { ins: li, .. } = &bl[i + 1] else { unreachable!() };
+                            let ley = self.leyenda(li);
+                            t = format!("#figure({img}, caption: [{ley}])");
+                            i += 1;
+                        } else { t = format!("#figure({img})"); }
+                    } else {
+                        let txt = self.inl(ins).trim().to_string();
+                        let txt = arranque(&txt);
+                        match tipo {
+                            Tipo::TituloDoc if raiz => { if self.s.titulo.is_empty() { self.s.titulo = txt.clone(); } }
+                            Tipo::Subtitulo if raiz => { if self.s.subtitulo.is_empty() { self.s.subtitulo = txt.clone(); } }
+                            _ if txt.is_empty() => {}
+                            Tipo::Titulo(n) => t = format!("{} {}", "=".repeat(*n as usize), txt.replace('\n', " ")),
+                            Tipo::Cita => t = format!("#quote(block: true)[{txt}]"),
+                            _ => {
+                                if let Some((lv, num)) = l {
+                                    lista = true;
+                                    t = format!("{}{} {}", "  ".repeat(*lv as usize), if *num { "+" } else { "-" }, txt);
+                                } else if let Some(c) = centro { t = format!("#align({c})[{txt}]"); } else { t = txt; }
+                            }
+                        }
+                    }
+                }
+                Bl::Tabla { filas, cabecera } => {
+                    let tabla = self.tabla(filas, *cabecera);
+                    let ley_antes = matches!(out_last_caption(bl, i), true);
+                    if ley_antes {
+                        // «Tabla 1. …» justo antes: va como leyenda de la figura (y se quita del texto, abajo)
+                        let Bl::P { ins: li, .. } = &bl[i - 1] else { unreachable!() };
+                        let ley = self.leyenda(li);
+                        if let Some(p) = out.rfind("\n\n") { out.truncate(p); } else { out.clear(); }
+                        t = format!("#figure({tabla}, caption: [{ley}])");
+                    } else { t = format!("#{tabla}"); }
+                }
+                Bl::Bib(f) => t = self.bib(f),
+                Bl::Indice => t = "#outline()".into(),
+                Bl::SaltoPag => t = "#pagebreak()".into(),
+            }
+            if !t.is_empty() {
+                if !out.is_empty() { out.push_str(if lista && prev_lista { "\n" } else { "\n\n" }); }
+                out.push_str(&t);
+                prev_lista = lista;
+            }
+            i += 1;
+        }
+        if raiz && !self.bib_dada && self.o.estilo.is_some() && self.o.citas.values().any(|c| !c.ids.is_empty()) && out.contains("@") {
+            // citas de Typst sin bibliografía en el documento: Typst la necesita para resolverlas
+            out.push_str(&format!("\n\n{}", self.bib(&[])));
+        }
+        out
+    }
+
+    fn leyenda(&mut self, ins: &[In]) -> String {
+        let t = self.inl(ins).trim().to_string();
+        // fuera «Figura 3.», «Tabla 2:», «Ilustración 1 -»: Typst numera solo
+        let low = t.to_lowercase();
+        for k in ["figura", "figure", "fig.", "ilustración", "tabla", "table", "gráfico"] {
+            if low.starts_with(k) {
+                let r = t[k.len()..].trim_start();
+                let r2 = r.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ' ');
+                if r2.len() < r.len() { return r2.trim_start_matches(|c: char| matches!(c, ':' | '.' | '\\' | '-' | '–' | '—' | ' ')).to_string(); }
+            }
+        }
+        t
+    }
+
+    fn imagen(&mut self, parte: &str, cm: f64) -> String {
+        let nombre = parte.rsplit('/').next().unwrap_or(parte).to_string();
+        let ancho = if cm > 0.0 { format!(", width: {cm}cm") } else { String::new() };
+        if !self.s.imagenes.iter().any(|(p, _)| p == parte) { self.s.imagenes.push((parte.to_string(), format!("imagenes/{nombre}"))); }
+        if self.o.plugin { format!("gpimg(\"{}\"{ancho})", esc_str(parte)) } else { format!("image(\"imagenes/{}\"{ancho})", esc_str(&nombre)) }
+    }
+
+    fn tabla(&mut self, filas: &[Vec<(usize, Vec<Bl>)>], cab: bool) -> String {
+        let cols = filas.iter().map(|f| f.iter().map(|c| c.0).sum::<usize>()).max().unwrap_or(1).max(1);
+        let mut s = format!("table(\n  columns: {cols},\n");
+        for (i, f) in filas.iter().enumerate() {
+            let celdas: Vec<String> = f.iter().map(|(span, b)| {
+                let c = self.bloques(b, false);
+                if *span > 1 { format!("table.cell(colspan: {span})[{c}]") } else { format!("[{c}]") }
+            }).collect();
+            if i == 0 && cab { s.push_str(&format!("  table.header({}),\n", celdas.join(", "))); } else { s.push_str(&format!("  {},\n", celdas.join(", "))); }
+        }
+        s.push(')');
+        s
+    }
+
+    fn bib(&mut self, f: &[Bl]) -> String {
+        self.bib_dada = true;
+        let titulo = match f.first() { Some(Bl::P { ins, .. }) => { let t = plano(ins); if !t.is_empty() && t.chars().count() < 40 { Some(t) } else { None } } _ => None };
+        match &self.o.estilo {
+            Some(st) => {
+                let mut pre = String::new();
+                for id in &self.o.sin_cita { if let Some(k) = self.o.claves.get(id) { pre.push_str(&format!("#cite(<{k}>, form: none)\n")); } }
+                let tt = titulo.map(|t| format!("[{}]", esc(&t))).unwrap_or_else(|| "auto".into());
+                format!("{pre}#bibliography(\"{}\", title: {tt}, style: \"{}\")", esc_str(&self.o.bib), esc_str(st))
+            }
+            None => {
+                // texto fijo: el título como título sin número y cada obra con sangría francesa
+                let mut s = String::new();
+                let mut resto = f;
+                if let Some(t) = titulo { s.push_str(&format!("#heading(numbering: none)[{}]\n\n", esc(&t))); resto = &f[1..]; }
+                s.push_str("#[\n#set par(hanging-indent: 1.27cm, first-line-indent: 0pt)\n");
+                for b in resto { if let Bl::P { ins, .. } = b { let t = self.inl(ins).trim().to_string(); if !t.is_empty() { s.push_str(&arranque(&t)); s.push_str("\n\n"); } } }
+                s.push(']');
+                s
+            }
+        }
+    }
+
+    fn inl(&mut self, ins: &[In]) -> String {
+        // une los trozos seguidos con el mismo formato (Word los parte mucho)
+        let mut v: Vec<In> = vec![];
+        for x in ins {
+            if let (In::T(t, f), Some(In::T(t0, f0))) = (x, v.last_mut()) { if f == f0 { t0.push_str(t); continue; } }
+            v.push(x.clone());
+        }
+        let mut s = String::new();
+        for (i, x) in v.iter().enumerate() {
+            let sig = v.get(i + 1).and_then(|n| if let In::T(t, _) = n { t.chars().next() } else { None });
+            let codigo_fin = |s: &mut String| { if sig.map(|c| !c.is_whitespace()).unwrap_or(false) { s.push(';'); } };
+            match x {
+                In::T(t, f) => {
+                    let e = esc(t);
+                    if *f == Fmt::default() { s.push_str(&e); continue; }
+                    // los espacios de los extremos, fuera del formato
+                    let (a, m, z) = recorta(&e);
+                    s.push_str(a);
+                    if !m.is_empty() {
+                        let mut w = m.to_string();
+                        if f.b { w = format!("#strong[{w}]"); }
+                        if f.i { w = format!("#emph[{w}]"); }
+                        if f.u { w = format!("#underline[{w}]"); }
+                        if f.sup { w = format!("#super[{w}]"); }
+                        if f.sub { w = format!("#sub[{w}]"); }
+                        s.push_str(&w);
+                        if z.is_empty() { codigo_fin(&mut s); }
+                    }
+                    s.push_str(z);
+                }
+                In::Salto => s.push_str("\\\n"),
+                In::Enlace(u, c) => { let c = self.inl(c); s.push_str(&format!("#link(\"{}\")[{}]", esc_str(u), c)); codigo_fin(&mut s); }
+                In::Imagen { parte, ancho_cm } => { let i = self.imagen(parte, *ancho_cm); s.push_str(&format!("#box({i})")); codigo_fin(&mut s); }
+                In::Nota(b) => {
+                    // una nota que solo tiene una cita de GPapers con estilo de notas: la nota la pone Typst
+                    if self.nota_estilo {
+                        if let [Bl::P { ins, .. }] = b.as_slice() {
+                            let c: Vec<&In> = ins.iter().filter(|x| !matches!(x, In::T(t, _) if t.trim().is_empty() || t.trim() == "·")).collect();
+                            if let [In::Cita { cid, texto }] = c.as_slice() {
+                                if let Some(r) = self.cita(cid, texto, sig) { s.push_str(&r); continue; }
+                            }
+                        }
+                    }
+                    let c = self.bloques(b, false);
+                    s.push_str(&format!("#footnote[{}]", c.trim()));
+                    codigo_fin(&mut s);
+                }
+                In::Cita { cid, texto } => match self.cita(cid, texto, sig) { Some(r) => s.push_str(&r), None => s.push_str(&self.inl(texto)) },
+            }
+        }
+        s
+    }
+
+    /// la cita en Typst; None = se deja el texto que tiene en Word (estilo propio o falta la clave)
+    fn cita(&mut self, cid: &str, texto: &[In], sig: Option<char>) -> Option<String> {
+        self.o.estilo.as_ref()?;
+        let c = self.o.citas.get(cid)?;
+        let mut ks = vec![];
+        for id in &c.ids {
+            match self.o.claves.get(id) { Some(k) => ks.push(k.clone()), None => { self.s.avisos.push(format!("Sin clave para el paper {id} (cita «{}»): queda como texto.", plano(texto))); return None; } }
+        }
+        if ks.is_empty() { return None; }
+        let loc = |i: usize| c.locs.get(i).map(|l| loc_lbl(l)).unwrap_or_default();
+        let sup = |l: &str| if l.is_empty() { String::new() } else { format!(", supplement: [{}]", esc(l)) };
+        let sig_etq = sig.map(es_etq).unwrap_or(false) || sig == Some('[');
+        let fin = if sig.map(|c| !c.is_whitespace()).unwrap_or(false) { ";" } else { "" };
+        let r = match c.m.as_str() {
+            "n" if !self.nota_estilo => ks.iter().enumerate().map(|(i, k)| format!("#cite(<{k}>, form: \"prose\"{})", sup(&loc(i)))).collect::<Vec<_>>().join("; ") + fin,
+            "y" if !self.nota_estilo => {
+                let ys = ks.iter().map(|k| format!("#cite(<{k}>, form: \"year\")")).collect::<Vec<_>>().join(", ");
+                let l = loc(0);
+                format!("({ys}{})", if l.is_empty() { String::new() } else { format!(", {}", esc(&l)) })
+            }
+            _ => {
+                let simple = ks.iter().all(|k| k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+                if simple && !sig_etq {
+                    ks.iter().enumerate().map(|(i, k)| { let l = loc(i); if l.is_empty() { format!("@{k}") } else { format!("@{k}[{}]", esc(&l)) } }).collect::<Vec<_>>().join(" ")
+                } else {
+                    ks.iter().enumerate().map(|(i, k)| format!("#cite(<{k}>{})", sup(&loc(i)))).collect::<Vec<_>>().join(" ") + fin
+                }
+            }
+        };
+        Some(r)
+    }
+}
+
+fn out_last_caption(bl: &[Bl], i: usize) -> bool {
+    if i == 0 { return false; }
+    if let Bl::P { tipo, ins, .. } = &bl[i - 1] {
+        let t = plano(ins).to_lowercase();
+        return *tipo == Tipo::Leyenda && (t.starts_with("tabla") || t.starts_with("table"));
+    }
+    false
+}
+
+pub fn plano(ins: &[In]) -> String {
+    let mut s = String::new();
+    for x in ins { match x { In::T(t, _) => s.push_str(t), In::Enlace(_, c) | In::Cita { texto: c, .. } => s.push_str(&plano(c)), In::Salto => s.push(' '), _ => {} } }
+    s.trim().to_string()
+}
+
+fn recorta(s: &str) -> (&str, &str, &str) {
+    let a = s.len() - s.trim_start().len();
+    let z = s.trim_end().len();
+    if a >= z { return (s, "", ""); }
+    (&s[..a], &s[a..z], &s[z..])
+}
+
+/// al principio de un párrafo, «= », «- », «+ », «/ » o «1.» serían títulos o listas en Typst: escapados
+fn arranque(t: &str) -> String {
+    if t.starts_with(['=', '-', '+', '/']) { return format!("\\{t}"); }
+    let n = t.chars().take_while(|c| c.is_ascii_digit()).count();
+    if n > 0 && t[n..].starts_with('.') { return format!("{}\\{}", &t[..n], &t[n..]); }
+    t.to_string()
+}
