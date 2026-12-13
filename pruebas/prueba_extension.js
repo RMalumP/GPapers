@@ -45,7 +45,7 @@ const CSL = {'10.1234/jsr.2021.77': {type: 'article-journal', title: 'Memory con
   '10.5555/stick.2005': {type: 'article-journal', title: 'Sleep-dependent memory consolidation', author: [{family: 'Stickgold', given: 'Robert'}], issued: {'date-parts': [[2005]]}, 'container-title': 'Nature', DOI: '10.5555/stick.2005'},
   '10.5555/neuro.2019': {type: 'article-journal', title: 'Neural replay in hippocampus', author: [{family: 'Lee', given: 'Kim'}], issued: {'date-parts': [[2019]]}, 'container-title': 'Neuron', DOI: '10.5555/neuro.2019'}};
 const GS_HTML = `<html><body><div id="gs_ab_md"><div class="gs_ab_mdw">Aproximadamente 2 resultados (0,05 s)</div></div><div id="gs_res_ccl_mid">
-<div class="gs_r gs_or gs_scl" data-cid="CID1"><div class="gs_ggs gs_fl"><div class="gs_ggsd"><div class="gs_or_ggsm"><a href="https://repo.ejemplo.org/neuro.pdf"><span class="gs_ctg2">[PDF]</span> ejemplo.org</a></div></div></div>
+<div class="gs_r gs_or gs_scl" data-cid="CID1"><div class="gs_ggs gs_fl"><div class="gs_ggsd"><div class="gs_or_ggsm"><a href="https://repo.ejemplo.org/neuro.pdf"><span class="gs_ctg2">[PDF]</span> ejemplo.org</a></div><div class="gs_or_ggsm"><a href="https://biblioteca.uni.es/findit?id=1">Find it@Mi Universidad</a></div></div></div>
 <div class="gs_ri"><h3 class="gs_rt"><a id="CID1" href="https://revista.ejemplo.org/neuro">Neural replay in hippocampus</a></h3><div class="gs_a">K Lee, J Park - Neuron, 2019 - cell.com</div><div class="gs_rs">Replay of place cell sequences during sleep…</div>
 <div class="gs_fl gs_flb"><a href="javascript:void(0)" class="gs_or_sav">Guardar</a><a href="javascript:void(0)" class="gs_or_cit">Citar</a><a href="/scholar?cites=111&as_sdt=2005&sciodt=0,5&hl=es">Citado por 250</a><a href="/scholar?q=related:CID1:scholar.google.com/&hl=es">Artículos relacionados</a><a href="/scholar?cluster=111&hl=es">Las 4 versiones</a></div></div></div>
 <div class="gs_r gs_or gs_scl" data-cid="CID2"><div class="gs_ri"><h3 class="gs_rt"><span class="gs_ctc"><span class="gs_ct1">[LIBRO]</span></span> <a id="CID2" href="https://libros.ejemplo.org/suenos">El libro de los sueños</a></h3><div class="gs_a">M Pérez - 2010 - Editorial Ejemplo</div><div class="gs_rs">Un libro.</div>
@@ -130,14 +130,21 @@ async function rutas(ctx) {
 
   // ---- 3. Google Scholar
   await pop.click('#tScholar'); await pop.fill('#iGs', 'memory sleep'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsL li');
-  eq('Scholar: resultados con título, autores, PDF, citas y versiones', await pop.evaluate(() => [...document.querySelectorAll('#gsL li')].map(li => [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, !!li.querySelector('.gsPdf'), li.querySelector('.gsB').textContent.replace(/\s+/g, ' ').trim()])),
-    [['Neural replay in hippocampus', 'K Lee, J Park - Neuron, 2019', true, '✓ En tu biblioteca [PDF] ❝ Citar Citado por 250 Relacionados 4 versiones'], ['[LIBRO]El libro de los sueños', 'M Pérez - Editorial Ejemplo, 2010', false, '＋ GPapers ❝ Citar']]);
-  eq('número de resultados y «Más resultados»', await pop.evaluate(() => [$('gsMsg').textContent, !$('gsMas').hidden]), ['Aproximadamente 2 resultados (0,05 s)', true]);
+  eq('Scholar: resultados con título, autores, acciones y enlaces (PDF y biblioteca)', await pop.evaluate(() => [...document.querySelectorAll('#gsL li')].map(li => [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, li.querySelector('.gsAcc').textContent.replace(/\s+/g, ' ').trim(), [...li.querySelectorAll('.gsDocs a')].map(a => a.textContent)])),
+    [['Neural replay in hippocampus', 'K Lee, J Park - Neuron, 2019', '★ ❝ Citar Citado por 250 Artículos relacionados Las 4 versiones', ['[PDF] ejemplo.org', 'Find it@Mi Universidad']], ['[LIBRO]El libro de los sueños', 'M Pérez - Editorial Ejemplo, 2010', '☆ ❝ Citar', []]]);
+  eq('barra de abajo como la oficial: ‹ › ⛶ ★ ⚙ (‹ apagado en la primera página)', await pop.evaluate(() => [!$('gsBarra').hidden, [...$('gsBarra').children].map(b => b.textContent), $('gsAnt').disabled, $('gsSig').disabled, $('gsMsg').textContent]), [true, ['‹', '›', '⛶', '★', '⚙'], true, false, 'Aproximadamente 2 resultados (0,05 s)']);
+  await pop.click('#gsSig'); await pop.waitForSelector('#gsL li');
+  eq('› pasa de página y ‹ se enciende', await pop.evaluate(() => [$('gsMsg').textContent, $('gsAnt').disabled]), ['Página 2', false]);
+  await pop.click('#gsAnt'); await pop.waitForSelector('#gsL li');
+  await pop.click('#gsAj');
+  eq('⚙ abre los ajustes de Scholar: idioma, resultados por página, importar y biblioteca', await pop.evaluate(() => [!$('pAjustes').hidden, $('gsBarra').hidden, [...$('aHl').options].length, [...$('aNum').options].map(o => o.value), [...$('aImp').options].map(o => o.textContent).slice(1), !!$('aLib')]), [true, true, 7, ['10', '20'], ['BibTeX', 'EndNote', 'RefMan', 'RefWorks'], true]);
+  await pop.selectOption('#aImp', 'BibTeX'); await pop.selectOption('#aNum', '20'); await pop.click('#tScholar'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsL li');
+  eq('con importar a BibTeX, cada resultado lo ofrece', await pop.evaluate(() => $('gsL').querySelector('.gsAcc').textContent.includes('Importar a BibTeX')), true);
   await pop.click('#gsL li:first-child [data-a="c"]'); await pop.waitForSelector('.gsCit');
   eq('❝ Citar muestra los estilos de Scholar y los enlaces', await pop.evaluate(() => [...document.querySelectorAll('.gsCit b')].map(b => b.textContent)), ['MLA', 'APA', 'Bajar']);
   if (CAP) await pop.screenshot({path: path.join(CAP, '4_scholar.png')});
-  await pop.click('#gsL li:nth-child(2) [data-a="g"]'); await pop.waitForSelector('#gsL li:nth-child(2) .gsB .ok', {timeout: 6000}).catch(() => {});
-  eq('＋ GPapers en un libro sin DOI: guarda el BibTeX de Scholar', await pop.textContent('#gsL li:nth-child(2) .gsB span').catch(() => ''), '✓ Guardado');
+  await pop.click('#gsL li:nth-child(2) [data-a="g"]'); await pop.waitForSelector('#gsL li:nth-child(2) .gsAcc .ok', {timeout: 6000}).catch(() => {});
+  eq('☆ en un libro sin DOI: lo guarda (con el BibTeX de Scholar) y pasa a ★', await pop.evaluate(() => [...document.querySelectorAll('#gsL li:nth-child(2) .gsAcc span')].map(x => x.textContent)), ['★', 'Guardado']);
   const Jb = JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('perez2010')));
   eq('… con su BibTeX', [!!Jb.bib, Jb.csl, Jb.pdf], [true, undefined, null]);
   await pop.fill('#iGs', 'robot'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsRob');

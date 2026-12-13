@@ -1,7 +1,7 @@
 /* GPapers para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
-const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, web: '', proyectos: [], hechos: []};
+const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: ''};
 const S = {tab: null, pag: null, csl: null, lib: null, con: false, gs: {q: '', start: 0, url: '', extra: {}}, ya: false};
 const estado = (t, c = '') => { const e = $('estado'); e.className = 'estado ' + c; e.innerHTML = t; };
 const fmtTipo = c => TIPOS[c?.type] || 'Documento';
@@ -9,7 +9,7 @@ const fmtTipo = c => TIPOS[c?.type] || 'Documento';
 /* ---- Arranque ---- */
 (async () => {
   Object.assign(AJ, await B.storage.local.get(Object.keys(AJ)));
-  pjDibuja(); ajustesDibuja();
+  GS.hl = AJ.gsHl; GS.num = +AJ.gsNum || 10; pjDibuja(); ajustesDibuja();
   const tid = +new URLSearchParams(location.search).get('tab');   // ?tab=<id>: la ventana abierta en una pestaña (pruebas)
   S.tab = tid ? await B.tabs.get(tid) : (await B.tabs.query({active: true, currentWindow: true}))[0];
   leerPagina();
@@ -143,58 +143,68 @@ function otrosDibuja() {
 /* ---- Pestañas ---- */
 function tab(n) {
   for (const k of ['Guardar', 'Scholar']) { $('t' + k).setAttribute('aria-selected', String(k === n)); $('p' + k).hidden = k !== n; }
-  $('pAjustes').hidden = true;
+  $('pAjustes').hidden = true; $('gsBarra').hidden = n !== 'Scholar' || !S.gs.q && !S.gs.url;
   if (n === 'Scholar') { $('iGs').focus(); if ($('iGs').value && !S.gs.q) gsBuscar(); }
 }
 $('tGuardar').onclick = () => tab('Guardar'); $('tScholar').onclick = () => tab('Scholar');
-$('bAjustes').onclick = () => { const ab = $('pAjustes').hidden; for (const k of ['Guardar', 'Scholar']) $('p' + k).hidden = true; $('pAjustes').hidden = !ab; if (!ab) tab('Guardar'); };
+function ajustesAbre() { for (const k of ['Guardar', 'Scholar']) $('p' + k).hidden = true; $('gsBarra').hidden = true; $('pAjustes').hidden = false; }
+$('bAjustes').onclick = () => $('pAjustes').hidden ? ajustesAbre() : tab('Guardar');
 $('bVolver').onclick = () => tab('Guardar');
 
-/* ---- Google Scholar ---- */
+/* ---- Google Scholar (como la extensión oficial: buscador, resultados con ☆ Guardar, Citar, Citado por, Relacionados y Versiones,
+   el [PDF] y los enlaces de tu biblioteca, y abajo ‹ › ⛶ ★ ⚙) ---- */
 const anioAct = new Date().getFullYear();
 $('gsDesde').innerHTML += [anioAct, anioAct - 1, anioAct - 4, anioAct - 9].map(y => `<option value="${y}">Desde ${y}</option>`).join('');
 $('fGs').onsubmit = e => { e.preventDefault(); gsBuscar(); };
 $('gsDesde').onchange = $('gsRev').onchange = () => { if ($('iGs').value.trim()) gsBuscar(); };
-async function gsBuscar(start = 0, url = '') {
+async function gsBuscar(start = 0, url = S.gs.url && start ? S.gs.url : '') {
   const q = $('iGs').value.trim(); if (!q && !url) return;
   const extra = {...($('gsDesde').value ? {as_ylo: $('gsDesde').value} : {}), ...($('gsRev').checked ? {as_rr: '1'} : {})};
-  S.gs = {q, start, url, extra}; if (!start) $('gsL').innerHTML = '';
-  $('gsMsg').innerHTML = '<span class="spin"></span>Buscando en Google Scholar…'; $('gsMas').hidden = true;
+  S.gs = {q, start, url, extra, hayMas: false, titulo: url ? S.gs.titulo : ''}; $('gsL').innerHTML = ''; $('gsBarra').hidden = false; gsBarra();
+  $('gsMsg').innerHTML = '<span class="spin"></span>Buscando en Google Scholar…';
   try {
     const R = url ? await GS.abrir(url + (start ? (url.includes('?') ? '&' : '?') + 'start=' + start : '')) : await GS.buscar(q, start, extra);
-    $('gsMsg').innerHTML = R.items.length ? esc(R.total || '') + (R.quiza ? ` · Quizá quisiste decir: <a href="#" id="gsQ">${esc(R.quiza)}</a>` : '') : 'Sin resultados.' + (R.quiza ? ` ¿Quisiste decir <a href="#" id="gsQ">${esc(R.quiza)}</a>?` : '');
-    if (R.quiza) $('gsQ').onclick = e => { e.preventDefault(); $('iGs').value = R.quiza; gsBuscar(); };
-    const base = $('gsL').children.length;
-    $('gsL').insertAdjacentHTML('beforeend', R.items.map((it, i) => gsItem(it, base + i)).join(''));
-    R.items.forEach((it, i) => gsActiva($('gsL').children[base + i], it));
-    $('gsMas').hidden = !R.hayMas; $('gsAbrir').hidden = false; $('gsAbrir').href = R.url;
+    S.gs.hayMas = R.hayMas; S.gs.verUrl = R.url;
+    const pag = start ? `Página ${Math.floor(start / GS.num) + 1}` : esc(R.total || '');
+    $('gsMsg').innerHTML = (S.gs.titulo ? esc(S.gs.titulo) + '<br>' : '') + (R.items.length ? pag + (R.quiza ? ` · Quizá quisiste decir: <a href="#" id="gsQ">${esc(R.quiza)}</a>` : '') : 'Sin resultados.' + (R.quiza ? ` ¿Quisiste decir <a href="#" id="gsQ">${esc(R.quiza)}</a>?` : ''));
+    if (R.quiza) $('gsQ').onclick = e => { e.preventDefault(); $('iGs').value = R.quiza; S.gs.titulo = ''; gsBuscar(); };
+    $('gsL').innerHTML = R.items.map(gsItem).join('');
+    R.items.forEach((it, i) => gsActiva($('gsL').children[i], it));
+    $('pScholar').scrollTop = 0;
   } catch (e) {
     if (e.robot) { $('gsMsg').innerHTML = 'Google Scholar pide comprobar que no eres un robot. <br><button type="button" id="gsRob" class="pri peq">Abrir Google Scholar</button> y, cuando te deje buscar, vuelve aquí.'; $('gsRob').onclick = () => B.tabs.create({url: e.url || GS.url(q)}); }
     else $('gsMsg').textContent = '⚠ No se pudo buscar en Google Scholar (' + e.message + ').';
   }
+  gsBarra();
 }
-$('gsMas').onclick = () => gsBuscar(S.gs.start + 10, S.gs.url);
-$('gsAbrir').onclick = e => { e.preventDefault(); B.tabs.create({url: $('gsAbrir').href}); };
+function gsBarra() { $('gsAnt').disabled = !S.gs.start; $('gsSig').disabled = !S.gs.hayMas; $('gsAbrir').disabled = !S.gs.verUrl && !S.gs.q; }
+$('gsAnt').onclick = () => gsBuscar(Math.max(0, S.gs.start - GS.num));
+$('gsSig').onclick = () => gsBuscar(S.gs.start + GS.num);
+$('gsAbrir').onclick = () => B.tabs.create({url: S.gs.verUrl || GS.url(S.gs.q || $('iGs').value)});
+$('gsBib').onclick = () => B.tabs.create({url: AJ.web || GP.web});
+$('gsAj').onclick = () => { ajustesAbre(); $('aGs').scrollIntoView(); };
 function gsItem(it) {
   const ya = enLib('', it.titulo);
   return `<li><a class="gsT" href="${esc(it.url || GS.url(it.titulo))}" target="_blank">${it.tipo ? `<span class="gsTipo">[${esc(it.tipo)}]</span>` : ''}${esc(it.titulo)}</a>
     <div class="gsA">${esc(it.autores)}${it.fuente ? ' - ' + esc(it.fuente) : ''}${it.anio ? ', ' + esc(it.anio) : ''}</div>
     ${it.resumen ? `<div class="gsR">${esc(it.resumen)}</div>` : ''}
-    <div class="gsB">${ya ? '<span class="ok">✓ En tu biblioteca</span>' : `<button type="button" class="pri" data-a="g" title="${it.pdf ? 'Guardar en GPapers con el PDF' : 'Guardar en GPapers'}">＋ GPapers${it.pdf ? ' + PDF' : ''}</button>`}
-      ${it.pdf ? `<a class="gsPdf" href="${esc(it.pdf)}" target="_blank">[PDF]</a>` : it.otroDoc ? `<a href="${esc(it.otroDoc.url)}" target="_blank">${esc(it.otroDoc.txt)}</a>` : ''}
-      <button type="button" class="l" data-a="c">❝ Citar</button>
-      ${it.citadoPor ? `<button type="button" class="l" data-a="p">Citado por ${it.citadoPor}</button>` : ''}
-      ${it.relUrl ? '<button type="button" class="l" data-a="r">Relacionados</button>' : ''}
-      ${it.versiones > 1 ? `<button type="button" class="l" data-a="v">${it.versiones} versiones</button>` : ''}</div></li>`;
+    <div class="gsAcc">${ya ? '<span class="est si" title="Ya está en tu biblioteca de GPapers">★</span>' : `<button type="button" class="est" data-a="g" title="${it.pdf ? 'Guardar en GPapers con el PDF' : 'Guardar en GPapers'}" aria-label="Guardar en GPapers">☆</button>`}
+      <button type="button" data-a="c">❝ Citar</button>
+      ${it.citadoPor ? `<button type="button" data-a="p">Citado por ${it.citadoPor}</button>` : ''}
+      ${it.relUrl ? '<button type="button" data-a="r">Artículos relacionados</button>' : ''}
+      ${it.versiones > 1 ? `<button type="button" data-a="v">Las ${it.versiones} versiones</button>` : ''}
+      ${AJ.gsImp ? `<button type="button" data-a="i">Importar a ${esc(AJ.gsImp)}</button>` : ''}</div>
+    ${it.docs?.length ? `<div class="gsDocs">${it.docs.map(d => `<a href="${esc(d.url)}" target="_blank" title="${esc(d.url)}">${esc(d.txt || 'Enlace')}</a>`).join('')}</div>` : ''}</li>`;
 }
 function gsActiva(li, it) {
   li.querySelectorAll('a[target]').forEach(a => a.onclick = e => { e.preventDefault(); B.tabs.create({url: a.href}); });
-  const ver = (u, t) => { $('iGs').value = ''; $('gsL').innerHTML = ''; $('gsMsg').textContent = t; gsBuscar(0, u); };
+  const ver = (u, t) => { $('iGs').value = ''; S.gs.titulo = t; gsBuscar(0, u); };
   li.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
     if (a === 'p') return ver(it.citadoUrl, 'Citan a «' + it.titulo + '»');
     if (a === 'r') return ver(it.relUrl, 'Parecidos a «' + it.titulo + '»');
     if (a === 'v') return ver(it.versionesUrl, 'Versiones de «' + it.titulo + '»');
+    if (a === 'i') { b.disabled = true; try { const c = await GS.citar(it.cid), l = c.enlaces.find(x => x.nombre.toLowerCase() === AJ.gsImp.toLowerCase()); if (l) B.tabs.create({url: l.url, active: false}); else b.textContent = 'Scholar no lo da'; } catch (e) { b.textContent = e.robot ? 'Scholar pide comprobar que no eres un robot' : '⚠ ' + e.message; } b.disabled = false; return; }
     if (a === 'c') {
       const v = li.querySelector('.gsCit'); if (v) return v.remove();
       b.disabled = true;
@@ -206,25 +216,28 @@ function gsActiva(li, it) {
       b.disabled = false; return;
     }
     if (a === 'g') {
-      b.disabled = true; b.textContent = 'Buscando datos…';
+      b.disabled = true; b.insertAdjacentHTML('afterend', '<span class="est-txt"> <span class="spin"></span></span>'); const t = b.nextElementSibling;
       try {
         const item = await GS.aGuardar(it, AJ.aPdf);
-        const trabajo = {pj: AJ.pj, lectura: AJ.lectura, items: [item]};
-        b.textContent = item.pdf ? 'Guardando con PDF…' : 'Guardando…';
-        const r = await pide({tipo: 'guardar', trabajo});
-        b.outerHTML = r.esperando ? '<span>Entra con Google en la ventana que se ha abierto</span>' : `<span class="${r.avisos?.length ? 'mal' : 'ok'}" title="${esc(r.texto)}">${r.avisos?.length ? '✓ Guardado (sin PDF)' : '✓ Guardado'}</span>`;
-      } catch (e) { b.disabled = false; b.textContent = '＋ GPapers'; b.insertAdjacentHTML('afterend', `<span class="mal">${e.robot ? 'Scholar pide comprobar que no eres un robot' : esc(e.message)}</span>`); }
+        const r = await pide({tipo: 'guardar', trabajo: {pj: AJ.pj, lectura: AJ.lectura, items: [item]}});
+        t.remove(); b.outerHTML = r.esperando ? '<span>Entra con Google en la ventana que se ha abierto</span>' : `<span class="est si" title="${esc(r.texto)}">★</span><span class="${r.avisos?.length ? 'mal' : 'ok'}">${r.avisos?.length ? 'Guardado (sin PDF)' : 'Guardado'}</span>`;
+      } catch (e) { t.remove(); b.disabled = false; b.insertAdjacentHTML('afterend', `<span class="mal">${e.robot ? 'Scholar pide comprobar que no eres un robot' : esc(e.message)}</span>`); }
     }
   });
 }
 
 /* ---- Ajustes ---- */
 function ajustesDibuja() {
+  $('aHl').value = AJ.gsHl; $('aNum').value = String(AJ.gsNum); $('aImp').value = AJ.gsImp;
   $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
   $('aHechos').innerHTML = (AJ.hechos || []).slice(0, 8).map(h => `<li>${esc(h.t.slice(0, 90))} <small>· ${new Date(h.at).toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></li>`).join('') || '<li>Nada todavía.</li>';
   try { $('aRedir').textContent = B.identity?.getRedirectURL?.() || '—'; } catch (e) { $('aRedir').textContent = '—'; }
   B.commands?.getAll?.().then(L => { const c = L.find(x => x.name === '_execute_action' || x.name === '_execute_browser_action'); if (c?.shortcut) $('aAtajo').textContent = c.shortcut; }).catch(() => {});
 }
+$('aHl').onchange = () => { AJ.gsHl = GS.hl = $('aHl').value; B.storage.local.set({gsHl: AJ.gsHl}); };
+$('aNum').onchange = () => { AJ.gsNum = GS.num = +$('aNum').value; B.storage.local.set({gsNum: AJ.gsNum}); };
+$('aImp').onchange = () => { AJ.gsImp = $('aImp').value; B.storage.local.set({gsImp: AJ.gsImp}); };
+$('aLib').onclick = () => B.tabs.create({url: GS.base + '/scholar_settings?hl=' + GS.hl + '#2'});
 $('aLect').onchange = () => { AJ.lectura = $('aLect').value; B.storage.local.set({lectura: AJ.lectura}); };
 $('aPdf').onchange = () => { AJ.aPdf = $('aPdf').checked; B.storage.local.set({aPdf: AJ.aPdf}); };
 $('aSel').onchange = () => { AJ.aSel = $('aSel').checked; B.storage.local.set({aSel: AJ.aSel}); };

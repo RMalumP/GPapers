@@ -2,9 +2,9 @@
    leída aquí), y saca las citas (APA, MLA…) y el BibTeX de cada resultado. Lo usan la ventana de la extensión (popup.js)
    y los botones «＋ GPapers» de la página de resultados de Scholar (scholar-pagina.js). Las descargas pasan por fondo.js. */
 const GS = {
-  base: 'https://scholar.google.com',
+  base: 'https://scholar.google.com', hl: 'es', num: 10,   // idioma y resultados por página (Ajustes)
   pide: m => (globalThis.browser ?? globalThis.chrome).runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; }),
-  url(q, start = 0, extra = {}) { return GS.base + '/scholar?' + new URLSearchParams({hl: 'es', q, ...(start ? {start: String(start)} : {}), ...extra}); },
+  url(q, start = 0, extra = {}) { return GS.base + '/scholar?' + new URLSearchParams({hl: GS.hl, q, ...(GS.num !== 10 ? {num: String(GS.num)} : {}), ...(start ? {start: String(start)} : {}), ...extra}); },
   robot: (url, html) => /\/sorry\/|ipv4\.google\.com\/sorry/.test(url) || /id="gs_captcha|recaptcha|unusual traffic|tráfico inusual/i.test(html.slice(0, 60000)),
   txt: el => (el?.textContent || '').replace(/\s+/g, ' ').trim(),
   /* Un resultado de la página de Scholar → {cid, titulo, url, tipo, autores, fuente, anio, resumen, pdf, citadoPor, citadoUrl, relUrl, versiones, versionesUrl} */
@@ -16,7 +16,9 @@ const GS = {
     const pdfA = r.querySelector('.gs_or_ggsm a, .gs_ggs a'), pdfTxt = GS.txt(pdfA);
     const links = [...r.querySelectorAll('.gs_fl a, .gs_flb a')];
     const cit = links.find(x => /[?&]cites=/.test(x.getAttribute('href') || '')), rel = links.find(x => /q=related:/.test(x.getAttribute('href') || '')), ver = links.find(x => /[?&]cluster=/.test(x.getAttribute('href') || ''));
-    return {cid: r.getAttribute('data-cid') || a?.id || '', titulo, url: abs(a?.getAttribute('href')), tipo, autores: au.replace(/…|\.\.\./g, '').replace(/,\s*$/, '').trim(), fuente: fu.replace(/,?\s*\b(1[5-9]\d\d|20\d\d)\b/, '').replace(/,\s*$/, '').trim() || (/\.[a-z]{2,4}$/i.test(fu2) ? '' : fu2), anio,
+    const docs = [...r.querySelectorAll('.gs_ggs a, .gs_or_ggsm a')].map(x => ({txt: GS.txt(x), url: abs(x.getAttribute('href'))})).filter((x, i, L) => x.url && L.findIndex(y => y.url === x.url) === i);   // [PDF], [HTML] y los de tu biblioteca (Find it@…)
+    const biblio = links.filter(x => { const h = abs(x.getAttribute('href')); return h && !/scholar\.google\.|javascript:/i.test(h) && !docs.some(d => d.url === h); }).map(x => ({txt: GS.txt(x), url: abs(x.getAttribute('href'))}));   // enlaces de bibliotecas en la fila de abajo
+    return {docs: [...docs, ...biblio], cid: r.getAttribute('data-cid') || a?.id || '', titulo, url: abs(a?.getAttribute('href')), tipo, autores: au.replace(/…|\.\.\./g, '').replace(/,\s*$/, '').trim(), fuente: fu.replace(/,?\s*\b(1[5-9]\d\d|20\d\d)\b/, '').replace(/,\s*$/, '').trim() || (/\.[a-z]{2,4}$/i.test(fu2) ? '' : fu2), anio,
       resumen: GS.txt(r.querySelector('.gs_rs')), pdf: pdfA && /\[(PDF)\]/i.test(pdfTxt) ? abs(pdfA.getAttribute('href')) : '', otroDoc: pdfA && !/\[(PDF)\]/i.test(pdfTxt) ? {txt: pdfTxt, url: abs(pdfA.getAttribute('href'))} : null,
       citadoPor: +(GS.txt(cit).match(/\d+/) || [0])[0], citadoUrl: abs(cit?.getAttribute('href')), relUrl: abs(rel?.getAttribute('href')), versiones: +(GS.txt(ver).match(/\d+/) || [0])[0], versionesUrl: abs(ver?.getAttribute('href'))};
   },
@@ -38,7 +40,7 @@ const GS = {
   },
   /* La ventana «Citar» de Scholar: los estilos (MLA, APA, Chicago, Harvard, Vancouver) y los enlaces a BibTeX, EndNote, RefMan y RefWorks */
   async citar(cid) {
-    const r = await GS.pide({tipo: 'texto', url: GS.base + `/scholar?q=info:${encodeURIComponent(cid)}:scholar.google.com/&output=cite&scirp=0&hl=es`});
+    const r = await GS.pide({tipo: 'texto', url: GS.base + `/scholar?q=info:${encodeURIComponent(cid)}:scholar.google.com/&output=cite&scirp=0&hl=${GS.hl}`});
     if (GS.robot(r.url, r.texto)) { const e = Error('robot'); e.robot = true; throw e; }
     const d = new DOMParser().parseFromString(r.texto, 'text/html');
     const estilos = [...d.querySelectorAll('tr')].map(tr => ({nombre: GS.txt(tr.querySelector('th')), texto: GS.txt(tr.querySelector('.gs_citr')), html: tr.querySelector('.gs_citr')?.innerHTML || ''})).filter(x => x.nombre && x.texto);
