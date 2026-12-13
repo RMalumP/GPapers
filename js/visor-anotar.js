@@ -351,12 +351,13 @@ const vwKindOf = a => a.k === 'note' ? 'note' : 'hl';   // las notas 🗒, apart
 const vwSideList = () => { const f = VW.filt, k = VW.kind; const T = new Map(); return vwAnns().filter(a => (!f || (f === 'cm' ? a.m : a.c === f)) && (!k || vwKindOf(a) === k)).map(a => (T.set(a, vwTop(a)), a)).sort((a, b) => a.p - b.p || T.get(a) - T.get(b)); };   // la altura, una vez por anotación
 function vwSideDraw() {
   const s = $('#vwSide'), t = VW.tab || 'ann';
-  const tabs = (VW.find.hits.length || t === 'find' ? [...VW_TABS, ['find', `🔍 ${VW.find.hits.length || ''}`]] : VW_TABS).filter(([k]) => vfOn({toc: 'toc', th: 'toc', fig: 'fig', find: 'findL'}[k] || 'x'));   // v39.50: los resultados de la búsqueda, solo si hay
-  const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="vwTab('${k}')">${n}</button>`).join('')}</div><button class="vwib" data-onclick="vwSide(false)" aria-label="Cerrar el panel">✕</button></div>`;
+  const tabs = (VW.find.hits.length || t === 'find' ? [...VW_TABS, ['find', `🔍 ${VW.find.hits.length || ''}`]] : VW_TABS).filter(([k]) => vfOn({toc: 'toc', th: 'toc', fig: 'fig', find: 'findL', refs: 'refs'}[k] || 'x'));   // v39.50: los resultados de la búsqueda, solo si hay
+  const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="vwTab('${k}')" title="${esc(n)}" aria-label="${esc(n)}">${t === k || tabs.length < 4 || k === 'find' ? n : n.split(' ')[0]}</button>`).join('')}</div><button class="vwib" data-onclick="vwSide(false)" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'toc') return vwTocDraw(s, head);
   if (t === 'th') return vwThDraw(s, head);
   if (t === 'find') return lnFindDraw(s, head);
   if (t === 'fig') return vxFigDraw(s, head);   // v40.8
+  if (t === 'refs') return lcRefsDraw(s, head);   // v40.33
   vwAnnDraw(s, head);
 }
 function vwAnnDraw(s, head) {
@@ -402,6 +403,7 @@ async function vwTocDraw(s, head) {
   s.innerHTML = `${head}<div class="vwsl vwtoc"><p class="empty">${VW.doc ? 'Leyendo el índice…' : 'Abriendo el PDF…'}</p></div>`;
   const L = await vwTocGet(); if (!VW.side || VW.tab !== 'toc' || !s.querySelector('.vwtoc')) return;
   const tree = (L, d) => `<ul>${L.map(x => `<li><button class="vwtl${x.pg == null ? ' no' : ''}" style="--d:${d}" ${x.pg == null ? 'disabled' : `data-onclick="vwGoSide(${x.pg})"`}><span>${esc(x.t)}</span>${x.pg != null ? `<small>${x.pg + 1}</small>` : ''}</button>${x.items.length ? tree(x.items, d + 1) : ''}</li>`).join('')}</ul>`;
+  if (!(L && L.length) && vfOn('tocgen')) return lcTocDraw(s.querySelector('.vwtoc'));   // v40.33: sin índice en el PDF, el sacado de los títulos
   s.querySelector('.vwtoc').innerHTML = L && L.length ? tree(L, 0) : `<p class="empty">Este PDF no trae índice. <button data-onclick="vwTab('th')">▦ Ver las páginas</button></p>`;
 }
 function vwThDraw(s, head) {

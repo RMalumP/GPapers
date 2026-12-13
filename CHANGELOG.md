@@ -8,6 +8,12 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Editar bibliografía**: abre la lista de obras de la bibliografía en Documento.
 - Manifiesto 1.3: hay que volver a ejecutar `instalar.cmd` para ver los botones.
 
+## v40.33: el visor de PDF como lector de papers (solo en el visor completo)
+- **🪪 Tarjeta de la referencia al pasar el ratón por una cita** («[12]», «[3, 5]» o un enlace a la bibliografía): título, autores, año, revista, veces citado y el principio del resumen (de OpenAlex, solo si es la misma referencia), con **✓ Ya en tu biblioteca / 📝 Abrir** o **➕ Añadir a GPapers**, y **➜ Ir** a la bibliografía. Funciona también en PDF sin enlaces.
+- **📑 Índice sacado del texto**: si el PDF no trae índice, se arma con los títulos de sección y se puede tocar para ir.
+- **📚 Pestaña Referencias**: la bibliografía del PDF una a una, con ✓ si ya la tienes y ➕ para añadirla.
+- Las tres van en el visor **completo** y no en el **sencillo**; se quitan o ponen en Configuración → Apariencia → Visor de PDF y EPUB. Con muchas pestañas en el panel, las que no están abiertas se ven solo con su icono.
+
 ## Extensión del navegador 1.2.1: la página se lee solo al pulsar el botón
 - La ventana de la extensión ya **no lee la página sola**: muestra **📄 Leer esta página**. En las páginas de Google Scholar explica que cada resultado se guarda con «＋ GPapers».
 - Si una página tarda más de 12 segundos en leerse, lo dice en vez de quedarse «Leyendo la página…».

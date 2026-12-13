@@ -378,3 +378,11 @@ html.mv .vxfls article{padding:10px 16px 40vh}
 html.mv #vwSel{max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}html.mv #vwSel::-webkit-scrollbar{display:none}html.mv #vwSel>*{flex:none}
 @media(max-width:440px){html.mv #vwSel{gap:4px;padding:6px}html.mv #vwSel>button:not(.vwc){padding-left:6px;padding-right:6px}}
 #vxRl .vxrlg{touch-action:none}   /* html.mv button pone «manipulation» y el navegador se quedaba el gesto: el asa no se podía arrastrar con el dedo */
+/* v40.33: lector de papers (js/lector.js): tarjeta de la referencia, índice sacado del texto y pestaña Referencias */
+.lccard{width:min(380px,calc(100vw - 16px))}.lccard .lcb{font-size:calc(13px * var(--fz,1));line-height:1.4}
+.lccard .lcraw{margin:0;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.lccard .lct{display:block;font-size:calc(14px * var(--fz,1));line-height:1.3;margin-bottom:2px}.lccard .lca{opacity:.7;margin-bottom:4px}
+.lccard .lcab{margin:4px 0;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.lccard .lcm{opacity:.6}
+.lcnote{margin:2px 4px 8px;font-size:calc(12px * var(--fz,1));opacity:.65}
+.lcref{flex-direction:row;align-items:flex-start;gap:6px;padding:4px 6px;margin-bottom:6px}.lcref .lcrt{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;padding:2px;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.lcref .lcrt .vwit{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.lcref .lcra{flex:none;font-size:calc(12px * var(--fz,1));padding:3px 7px}.lcref .lcra.ok{color:#2f9e44}
