@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.28: sugerencias al escribir en Word (gris con Tab, ventana, símbolo y atajos a elegir)
+- **Sugerencia en gris**: al escribir `@gar`, detrás del cursor sale en gris lo que falta de la clave y la cita a la que lleva. **Tab** la acepta; si sigues escribiendo, cambia o se va.
+- **La clave que escribes, en color** (rosa fuerte) mientras buscas; si la dejas, vuelve a su color.
+- **Ventana de búsqueda automática** (a elegir): al escribir el símbolo se abre sola y lo elegido sustituye al símbolo.
+- **Ajustes → Citar escribiendo en el texto**: el símbolo (`@`, `@@`, `#`, `+` o `\`), el modo (gris, ventana o solo el panel), el color y convertir sola la clave entera.
+- **Ajustes → Atajos de teclado**: cambiar «aceptar la sugerencia» (y 2…5 siguen al 1), la ventana de búsqueda y el PDF, por ejemplo `Alt+1`. Necesita Microsoft 365.
+
 ## v40.27: panel de Word rediseñado y bibliografía automática
 - **Barra fija arriba** en todas las pestañas: proyecto (punto verde si está conectado), **estilo del documento** (se cambia con un clic) y **↻ Actualizar**. Pestañas nuevas con icono: Citar, Lecturas, Documento, **Exportar** y Ajustes.
 - **Citar**: la forma de cita en tres botones, la línea **«Se insertará: (García, 2021, p. 45)»**, los filtros recogidos y cada paper con etiquetas (cuántas veces lo citas, tipo, lectura, PDF y subrayados, retractado).

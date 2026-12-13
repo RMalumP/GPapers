@@ -2,9 +2,10 @@
    El documento es una lista de trozos: texto suelto, títulos y controles de contenido. Lo insertado va al final (donde está el cursor). */
 (() => {
   const DOC = window.DOC = [], SET = window.DOCSET = {};
-  const mkRange = () => ({select() {}, insertContentControl() { return mkCC(); }});
+  const mkRange = () => ({font: {}, select() {}, insertContentControl() { return mkCC(); }});
   function mkCC(at) {
-    const cc = {kind: 'cc', tag: '', title: '', appearance: '', segs: [], html: '',
+    const cc = {kind: 'cc', tag: '', title: '', appearance: '', segs: [], html: '', font: {},
+      search(t) { return {load() {}, items: cc.text.endsWith(t) ? [{delete() { const all = cc.text.slice(0, -t.length); cc.segs = all ? [{t: all}] : []; cc.html = ''; }}] : []}; },
       get text() { return cc.html ? cc.html.replace(/<[^>]+>/g, '') : cc.segs.map(s => s.t).join(''); },
       insertText(t, where) { if (where === 'Replace') { cc.segs = []; cc.html = ''; } const s = {t, i: false, b: false}; if (t) cc.segs.push(s); return {font: {set italic(v) { s.i = v; }, set bold(v) { s.b = v; }}}; },
       insertHtml(h) { cc.html = h; cc.segs = []; }, getRange() { return mkRange(); },
@@ -14,8 +15,8 @@
   }
   function curRange() {   // del principio del párrafo al cursor: el trozo de texto window.CUR (el cursor está al final)
     return {get text() { return window.CUR?.text || ''; }, load() {},
-      search(tok) { const n = window.CUR, M = []; if (!n) return {load() {}, items: M}; const t = n.text.toLowerCase(), q = tok.toLowerCase(); let i = -1;
-        while ((i = t.indexOf(q, i + 1)) >= 0) { const r = {start: i, end: i + q.length, insertContentControl() { const x = n.text, k = DOC.indexOf(n), after = {kind: 'text', text: x.slice(r.end)}; n.text = x.slice(0, r.start); DOC.splice(k + 1, 0, after); window.CUR = after; return mkCC(k + 1); }}; M.push(r); }
+      search(tok) { const n = window.CUR, M = []; if (!n) return {load() {}, items: M}; const t = n.text.toLowerCase(), q = tok.replace(/\^t$/, '\t').toLowerCase(); let i = -1;
+        while ((i = t.indexOf(q, i + 1)) >= 0) { const r = {font: {color: '#000000'}, start: i, end: i + q.length, insertContentControl() { const x = n.text, k = DOC.indexOf(n), after = {kind: 'text', text: x.slice(r.end)}; n.text = x.slice(0, r.start); DOC.splice(k + 1, 0, after); window.CUR = after; const cc = mkCC(k + 1); cc.segs = [{t: x.slice(r.start, r.end)}]; return cc; }}; M.push(r); }
         return {load() {}, items: M}; }};
   }
   function mkPara(t, at, skip) {   // un párrafo: «styleBuiltIn = 'Heading1'» lo vuelve título; insertParagraph encadena
@@ -32,7 +33,8 @@
     return out;
   }
   const ctx = {document: {
-    getSelection: () => ({select() {}, insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {}, getRange: () => ({}),
+    getSelection: () => ({select() {}, insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {},
+      getRange: () => ({insertText: t => ({font: {}, insertContentControl() { const i = window.CUR && DOC.includes(window.CUR) ? DOC.indexOf(window.CUR) + 1 : DOC.length; const cc = mkCC(i); cc.insertText(t); return cc; }})}),
       paragraphs: {getFirst: () => ({text: window.SELPARA || '', load() {}, getRange: () => ({expandTo: () => curRange()})})},
       insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
       insertParagraph: t => mkPara(t, null, !t),
