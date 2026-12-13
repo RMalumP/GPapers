@@ -122,3 +122,4 @@ hr{border:0;border-top:1px solid var(--bd);margin:12px 0}
 .sg span{color:var(--mut)}kbd{font:11px monospace;border:1px solid var(--bd);border-radius:3px;padding:0 4px;background:var(--card)}
 .fnd main{padding:10px}.fnd .it.sel{background:var(--hl);outline:2px solid var(--b)}
 code{font-size:11px;background:var(--chip);padding:0 3px;border-radius:3px}
+.sc label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0}.sc input{width:130px;padding:4px 6px;border:1px solid var(--bd);border-radius:4px;background:var(--card)}

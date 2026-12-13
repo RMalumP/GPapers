@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.27', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.28', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -55,7 +55,7 @@ const WD = {
     for (const s of segs(t)) { const r = cc.insertText(s.t, 'End'); r.font.italic = !!s.i; r.font.bold = !!s.b; }
   },
   async list() {   // controles de GPapers, en el orden del documento
-    return Word.run(async ctx => (await ccAll(ctx)).filter(c => /^gp:/.test(c.tag || '')).map(c => ({tag: c.tag, text: c.text})));
+    return Word.run(async ctx => (await ccAll(ctx)).filter(c => /^gp:/.test(c.tag || '') && !/^gp:(ghost|tok)$/.test(c.tag)).map(c => ({tag: c.tag, text: c.text})));
   },
   async setCites(map) {   // tag → texto (con marcas)
     await Word.run(async ctx => { for (const c of await ccAll(ctx, 'items/tag')) if (map.has(c.tag)) WD.fill(c, map.get(c.tag)); await ctx.sync(); });
@@ -92,7 +92,7 @@ const WD = {
       P.items.forEach((p, i) => { const lv = +(/^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] || 0);
         if (lv) { H.length = lv - 1; H[lv - 1] = p.text.trim(); return; }
         let pos = 0; const t = p.text || '';
-        for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && c.tag !== 'gp:bib') { const k = c.text ? t.indexOf(c.text, pos) : -1; out.push({tag: c.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); if (k >= 0) pos = k + c.text.length; } });
+        for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && !/^gp:(bib|ghost|tok)$/.test(c.tag)) { const k = c.text ? t.indexOf(c.text, pos) : -1; out.push({tag: c.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); if (k >= 0) pos = k + c.text.length; } });
       return out; });
   },
   async selection() {   // v40.19: el texto seleccionado; sin selección, el párrafo donde está el cursor (p. ej. una entrada de la bibliografía)
@@ -162,7 +162,7 @@ const WD = {
   },
   async replaceBefore(tok, tag, t, stay) {   // v40.20: cambia el último «tok» antes del cursor por una cita; si no lo encuentra, la pone en el cursor
     return Word.run(async ctx => {   // stay (v40.27, al convertir sola una @clave): el cursor se queda donde estaba, detrás del espacio o la coma
-      const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')), M = r.search(tok, {matchCase: false}); M.load('items'); await ctx.sync();
+      const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')), M = r.search(tok.replace(/\t$/, '^t'), {matchCase: false}); M.load('items'); await ctx.sync();   // v40.28: con Tab detrás (^t en la búsqueda de Word)
       const cc = M.items.length ? M.items[M.items.length - 1].insertContentControl() : sel.insertContentControl(); cc.tag = tag; cc.title = 'Cita de GPapers'; cc.appearance = 'BoundingBox';
       WD.fill(cc, t); if (stay && M.items.length) sel.select('End'); else cc.getRange('After').select(); await ctx.sync(); return M.items.length > 0; });
   },
@@ -176,7 +176,22 @@ const WD = {
       }
       return out; });
   },
-  async unlink() { return Word.run(async ctx => { let n = 0; for (const c of await ccAll(ctx, 'items/tag')) if (/^gp:/.test(c.tag || '')) { c.delete(true); n++; } await ctx.sync(); return n; }); },
+  async typeUI(s, prev) {   // v40.28: al escribir la clave: la clave en color (control «gp:tok») y la sugerencia en gris detrás del cursor (control «gp:ghost»)
+    return Word.run(async ctx => {   // s = {tok, ghost, color} o null (quitarlo todo); prev = el gris que había, para no borrar lo que se haya escrito dentro
+      const G = ctx.document.contentControls.getByTag('gp:ghost'), T = ctx.document.contentControls.getByTag('gp:tok'); G.load('items/text,items/title'); T.load('items/title'); await ctx.sync();
+      const S = [];
+      for (const c of G.items) { const g = (c.title.split('|')[1]) || prev || ''; if (!g || c.text === g) c.delete(false); else { const M = c.search(g, {matchCase: true}); M.load('items'); S.push([c, M]); } }
+      for (const c of T.items) { const col = c.title.split('|')[1]; if (col) c.font.color = col; c.delete(true); }
+      if (S.length) { await ctx.sync(); for (const [c, M] of S) { M.items.at(-1)?.delete(); c.font.color = '#000000'; c.font.italic = false; c.delete(true); } }
+      if (!s) { await ctx.sync(); return; }
+      const sel = ctx.document.getSelection();
+      if (s.color) { const r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')), M = r.search(s.tok, {matchCase: false}); M.load('items/font/color'); await ctx.sync();
+        const t = M.items.at(-1); if (t) { const col = t.font.color || '#000000', cc = t.insertContentControl(); cc.tag = 'gp:tok'; cc.title = 'Clave de GPapers|' + col; cc.appearance = 'Hidden'; cc.font.color = '#D6336C'; } }
+      if (s.ghost) { const g = sel.getRange('End').insertText(s.ghost, 'After'), cc = g.insertContentControl(); cc.tag = 'gp:ghost'; cc.title = 'Sugerencia de GPapers (Tab la acepta)|' + s.ghost; cc.appearance = 'Hidden';
+        cc.font.color = '#9AA0A6'; cc.font.italic = true; cc.getRange('Before').select(); }
+      await ctx.sync(); });
+  },
+  async unlink() { return Word.run(async ctx => { let n = 0; for (const c of await ccAll(ctx, 'items/tag')) if (c.tag === 'gp:ghost') c.delete(false); else if (/^gp:/.test(c.tag || '')) { c.delete(true); if (c.tag !== 'gp:tok') n++; } await ctx.sync(); return n; }); },
 };
 
 /* ---- Google y Drive ---- */
@@ -623,7 +638,7 @@ function unwrapGp(xml) {   // quita los controles de contenido de GPapers (w:sdt
   if (d.getElementsByTagName('parsererror').length) return xml;
   const L = [...d.getElementsByTagNameNS(W, 'sdt')].reverse(); let n = 0;   // de dentro afuera
   for (const s of L) { const pr = [...s.children].find(x => x.localName === 'sdtPr'), tg = pr && [...pr.children].find(x => x.localName === 'tag'), v = tg?.getAttributeNS(W, 'val') || tg?.getAttribute('w:val') || '';
-    if (!/^gp:/.test(v)) continue; const c = [...s.children].find(x => x.localName === 'sdtContent');
+    if (!/^gp:/.test(v)) continue; if (v === 'gp:ghost') { s.remove(); n++; continue; } const c = [...s.children].find(x => x.localName === 'sdtContent');
     if (c) while (c.firstChild) s.parentNode.insertBefore(c.firstChild, s); s.remove(); n++; }
   return n ? decl + new XMLSerializer().serializeToString(d).replace(/^<\?xml[^>]*\?>/, '') : xml;
 }
@@ -731,48 +746,97 @@ function sugFind(q) {
     .filter(x => x.sc).filter((x, _, A) => !A.some(y => y.sc >= 4) || x.sc >= 4).sort((a, b) => b.sc - a.sc || COLLW.compare(sortK(a.p), sortK(b.p)) || (+a.p.year || 0) - (+b.p.year || 0)).slice(0, 5).map(x => x.p);
 }
 const autoKey = () => DS.get('gp_autok') !== false;   // v40.27: «@clave» seguida de espacio o signo se convierte sola en cita
+/* v40.28: preferencias de quien escribe (en este ordenador): el símbolo que lanza las sugerencias, cómo se ven y el color */
+const PREF = k => { try { return localStorage.getItem('gpw-' + k); } catch (e) { return null; } };
+const prefSet = (k, v) => { try { localStorage.setItem('gpw-' + k, v); } catch (e) {} };
+const trig = () => ['@', '@@', '#', '+', '\\'].includes(PREF('trig')) ? PREF('trig') : '@';
+const sMode = () => ['ghost', 'win', 'panel'].includes(PREF('smode')) ? PREF('smode') : 'ghost';   // gris en el texto, ventana que se abre sola, o solo el panel
+const sColor = () => PREF('scolor') !== '0';
+const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 async function sugCheck() {
-  if (!GPW.lib) return sugHide();
-  const before = await WD.beforeCursor().catch(() => ''), m = /(^|[\s(\[;])(\[?)(-?)@([-A-Za-z0-9_:]*)$/.exec(before);
-  const k = !m && autoKey() && /(^|[\s(;])(-?)@([A-Za-z][-A-Za-z0-9_:]{2,})[\s,.;:)]$/.exec(before);
-  if (k && !SUG.busy) { const p = keyResolve(k[3]); if (p && (/\d/.test(k[3]) || (p.key || '').toLowerCase() === k[3].toLowerCase())) return keyAuto(p, k[2] + '@' + k[3], !!k[2]); }
+  if (!GPW.lib || SUG.busy || GPW.finTok) return;
+  const T = reEsc(trig()), before = await WD.beforeCursor().catch(() => '');
+  const tb = sMode() !== 'win' && new RegExp('(^|[\\s(\\[;])(\\[?)(-?)' + T + '([-A-Za-z0-9_:]*)\\t$').exec(before);   // Tab acepta la primera sugerencia
+  if (tb && SUG.L.length && SUG.q === tb[4]) return sugPick(0, true);
+  const m = new RegExp('(^|[\\s(\\[;])(\\[?)(-?)' + T + '([-A-Za-z0-9_:]*)$').exec(before);
+  const k = !m && autoKey() && new RegExp('(^|[\\s(;])(-?)' + T + '([A-Za-z][-A-Za-z0-9_:]{2,})[\\s,.;:)]$').exec(before);
+  if (k) { const p = keyResolve(k[3]); if (p && (/\d/.test(k[3]) || (p.key || '').toLowerCase() === k[3].toLowerCase())) return keyAuto(p, k[2] + trig() + k[3], !!k[2]); }
   if (!m) return sugHide();
-  SUG.tok = m[2] + m[3] + '@' + m[4]; SUG.q = m[4]; SUG.y = !!m[3]; SUG.L = sugFind(m[4]); drawSug();
+  const tok = m[2] + m[3] + trig() + m[4], fresh = tok !== SUG.tok;
+  SUG.tok = tok; SUG.q = m[4]; SUG.y = !!m[3]; SUG.L = sugFind(m[4]); drawSug();
+  if (sMode() === 'win' && !m[4] && fresh) return openFinder(tok);   // la ventanita, en cuanto escribes el símbolo
+  if (fresh || sMode() === 'ghost') await sugUI().catch(e => console.debug('[sug]', e));
 }
+function ghostText() {   // lo que falta de la clave, en gris, y a qué cita lleva
+  const p = SUG.L[0]; if (!p) return '';
+  const k = (p.key || keyGuess(p)), q = SUG.q.toLowerCase(), X = citeCtx([]), lab = citeTxt(STYLES[X.o.style].inText(p, X.o, '').slice(-1)[0]?.t || pName(p));
+  return (q && k.toLowerCase().startsWith(q) ? k.slice(q.length) : '') + ' → ' + lab + ' (Tab)';
+}
+async function sugUI() {   // el color de la clave y el gris, solo si cambian
+  const st = {tok: SUG.tok, ghost: sMode() === 'ghost' ? ghostText() : '', color: sColor()}, sig = JSON.stringify(st);
+  if (sig === SUG.ui) return; const prev = SUG.ghost; SUG.ui = sig; SUG.ghost = st.ghost;
+  SUG.busy = true; try { await WD.typeUI(st.ghost || st.color ? st : null, prev); } finally { SUG.busy = false; }
+}
+async function sugClear() { if (!SUG.ui) return; const prev = SUG.ghost; SUG.ui = ''; SUG.ghost = ''; SUG.busy = true; try { await WD.typeUI(null, prev); } catch (e) { console.debug('[sug]', e); } finally { SUG.busy = false; } }
 async function keyAuto(p, tok, y) {   // v40.27: la @clave escrita entera pasa a cita sin tocar nada; el cursor sigue donde estaba
   SUG.busy = true;
-  try { const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [''], m: y ? 'y' : 'n'}; DS.set('gpc')(C);
+  try { SUG.busy = false; await sugClear(); SUG.busy = true;
+    const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [''], m: y ? 'y' : 'n'}; DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-    await WD.replaceBefore(tok, 'gp:' + cid, citeText(c, citeCtx(all)), true); await DS.save(); sugHide();
+    await WD.replaceBefore(tok, 'gp:' + cid, citeText(c, citeCtx(all)), true); await DS.save(); sugHide(true);
     const bib = await bibAfter(); toast(`${tok} → cita${bib ? ' y a la bibliografía' : ''}.`, 3000, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
-function sugHide() { SUG.tok = ''; SUG.L = []; const b = $('#sug'); if (b) b.hidden = true; }
+function sugHide(done) { const had = SUG.tok; SUG.tok = ''; SUG.q = ''; SUG.L = []; const b = $('#sug'); if (b) b.hidden = true; if (had && !done) sugClear(); }
 function drawSug() {
-  const b = $('#sug'), X = citeCtx([]);
+  const b = $('#sug'), X = citeCtx([]), A = shortcutLbl('gpSug1');
   b.hidden = false;
-  b.innerHTML = `<small>${esc(SUG.tok)} · clic o <b>Ctrl+Alt+Mayús+número</b></small>` + (SUG.L.length ? SUG.L.map((p, i) => `<div class="sg" data-sg="${i}" title="${esc(p.title)}"><kbd>${i + 1}</kbd> <b>${esc(citeTxt(STYLES[X.o.style].inText(p, X.o, '').slice(-1)[0]?.t || pName(p)))}</b> <span>${esc(shortT(p.alias || p.title, 6))}</span></div>`).join('') : '<p class="small">Ningún paper empieza así.</p>');
+  b.innerHTML = `<small>${esc(SUG.tok)} · ${sMode() === 'ghost' ? '<b>Tab</b> acepta la primera · ' : ''}clic o <b>${esc(A.replace(/1$/, 'número'))}</b></small>` + (SUG.L.length ? SUG.L.map((p, i) => `<div class="sg" data-sg="${i}" title="${esc(p.title)}"><kbd>${i + 1}</kbd> <b>${esc(citeTxt(STYLES[X.o.style].inText(p, X.o, '').slice(-1)[0]?.t || pName(p)))}</b> <span>${esc(shortT(p.alias || p.title, 6))}</span></div>`).join('') : '<p class="small">Ningún paper empieza así.</p>');
 }
-async function sugPick(i) {
+async function sugPick(i, tab) {
   if (!SUG.tok) await sugCheck();
-  const p = SUG.L[i]; if (!p) return toast(SUG.tok ? 'No hay sugerencia ' + (i + 1) + '.' : 'Escribe @ y el principio del autor o de la clave.');
-  const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [$('#loc').value.trim()], m: SUG.y ? 'y' : modeNow()}; DS.set('gpc')(C);
-  const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
-  const tok = SUG.tok; await WD.replaceBefore(tok, 'gp:' + cid, citeText(c, citeCtx(all))); await DS.save();
-  $('#loc').value = ''; sugHide(); const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
+  const p = SUG.L[i]; if (!p) return toast(SUG.tok ? 'No hay sugerencia ' + (i + 1) + '.' : `Escribe ${trig()} y el principio del autor o de la clave.`);
+  SUG.busy = true;
+  try { const tok = SUG.tok; SUG.busy = false; await sugClear(); SUG.busy = true;
+    const cid = uid(), C = docCites(), c = C[cid] = {ids: [p.id], locs: [$('#loc').value.trim()], m: SUG.y ? 'y' : modeNow()}; DS.set('gpc')(C);
+    const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
+    await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, citeText(c, citeCtx(all))); await DS.save();
+    $('#loc').value = ''; sugHide(true); const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
+  finally { SUG.busy = false; }
 }
 const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}), 250); };
 
 /* ---- v40.20: ventana de búsqueda (buscar.html), como una ventanita aparte: escribes, flechas y Enter ---- */
-function openFinder() {
+function openFinder(tok) {   // v40.28: con tok (al escribir el símbolo), lo elegido sustituye a lo escrito
   if (!Office.context?.ui?.displayDialogAsync) return toast('Este Word no abre ventanas de complementos.');
   const u = new URL('buscar.html', location.href); u.searchParams.set('pj', GPW.pj); u.searchParams.set('st', docStyle()); u.searchParams.set('m', modeNow());
+  if (tok) GPW.finTok = tok;
   return new Promise(ok => Office.context.ui.displayDialogAsync(u.href, {height: 55, width: 32, displayInIframe: false}, r => {
-    if (r.status !== 'succeeded') { toast('No se pudo abrir la ventana: ' + (r.error?.message || ''), 4000); return ok(false); }
-    const d = r.value;
-    d.addEventHandler(Office.EventType.DialogMessageReceived, a => { let m = {}; try { m = JSON.parse(a.message); } catch (e) {} d.close();
-      if (m.ids?.length) insertCite(m.ids.filter(id => GPW.lib.has(id)), m.locs || [], ['p', 'n', 'y'].includes(m.m) ? m.m : 'p').catch(e => toast('No se pudo insertar: ' + e.message, 4000)); });
+    if (r.status !== 'succeeded') { GPW.finTok = ''; toast('No se pudo abrir la ventana: ' + (r.error?.message || ''), 4000); return ok(false); }
+    const d = r.value, end = () => { const t = GPW.finTok; GPW.finTok = ''; return t; };
+    d.addEventHandler(Office.EventType.DialogEventReceived, () => { end(); });   // la cerraste con la X
+    d.addEventHandler(Office.EventType.DialogMessageReceived, a => { let m = {}; try { m = JSON.parse(a.message); } catch (e) {} d.close(); const t = end();
+      const ids = (m.ids || []).filter(id => GPW.lib.has(id)), mm = ['p', 'n', 'y'].includes(m.m) ? m.m : 'p';
+      if (!ids.length) return;
+      (t ? citeFromTok(t, ids, m.locs || [], mm) : insertCite(ids, m.locs || [], mm)).catch(e => toast('No se pudo insertar: ' + e.message, 4000)); });
     ok(true); }));
+}
+async function citeFromTok(tok, ids, locs, m) {   // v40.28: lo que devuelve la ventana, en el sitio del símbolo escrito
+  await sugClear();
+  const cid = uid(), C = docCites(), c = C[cid] = {ids, locs, m: tok.includes('-') && ids.length === 1 ? 'y' : m}; DS.set('gpc')(C);
+  const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
+  await WD.replaceBefore(tok, 'gp:' + cid, citeText(c, citeCtx(all))); await DS.save(); sugHide(true);
+  const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
+}
+/* v40.28: atajos que se pueden cambiar en Ajustes (Office.actions.replaceShortcuts, Word de Microsoft 365) */
+const SCW_DEF = {gpSug1: 'Ctrl+Alt+Shift+1', gpBuscar: 'Ctrl+Alt+Shift+C', gpPdf: 'Ctrl+Alt+Shift+P'};
+const scGet = () => { try { return {...SCW_DEF, ...JSON.parse(PREF('atajos') || '{}')}; } catch (e) { return {...SCW_DEF}; } };
+const shortcutLbl = id => (scGet()[id] || '').replace(/Shift/g, 'Mayús');
+async function scSave(M) {   // M = {acción: 'Alt+1'}; los atajos 2…5 siguen al 1 (Alt+1 → Alt+2…)
+  const A = Office.actions; if (!A?.replaceShortcuts) throw Error('tu Word no deja cambiar los atajos (hace falta Microsoft 365 reciente)');
+  const S = {...scGet(), ...M}, base = S.gpSug1.replace(/\d$/, ''), all = {gpBuscar: S.gpBuscar, gpPdf: S.gpPdf};
+  for (let i = 1; i <= 5; i++) all['gpSug' + i] = /\d$/.test(S.gpSug1) ? base + i : (i === 1 ? S.gpSug1 : SCW_DEF.gpSug1.replace(/1$/, i));
+  await A.replaceShortcuts(all); prefSet('atajos', JSON.stringify(S)); return all;
 }
 const RIB_ST = {apa: 'apa', ieee: 'ieee', chicago_af: 'chicago_af', chicago_nb: 'chicago_nb', mla: 'mla', vancouver: 'vancouver', une_nf: 'une_nf'};   // v40.27: el menú Estilo de la cinta
 function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los botones de la pestaña GPapers de la cinta: solo con el panel en «tiempo de ejecución compartido» (Word 2408 o posterior)
@@ -790,6 +854,7 @@ function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los b
   act('gpHl', async () => show('hl'));
   act('gpExp', async () => show('exp'));
   for (const [k, v] of Object.entries(RIB_ST)) act('gpSt_' + k, async () => { if (STYLES[v]) await setStyle(v); });
+  if (PREF('atajos')) scSave({}).catch(e => console.debug('[atajos]', e));   // v40.28: los atajos que elegiste
   return true;
 }
 function watchTyping() {
@@ -854,6 +919,8 @@ function drawCfg() {
   const st = docStyle(), O = Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(s.name)}</option>`).join(''); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O;
   $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPapers para Word ' + GPW.v;
   $('#cTheme').value = themeGet();
+  $('#cTrig').value = trig(); $('#cSMode').value = sMode(); $('#cSColor').checked = sColor(); $('#cAutoK').checked = autoKey();
+  const S = scGet(); $('#scSug').value = S.gpSug1; $('#scBus').value = S.gpBuscar; $('#scPdf').value = S.gpPdf;
   $('#acct').innerHTML = GPW.tok ? '<p class="small"><span class="dot"></span>Conectado con Google Drive.</p>' : '<p class="small"><span class="dot off"></span>Sin conectar con Google. <button class="lnk" id="bConn2">Entrar con Google</button></p>';
   if ($('#bConn2')) $('#bConn2').onclick = () => connect(true);
 }
@@ -923,6 +990,12 @@ function wire() {
   $('#cFn').onchange = e => { DS.put('gp_fn', e.target.checked); drawPrev(); };
   $('#cAutoB').onchange = e => { DS.put('gp_autob', e.target.checked); if (e.target.checked) bibAfter(); };
   $('#cGoal').onchange = e => { DS.put('gp_goal', Math.max(0, +e.target.value || 0)); };
+  $('#cTrig').onchange = e => { prefSet('trig', e.target.value); sugHide(); toast(`Ahora las sugerencias salen al escribir ${e.target.value}.`); };
+  $('#cSMode').onchange = e => { prefSet('smode', e.target.value); sugHide(); };
+  $('#cSColor').onchange = e => { prefSet('scolor', e.target.checked ? '1' : '0'); sugHide(); };
+  $('#cAutoK').onchange = e => DS.put('gp_autok', e.target.checked);
+  $('#bSc').onclick = () => scSave({gpSug1: $('#scSug').value.trim() || SCW_DEF.gpSug1, gpBuscar: $('#scBus').value.trim() || SCW_DEF.gpBuscar, gpPdf: $('#scPdf').value.trim() || SCW_DEF.gpPdf}).then(() => toast('Atajos guardados.')).catch(er => toast('No se pudo: ' + er.message, 6000));
+  $('#bScDef').onclick = () => { prefSet('atajos', '{}'); scSave({...SCW_DEF}).then(() => { drawCfg(); toast('Atajos de siempre.'); }).catch(er => { drawCfg(); toast('No se pudo: ' + er.message, 6000); }); };
   $('#cTheme').onchange = e => { try { localStorage.setItem('gpw-theme', e.target.value); } catch (er) {} themeApply(); };
   $('#bBib').onclick = () => insertBib().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#cPj').onchange = e => { DS.put('gp_pj', e.target.value); GPW.pj = e.target.value; connect(true); };
