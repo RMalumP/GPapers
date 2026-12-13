@@ -112,6 +112,7 @@ async function guardar(trabajo, progreso = () => {}) {
   const pj = trabajo.pj || 'main', P = pfx(pj), hechos = [], avisos = [];
   for (const [i, it] of trabajo.items.entries()) {
     const id = uid(), n = trabajo.items.length > 1 ? ` (${i + 1} de ${trabajo.items.length})` : '';
+    if (it.pmid && !it.doi && !it.ref) try { progreso('Buscando los datos en PubMed' + n + '…'); it.ref = {csl: await cslDePmid(it.pmid)}; } catch (e) { avisos.push(`PMID ${it.pmid}: ${e.message}`); continue; }
     if (it.doi && !it.ref) try { progreso('Buscando los datos del DOI' + n + '…'); it.ref = {csl: await cslDeDoi(it.doi)}; } catch (e) { avisos.push(`${it.doi}: ${e.message}`); continue; }
     let pdf = null;
     if (it.pdf) try {
@@ -157,18 +158,70 @@ const ORDENES = {
   async desconectar() { await ses.remove(['tok', 'pendiente']); await B.storage.local.remove(['proyectos', 'cache']); return true; },
 };
 
-/* ---- Menú del clic derecho: buscar en Google Scholar lo seleccionado ---- */
-B.runtime.onInstalled.addListener(() => {
-  Promise.resolve(B.contextMenus.removeAll()).then(() => {
-    B.contextMenus.create({id: 'scholar', title: 'Buscar «%s» en Google Scholar', contexts: ['selection']});
-    B.contextMenus.create({id: 'pdf', title: 'Guardar este PDF en GPapers', contexts: ['link'], targetUrlPatterns: ['*://*/*.pdf', '*://*/*.pdf?*', '*://*/*/pdf/*']});
+/* ---- Menú del clic derecho ----
+   En cualquier sitio: Abrir GPapers. En la página: guardarla, copiar su DOI y buscar su título en Scholar. Sobre un enlace: guardar el PDF o el DOI.
+   Sobre un texto: guardarlo (si es un DOI o un título) y buscarlo en Google Scholar y en los buscadores especializados. En el icono: Abrir GPapers. */
+const MENU_BUSCA = ['scholar', 'pubmed', 'europepmc', 'semantic', 'openalex', 'crossref', 'arxiv', 'doaj', 'dialnet', 'scielo', 'redalyc', 'base', 'core', 'books', 'researchgate'];
+function menus() {
+  return Promise.resolve(B.contextMenus.removeAll()).then(() => {
+    const m = o => B.contextMenus.create(o);
+    m({id: 'abrir', title: '📚 Abrir GPapers', contexts: ['page', 'frame', 'selection', 'link', 'image', 'action']});
+    m({id: 's1', type: 'separator', contexts: ['page', 'frame', 'selection', 'link', 'image']});
+    m({id: 'guardarPag', title: '＋ Guardar esta página en GPapers', contexts: ['page', 'frame']});
+    m({id: 'copiarDoi', title: 'Copiar el DOI de esta página', contexts: ['page', 'frame']});
+    m({id: 'tituloScholar', title: 'Buscar el título de esta página en Google Scholar', contexts: ['page', 'frame']});
+    m({id: 'pdf', title: '＋ Guardar este PDF en GPapers', contexts: ['link'], targetUrlPatterns: ['*://*/*.pdf', '*://*/*.pdf?*', '*://*/*/pdf/*', '*://*/*/pdf']});
+    m({id: 'enlaceDoi', title: '＋ Guardar en GPapers el paper de este enlace (DOI)', contexts: ['link'], targetUrlPatterns: ['*://doi.org/*', '*://dx.doi.org/*', '*://*/doi/*', '*://arxiv.org/abs/*', '*://pubmed.ncbi.nlm.nih.gov/*']});
+    m({id: 'selGuardar', title: '＋ Guardar en GPapers «%s» (DOI o título)', contexts: ['selection']});
+    m({id: 'scholar', title: 'Buscar «%s» en Google Scholar', contexts: ['selection']});
+    m({id: 'buscarEn', title: 'Buscar «%s» en…', contexts: ['selection']});
+    for (const k of MENU_BUSCA.slice(1)) m({id: 'b:' + k, parentId: 'buscarEn', title: WEBS[k][0], contexts: ['selection']});
+    m({id: 'scholarAct', title: 'Abrir Google Scholar', contexts: ['action']});
   });
-});
-B.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === 'scholar') B.tabs.create({url: 'https://scholar.google.com/scholar?hl=es&q=' + encodeURIComponent(info.selectionText || ''), index: tab ? tab.index + 1 : undefined});
-  if (info.menuItemId === 'pdf') {
-    const {pj = 'main'} = await B.storage.local.get('pj'), trabajo = {pj, items: [{pdf: info.linkUrl, tabId: tab?.id, url: info.pageUrl, titulo: ''}]};
-    const t = await token(); if (!t) return conectar(trabajo);
-    try { await guardar(trabajo); B.action.setBadgeText({tabId: tab.id, text: '✓'}); } catch (e) { B.action.setBadgeText({tabId: tab.id, text: '!'}); B.action.setTitle({tabId: tab.id, title: 'GPapers: ' + e.message}); }
+}
+B.runtime.onInstalled.addListener(menus);
+B.runtime.onStartup?.addListener(menus);
+async function marca(tabId, ok, texto) {
+  if (!tabId) return; B.action.setBadgeText({tabId, text: ok ? '✓' : '!'}).catch(() => {}); B.action.setBadgeBackgroundColor({tabId, color: ok ? '#2f9e44' : '#e03131'}).catch(() => {});
+  B.action.setTitle({tabId, title: 'GPapers: ' + texto}).catch(() => {});
+}
+async function guardarRapido(trabajo, tabId) {   // desde el menú: sin la ventana; el icono dice cómo fue
+  const t = await token(); if (!t) return conectar(trabajo);
+  try { const r = await guardar(trabajo); marca(tabId, true, r.texto); } catch (e) { marca(tabId, false, e.message); }
+}
+async function itemDePestana(tab) {   // lo mismo que la ventana: los datos de la página, completados con el DOI
+  const r = await ORDENES.leer({tabId: tab.id});
+  if (r.doi || r.pmid) { let c = null; try { c = r.doi ? await cslDeDoi(r.doi) : await cslDePmid(r.pmid); } catch (e) {} return {ref: {csl: cslUne(r.csl, c)}, pdf: r.pdf || '', tabId: tab.id, url: r.url, titulo: r.titulo}; }
+  if (r.academico && r.csl) return {ref: {csl: r.csl}, pdf: r.pdf || '', tabId: tab.id, url: r.url, titulo: r.titulo};
+  if (r.esPdf) return {pdf: r.url, tabId: tab.id, url: r.url, titulo: r.titulo};
+  return r.csl ? {ref: {csl: r.csl}, tabId: tab.id, url: r.url, titulo: r.titulo} : null;
+}
+const DOI_SEL = /10\.\d{4,9}\/[^\s"'<>]+/;
+async function alMenu(info, tab) {
+  const id = String(info.menuItemId), nueva = url => B.tabs.create({url, index: tab ? tab.index + 1 : undefined});
+  const {pj = 'main', lectura = 'por_leer', aPdf = true, web} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web']);
+  if (id === 'abrir') return nueva(web || GP.web);
+  if (id === 'scholarAct') return nueva('https://scholar.google.com/?hl=es');
+  if (id === 'scholar') return nueva(WEBS.scholar[1](info.selectionText || ''));
+  if (id.startsWith('b:')) return nueva(WEBS[id.slice(2)][1](info.selectionText || ''));
+  if (id === 'tituloScholar') { const r = await ORDENES.leer({tabId: tab.id}); return nueva(WEBS.scholar[1]((r.csl?.title || r.titulo || '').slice(0, 250))); }
+  if (id === 'copiarDoi') {
+    const r = await ORDENES.leer({tabId: tab.id}); if (!r.doi) return marca(tab.id, false, 'Esta página no tiene DOI.');
+    await B.scripting.executeScript({target: {tabId: tab.id}, args: [r.doi], func: d => navigator.clipboard.writeText(d).catch(() => { const t = document.createElement('textarea'); t.value = d; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); })}).catch(() => {});
+    return marca(tab.id, true, 'DOI copiado: ' + r.doi);
   }
-});
+  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; return guardarRapido({pj, lectura, items: [it]}, tab.id); }
+  if (id === 'pdf') return guardarRapido({pj, lectura, items: [{pdf: info.linkUrl, tabId: tab?.id, url: info.pageUrl, titulo: ''}]}, tab?.id);
+  if (id === 'enlaceDoi') {
+    const u = info.linkUrl || '', ax = (u.match(/arxiv\.org\/abs\/([^?#v]+)/) || [])[1], pm = (u.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/) || [])[1], d = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi((decodeURIComponent(u).match(DOI_SEL) || [''])[0]).replace(/[.,;)]+$/, '');
+    if (!d && !pm) return marca(tab?.id, false, 'El enlace no lleva un DOI.');
+    return guardarRapido({pj, lectura, items: [{...(d ? {doi: d} : {pmid: pm}), url: u, tabId: tab?.id, ...(ax && aPdf ? {pdf: `https://arxiv.org/pdf/${ax}`} : {})}]}, tab?.id);
+  }
+  if (id === 'selGuardar') {
+    const s = (info.selectionText || '').trim(), m = s.match(DOI_SEL);
+    let d = m ? normDoi(m[0]).replace(/[.,;)]+$/, '') : ''; if (!d && s.length > 12) d = await doiDeTitulo(s.slice(0, 300)).catch(() => '');
+    if (!d) return marca(tab?.id, false, 'No encuentro un DOI para «' + s.slice(0, 60) + '». Prueba a buscarlo en Scholar.');
+    return guardarRapido({pj, lectura, items: [{doi: d, url: 'https://doi.org/' + d, tabId: tab?.id}]}, tab?.id);
+  }
+}
+B.contextMenus.onClicked.addListener(alMenu);

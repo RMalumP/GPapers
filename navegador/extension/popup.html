@@ -3,12 +3,13 @@
 <body>
 <header>
   <img src="iconos/icono-32.png" alt="" width="22" height="22"><b>GPapers</b>
+  <button id="bAbrir" class="abrir" type="button" title="Abrir tu biblioteca de GPapers en una pestaña">Abrir GPapers ↗</button>
   <label class="pj" title="Proyecto donde se guarda"><span class="vh">Proyecto</span><select id="pj"></select></label>
   <button id="bAjustes" class="ico" type="button" title="Ajustes" aria-label="Ajustes">⚙</button>
 </header>
 <nav role="tablist">
   <button role="tab" id="tGuardar" aria-selected="true" aria-controls="pGuardar" type="button">＋ Guardar</button>
-  <button role="tab" id="tScholar" aria-selected="false" aria-controls="pScholar" type="button"><span class="g">G</span> Google Scholar</button>
+  <button role="tab" id="tScholar" aria-selected="false" aria-controls="pScholar" type="button">🔎 Buscar</button>
 </nav>
 <div id="aviso" class="aviso" hidden></div>
 
@@ -44,6 +45,9 @@
 </section>
 
 <section id="pScholar" role="tabpanel" aria-labelledby="tScholar" hidden>
+  <label class="gsFuente">Buscar en <select id="gsF">
+    <optgroup label="Resultados aquí"><option value="scholar">Google Scholar</option><option value="pubmed">PubMed (medicina y biología)</option><option value="europepmc">Europe PMC (ciencias de la vida)</option><option value="semantic">Semantic Scholar</option><option value="openalex">OpenAlex (todas las áreas)</option><option value="crossref">CrossRef (DOI)</option><option value="arxiv">arXiv (preprints)</option><option value="doaj">DOAJ (acceso abierto)</option></optgroup>
+    <optgroup label="Abrir su web en una pestaña"><option value="web:dialnet">Dialnet ↗</option><option value="web:scielo">SciELO ↗</option><option value="web:redalyc">Redalyc ↗</option><option value="web:base">BASE ↗</option><option value="web:core">CORE ↗</option><option value="web:books">Google Libros ↗</option><option value="web:researchgate">ResearchGate ↗</option></optgroup></select></label>
   <form id="fGs" class="gsBus"><span aria-hidden="true">🔍</span><input id="iGs" type="search" placeholder="Buscar en Google Scholar" aria-label="Buscar en Google Scholar"></form>
   <div class="gsOpc"><label><select id="gsDesde" aria-label="Desde el año"><option value="">Cualquier año</option></select></label><label><input type="checkbox" id="gsRev"> Solo artículos de revisión</label></div>
   <div id="gsMsg" class="gsMsg"></div>
@@ -63,7 +67,7 @@
   <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
   <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre</label>
   <label class="fila"><input type="checkbox" id="aSel" checked> En Scholar, buscar primero el texto seleccionado</label>
-  <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Clic derecho sobre un texto: «Buscar en Google Scholar». Clic derecho sobre un enlace a un PDF: «Guardar este PDF en GPapers».</p>
+  <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Con el clic derecho: «Abrir GPapers», guardar la página, copiar su DOI, guardar un enlace a un PDF o a un DOI, y con un texto seleccionado, guardarlo (DOI o título) o buscarlo en Scholar, PubMed, Dialnet y otros.</p>
   <h3 id="aGs">Google Scholar</h3>
   <div class="dos"><label>Idioma<select id="aHl"><option value="es">Español</option><option value="en">English</option><option value="ca">Català</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label>
     <label>Resultados por página<select id="aNum"><option value="10">10</option><option value="20">20</option></select></label></div>
@@ -74,5 +78,5 @@
     <p class="small">Dirección para Google Cloud (opcional, para no tener que entrar cada hora): <code id="aRedir"></code></p></details>
   <div class="pieAj"><a id="aAbrir" href="#">Abrir GPapers ↗</a><button id="bVolver" type="button" class="pri peq">Hecho</button></div>
 </section>
-<script src="comun.js"></script><script src="scholar.js"></script><script src="popup.js"></script>
+<script src="comun.js"></script><script src="scholar.js"></script><script src="fuentes.js"></script><script src="popup.js"></script>
 </body></html>

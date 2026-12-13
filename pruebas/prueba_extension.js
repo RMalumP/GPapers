@@ -64,6 +64,8 @@ async function rutas(ctx) {
   await ctx.route('https://doi.org/**', r => { const d = decodeURIComponent(new URL(r.request().url()).pathname.slice(1)).toLowerCase(); r.fulfill(CSL[d] ? {status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(CSL[d])} : {status: 404, headers: CORS, body: ''}); });
   await ctx.route('https://api.crossref.org/**', r => { const q = new URL(r.request().url()).searchParams.get('query.bibliographic') || ''; r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({message: {items: /Neural replay/.test(q) ? [{DOI: '10.5555/neuro.2019', title: ['Neural replay in hippocampus']}] : [{DOI: '10.9999/otro', title: ['Algo distinto']}]}})}); });
   await ctx.route('https://scholar.google.com/**', r => { const u = new URL(r.request().url()); r.fulfill({contentType: 'text/html', body: u.searchParams.get('output') === 'cite' ? GS_CITA(u.searchParams.get('q').split(':')[1]) : u.searchParams.get('q') === 'robot' ? '<div id="gs_captcha_ccl">captcha</div>' : GS_HTML}); });
+  await ctx.route('https://api.openalex.org/**', r => r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({meta: {count: 1}, results: [{id: 'https://openalex.org/W1', display_name: 'Sleep-dependent memory consolidation', authorships: [{author: {display_name: 'Robert Stickgold'}}], publication_year: 2005, primary_location: {source: {display_name: 'Nature'}}, doi: 'https://doi.org/10.5555/stick.2005', cited_by_count: 3000, best_oa_location: {pdf_url: 'https://repo.ejemplo.org/stick.pdf'}}]})}));
+  await ctx.route('https://eutils.ncbi.nlm.nih.gov/**', r => { const u = r.request().url(); r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify(/esearch/.test(u) ? {esearchresult: {count: '1', idlist: ['123']}} : {result: {'123': {uid: '123', title: 'Sleep and memory in humans.', authors: [{name: 'Doe J'}], fulljournalname: 'Sleep', pubdate: '2020 Jan', articleids: [{idtype: 'doi', value: '10.5555/doe.2020'}]}}})}); });
   await ctx.route('https://scholar.googleusercontent.com/**', r => r.fulfill({contentType: 'text/plain', body: BIB}));
 }
 
@@ -129,6 +131,7 @@ async function rutas(ctx) {
   eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTag').options].map(o => o.textContent)]), [['Sin sección', 'Capítulo 1', 'Capítulo 2'], ['Sin etiqueta', 'sueño']]);
 
   // ---- 3. Google Scholar
+  eq('botón visible «Abrir GPapers» arriba', await pop.evaluate(() => [$('bAbrir').textContent, !!$('bAbrir').offsetWidth]), ['Abrir GPapers ↗', true]);
   await pop.click('#tScholar'); await pop.fill('#iGs', 'memory sleep'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsL li');
   eq('Scholar: resultados con título, autores, acciones y enlaces (PDF y biblioteca)', await pop.evaluate(() => [...document.querySelectorAll('#gsL li')].map(li => [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, li.querySelector('.gsAcc').textContent.replace(/\s+/g, ' ').trim(), [...li.querySelectorAll('.gsDocs a')].map(a => a.textContent)])),
     [['Neural replay in hippocampus', 'K Lee, J Park - Neuron, 2019', '★ ❝ Citar Citado por 250 Artículos relacionados Las 4 versiones', ['[PDF] ejemplo.org', 'Find it@Mi Universidad']], ['[LIBRO]El libro de los sueños', 'M Pérez - Editorial Ejemplo, 2010', '☆ ❝ Citar', []]]);
@@ -149,6 +152,31 @@ async function rutas(ctx) {
   eq('… con su BibTeX', [!!Jb.bib, Jb.csl, Jb.pdf], [true, undefined, null]);
   await pop.fill('#iGs', 'robot'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsRob');
   eq('si Scholar pide comprobar que no eres un robot, lo dice y ofrece abrirlo', (await pop.textContent('#gsMsg')).startsWith('Google Scholar pide comprobar que no eres un robot'), true);
+
+  // ---- 3b. Buscadores especializados
+  eq('«Buscar en»: Scholar, 7 con resultados aquí y 7 que abren su web', await pop.evaluate(() => [$('gsF').options[0].textContent, $('gsF').querySelectorAll('optgroup')[0].children.length, $('gsF').querySelectorAll('optgroup')[1].children.length]), ['Google Scholar', 8, 7]);
+  await pop.selectOption('#gsF', 'openalex'); await pop.fill('#iGs', 'sleep memory'); await pop.press('#iGs', 'Enter'); await pop.waitForSelector('#gsL li');
+  eq('OpenAlex: resultados con autores, citas, PDF y DOI', await pop.evaluate(() => { const li = $('gsL').firstElementChild; return [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, li.querySelector('.gsAcc').textContent.replace(/\s+/g, ' ').trim(), [...li.querySelectorAll('.gsDocs a')].map(a => a.textContent), $('gsMsg').textContent]; }),
+    ['Sleep-dependent memory consolidation', 'Robert Stickgold - Nature, 2005', '☆ Citado por 3000', ['[PDF] repo.ejemplo.org', 'DOI'], '1 resultados en OpenAlex']);
+  const w0 = nombres('gpapers-web-').length; await pop.click('#gsL li [data-a="g"]'); await pop.waitForSelector('#gsL li .gsAcc .ok', {timeout: 6000}).catch(() => {});
+  eq('☆ lo guarda por su DOI, con el PDF de acceso abierto', [nombres('gpapers-web-').length - w0, JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('Sleep-dependent'))).pdf?.name], [1, 'Stickgold 2005 - Sleep-dependent memory consolidation.pdf']);
+  await pop.selectOption('#gsF', 'pubmed'); await pop.waitForFunction(() => /Sleep and memory/.test(document.getElementById('gsL').textContent));
+  eq('PubMed también (cambiar de buscador repite la búsqueda)', await pop.evaluate(() => [$('gsL').firstElementChild.querySelector('.gsT').textContent, $('gsL').firstElementChild.querySelector('.gsA').textContent]), ['Sleep and memory in humans', 'Doe J - Sleep, 2020']);
+  await pop.evaluate(() => { window.__ab = []; B.tabs.create = o => (window.__ab.push(o.url), Promise.resolve({})); });
+  await pop.selectOption('#gsF', 'web:dialnet');
+  eq('los que no tienen API (Dialnet…) abren su web con la búsqueda', await pop.evaluate(() => [window.__ab, $('gsMsg').textContent]), [['https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=sleep%20memory'], 'Abierto Dialnet en una pestaña nueva.']);
+  await pop.selectOption('#gsF', 'scholar');
+
+  // ---- 3c. Clic derecho
+  eq('menú del clic derecho: Abrir GPapers, guardar, copiar DOI, buscar en…', await sw.evaluate(() => typeof alMenu), 'function');
+  const w1 = nombres('gpapers-web-').length;
+  await sw.evaluate(t => alMenu({menuItemId: 'selGuardar', selectionText: 'doi: 10.5555/walker.2017.'}, {id: t, index: 0}), tabId); await new Promise(r => setTimeout(r, 800));
+  eq('«Guardar en GPapers» un DOI seleccionado', nombres('gpapers-web-').length - w1, 1);
+  await sw.evaluate(t => alMenu({menuItemId: 'guardarPag'}, {id: t, index: 0}), tabId); await new Promise(r => setTimeout(r, 1200));
+  eq('«Guardar esta página» sin abrir la ventana (el icono se pone ✓)', [nombres('gpapers-web-').length - w1, await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId)], [2, '✓']);
+  const abiertas = await sw.evaluate(async t => { const L = [], o = chrome.tabs.create; chrome.tabs.create = x => (L.push(x.url), Promise.resolve({}));
+    await alMenu({menuItemId: 'abrir'}, {id: t, index: 0}); await alMenu({menuItemId: 'b:pubmed', selectionText: 'sleep'}, {id: t, index: 0}); await alMenu({menuItemId: 'b:dialnet', selectionText: 'sueño'}, {id: t, index: 0}); chrome.tabs.create = o; return L; }, tabId);
+  eq('«Abrir GPapers» y «Buscar en… PubMed / Dialnet» lo seleccionado', abiertas, ['https://rmalump.github.io/GPapers/', 'https://pubmed.ncbi.nlm.nih.gov/?term=sleep', 'https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=sue%C3%B1o']);
 
   // ---- 4. Botón «＋ GPapers» en la página de resultados de Scholar
   const gsp = await ctx.newPage(); await gsp.goto('https://scholar.google.com/scholar?hl=es&q=memory'); await gsp.waitForSelector('.gp-bt');
@@ -173,7 +201,7 @@ async function rutas(ctx) {
   await app.evaluate(() => webLoad('tok', 'main'));
   const P = await app.evaluate(() => db.papers.map(p => ({t: p.title, doi: p.doi, au: p.authors, y: p.year, v: p.venue, ty: p.type, pdf: p.pdf, pdf2: p.pdf2 || null, notas: p.notes.map(n => n.content), lect: p.reading, h: p.history?.[0]?.s})));
   const by = t => P.find(p => p.t === t) || {};
-  eq(`GPapers añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [5, 0]);
+  eq(`GPapers añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [7, 0]);
   const m = by('Memory consolidation during sleep');
   eq('el artículo, con sus datos, la nota y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
   eq('el libro de Scholar, desde el BibTeX', [by('El libro de los sueños').au, by('El libro de los sueños').ty, by('El libro de los sueños').y], [['Pérez, María'], 'libro', 2010]);

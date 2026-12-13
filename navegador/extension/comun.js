@@ -93,3 +93,22 @@ function syPatch(a, p, f) {
   if (p.o) { const o = syIsObj(a) ? {...a} : {}; for (const [k, d] of Object.entries(p.o)) { if (d.x) delete o[k]; else o[k] = syPatch(o[k], d, k); } return o; }
   return a;
 }
+
+/* ---- Buscadores: la búsqueda en la web de cada uno (clic derecho «Buscar … en» y los que no tienen API abierta) ---- */
+const WEBS = {
+  scholar: ['Google Scholar', q => 'https://scholar.google.com/scholar?hl=es&q=' + encodeURIComponent(q)],
+  pubmed: ['PubMed', q => 'https://pubmed.ncbi.nlm.nih.gov/?term=' + encodeURIComponent(q)],
+  europepmc: ['Europe PMC', q => 'https://europepmc.org/search?query=' + encodeURIComponent(q)],
+  semantic: ['Semantic Scholar', q => 'https://www.semanticscholar.org/search?q=' + encodeURIComponent(q)],
+  openalex: ['OpenAlex', q => 'https://openalex.org/works?search=' + encodeURIComponent(q)],
+  crossref: ['CrossRef', q => 'https://search.crossref.org/search/works?from_ui=yes&q=' + encodeURIComponent(q)],
+  arxiv: ['arXiv', q => 'https://arxiv.org/search/?searchtype=all&query=' + encodeURIComponent(q)],
+  doaj: ['DOAJ (acceso abierto)', q => 'https://doaj.org/search/articles?source=' + encodeURIComponent(JSON.stringify({query: {query_string: {query: q, default_operator: 'AND'}}}))],
+  dialnet: ['Dialnet', q => 'https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=' + encodeURIComponent(q)],
+  scielo: ['SciELO', q => 'https://search.scielo.org/?lang=es&q=' + encodeURIComponent(q)],
+  redalyc: ['Redalyc', q => 'https://www.redalyc.org/busquedaArticuloFiltros.oa?q=' + encodeURIComponent(q)],
+  base: ['BASE', q => 'https://www.base-search.net/Search/Results?lookfor=' + encodeURIComponent(q)],
+  core: ['CORE', q => 'https://core.ac.uk/search?q=' + encodeURIComponent(q)],
+  books: ['Google Libros', q => 'https://www.google.com/search?tbm=bks&q=' + encodeURIComponent(q)],
+  researchgate: ['ResearchGate', q => 'https://www.researchgate.net/search/publication?q=' + encodeURIComponent(q)],
+};
