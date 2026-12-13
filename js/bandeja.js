@@ -316,6 +316,30 @@ function webRef(j) {   // la referencia del archivo → referencia de la app (co
     else if (typeof j.ris === 'string') r = parseRis(j.ris.slice(0, 100000))[0] || null; } catch (e) { r = null; }
   return r && r.title ? r : null;
 }
+/* ---- v40.32: el registro de consultas de la extensión (gpapers-consultas.txt en la carpeta oculta: lo que guardas, apuntas y buscas, con fecha y hora).
+   Se baja desde Instalar → «GPapers para el navegador» y, con la copia en el Drive normal activada, se copia a la carpeta «GPapers» al sincronizar ---- */
+const REG_TXT = 'gpapers-consultas.txt', REG_VIS = 'Registro de consultas web.txt';
+async function regVis(tok) {
+  if (!syP().fileScope) return;
+  try {
+    const [f] = await syLs(tok, `name = '${REG_TXT}'`); if (!f) return;
+    let mt = null, id = null; try { mt = localStorage.getItem('gp-reg-mt'); id = localStorage.getItem('gp-reg-vid'); } catch (e) {}
+    if (mt === syVer(f) && id) return;
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), folder = await syVisFolder(tok);
+    let r; try { r = await syBibUp(tok, id, folder, REG_VIS, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, REG_VIS, text); else throw e; }   // lo borraste de Drive: se crea otro
+    try { if (r.id) localStorage.setItem('gp-reg-vid', r.id); localStorage.setItem('gp-reg-mt', syVer(f)); } catch (e) {}
+  } catch (e) { if (e.estado === 401) throw e; console.debug('[registro]', e); }
+}
+async function regBaja() {
+  if (!syAvail() || !syOn()) return toast('Para ver el registro, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
+  try {
+    const tok = await syToken(true), [f] = await syLs(tok, `name = '${REG_TXT}'`);
+    if (!f) return toast('Aún no hay registro: la extensión lo empieza al guardar, apuntar o buscar algo.', [], 6000);
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
+  } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
+}
 async function webLoad(tok, pj = PJ.cur) {
   if (PJ.cur !== pj) return;
   const pre = webPre(pj), files = (await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))

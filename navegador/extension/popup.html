@@ -23,7 +23,7 @@
       <div id="fAut" class="sub"></div>
       <div id="fRev" class="sub"></div>
       <div id="fDoi" class="sub doi"></div>
-      <div class="citaFila"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button></div>
+      <div class="citaFila"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button><button id="bApunta" type="button" title="Apuntar esta página en el registro de consultas de tu Google Drive, sin guardarla en la biblioteca">📒 Solo apuntar</button></div>
     </div>
     <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> Guardar también el PDF <small id="fPdfN"></small></label>
     <div class="dos">
@@ -72,6 +72,8 @@
   <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
   <label class="campo">Proxy de la biblioteca de tu universidad<input id="aProxy" placeholder="https://proxy.tu-universidad.es/login?url="></label>
   <p class="small">Lo da tu biblioteca (busca «EZproxy» o «acceso remoto»). Con él, «🔓 Con la biblioteca» abre la página como si estuvieras en la universidad.</p>
+  <label class="fila"><input type="checkbox" id="aReg" checked> Apuntar en un registro de consultas (en tu Google Drive) lo que guardo, lo que apunto y lo que busco, con fecha y hora</label>
+  <p class="small">GPapers lo enseña en Ajustes → Instalar → «GPapers para el navegador» y, si copias los PDF a tu Drive normal, lo deja también en la carpeta «GPapers». <button type="button" id="aRegB" class="peq">⬇ Descargar el registro (.txt)</button></p>
   <label class="fila"><input type="checkbox" id="aSel" checked> En Scholar, buscar primero el texto seleccionado</label>
   <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Con el clic derecho: «Abrir GPapers», guardar la página, copiar su DOI, guardar un enlace a un PDF o a un DOI, y con un texto seleccionado, guardarlo (DOI o título) o buscarlo en Scholar, PubMed, Dialnet y otros.</p>
   <h3 id="aGs">Google Scholar</h3>

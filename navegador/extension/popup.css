@@ -122,3 +122,4 @@ button.peq{padding:2px 8px;font-size:12px}
 .citaFila button{font-size:12px;padding:3px 8px}
 #bFich{margin-top:10px;width:100%}
 #otrosL li .tt{font-weight:600;color:var(--fg)}
+.doi a.url{word-break:break-all}

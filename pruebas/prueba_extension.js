@@ -27,6 +27,7 @@ async function drive(route) {
     const bd = req.headers()['content-type'].split('boundary=')[1], raw = req.postDataBuffer().toString('latin1'), parts = raw.split('--' + bd).filter(x => x.includes('\r\n\r\n')).map(x => x.split('\r\n\r\n').slice(1).join('\r\n\r\n'));
     const md = JSON.parse(parts[0].trim()), body = parts[1].replace(/\r\n$/, ''); return ok(meta(nuevo(md.name, Buffer.from(body, 'latin1'))));
   }
+  if (m === 'PATCH' && q.get('uploadType') === 'media') { const id = p.split('/').pop(), f = STORE.get(id); if (!f) return route.fulfill({status: 404, headers: CORS, body: '{}'}); f.body = req.postDataBuffer(); f.mt = new Date().toISOString(); return ok(meta(id)); }
   if (m === 'DELETE') { STORE.delete(p.split('/').pop()); return route.fulfill({status: 204, headers: CORS}); }
   return route.fulfill({status: 404, headers: CORS, body: '{}'});
 }
@@ -41,6 +42,7 @@ const ARTICULO = `<!DOCTYPE html><html lang="en"><head><title>Memory and sleep |
 <body><h1>Memory consolidation during sleep</h1><p>References</p><ol><li>Walker M. Why we sleep. <a href="https://doi.org/10.5555/walker.2017">https://doi.org/10.5555/walker.2017</a></li><li>Stickgold R. Sleep-dependent memory. doi:10.5555/stick.2005.</li></ol></body></html>`;
 const LISTA = `<!DOCTYPE html><html><head><title>Resultados</title></head><body><ul><li>Primer resultado <a href="https://doi.org/10.5555/uno">doi</a></li><li>Segundo resultado <a href="https://doi.org/10.5555/dos">doi</a></li></ul></body></html>`;
 const SINPDF = `<!DOCTYPE html><html><head><title>Stickgold</title><meta name="citation_title" content="Sleep-dependent memory consolidation"><meta name="citation_author" content="Stickgold, Robert"><meta name="citation_doi" content="10.5555/stick.2005"></head><body><h1>Sleep-dependent memory consolidation</h1></body></html>`;
+const BLOG = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Cómo dormir mejor | Blog del sueño</title><meta property="og:title" content="Cómo dormir mejor"><meta property="og:site_name" content="Blog del sueño"><meta name="author" content="Laura Sanz"></head><body><h1>Cómo dormir mejor</h1><p>Consejos.</p></body></html>`;
 const RETR = `<!DOCTYPE html><html><head><title>Walker</title><meta name="citation_title" content="Why we sleep"><meta name="citation_author" content="Walker, Matthew"><meta name="citation_doi" content="10.5555/walker.2017"></head><body><h1>Why we sleep</h1></body></html>`;
 const BIB2 = `@article{alba2015,\n  title={Siesta y memoria},\n  author={Alba, Eva},\n  year={2015},\n  journal={Revista del Sueño}\n}\n\n@article{bravo2016,\n  title={Ritmos circadianos},\n  author={Bravo, Iker},\n  year={2016},\n  journal={Cronobiología}\n}\n`;
 const RIS = `TY  - JOUR\nTI  - Dreams and memory\nAU  - Soto, Luis\nPY  - 2018\nJO  - Sleep Medicine\nER  - \n`;
@@ -63,7 +65,7 @@ async function rutas(ctx) {
   await ctx.route('https://www.googleapis.com/**', drive);
   await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({contentType: 'text/javascript', body: GIS}));
   await ctx.route('https://rmalump.github.io/GPapers/**', r => { const f = path.join(RAIZ, decodeURIComponent(new URL(r.request().url()).pathname.replace('/GPapers/', '')) || 'index.html'); try { r.fulfill({status: 200, contentType: tipos[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(fs.statSync(f).isDirectory() ? path.join(f, 'index.html') : f)}); } catch (e) { r.fulfill({status: 404, body: ''}); } });
-  await ctx.route('https://revista.ejemplo.org/**', r => { const p = new URL(r.request().url()).pathname; r.fulfill(p.endsWith('.pdf') ? {contentType: 'application/pdf', body: PDF} : p.endsWith('.bib') ? {contentType: 'text/plain', body: BIB2} : p.endsWith('.ris') ? {contentType: 'text/plain', body: RIS} : {contentType: 'text/html', body: {'/lista': LISTA, '/sinpdf': SINPDF, '/retractado': RETR}[p] || ARTICULO}); });
+  await ctx.route('https://revista.ejemplo.org/**', r => { const p = new URL(r.request().url()).pathname; r.fulfill(p.endsWith('.pdf') ? {contentType: 'application/pdf', body: PDF} : p.endsWith('.bib') ? {contentType: 'text/plain', body: BIB2} : p.endsWith('.ris') ? {contentType: 'text/plain', body: RIS} : {contentType: 'text/html', body: {'/lista': LISTA, '/sinpdf': SINPDF, '/retractado': RETR, '/blog/dormir': BLOG}[p] || ARTICULO}); });
   await ctx.route('https://repo.ejemplo.org/**', r => r.fulfill({contentType: 'application/pdf', body: PDF}));
   await ctx.route('https://doi.org/**', r => { const d = decodeURIComponent(new URL(r.request().url()).pathname.slice(1)).toLowerCase(), ac = r.request().headers().accept || '';
     if (/x-bibliography/.test(ac) && CSL[d]) return r.fulfill({status: 200, headers: CORS, contentType: 'text/plain', body: `Cita de ${d} en ${ac.match(/style=([\w-]+)/)[1]}`});
@@ -169,6 +171,17 @@ async function rutas(ctx) {
   eq('… y desde el clic derecho, un enlace', pxy, ['https://proxy.uni.es/login?url=https://revista.ejemplo.org/otro']);
   await sw.evaluate(() => chrome.storage.local.set({proxy: ''}));
   await sp.close(); await rp.close();
+  const blog = await ctx.newPage(); await blog.goto('https://revista.ejemplo.org/blog/dormir'); await blog.waitForTimeout(500);
+  const tabBl = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/blog/dormir'}))[0].id);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabBl}`); await pop.waitForSelector('#ficha:not([hidden])', {timeout: 5000}).catch(() => {});
+  const hoyD = new Date(), hoyT = `${hoyD.getDate()}/${hoyD.getMonth() + 1}/${hoyD.getFullYear()}`, hoyIso = `${hoyD.getFullYear()}-${String(hoyD.getMonth() + 1).padStart(2, '0')}-${String(hoyD.getDate()).padStart(2, '0')}`;
+  eq('una web cualquiera: lista para guardar como página web, con su dirección y la fecha de consulta', await pop.evaluate(() => [$('fTipo').textContent, $('fTit').textContent, $('fRev').textContent, $('fDoi').textContent, !$('bApunta').hidden]), ['Página web', 'Cómo dormir mejor', 'Blog del sueño · Consultada el ' + hoyT, 'revista.ejemplo.org/blog/dormir', true]);
+  await pop.click('#bApunta'); await pop.waitForTimeout(300);
+  if (CAP) await pop.screenshot({path: path.join(CAP, '7_pagina_web.png')});
+  await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
+  const Jw = JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('Cómo dormir mejor')) || '{}');
+  eq('… y se guarda con la dirección y la fecha de consulta', [Jw.csl?.type, Jw.csl?.URL, JSON.stringify(Jw.csl?.accessed?.['date-parts']?.[0]), Jw.csl?.author?.[0]?.literal || Jw.csl?.author?.[0]?.family], ['webpage', 'https://revista.ejemplo.org/blog/dormir', JSON.stringify([hoyD.getFullYear(), hoyD.getMonth() + 1, hoyD.getDate()]), 'Sanz']);
+  await blog.close();
 
   // ---- 3. Google Scholar
   eq('botón visible «Abrir GPapers» arriba', await pop.evaluate(() => [$('bAbrir').textContent, !!$('bAbrir').offsetWidth]), ['Abrir GPapers ↗', true]);
@@ -254,6 +267,18 @@ async function rutas(ctx) {
   await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
   eq('y lo guarda', (await pop.textContent('#estado')).startsWith('✓ Guardado'), true);
 
+  // ---- 5b. El registro de consultas en Drive
+  await sw.evaluate(t => alMenu({menuItemId: 'apuntar'}, {id: t, index: 0, title: 'Una página leída', url: 'https://revista.ejemplo.org/leida'}), tabId); await new Promise(r => setTimeout(r, 1500));
+  const regF = [...STORE.values()].filter(f => f.name === 'gpapers-consultas.txt'), REGT = regF[0]?.body.toString() || '', RL = REGT.split('\n').map(l => l.split(' | ').slice(1, 3).join(' | '));
+  eq('un solo archivo de registro en Drive, con cabecera', [regF.length, REGT.split('\n')[0]], [1, 'Registro de consultas de GPapers (lo apunta la extensión del navegador)']);
+  eq('cada línea empieza con la fecha y la hora', /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} \| /.test(REGT.split('\n')[2]), true);
+  const tiene = x => RL.includes(x);
+  eq('apunta lo guardado, lo buscado y lo marcado con «Solo apuntar»', ['Guardado (Artículo, con PDF) | Memory consolidation during sleep', 'Guardado (Página web) | Cómo dormir mejor', 'Consultada | Cómo dormir mejor', 'Búsqueda en Google Scholar (Aproximadamente 2 resultados) | «memory sleep»', 'Búsqueda en OpenAlex (1 resultados) | «sleep memory»', 'Búsqueda en Dialnet (en su web) | «sleep memory»', 'Búsqueda en PubMed | «sleep»', 'Consultada | Una página leída'].filter(x => !tiene(x)), []);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.click('#bAjustes');
+  const [dlR] = await Promise.all([pop.waitForEvent('download'), pop.click('#aRegB')]);
+  const regBajado = fs.readFileSync(await dlR.path()).toString();
+  eq('⚙ «Descargar el registro» baja el .txt', [dlR.suggestedFilename(), regBajado.includes('Consultada | Una página leída')], ['GPapers - registro de consultas.txt', true]);
+
   // ---- 6. GPapers recoge todo al sincronizar
   const app = await ctx.newPage(); app.on('dialog', d => d.accept()); await app.goto('https://rmalump.github.io/GPapers/index.html'); await app.waitForTimeout(1500);
   await app.evaluate(() => { db.papers = [NEWF({id: 'x1', title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.inbox = []; });
@@ -261,9 +286,10 @@ async function rutas(ctx) {
   await app.evaluate(() => webLoad('tok', 'main'));
   const P = await app.evaluate(() => db.papers.map(p => ({t: p.title, doi: p.doi, au: p.authors, y: p.year, v: p.venue, ty: p.type, pdf: p.pdf, pdf2: p.pdf2 || null, notas: p.notes.map(n => n.content), lect: p.reading, h: p.history?.[0]?.s})));
   const by = t => P.find(p => p.t === t) || {};
-  eq(`GPapers añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [10, 0]);
+  eq(`GPapers añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [11, 0]);
   const m = by('Memory consolidation during sleep');
   eq('el artículo, con sus datos, la nota y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2', '«El sueño REM consolida la memoria»\n\n— Subrayado en https://revista.ejemplo.org/articulo/77'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
+  eq('la página web, con su dirección y la fecha de consulta', [by('Cómo dormir mejor').ty, by('Cómo dormir mejor').v, await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.url, p.accessed]; })], ['web', 'Blog del sueño', ['https://revista.ejemplo.org/blog/dormir', hoyIso]]);
   eq('los importados del .bib y del .ris', [by('Siesta y memoria').au, by('Ritmos circadianos').y, by('Dreams and memory').au, by('Dreams and memory').v], [['Alba, Eva'], 2016, ['Soto, Luis'], 'Sleep Medicine']);
   eq('el libro de Scholar, desde el BibTeX', [by('El libro de los sueños').au, by('El libro de los sueños').ty, by('El libro de los sueños').y], [['Pérez, María'], 'libro', 2010]);
   eq('el que ya estaba no se duplica: se le pone el PDF', [P.filter(p => p.doi === '10.5555/neuro.2019').length, /^w-/.test(by('Neural replay in hippocampus').pdf?.from || '')], [1, true]);

@@ -1,7 +1,7 @@
 /* GPapers para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
-const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
+const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
 const S = {tab: null, pag: null, csl: null, lib: null, con: false, gs: {q: '', start: 0, url: '', extra: {}}, ya: false};
 const estado = (t, c = '') => { const e = $('estado'); e.className = 'estado ' + c; e.innerHTML = t; };
 const fmtTipo = c => TIPOS[c?.type] || 'Documento';
@@ -62,6 +62,7 @@ async function leerPagina() {
   const r2 = S.pag;
   if (r2.academico || r2.doi || r2.pmid) { S.csl = r2.csl || {type: 'article-journal', title: r2.titulo}; fichaDibuja(); completar(); }
   else if (r2.esPdf) { S.csl = null; fichaPdf(); }
+  else if (r2.csl && !r2.fichero && !r2.otros?.length) { S.csl = r2.csl; fichaDibuja(); }   // una web cualquiera: como referencia de página web, con su dirección y la fecha de consulta
   else nadaDibuja();
   otrosDibuja();
   if (S.pag.sel && AJ.aSel && !S.csl) tab('Scholar');   // como la extensión de Scholar: con texto seleccionado, se busca
@@ -81,9 +82,11 @@ function fichaDibuja() {
   $('fTipo').textContent = fmtTipo(c); $('fTit').textContent = (c.title || '').replace(/<[^>]+>/g, '');
   const au = cslAutores(c), y = cslAnio(c); $('fAut').textContent = [au, y && `(${y})`].filter(Boolean).join(' ');
   $('fRev').textContent = [c['container-title'], c.volume && `vol. ${c.volume}`, c.issue && `n.º ${c.issue}`, c.page && `pp. ${c.page}`].filter(Boolean).join(', ');
+  const ac = c.accessed?.['date-parts']?.[0]; if (ac && !c.DOI) { $('fRev').textContent = [c['container-title'], `Consultada el ${ac[2]}/${ac[1]}/${ac[0]}`].filter(Boolean).join(' · '); }
   $('fDoi').innerHTML = c.DOI ? `DOI <a href="https://doi.org/${esc(c.DOI)}" target="_blank">${esc(c.DOI)}</a> · <button class="ico" style="font-size:12px;color:var(--ac);padding:0" id="bGsT" type="button">Buscar en Scholar</button>` : `<button class="ico" style="font-size:12px;color:var(--ac);padding:0" id="bGsT" type="button">Buscar en Scholar</button>`;
   $('bGsT').onclick = () => { $('iGs').value = $('fTit').textContent; S.mem.scholar.q = $('iGs').value; tab('Scholar'); if (S.gs.q !== $('iGs').value.trim()) gsBuscar(); };
-  pdfDibuja(); yaDibuja();
+  pdfDibuja(); yaDibuja(); $('bApunta').hidden = !AJ.registro;
+  if (c.accessed && !c.DOI) $('fDoi').innerHTML = `<a href="${esc(c.URL || S.pag.url)}" target="_blank" class="url">${esc((c.URL || S.pag.url).replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>`;
   $('fEst').value = AJ.estilo; $('bProxy').hidden = !AJ.proxy || !/^https?:/.test(S.pag?.url || '');
   if (S.pag?.sel && !$('fNota').value) { $('fNota').value = `«${S.pag.sel}»`; $('fNotaD').open = true; }   // lo subrayado en la página, como nota
 }
@@ -94,6 +97,8 @@ $('bCopiar').onclick = async () => {
   catch (e) { b.textContent = '⚠ No se pudo'; }
   setTimeout(() => { b.disabled = false; b.textContent = '📋 Copiar cita'; }, 2000);
 };
+$('bApunta').onclick = async () => { const b = $('bApunta'); b.disabled = true; await pide({tipo: 'registra', lineas: [['Consultada', $('fTit').textContent.trim() || S.pag.titulo, S.pag.url]]}).catch(() => {}); b.textContent = '✓ Apuntada'; estado('Apuntada en tu registro de consultas.', 'ok'); };
+const apunta = L => AJ.registro && pide({tipo: 'registra', lineas: L}).catch(() => {});
 $('bProxy').onclick = () => { B.tabs.update(S.tab.id, {url: conProxy(AJ.proxy, S.pag.url)}); window.close(); };
 function pdfDibuja() {
   const u = S.pag?.pdf; $('fPdfF').hidden = !u; if (!u) return;
@@ -209,14 +214,16 @@ async function gsBuscar(start = 0, url = S.gs.url && start ? S.gs.url : '') {
   S.gs = {q, start, url, extra, hayMas: false, titulo: url ? S.gs.titulo : '', cursores: start ? S.gs.cursores : {}}; $('gsL').innerHTML = ''; $('gsBarra').hidden = false; gsBarra();
   const f = fuenteActual(), yo = S.gsN = (S.gsN || 0) + 1;   // si llega tarde una búsqueda anterior, no pisa a la nueva
   $('gsMsg').innerHTML = `<span class="spin"></span>Buscando en ${esc(f.startsWith('web:') || f === 'scholar' ? 'Google Scholar' : WEBS[f]?.[0] || f)}…`;
-  if (f.startsWith('web:') && !url) { B.tabs.create({url: WEBS[f.slice(4)][1](q)}); $('gsMsg').textContent = `Abierto ${WEBS[f.slice(4)][0]} en una pestaña nueva.`; $('gsBarra').hidden = true; return; }
+  if (f.startsWith('web:') && !url) { B.tabs.create({url: WEBS[f.slice(4)][1](q)}); apunta([[`Búsqueda en ${WEBS[f.slice(4)][0].replace(/\s*\(.*\)$/, '')} (en su web)`, `«${q}»`, WEBS[f.slice(4)][1](q)]]); $('gsMsg').textContent = `Abierto ${WEBS[f.slice(4)][0]} en una pestaña nueva.`; $('gsBarra').hidden = true; return; }
   S.gs.fuente = url ? 'scholar' : f;
   try {
     let R;
     if (S.gs.fuente === 'scholar') R = url ? await GS.abrir(url + (start ? (url.includes('?') ? '&' : '?') + 'start=' + start : '')) : await GS.buscar(q, start, extra);
     else { const o = {desde: $('gsDesde').value, rev: $('gsRev').checked, cursor: S.gs.cursores?.[start]}; R = await FUENTES[f](q, start, GS.num, o);
-      S.gs.cursores = {...(S.gs.cursores || {}), [start + GS.num]: R.cursor}; R.items.forEach(it => it.docs = docsDe(it)); R.total = R.total ? `${R.total.toLocaleString('es-ES')} resultados en ${WEBS[f][0]}` : ''; R.url = WEBS[f][1](q); }
+      S.gs.cursores = {...(S.gs.cursores || {}), [start + GS.num]: R.cursor}; R.items.forEach(it => it.docs = docsDe(it)); R.n = R.total; R.total = R.total ? `${R.total.toLocaleString('es-ES')} resultados en ${WEBS[f][0]}` : ''; R.url = WEBS[f][1](q); }
     if (yo !== S.gsN) return;
+    if (!start && !url) { const fil = [extra.as_ylo && 'desde ' + extra.as_ylo, extra.as_rr && 'solo revisiones'].filter(Boolean).join(', ');
+      apunta([[`Búsqueda en ${S.gs.fuente === 'scholar' ? 'Google Scholar' : WEBS[f][0].replace(/\s*\(.*\)$/, '')} (${!R.items.length ? 'sin resultados' : R.n ? (+R.n).toLocaleString('es-ES') + ' resultados' : String(R.total || '').replace(/\s*\(.*\)$/, '') || R.items.length + ' resultados'})`, `«${q}»${fil ? ' (' + fil + ')' : ''}`, R.url || GS.url(q, 0, extra)]]); }
     S.gs.hayMas = R.hayMas; S.gs.verUrl = R.url;
     const pag = start ? `Página ${Math.floor(start / GS.num) + 1}` : esc(R.total || '');
     $('gsMsg').innerHTML = (S.gs.titulo ? esc(S.gs.titulo) + '<br>' : '') + (R.items.length ? pag + (R.quiza ? ` · Quizá quisiste decir: <a href="#" id="gsQ">${esc(R.quiza)}</a>` : '') : 'Sin resultados.' + (R.quiza ? ` ¿Quisiste decir <a href="#" id="gsQ">${esc(R.quiza)}</a>?` : ''));
@@ -284,7 +291,7 @@ function gsActiva(li, it) {
 function ajustesDibuja() {
   $('aEst').value = AJ.estilo; $('aProxy').value = AJ.proxy;
   $('aHl').value = AJ.gsHl; $('aNum').value = String(AJ.gsNum); $('aImp').value = AJ.gsImp;
-  $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
+  $('aReg').checked = AJ.registro; $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
   $('aHechos').innerHTML = (AJ.hechos || []).slice(0, 8).map(h => `<li>${esc(h.t.slice(0, 90))} <small>· ${new Date(h.at).toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></li>`).join('') || '<li>Nada todavía.</li>';
   try { $('aRedir').textContent = B.identity?.getRedirectURL?.() || '—'; } catch (e) { $('aRedir').textContent = '—'; }
   B.commands?.getAll?.().then(L => { const c = L.find(x => x.name === '_execute_action' || x.name === '_execute_browser_action'); if (c?.shortcut) $('aAtajo').textContent = c.shortcut; }).catch(() => {});
@@ -297,6 +304,10 @@ $('aImp').onchange = () => { AJ.gsImp = $('aImp').value; B.storage.local.set({gs
 $('aLib').onclick = () => B.tabs.create({url: GS.base + '/scholar_settings?hl=' + GS.hl + '#2'});
 $('aLect').onchange = () => { AJ.lectura = $('aLect').value; B.storage.local.set({lectura: AJ.lectura}); };
 $('aPdf').onchange = () => { AJ.aPdf = $('aPdf').checked; B.storage.local.set({aPdf: AJ.aPdf}); };
+$('aReg').onchange = () => { AJ.registro = $('aReg').checked; B.storage.local.set({registro: AJ.registro}); };
+$('aRegB').onclick = async () => { const b = $('aRegB'); b.disabled = true;
+  try { const {texto} = await pide({tipo: 'registro'}); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + texto], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; document.body.appendChild(a); a.click(); a.remove(); }
+  catch (e) { estado('⚠ No se pudo leer el registro: ' + esc(e.message), 'mal'); } b.disabled = false; };
 $('aSel').onchange = () => { AJ.aSel = $('aSel').checked; B.storage.local.set({aSel: AJ.aSel}); };
 $('aWeb').onchange = () => { let v = $('aWeb').value.trim(); if (v && !v.endsWith('/')) v += '/'; if (v && !/^https:\/\//.test(v)) return; AJ.web = v; B.storage.local.set({web: v}); };
 $('aAbrir').onclick = e => { e.preventDefault(); B.tabs.create({url: AJ.web || GP.web}); };

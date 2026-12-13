@@ -16,6 +16,8 @@ Una extensión para Chrome, Chromium, Edge, Brave y Firefox que hace lo del cone
 - **Aviso de retractados**: si OpenAlex dice que el paper se ha retractado, sale «⚠ Retractado» y pregunta antes de guardarlo.
 - **📋 Copiar cita** con un clic en el estilo elegido (APA 7, MLA, Chicago, Harvard, Vancouver, IEEE, UNE-ISO 690), en la ventana y en el clic derecho.
 - **🔓 Proxy de la universidad**: pon en ⚙ la dirección del proxy de tu biblioteca (p. ej. `https://proxy.tu-universidad.es/login?url=`, o con `{url}`) y abre la página o un enlace a través de él.
+- **Páginas web en la bibliografía**: una web que no es un paper se guarda como referencia de página web, con su dirección y la **fecha de consulta**.
+- **Registro de consultas** (`gpapers-consultas.txt` en tu Google Drive): lo que guardas, lo que buscas y las páginas que marcas con **📒 Solo apuntar**, con fecha y hora. Se descarga en ⚙ y en GPapers (Instalar → «GPapers para el navegador»); se puede desactivar en ⚙.
 - **Nota desde lo subrayado**: subraya un texto y, en el clic derecho, «📝 Mandar a GPapers como nota del paper de esta página». En la ventana, lo subrayado sale ya en la nota.
 - **Importar .bib y .ris**: clic derecho sobre un enlace a un .bib o .ris, o abre el archivo en la pestaña y pulsa «Importar». Cada referencia entra aparte.
 - **Listas de DOI con título**: en una página con varios DOI, cada uno sale con su título, autor y año para elegir.
