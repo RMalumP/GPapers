@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.29', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.31', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -95,9 +95,9 @@ const WD = {
         for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && !/^gp:(bib|ghost|tok)$/.test(c.tag)) { const k = c.text ? t.indexOf(c.text, pos) : -1; out.push({tag: c.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); if (k >= 0) pos = k + c.text.length; } });
       return out; });
   },
-  async selection() {   // v40.19: el texto seleccionado; sin selección, el párrafo donde está el cursor (p. ej. una entrada de la bibliografía)
+  async selection(strict) {   // v40.19: el texto seleccionado; sin selección, el párrafo donde está el cursor (p. ej. una entrada de la bibliografía)
     return Word.run(async ctx => { const sel = ctx.document.getSelection(); sel.load('text'); const par = sel.paragraphs.getFirst(); par.load('text'); await ctx.sync();
-      return (sel.text || '').trim() || (par.text || '').trim(); });
+      return (sel.text || '').trim() || (strict ? '' : (par.text || '').trim()); });
   },
   async bibParas() {   // v40.19: los párrafos de la bibliografía: la de GPapers (control gp:bib) y una escrita a mano bajo un título «Referencias», «Bibliografía»…
     return Word.run(async ctx => {
@@ -731,6 +731,32 @@ async function docReport() {
 }
 
 /* ---- v40.19: solo en la bibliografía, lo seleccionado y @claves ---- */
+async function editAtCursor() {   // v40.31: «Editar cita» de la cinta
+  const tag = await WD.citeAtCursor().catch(() => '');
+  if (!tag || tag === 'gp:bib' || !docCites()[tag.slice(3)]) return toast('Pon el cursor dentro de una cita de GPapers y pulsa otra vez «Editar cita».', 4000);
+  edOpen(tag);
+}
+async function addBib(ids) {   // v40.31: obras a la bibliografía sin citarlas (las que ya están, se quedan como están)
+  const N = DS.get('gpn') || [], X = DS.get('gpx') || [], add = [], back = [], was = [];
+  for (const id of ids) { if (!GPW.lib.has(id)) continue;
+    if (X.includes(id)) { X.splice(X.indexOf(id), 1); back.push(id); } else if (GPW.docIds.has(id) || N.includes(id)) was.push(id); else { N.push(id); add.push(id); } }
+  if (!add.length && !back.length) return toast(was.length ? `${pName(GPW.lib.get(was[0]))} ya está en la bibliografía.` : 'No hay nada que añadir.', 3500);
+  DS.put('gpn', N); DS.put('gpx', X); await DS.save();
+  const C = docCites(), on = (await WD.list()).filter(x => C[x.tag.slice(3)]);
+  await updateAll(true, on.length || docNoCite().length ? 'end' : false);
+  const p = GPW.lib.get([...add, ...back][0]), n = add.length + back.length;
+  toast(n === 1 ? `${pName(p)} (${p.year || 's. f.'}) añadido a la bibliografía.` : `${n} obras añadidas a la bibliografía.`, 3500, async () => { const N2 = (DS.get('gpn') || []).filter(id => !add.includes(id)), X2 = [...(DS.get('gpx') || []), ...back]; DS.put('gpn', N2); DS.put('gpx', X2); await DS.save(); await updateAll(true); afterChange(); });
+  afterChange();
+}
+async function addBibAsk() {   // v40.31: «Añadir a bibliografía» de la cinta: lo seleccionado, si es el título de un paper; si no, la ventana de búsqueda
+  await docIdsLoad();
+  const t = await WD.selection(true).catch(() => ''), p = t && paperFromText(t);
+  if (p) return addBib([p.id]);
+  return openFinder('', true);
+}
+async function bibEditOpen() {   // v40.31: «Editar bibliografía» de la cinta
+  GPW.bbOpen = true; await drawDoc(); const d = $('#bibBox'); if (d) { d.open = true; d.scrollIntoView({block: 'start'}); } else toast('Aún no hay obras en el documento.');
+}
 function bbFind() {   // v40.29: buscar obras para añadirlas a la bibliografía sin citarlas
   const q = $('#bbQ').value.trim(), N = new Set(docNoCite()), L = q.length < 2 ? [] : db.papers.filter(p => matches(p, q) && !GPW.docIds.has(p.id) && !N.has(p.id)).slice(0, 8);
   $('#bbR').innerHTML = L.map(p => `<div class="dl"><button class="add" data-bba="${esc(p.id)}" title="Añadirla a la bibliografía sin cita">＋</button> ${esc(pName(p))} (${esc(p.year || 's. f.')}) <small>${esc(shortT(p.title, 8))}</small></div>`).join('') || (q.length >= 2 ? '<p class="small">Nada que añadir con eso.</p>' : '');
@@ -861,9 +887,9 @@ async function sugPick(i, tab) {
 const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}).then(() => edCheck()).catch(() => {}), 250); };
 
 /* ---- v40.20: ventana de búsqueda (buscar.html), como una ventanita aparte: escribes, flechas y Enter ---- */
-function openFinder(tok) {   // v40.28: con tok (al escribir el símbolo), lo elegido sustituye a lo escrito
+function openFinder(tok, nc) {   // v40.28: con tok (al escribir el símbolo), lo elegido sustituye a lo escrito
   if (!Office.context?.ui?.displayDialogAsync) return toast('Este Word no abre ventanas de complementos.');
-  const u = new URL('buscar.html', location.href); u.searchParams.set('pj', GPW.pj); u.searchParams.set('st', docStyle()); u.searchParams.set('m', modeNow());
+  const u = new URL('buscar.html', location.href); u.searchParams.set('pj', GPW.pj); u.searchParams.set('st', docStyle()); u.searchParams.set('m', modeNow()); if (nc) u.searchParams.set('nc', '1');
   if (tok) GPW.finTok = tok;
   return new Promise(ok => Office.context.ui.displayDialogAsync(u.href, {height: 55, width: 32, displayInIframe: false}, r => {
     if (r.status !== 'succeeded') { GPW.finTok = ''; toast('No se pudo abrir la ventana: ' + (r.error?.message || ''), 4000); return ok(false); }
@@ -872,6 +898,7 @@ function openFinder(tok) {   // v40.28: con tok (al escribir el símbolo), lo el
     d.addEventHandler(Office.EventType.DialogMessageReceived, a => { let m = {}; try { m = JSON.parse(a.message); } catch (e) {} d.close(); const t = end();
       const ids = (m.ids || []).filter(id => GPW.lib.has(id)), mm = ['p', 'n', 'y'].includes(m.m) ? m.m : 'p';
       if (!ids.length) return;
+      if (nc) return addBib(ids).catch(e => toast('No se pudo añadir: ' + e.message, 4000));
       (t ? citeFromTok(t, ids, m.locs || [], mm) : insertCite(ids, m.locs || [], mm)).catch(e => toast('No se pudo insertar: ' + e.message, 4000)); });
     ok(true); }));
 }
@@ -905,6 +932,9 @@ function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los b
   act('gpBib', () => insertBib());
   act('gpKeys', async () => { const n = await convertKeys(); if (n) await updateAll(true); });
   act('gpRev', async () => { show('doc'); await review(); });
+  act('gpEdit', async () => { show('cite'); await editAtCursor(); });   // v40.31: botones nuevos de la cinta
+  act('gpAddBib', async () => { await addBibAsk(); });
+  act('gpBibEdit', async () => { show('doc'); await bibEditOpen(); });
   act('gpHl', async () => show('hl'));
   act('gpExp', async () => show('exp'));
   for (const [k, v] of Object.entries(RIB_ST)) act('gpSt_' + k, async () => { if (STYLES[v]) await setStyle(v); });
