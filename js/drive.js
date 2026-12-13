@@ -230,7 +230,7 @@ async function syPool(items, fn, n = 6) {   // fn sobre cada elemento, hasta n a
 let SY_PDF = Promise.resolve();   // los PDF de cada vuelta, en cola y en segundo plano
 function syPdfJob(j) {
   const run = SY_PDF.then(async () => { if (PJ.cur !== j.id || !syOn()) return;
-    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
+    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); await wordCitesLoad(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
   SY_PDF = run.catch(() => {}); return run;
 }
 async function syUnwire(tok, w, files, N) {   // deja cada imagen como su huella (ver syTokS) y trae a SY.img las que este dispositivo no tiene
@@ -314,11 +314,11 @@ const syVer = f => f.md5Checksum || `${f.modifiedTime}:${f.size}`;
    y vueltas más cortas. Se lee igual comprimida o no (los cambios sueltos y el índice siguen en JSON plano, son pequeños). */
 const SY_GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 const syGz = s => new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then(b => new Blob([b], {type: 'application/gzip'}));
-const syGet = async (tok, id) => {
+async function syGet(tok, id) {
   const b = new Uint8Array(await (await syDrive(tok, `/drive/v3/files/${id}?alt=media`)).arrayBuffer());
   if (b[0] === 0x1f && b[1] === 0x8b) { if (!SY_GZ) throw Error('formato'); return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
   return JSON.parse(new TextDecoder().decode(b));
-};
+}
 const syDel = (tok, id) => syDrive(tok, '/drive/v3/files/' + id, {method: 'DELETE'}).catch(() => {});
 async function syUpload(tok, id, name, body, type) {   // id: sustituye ese archivo; sin id, lo crea. Devuelve {id, md5Checksum, modifiedTime, size}
   const F = '&fields=id,md5Checksum,modifiedTime,size', meta = JSON.stringify(id ? {} : {name, parents: ['appDataFolder']});

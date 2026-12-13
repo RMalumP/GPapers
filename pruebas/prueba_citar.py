@@ -1,4 +1,4 @@
-# v40.11 a v40.14: «Copiar como cita» papers citados , borrador en Word y .bib en Drive (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
+# v40.11 a v40.17: «Copiar como cita» papers citados , borrador en Word, .bib en Drive y «Citado en Word» (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -94,6 +94,18 @@ with sync_playwright() as pw:
           db.settings.bibDrive = false; await syBibVis('t');
           return [n1, UP.length, UP[0][1], UP[0][2], db.papers.every(p => !!p.key), UP[1][0], /@article\\{garcia2021memoria,/.test(UP[0][3])]; })()""")
         eq('.bib en Drive: sube una vez, no repite si no cambia, actualiza el mismo archivo, fija las claves y se apaga', r, [1, 2, 'F1', A.evaluate('bibVisName()'), True, 'B1', True])
+        # ---- v40.17: lo que cuenta el complemento de Word
+        r = A.evaluate("""(async () => { db.papers[2].cited && delete db.papers[2].cited; const F = [{id: 'w1', name: 'gpapers-word-abc.json', md5Checksum: 'x1'}, {id: 'w2', name: 'gpapers-p-otro-word-zz.json', md5Checksum: 'x2'}];
+          window.syLs = async () => F; let gets = 0; window.syGet = async (tok, id) => { gets++; return {app: 'gpapers', kind: 'word', v: 1, doc: {id: 'abc', name: 'Tesis.docx'}, at: '2026-12-12T10:00:00Z', cites: {p1: {n: 4, at: ['Capítulo 2 › 2.3 Memoria', 'Capítulo 5'], locs: ['45', '46']}, p3: {n: 1, at: ['Capítulo 4'], locs: []}}}; };
+          await wordCitesLoad('t'); await wordCitesLoad('t');
+          return [gets, wcOf('p1').map(x => [x.doc, x.n, x.at.length]), !!db.papers[2].cited, wcOf('p2').length]; })()""")
+        eq('Citado en Word: lee solo los archivos de este proyecto, una vez, y marca como citados', r, [1, [['Tesis.docx', 4, 2]], True, 0])
+        A.wait_for_timeout(200)
+        eq('la marca ❝ de la tarjeta lleva las veces que se cita en Word', A.evaluate("document.querySelector('.card[data-id=p1] .citd').textContent.trim()"), '❝ 4')
+        A.evaluate("openPaper('p1'); tab = 'cite'; drawD()"); A.wait_for_timeout(300)
+        t = A.evaluate("$('#dlg').textContent")
+        eq('la ficha muestra «Citado en Word» con el documento, las veces y dónde', ['Citado en Word' in t, 'Tesis.docx' in t, '4 veces' in t, 'Capítulo 2 › 2.3 Memoria' in t, 'Páginas citadas: 45, 46' in t], [True, True, True, True, True])
+        A.evaluate("$('#dlg').close()")
         # ---- v40.13: borrador en Word
         A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
         eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])

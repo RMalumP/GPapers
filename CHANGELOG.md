@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.17: «Citado en Word» dentro de GPapers
+- Al sincronizar, GPapers lee lo que el complemento de Word guarda en Drive (solo los documentos de este proyecto, y solo si cambiaron) sin tocar tus datos.
+- **Ficha → Citar → 📄 Citado en Word**: en qué documento, cuántas veces, en qué capítulo › apartado y qué páginas se citan.
+- Los papers citados en Word se marcan solos como **❝ Citados**, y la marca de la tarjeta lleva las veces (❝ 4).
+
 ## v40.16: complemento de Word, subrayados y documento
 - **🖍 Subrayados**: eliges un paper (solo salen los que tienen subrayados) y ves sus subrayados con sus colores, en orden de página. Clic = el texto entre comillas y detrás su cita con la página: «La atención cae a los veinte minutos» (Lozano, 2019, p. 5). Con APA y Derecho, 40 palabras o más van en un párrafo con sangría. Los ya usados en el documento quedan marcados.
 - **📄 Documento**: cuántos papers y citas hay, cada paper con cuántas veces y dónde (capítulo › apartado, según los títulos de Word, y la página citada); clic para ir a la cita. Avisos de papers que ya no están en GPapers y de retractados. «Papers de una sección aún sin citar».

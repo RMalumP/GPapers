@@ -272,6 +272,35 @@ async function syBibVis(tok, pj = PJ.cur) {
     await idb('readwrite', st => st.put(sig, k)).catch(() => {});
   } catch (e) { if (e.estado === 401) throw e; console.debug('[bib]', e); }
 }
+/* ---- v40.17: lo que cuenta el complemento de Word (word/panel.js): qué papers cita cada documento, cuántas veces y dónde ----
+   El complemento deja un archivo por documento en la carpeta oculta de Drive (gpapers-word-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-word-<id>.json).
+   Se leen en cada vuelta de la sincronización (solo los que cambiaron) y se guardan en el navegador, no en el JSON del proyecto.
+   Un paper citado en Word pasa a «❝ citado» (v40.12) si aún no lo estaba. */
+const WC = {pj: null, docs: []};   // docs: [{id, name, at, cites: {pid: {n, at: [...], locs: [...]}}}]
+const wcPre = pj => pj === 'main' ? 'gpapers-word-' : `gpapers-p-${pj}-word-`;
+function wcOf(id) { if (WC.pj !== PJ.cur) wcCache(); return WC.docs.filter(d => d.cites[id]).map(d => ({doc: d.name, when: d.at, ...d.cites[id]})); }
+function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get('wc:' + PJ.cur)).then(v => { if (v && WC.pj === PJ.cur && !WC.docs.length && v.length) { WC.docs = v; render(); } }).catch(() => {}); }
+async function wordCitesLoad(tok, pj = PJ.cur) {
+  if (PJ.cur !== pj) return;
+  const pre = wcPre(pj), files = (await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
+  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [];
+  for (const f of files) {
+    const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
+    if (prev) { docs.push(prev); continue; }
+    try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites}); } catch (e) { if (e.estado === 401) throw e; }
+  }
+  if (PJ.cur !== pj) return;
+  WC.pj = pj; WC.docs = docs; await idb('readwrite', st => st.put(docs, 'wc:' + pj)).catch(() => {});
+  const d = new Date().toISOString().slice(0, 10); let n = 0;
+  for (const p of db.papers) if (!p.cited && docs.some(x => x.cites[p.id])) { p.cited = d; logChange(p, 'Citado en Word'); n++; }
+  if (n) markDirty();
+  if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
+}
+function wcHTML(id) {
+  return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString('es-ES'))})</small>` : ''}</p>`
+    + (x.at?.length || x.locs?.length ? `<ul class="wcl">${(Array.isArray(x.at) ? x.at : []).map(h => `<li>${esc(h)}</li>`).join('')}${x.locs?.length ? `<li><small>Páginas citadas: ${esc([...new Set(x.locs)].join(', '))}</small></li>` : ''}</ul>` : '')).join('')
+    + '<p><small>Lo cuenta el complemento GPapers para Word al actualizar el documento.</small></p>';
+}
 function setPdfVis(on) { setCfg('pdfVis', on); if (on) pdfVisAsk(); }
 function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }
 
