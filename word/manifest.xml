@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Complemento de Word de GPapers. Se instala desde una carpeta compartida: ver word/LEEME.md.
-     v1.1: botón en la pestaña Inicio, panel en tiempo de ejecución compartido y atajos de teclado (atajos.json; Word 2408 o posterior).
+     v1.2: pestaña GPapers en la cinta (citar, actualizar, bibliografía, revisar, PDF, exportar y estilo). v1.1: botón en la pestaña Inicio, panel en tiempo de ejecución compartido y atajos de teclado (atajos.json; Word 2408 o posterior).
      Si tu Word no lo carga, usa manifest-basico.xml (el mismo complemento, sin botón ni atajos). -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10</Id>
-  <Version>1.1.0.0</Version>
+  <Version>1.2.0.0</Version>
   <ProviderName>GPapers</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   <DisplayName DefaultValue="GPapers"/>
@@ -63,6 +63,95 @@
               </Group>
             </OfficeTab>
           </ExtensionPoint>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <CustomTab id="GPapersTab">
+              <Group id="gpGCitas">
+                <Label resid="L.gpGCitas"/>
+                <Icon><bt:Image size="16" resid="I.citar.16"/><bt:Image size="32" resid="I.citar.32"/><bt:Image size="80" resid="I.citar.80"/></Icon>
+                <Control xsi:type="Button" id="gpCitar">
+                  <Label resid="L.gpCitar"/>
+                  <Supertip><Title resid="L.gpCitar"/><Description resid="T.gpCitar"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.citar.16"/><bt:Image size="32" resid="I.citar.32"/><bt:Image size="80" resid="I.citar.80"/></Icon>
+                  <Action xsi:type="ShowTaskpane"><SourceLocation resid="Taskpane.Url"/></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpBuscarB">
+                  <Label resid="L.gpBuscarB"/>
+                  <Supertip><Title resid="L.gpBuscarB"/><Description resid="T.gpBuscarB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.buscar.16"/><bt:Image size="32" resid="I.buscar.32"/><bt:Image size="80" resid="I.buscar.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpBuscar</FunctionName></Action>
+                </Control>
+              </Group>
+              <Group id="gpGDoc">
+                <Label resid="L.gpGDoc"/>
+                <Icon><bt:Image size="16" resid="I.citar.16"/><bt:Image size="32" resid="I.citar.32"/><bt:Image size="80" resid="I.citar.80"/></Icon>
+                <Control xsi:type="Button" id="gpUpdB">
+                  <Label resid="L.gpUpdB"/>
+                  <Supertip><Title resid="L.gpUpdB"/><Description resid="T.gpUpdB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.actualizar.16"/><bt:Image size="32" resid="I.actualizar.32"/><bt:Image size="80" resid="I.actualizar.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpUpd</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpBibB">
+                  <Label resid="L.gpBibB"/>
+                  <Supertip><Title resid="L.gpBibB"/><Description resid="T.gpBibB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.biblio.16"/><bt:Image size="32" resid="I.biblio.32"/><bt:Image size="80" resid="I.biblio.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpBib</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpKeysB">
+                  <Label resid="L.gpKeysB"/>
+                  <Supertip><Title resid="L.gpKeysB"/><Description resid="T.gpKeysB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.claves.16"/><bt:Image size="32" resid="I.claves.32"/><bt:Image size="80" resid="I.claves.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpKeys</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpRevB">
+                  <Label resid="L.gpRevB"/>
+                  <Supertip><Title resid="L.gpRevB"/><Description resid="T.gpRevB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.revisar.16"/><bt:Image size="32" resid="I.revisar.32"/><bt:Image size="80" resid="I.revisar.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpRev</FunctionName></Action>
+                </Control>
+              </Group>
+              <Group id="gpGLect">
+                <Label resid="L.gpGLect"/>
+                <Icon><bt:Image size="16" resid="I.citar.16"/><bt:Image size="32" resid="I.citar.32"/><bt:Image size="80" resid="I.citar.80"/></Icon>
+                <Control xsi:type="Button" id="gpPdfB">
+                  <Label resid="L.gpPdfB"/>
+                  <Supertip><Title resid="L.gpPdfB"/><Description resid="T.gpPdfB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.pdf.16"/><bt:Image size="32" resid="I.pdf.32"/><bt:Image size="80" resid="I.pdf.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpPdf</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Button" id="gpHlB">
+                  <Label resid="L.gpHlB"/>
+                  <Supertip><Title resid="L.gpHlB"/><Description resid="T.gpHlB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.lecturas.16"/><bt:Image size="32" resid="I.lecturas.32"/><bt:Image size="80" resid="I.lecturas.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpHl</FunctionName></Action>
+                </Control>
+              </Group>
+              <Group id="gpGSal">
+                <Label resid="L.gpGSal"/>
+                <Icon><bt:Image size="16" resid="I.exportar.16"/><bt:Image size="32" resid="I.exportar.32"/><bt:Image size="80" resid="I.exportar.80"/></Icon>
+                <Control xsi:type="Button" id="gpExpB">
+                  <Label resid="L.gpExpB"/>
+                  <Supertip><Title resid="L.gpExpB"/><Description resid="T.gpExpB"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.exportar.16"/><bt:Image size="32" resid="I.exportar.32"/><bt:Image size="80" resid="I.exportar.80"/></Icon>
+                  <Action xsi:type="ExecuteFunction"><FunctionName>gpExp</FunctionName></Action>
+                </Control>
+                <Control xsi:type="Menu" id="gpEstilo">
+                  <Label resid="L.gpEstilo"/>
+                  <Supertip><Title resid="L.gpEstilo"/><Description resid="T.gpEstilo"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon>
+                  <Items>
+                    <Item id="gpSt_apa"><Label resid="L.st_apa"/><Supertip><Title resid="L.st_apa"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_apa</FunctionName></Action></Item>
+                    <Item id="gpSt_ieee"><Label resid="L.st_ieee"/><Supertip><Title resid="L.st_ieee"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_ieee</FunctionName></Action></Item>
+                    <Item id="gpSt_chicago_af"><Label resid="L.st_chicago_af"/><Supertip><Title resid="L.st_chicago_af"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_chicago_af</FunctionName></Action></Item>
+                    <Item id="gpSt_chicago_nb"><Label resid="L.st_chicago_nb"/><Supertip><Title resid="L.st_chicago_nb"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_chicago_nb</FunctionName></Action></Item>
+                    <Item id="gpSt_mla"><Label resid="L.st_mla"/><Supertip><Title resid="L.st_mla"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_mla</FunctionName></Action></Item>
+                    <Item id="gpSt_vancouver"><Label resid="L.st_vancouver"/><Supertip><Title resid="L.st_vancouver"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_vancouver</FunctionName></Action></Item>
+                    <Item id="gpSt_une_nf"><Label resid="L.st_une_nf"/><Supertip><Title resid="L.st_une_nf"/><Description resid="T.st"/></Supertip><Icon><bt:Image size="16" resid="I.estilo.16"/><bt:Image size="32" resid="I.estilo.32"/><bt:Image size="80" resid="I.estilo.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpSt_une_nf</FunctionName></Action></Item>
+                  </Items>
+                </Control>
+              </Group>
+              <Label resid="L.tab"/>
+            </CustomTab>
+          </ExtensionPoint>
         </DesktopFormFactor>
       </Host>
     </Hosts>
@@ -71,6 +160,36 @@
         <bt:Image id="Icon.16x16" DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
         <bt:Image id="Icon.32x32" DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
         <bt:Image id="Icon.80x80" DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
+        <bt:Image id="I.citar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/citar-16.png"/>
+        <bt:Image id="I.citar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/citar-32.png"/>
+        <bt:Image id="I.citar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/citar-80.png"/>
+        <bt:Image id="I.buscar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/buscar-16.png"/>
+        <bt:Image id="I.buscar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/buscar-32.png"/>
+        <bt:Image id="I.buscar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/buscar-80.png"/>
+        <bt:Image id="I.actualizar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/actualizar-16.png"/>
+        <bt:Image id="I.actualizar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/actualizar-32.png"/>
+        <bt:Image id="I.actualizar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/actualizar-80.png"/>
+        <bt:Image id="I.biblio.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/biblio-16.png"/>
+        <bt:Image id="I.biblio.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/biblio-32.png"/>
+        <bt:Image id="I.biblio.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/biblio-80.png"/>
+        <bt:Image id="I.claves.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/claves-16.png"/>
+        <bt:Image id="I.claves.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/claves-32.png"/>
+        <bt:Image id="I.claves.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/claves-80.png"/>
+        <bt:Image id="I.revisar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-16.png"/>
+        <bt:Image id="I.revisar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-32.png"/>
+        <bt:Image id="I.revisar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-80.png"/>
+        <bt:Image id="I.pdf.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-16.png"/>
+        <bt:Image id="I.pdf.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-32.png"/>
+        <bt:Image id="I.pdf.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-80.png"/>
+        <bt:Image id="I.lecturas.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/lecturas-16.png"/>
+        <bt:Image id="I.lecturas.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/lecturas-32.png"/>
+        <bt:Image id="I.lecturas.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/lecturas-80.png"/>
+        <bt:Image id="I.exportar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/exportar-16.png"/>
+        <bt:Image id="I.exportar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/exportar-32.png"/>
+        <bt:Image id="I.exportar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/exportar-80.png"/>
+        <bt:Image id="I.estilo.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-16.png"/>
+        <bt:Image id="I.estilo.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-32.png"/>
+        <bt:Image id="I.estilo.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-80.png"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/rmalump/gpapers/blob/main/word/LEEME.md"/>
@@ -80,10 +199,43 @@
         <bt:String id="GetStarted.Title" DefaultValue="GPapers está listo"/>
         <bt:String id="Group.Label" DefaultValue="GPapers"/>
         <bt:String id="Button.Label" DefaultValue="GPapers"/>
+        <bt:String id="L.gpCitar" DefaultValue="Citar"/>
+        <bt:String id="L.gpBuscarB" DefaultValue="Buscar y citar"/>
+        <bt:String id="L.gpUpdB" DefaultValue="Actualizar todo"/>
+        <bt:String id="L.gpBibB" DefaultValue="Bibliografía"/>
+        <bt:String id="L.gpKeysB" DefaultValue="Convertir claves"/>
+        <bt:String id="L.gpRevB" DefaultValue="Revisar"/>
+        <bt:String id="L.gpPdfB" DefaultValue="Abrir PDF"/>
+        <bt:String id="L.gpHlB" DefaultValue="Subrayados"/>
+        <bt:String id="L.gpExpB" DefaultValue="Exportar"/>
+        <bt:String id="L.gpGCitas" DefaultValue="Citas"/>
+        <bt:String id="L.gpGDoc" DefaultValue="Documento"/>
+        <bt:String id="L.gpGLect" DefaultValue="Lectura"/>
+        <bt:String id="L.gpGSal" DefaultValue="Salida"/>
+        <bt:String id="L.gpEstilo" DefaultValue="Estilo"/>
+        <bt:String id="L.tab" DefaultValue="GPapers"/>
+        <bt:String id="L.st_apa" DefaultValue="APA 7"/>
+        <bt:String id="L.st_ieee" DefaultValue="IEEE"/>
+        <bt:String id="L.st_chicago_af" DefaultValue="Chicago autor-fecha"/>
+        <bt:String id="L.st_chicago_nb" DefaultValue="Chicago notas"/>
+        <bt:String id="L.st_mla" DefaultValue="MLA"/>
+        <bt:String id="L.st_vancouver" DefaultValue="Vancouver"/>
+        <bt:String id="L.st_une_nf" DefaultValue="ISO 690 autor-fecha"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="GetStarted.Description" DefaultValue="En Inicio, pulsa GPapers para abrir el panel y citar desde tu biblioteca."/>
+        <bt:String id="GetStarted.Description" DefaultValue="En la pestaña GPapers (o en Inicio → GPapers) tienes el panel para citar desde tu biblioteca."/>
         <bt:String id="Button.Tooltip" DefaultValue="Abre el panel de GPapers: citar, subrayados, documento y bibliografía."/>
+        <bt:String id="T.gpCitar" DefaultValue="Abre el panel de GPapers para buscar un paper y citarlo donde está el cursor."/>
+        <bt:String id="T.gpBuscarB" DefaultValue="Una ventanita para buscar con el teclado: escribe, elige con las flechas y Enter (Ctrl+Alt+Mayús+C)."/>
+        <bt:String id="T.gpUpdB" DefaultValue="Vuelve a leer tu biblioteca, convierte las @claves y rehace todas las citas y la bibliografía."/>
+        <bt:String id="T.gpBibB" DefaultValue="Inserta la bibliografía donde está el cursor, o la rehace si ya está."/>
+        <bt:String id="T.gpKeysB" DefaultValue="Convierte en citas lo escrito como @clave o [@clave, p. 45]."/>
+        <bt:String id="T.gpRevB" DefaultValue="Repasa el documento antes de entregar: citas sin página, retractados, bibliografía…"/>
+        <bt:String id="T.gpPdfB" DefaultValue="Abre en GPapers el PDF de la cita donde está el cursor, en su página (Ctrl+Alt+Mayús+P)."/>
+        <bt:String id="T.gpHlB" DefaultValue="Tus subrayados y notas, para insertarlos con su cita."/>
+        <bt:String id="T.gpExpB" DefaultValue="Copia para entregar, Typst, LaTeX o solo la bibliografía."/>
+        <bt:String id="T.gpEstilo" DefaultValue="Cambia el estilo de cita de este documento y rehace citas y bibliografía."/>
+        <bt:String id="T.st" DefaultValue="Usar este estilo en este documento."/>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

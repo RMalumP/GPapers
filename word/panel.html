@@ -9,56 +9,102 @@
 </head>
 <body>
 <header>
-  <nav class="tabs" role="tablist">
-    <button data-tab="cite" class="on" role="tab">❝ Citar</button>
-    <button data-tab="hl" role="tab">🖍 Subrayados y notas</button>
-    <button data-tab="doc" role="tab">📄 Documento</button>
-    <button data-tab="cfg" role="tab" title="Ajustes">⚙</button>
+  <div class="top">
+    <div id="st" class="st"></div>
+    <button class="ico" id="bHelp" title="Ayuda y atajos de teclado" aria-label="Ayuda">?</button>
+  </div>
+  <div class="top2" id="top2">
+    <select id="tSty" aria-label="Estilo de cita de este documento" title="Estilo de cita de este documento (se guarda en el documento)"></select>
+    <button class="pri" id="bUpd" title="Vuelve a leer tu biblioteca, convierte las @claves y rehace todas las citas y la bibliografía">↻ Actualizar</button>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button data-tab="cite" class="on" role="tab"><i>❝</i>Citar</button>
+    <button data-tab="hl" role="tab" title="Subrayados y notas de tus papers"><i>🖍</i>Lecturas</button>
+    <button data-tab="doc" role="tab"><i>📄</i>Documento</button>
+    <button data-tab="exp" role="tab"><i>⬇</i>Exportar</button>
+    <button data-tab="cfg" role="tab"><i>⚙</i>Ajustes</button>
   </nav>
-  <div id="st" class="st"></div>
   <div id="sug" class="sug" hidden></div>
 </header>
-<main>
+<section id="wel" class="wel" hidden>
+  <h3>Bienvenido a GPapers</h3>
+  <p class="small">Tres pasos y a citar.</p>
+  <div class="step" id="w1"><span class="n">1</span><div><b>Conecta con Google</b><br><small>La misma cuenta que usas en GPapers. Así el panel lee tu biblioteca.</small><div id="wConn"></div></div></div>
+  <div class="step off"><span class="n">2</span><div><b>Elige proyecto y estilo</b><br><small>Arriba del todo. Se guardan dentro de este documento.</small></div></div>
+  <div class="step off"><span class="n">3</span><div><b>Cita tu primer paper</b><br><small>Búscalo y haz clic, o escribe <b>@</b> y el autor en el texto.</small></div></div>
+</section>
+<main id="main">
   <section id="t-cite" class="tab on">
-    <input id="q" type="search" placeholder="Buscar: autor, año, título o clave" autocomplete="off">
-    <div class="row"><select id="fSec" aria-label="Sección"></select><select id="fTag" aria-label="Etiqueta"></select></div>
-    <div class="row opts">
-      <label>Página <input id="loc" size="6" placeholder="45"></label>
-      <label><input type="radio" name="mode" value="p" checked> (Autor, año)</label>
-      <label><input type="radio" name="mode" value="n"> Autor (año)</label>
-      <label><input type="radio" name="mode" value="y"> (año)</label>
+    <div id="first" class="first" hidden></div>
+    <input id="q" type="search" placeholder="🔎 Buscar autor, año, título o clave" autocomplete="off">
+    <div class="seg" role="radiogroup" aria-label="Forma de la cita">
+      <label title="Entre paréntesis: (García, 2021)"><input type="radio" name="mode" value="p" checked><span>(Autor, año)</span></label>
+      <label title="Narrativa: García (2021)"><input type="radio" name="mode" value="n"><span>Autor (año)</span></label>
+      <label title="Solo el año: (2021)"><input type="radio" name="mode" value="y"><span>(año)</span></label>
     </div>
-    <div class="row opts"><label><input type="checkbox" id="fDoc"> Solo los de este documento</label><button class="lnk" id="bFind" title="Abre una ventanita de búsqueda (atajo: Ctrl+Alt+Mayús+C): escribe, elige con las flechas y Enter">🔎 Ventana de búsqueda</button><button class="lnk" id="bSel" title="Lee lo seleccionado en Word, o la entrada de la bibliografía donde está el cursor, y busca su paper">⤵ Buscar lo seleccionado</button></div>
+    <div class="row opts"><label class="pg">Página <input id="loc" size="6" placeholder="45"></label><span class="grow"></span><button class="lnk" id="bFlt" aria-expanded="false" title="Sección, etiqueta y solo los papers de este documento">⚲ Filtros</button></div>
+    <div id="flt" class="flt" hidden>
+      <div class="row"><select id="fSec" aria-label="Sección"></select><select id="fTag" aria-label="Etiqueta"></select></div>
+      <label class="chk"><input type="checkbox" id="fDoc"> Solo los que ya están en este documento</label>
+    </div>
+    <div class="row tools"><button class="lnk" id="bSel" title="Lee lo seleccionado en Word, o la entrada de la bibliografía donde está el cursor, y busca su paper">⤵ Buscar lo seleccionado</button><button class="lnk" id="bFind" title="Abre una ventanita de búsqueda (atajo: Ctrl+Alt+Mayús+C): escribe, elige con las flechas y Enter">⧉ Ventana de búsqueda</button></div>
+    <div id="prev" class="prev" hidden></div>
     <div id="onlyBar" class="onlyb" hidden></div>
     <div id="grp" class="grp" hidden></div>
     <div id="list" class="list"></div>
   </section>
   <section id="t-hl" class="tab">
+    <input id="hlQ" type="search" placeholder="🔎 Buscar en todos tus subrayados y notas" autocomplete="off">
     <select id="hlP" aria-label="Paper"></select>
-    <button class="lnk" id="bSendN" title="Lo que tengas seleccionado en Word pasa a las notas de este paper en GPapers (al sincronizar)">➕ Mandar lo seleccionado a las notas de este paper</button>
+    <div id="hlC" class="cols" aria-label="Filtrar por color"></div>
     <div id="hlList" class="list"></div>
+    <button class="sec" id="bSendN" title="Lo que tengas seleccionado en Word pasa a las notas de este paper en GPapers (al sincronizar)">➕ Mandar lo seleccionado en Word a las notas de este paper</button>
   </section>
   <section id="t-doc" class="tab">
-    <div class="row"><button class="pri" id="bUpd">↻ Actualizar todo</button><button id="bBib">Insertar bibliografía</button><button id="bRev" title="Repasa el documento: citas literales sin página, papers sin año o sin DOI, retractados, borrados, duplicados, bibliografía y @claves">✔ Revisar</button><button id="bKeys" title="Convierte en citas lo que escribiste en el texto como @clave (Autor (año)) o [@clave, p. 45] ((Autor, año, p. 45)); [-@clave] = (año)">@ Convertir claves</button></div>
-    <div class="row"><button class="lnk" id="bPdfC" title="Abre en GPapers el PDF de la cita donde está el cursor, en la página citada (Ctrl+Alt+Mayús+P)">📄 PDF de la cita del cursor</button><button class="lnk" id="bOut" title="Inserta un Título 1 por cada sección de GPapers, en su orden">▤ Títulos desde mis secciones</button></div>
-    <p class="small">Escribe en el texto <b>@clave</b> o <b>[@clave, p. 45; @otra]</b> y pulsa «@ Convertir claves» (o «Actualizar todo»). Vale el principio de la clave si solo hay un paper: @garcia2021.</p>
+    <div class="grid">
+      <button class="tile pri" id="bBib"><b>📚 Bibliografía</b><small>Insertar o rehacer la lista</small></button>
+      <button class="tile" id="bRev" title="Repasa el documento: citas literales sin página, papers sin año o sin DOI, retractados, borrados, duplicados, bibliografía y @claves"><b>✔ Revisar</b><small>Busca fallos antes de entregar</small></button>
+      <button class="tile" id="bKeys" title="Convierte en citas lo que escribiste como @clave o [@clave, p. 45]"><b>@ Convertir claves</b><small>@garcia2021 → cita</small></button>
+      <button class="tile" id="bTblO"><b>▦ Tabla de síntesis</b><small>De una sección o etiqueta</small></button>
+    </div>
+    <div class="links"><button class="lnk" id="bMark" title="Pon el cursor donde quieres la bibliografía (por ejemplo, debajo del título «Referencias») y pulsa: la bibliografía se pone o se mueve ahí">📍 La bibliografía va aquí</button><button class="lnk" id="bPdfC" title="Abre en GPapers el PDF de la cita donde está el cursor, en la página citada (Ctrl+Alt+Mayús+P)">📄 PDF de la cita del cursor</button><button class="lnk" id="bOut" title="Inserta un Título 1 por cada sección de GPapers, en su orden">▤ Títulos desde mis secciones</button></div>
     <div id="docInfo"></div>
+  </section>
+  <section id="t-exp" class="tab">
+    <div id="expInfo"></div>
   </section>
   <section id="t-cfg" class="tab">
     <div id="acct"></div>
     <label>Proyecto de GPapers <select id="cPj"></select></label>
     <label>Estilo de cita de este documento <select id="cSty"></select></label>
+    <label class="chk"><input type="checkbox" id="cAutoB"> Bibliografía automática: cada obra que cites entra sola en la bibliografía (si no hay, se crea al final del documento)</label>
     <label class="chk"><input type="checkbox" id="cFn"> Citas como notas al pie (Chicago notas: completa la primera vez y abreviada después)</label>
     <label>Objetivo diario de palabras <input id="cGoal" type="number" min="0" step="100" placeholder="500" style="width:90px"></label>
     <label class="chk"><input type="checkbox" id="cAuto"> Actualizar citas y bibliografía al abrir el documento</label>
-    <p class="small">El proyecto y el estilo se guardan dentro del documento: lo abras donde lo abras, el panel los recuerda.</p>
+    <label>Aspecto <select id="cTheme"><option value="">Automático (como Word)</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+    <p class="small">El proyecto, el estilo y estas opciones se guardan dentro del documento: lo abras donde lo abras, el panel los recuerda.</p>
     <hr>
-    <button id="bUnlink" class="danger">Quitar el complemento del documento…</button>
-    <p class="small">Deja todas las citas y la bibliografía como texto normal, para entregarlo o enviarlo a quien no tiene el complemento. No se puede deshacer desde aquí (sí con Ctrl+Z en Word).</p>
-    <p class="small" id="ver"></p>
+    <p class="small">Para mandar el documento a quien no tiene GPapers, mejor <b>Exportar → Copia para entregar</b>: tu documento sigue vivo.</p>
+    <button id="bUnlink" class="danger">Quitar el complemento de este documento…</button>
+    <p class="small">Deja todas las citas y la bibliografía de este documento como texto normal. No se puede deshacer desde aquí (sí con Ctrl+Z en Word).</p>
+    <p class="small"><button class="lnk" id="bHelp2">? Ayuda y atajos</button> · <span id="ver"></span></p>
   </section>
 </main>
-<div id="toast" class="toast" hidden></div>
+<div id="help" class="help" hidden role="dialog" aria-label="Ayuda">
+  <div class="helpin">
+    <button class="ico x" id="bHelpX" aria-label="Cerrar">✕</button>
+    <h3>Cómo se usa</h3>
+    <p><b>❝ Citar</b>: busca, elige la forma y haz clic en el paper. La línea «Se insertará» te enseña la cita antes de ponerla. <b>＋</b> (o Mayús+clic) junta varios en un grupo. <b>📚</b> pone una obra en la bibliografía sin citarla.</p>
+    <p><b>Con @ en el texto</b>: escribe <kbd>@gar</kbd> y el panel propone papers arriba. Clic en uno, o <kbd>Ctrl+Alt+Mayús+1</kbd> (2, 3…), y se cambia por la cita. También puedes escribir:</p>
+    <ul class="small"><li><b>@garcia2021</b> → García (2021)</li><li><b>[@garcia2021, p. 45]</b> → (García, 2021, p. 45)</li><li><b>[@garcia2021; @lopez2019]</b> → (García, 2021; López, 2019)</li><li><b>[-@garcia2021]</b> → (2021)</li></ul>
+    <p class="small">y pulsar <b>@ Convertir claves</b> (en Documento) o <b>↻ Actualizar</b>. Vale el principio de la clave si solo hay un paper.</p>
+    <p><b>Bibliografía</b>: con la bibliografía automática (en Ajustes), cada obra que citas entra sola. Para elegir dónde va, pon el cursor y pulsa <b>📍 La bibliografía va aquí</b> (en Documento).</p>
+    <h3>Atajos de teclado</h3>
+    <table class="kb"><tr><td><kbd>Ctrl+Alt+Mayús+C</kbd></td><td>Ventana de búsqueda</td></tr><tr><td><kbd>Ctrl+Alt+Mayús+1…5</kbd></td><td>Citar la sugerencia 1…5 al escribir @</td></tr><tr><td><kbd>Ctrl+Alt+Mayús+P</kbd></td><td>Abrir el PDF de la cita del cursor</td></tr><tr><td><kbd>Ctrl+Alt+Mayús+G</kbd></td><td>Mostrar este panel</td></tr><tr><td><kbd>Enter</kbd> en el buscador</td><td>Citar el primero</td></tr></table>
+    <p class="small">Los atajos y la pestaña <b>GPapers</b> de la cinta necesitan Word de Microsoft 365 (versión 2408 o posterior).</p>
+  </div>
+</div>
+<div id="toastBox" class="toastb" hidden><span id="toast" class="toast"></span><button id="toastU" class="undo" hidden>Deshacer</button></div>
 <script src="../js/modelo.js"></script>
 <script src="../js/citas.js"></script>
 <script src="../js/bib.js"></script>

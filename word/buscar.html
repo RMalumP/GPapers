@@ -10,10 +10,10 @@
 <body class="fnd">
 <main>
   <input id="q" type="search" placeholder="Autor, año, título o clave · «, 45» = página" autocomplete="off" autofocus>
-  <div class="row opts">
-    <label><input type="radio" name="mode" value="p" checked> (Autor, año)</label>
-    <label><input type="radio" name="mode" value="n"> Autor (año)</label>
-    <label><input type="radio" name="mode" value="y"> (año)</label>
+  <div class="seg" role="radiogroup" aria-label="Forma de la cita">
+    <label><input type="radio" name="mode" value="p" checked><span>(Autor, año)</span></label>
+    <label><input type="radio" name="mode" value="n"><span>Autor (año)</span></label>
+    <label><input type="radio" name="mode" value="y"><span>(año)</span></label>
   </div>
   <div id="grp" class="grp" hidden></div>
   <div id="list" class="list"></div>

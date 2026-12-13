@@ -3,6 +3,10 @@
 Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los datos de Google Drive con la misma cuenta y el mismo permiso que la app, así que no hay servidor aparte ni nada que configurar en Google Cloud. Todo se sirve desde GitHub Pages.
 
 ## Qué hace
+**Arriba, siempre**: el proyecto, el **estilo del documento** (cámbialo con un clic) y **↻ Actualizar**. Con Microsoft 365, además, la pestaña **GPapers** de la cinta de Word tiene lo de todos los días sin abrir el panel. **?** abre la ayuda con los atajos.
+
+- **Bibliografía automática** (v40.27, en Ajustes): cada obra que citas entra sola en la bibliografía, con el estilo del documento. Si no hay bibliografía, se crea al final; para ponerla en otro sitio, cursor ahí y **📍 La bibliografía va aquí** (Documento). Una `@clave` escrita entera seguida de espacio o coma se convierte sola en cita. Tras citar, el aviso de abajo trae **Deshacer**.
+- **⬇ Exportar** (pestaña): **Copia para entregar** (un .docx con todo como texto normal, sin tocar tu documento), Typst, LaTeX y **solo la bibliografía**.
 - **❝ Citar**: buscas por autor, año, título, etiqueta o clave, con filtros por sección y etiqueta. Hay campo **Página** y tres formas de cita: (Autor, año), Autor (año) y (año). Clic para insertar. **＋** o Mayús+clic añade el paper a un grupo, que se inserta ordenado.
 - **Citas vivas**: cada cita es un control de contenido de Word. **Actualizar** rehace todas las citas y la bibliografía con los datos y el estilo actuales, con letras 2021a/2021b y numeración si el estilo es numérico. **Bibliografía** inserta o rehace la lista al final del documento.
 - **Más rápido**: Enter en el buscador inserta el primero. **⤵ Buscar lo seleccionado** encuentra el paper de una entrada de la bibliografía (pon el cursor en ella), para citarlo donde quieras. **Solo los de este documento** deja en la lista lo ya citado. **📚** pone una obra en la bibliografía sin citarla en el texto.
