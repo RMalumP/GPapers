@@ -106,6 +106,12 @@ with sync_playwright() as pw:
         t = A.evaluate("$('#dlg').textContent")
         eq('la ficha muestra «Citado en Word» con el documento, las veces y dónde', ['Citado en Word' in t, 'Tesis.docx' in t, '4 veces' in t, 'Capítulo 2 › 2.3 Memoria' in t, 'Páginas citadas: 45, 46' in t], [True, True, True, True, True])
         A.evaluate("$('#dlg').close()")
+        r = A.evaluate("""(async () => { const F = [{id: 'w1', name: 'gpapers-word-abc.json', md5Checksum: 'x1'}, {id: 'n9', name: 'gpapers-word-n-zz9.json', md5Checksum: 'y'}, {id: 'n8', name: 'gpapers-p-otro-word-n-q.json', md5Checksum: 'y'}];
+          window.syLs = async () => F; const DEL = []; window.syDel = async (tok, id) => DEL.push(id);
+          window.syGet = async (tok, id) => id === 'n9' ? {app: 'gpapers', kind: 'wordnote', v: 1, id: 'zz9', pid: 'p2', text: 'Escrito en Word', doc: 'Tesis.docx', at: '2026-12-13T00:00:00Z'} : {app: 'gpapers', kind: 'word', v: 1, doc: {id: 'abc', name: 'Tesis.docx'}, at: '', cites: {}};
+          const p = db.papers[1], n0 = p.notes.length; await wordCitesLoad('t'); await wordCitesLoad('t');
+          const nn = p.notes.filter(x => x.id === 'zz9'); return [p.notes.length - n0, nn[0]?.content, DEL]; })()""")
+        eq('nota mandada desde Word: entra en las notas del paper una vez y su archivo se borra', r, [1, 'Escrito en Word\n\n— Desde Word: Tesis.docx', ['n9', 'n9']])
         # ---- v40.13: borrador en Word
         A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
         eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])

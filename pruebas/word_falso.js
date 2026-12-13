@@ -18,11 +18,27 @@
         while ((i = t.indexOf(q, i + 1)) >= 0) { const r = {start: i, end: i + q.length, insertContentControl() { const x = n.text, k = DOC.indexOf(n), after = {kind: 'text', text: x.slice(r.end)}; n.text = x.slice(0, r.start); DOC.splice(k + 1, 0, after); window.CUR = after; return mkCC(k + 1); }}; M.push(r); }
         return {load() {}, items: M}; }};
   }
+  function mkPara(t, at, skip) {   // un párrafo: «styleBuiltIn = 'Heading1'» lo vuelve título; insertParagraph encadena
+    const p = {kind: 'p', text: t || '', leftIndent: 0, getRange: () => mkRange(), set styleBuiltIn(v) { const m = /^Heading(\d)$/.exec(v); if (m) { p.kind = 'h'; p.lv = +m[1]; } },
+      insertParagraph: t2 => mkPara(t2, DOC.indexOf(p) + 1)};
+    if (!skip) { if (at == null) DOC.push(p); else DOC.splice(at, 0, p); } return p;
+  }
+  function paras() {   // trozos seguidos de texto y citas = un párrafo; títulos, párrafos, tablas y la bibliografía, aparte
+    const out = []; let cur = null;
+    for (const x of DOC) { const inl = x.kind === 'text' || (x.kind === 'cc' && x.tag !== 'gp:bib' && !x.fnote);
+      if (inl) { if (!cur) { cur = {text: '', styleBuiltIn: 'Normal', contentControls: {load() {}, items: []}}; out.push(cur); } cur.text += x.kind === 'cc' ? x.text : x.text || ''; if (x.kind === 'cc') cur.contentControls.items.push(x); continue; }
+      cur = null; if (x.kind === 'table') continue;
+      out.push({text: x.kind === 'cc' ? x.text : x.text || '', styleBuiltIn: x.kind === 'h' ? 'Heading' + x.lv : 'Normal', contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}}); }
+    return out;
+  }
   const ctx = {document: {
     getSelection: () => ({insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {}, getRange: () => ({}),
       paragraphs: {getFirst: () => ({text: window.SELPARA || '', load() {}, getRange: () => ({expandTo: () => curRange()})})},
       insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
-      insertParagraph: t => { const p = {kind: 'p', text: t || '', leftIndent: 0, getRange: () => mkRange()}; if (t) DOC.push(p); return p; }}),
+      insertParagraph: t => mkPara(t, null, !t),
+      insertFootnote: () => ({body: {search: () => ({load() {}, items: [{insertContentControl: () => { const cc = mkCC(); cc.fnote = true; return cc; }}]})}}),
+      insertTable: (r, c, where, V) => { const tb = {kind: 'table', V, headerRowCount: 0, getCell: () => ({body: {getRange: () => ({insertContentControl: () => mkCC()})}})}; DOC.push(tb); return tb; },
+      get parentContentControlOrNullObject() { return {tag: window.CURCC?.tag || '', isNullObject: !window.CURCC, load() {}}; }}),
     get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },
     body: {search(pat) {   // solo los dos patrones del complemento: [@…] y @clave, en los trozos de texto
       const re = pat.startsWith('\\[-') ? /\[-@[^\]]*\]/g : pat.startsWith('\\[') ? /\[@[^\]]*\]/g : /@[-A-Za-z0-9_:]{2,}/g, M = [];
@@ -31,12 +47,12 @@
           for (const k of mine) if (k.node === n && k.start >= r.end) { k.node = after; k.start -= r.end; k.end -= r.end; } return cc; }}; mine.push(r); M.push(r); } }
       return {load() {}, items: M};
     },
-    get paragraphs() { return {load() {}, get items() { return DOC.map(x => ({text: x.kind === 'cc' ? x.text : x.text || '', styleBuiltIn: x.kind === 'h' ? 'Heading' + x.lv : 'Normal',
-      contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}})); }}; }}},
+    get paragraphs() { return {load() {}, get items() { return paras(); }}; },
+    get text() { return paras().map(p => p.text).join('\n'); }, load() {}, footnotes: {load() {}, items: []}}},
     sync: () => Promise.resolve()};
   window.Word = {run: fn => fn(ctx), InsertLocation: {end: 'End', replace: 'Replace'}};
   window.Office = {onReady: cb => setTimeout(() => cb({host: 'Word', platform: 'PC'})), AsyncResultStatus: {Succeeded: 'succeeded'}, EventType: {DialogMessageReceived: 'dialogMessageReceived', DocumentSelectionChanged: 'documentSelectionChanged'},
-    context: {requirements: {isSetSupported: () => false}, document: {addHandlerAsync() {}, settings: {get: k => SET[k] === undefined ? null : JSON.parse(JSON.stringify(SET[k])), set: (k, v) => { SET[k] = JSON.parse(JSON.stringify(v)); }, saveAsync: cb => cb && cb({status: 'succeeded'})}},
+    context: {requirements: {isSetSupported: (n, v) => !!(window.REQ || {})[n + ' ' + v]}, document: {addHandlerAsync() {}, settings: {get: k => SET[k] === undefined ? null : JSON.parse(JSON.stringify(SET[k])), set: (k, v) => { SET[k] = JSON.parse(JSON.stringify(v)); }, saveAsync: cb => cb && cb({status: 'succeeded'})}},
       ui: {displayDialogAsync(url, opt, cb) { const D = window.DLG = {url, h: null, closed: false}; cb({status: 'succeeded', value: {addEventHandler(t, h) { D.h = h; }, close() { D.closed = true; }}}); }, messageParent(m) { (window.MSG ||= []).push(m); }}},
     actions: {associate(id, fn) { (window.ACT ||= {})[id] = fn; }}, addin: {showAsTaskpane: () => Promise.resolve()}};
 })();

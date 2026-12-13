@@ -140,7 +140,7 @@ async function vwPdfOut(file, anns) {
    siempre, y la principal le manda lo que cambie por su lado (deshacer, Google Drive). Si no hay pestaña principal, o se cierra,
    el satélite pasa a guardar él mismo (con lo último que guardó la principal). Configuración → Datos: «en pestaña nueva» o «dentro». */
 const VW_TAB = (() => { try { const q = new URLSearchParams(location.search).get('vw'); if (!q) return null; const o = JSON.parse(q);
-  return o && typeof o.pj === 'string' && typeof o.id === 'string' && (o.kind === 'paper' || o.kind === 'inbox') ? {pj: o.pj, kind: o.kind, id: o.id, n: o.n === 2 ? 2 : 1, side: !!o.side} : null; } catch (e) { return null; } })();
+  return o && typeof o.pj === 'string' && typeof o.id === 'string' && (o.kind === 'paper' || o.kind === 'inbox') ? {pj: o.pj, kind: o.kind, id: o.id, n: o.n === 2 ? 2 : 1, side: !!o.side, pg: Math.max(0, Math.min(1e5, o.pg | 0))} : null; } catch (e) { return null; } })();
 if (VW_TAB) { TAB.sat = true; TAB.passive = true; }
 const VWB = {bc: 'BroadcastChannel' in window ? new BroadcastChannel('gpapers-vw') : null, id: uid(), sats: new Map(), files: new Map(), wait: new Map(), tm: 0};
 const vwBc = m => { try { VWB.bc?.postMessage({from: VWB.id, ...m}); } catch (e) {} };
@@ -193,7 +193,7 @@ async function vwSatBoot() {   // arranque de la pestaña del visor
   let file = main ? await new Promise(ok => { VWB.wait.set('f', ok); vwBc({t: 'need', pj: PJ.cur, src}); setTimeout(() => ok(null), 4000); }) : null; VWB.wait.delete('f');
   if (!file) file = await pdfFile(vwSrcKey(src), pf, false).catch(() => null);
   if (!file) return toast(`Elige el archivo «${pf.name}» para abrirlo.`, [{t: 'Elegir el PDF…', fn: async () => { const f = await pdfFile(vwSrcKey(src), pf).catch(() => null); if (f) vwOpen(src, f); }}], 0);
-  VW.sideNext = VW_TAB.side; vwOpen(src, file);
+  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; vwOpen(src, file);   // v40.21: pg = la página citada en Word
 }
 function vwSatClose() {   // al cerrar el visor de la pestaña aparte: se cierra la pestaña
   vwSatPush(); vwBc({t: 'gone'});

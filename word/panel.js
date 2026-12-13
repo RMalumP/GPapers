@@ -1,5 +1,6 @@
 'use strict';
-/* ===== GPapers para Word (v40.15; v40.16: subrayados, documento y lo citado a Drive; v40.19: Enter, lo seleccionado, solo en la bibliografía y @claves; v40.20: sugerencias al escribir @, atajos y ventana de búsqueda) =====
+/* ===== GPapers para Word (v40.15; v40.16: subrayados, documento y lo citado a Drive; v40.19: Enter, lo seleccionado, solo en la bibliografía y @claves; v40.20: sugerencias al escribir @, atajos y ventana de búsqueda;
+   v40.21: ir al PDF, revisar, notas en los dos sentidos, tabla de síntesis, notas al pie, esquema desde las secciones y progreso) =====
    Panel lateral de Word que lee la biblioteca de GPapers desde la carpeta oculta de Google Drive (el mismo ID de cliente y el mismo
    permiso drive.appdata que la app, servido desde el mismo origen) y usa los mismos archivos de la app (js/modelo.js, js/citas.js,
    js/persistencia.js, js/drive.js): las citas salen idénticas a las de GPapers, con los estilos propios incluidos.
@@ -10,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.20', docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.21', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T;
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => t.hidden = true, ms); }
@@ -31,6 +32,15 @@ function docId() { let d = DS.get('gp_doc'); if (!d) { d = uid(); DS.put('gp_doc
 
 /* ---- Word: todo lo que toca el documento ---- */
 const segs = t => String(t).replace(/\\\*/g, '\u0001').split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).filter(Boolean).map(s => /^\*\*.+\*\*$/.test(s) ? {t: s.slice(2, -2), b: 1} : /^\*.+\*$/.test(s) ? {t: s.slice(1, -1), i: 1} : {t: s}).map(x => ({...x, t: x.t.replace(/\u0001/g, '*')}));
+const FN_OK = () => { try { return !!Office.context.requirements?.isSetSupported?.('WordApi', '1.5'); } catch (e) { return false; } };   // notas al pie (Word 2019 o posterior)
+async function ccAll(ctx, props = 'items/tag,items/text') {   // los controles del documento y, si Word no los cuenta ahí, los de las notas al pie
+  const C = ctx.document.contentControls; C.load(props); let F = null;
+  if (FN_OK()) { F = ctx.document.body.footnotes; F.load('items'); }
+  await ctx.sync();
+  const out = [...C.items];
+  if (F?.items?.length) { const L = F.items.map(f => { const c = f.body.contentControls; c.load(props); return c; }); await ctx.sync(); const seen = new Set(out.map(c => c.tag)); for (const c of L) for (const x of c.items) if (!seen.has(x.tag)) { seen.add(x.tag); out.push(x); } }
+  return out;
+}
 const WD = {
   async insertCite(tag, t) {
     await Word.run(async ctx => {
@@ -42,11 +52,10 @@ const WD = {
     for (const s of segs(t)) { const r = cc.insertText(s.t, 'End'); r.font.italic = !!s.i; r.font.bold = !!s.b; }
   },
   async list() {   // controles de GPapers, en el orden del documento
-    return Word.run(async ctx => { const C = ctx.document.contentControls; C.load('items/tag,items/text'); await ctx.sync(); return C.items.filter(c => /^gp:/.test(c.tag || '')).map(c => ({tag: c.tag, text: c.text})); });
+    return Word.run(async ctx => (await ccAll(ctx)).filter(c => /^gp:/.test(c.tag || '')).map(c => ({tag: c.tag, text: c.text})));
   },
   async setCites(map) {   // tag → texto (con marcas)
-    await Word.run(async ctx => { const C = ctx.document.contentControls; C.load('items/tag'); await ctx.sync();
-      for (const c of C.items) if (map.has(c.tag)) WD.fill(c, map.get(c.tag)); await ctx.sync(); });
+    await Word.run(async ctx => { for (const c of await ccAll(ctx, 'items/tag')) if (map.has(c.tag)) WD.fill(c, map.get(c.tag)); await ctx.sync(); });
   },
   async setBib(html, insert) {   // la bibliografía: se rehace en su control; si no hay, se crea donde esté el cursor (solo si insert)
     return Word.run(async ctx => {
@@ -66,11 +75,12 @@ const WD = {
   async where() {   // [{tag, h: 'Capítulo › Apartado'}] de cada control de GPapers, en el orden del documento
     return Word.run(async ctx => {
       const P = ctx.document.body.paragraphs; P.load('items/text,items/styleBuiltIn'); await ctx.sync();
-      const CC = P.items.map(p => { const c = p.contentControls; c.load('items/tag'); return c; }); await ctx.sync();
+      const CC = P.items.map(p => { const c = p.contentControls; c.load('items/tag,items/text'); return c; }); await ctx.sync();
       const out = [], H = [];
       P.items.forEach((p, i) => { const lv = +(/^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] || 0);
         if (lv) { H.length = lv - 1; H[lv - 1] = p.text.trim(); return; }
-        for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && c.tag !== 'gp:bib') out.push({tag: c.tag, h: H.filter(Boolean).join(' › ')}); });
+        let pos = 0; const t = p.text || '';
+        for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && c.tag !== 'gp:bib') { const k = c.text ? t.indexOf(c.text, pos) : -1; out.push({tag: c.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); if (k >= 0) pos = k + c.text.length; } });
       return out; });
   },
   async selection() {   // v40.19: el texto seleccionado; sin selección, el párrafo donde está el cursor (p. ej. una entrada de la bibliografía)
@@ -88,6 +98,36 @@ const WD = {
         if (lv) { lvB = /^(referencias|bibliograf|references|bibliography|obras citadas|works cited|fuentes)/i.test(t) ? lv : (lvB && lv <= lvB ? 0 : lvB); return; }
         if (lvB && t && !inGp.has(t) && !CC[i].items.some(c => c.tag === 'gp:bib')) out.push({t, gp: false}); });
       return out.filter(x => x.t.length > 25); });
+  },
+  async insertNote(tag, t) {   // v40.21: la cita como nota al pie (el control va dentro de la nota)
+    await Word.run(async ctx => { const fn = ctx.document.getSelection().insertFootnote('·'), M = fn.body.search('·'); M.load('items'); await ctx.sync();
+      const cc = M.items[0].insertContentControl(); cc.tag = tag; cc.title = 'Cita de GPapers'; cc.appearance = 'BoundingBox'; WD.fill(cc, t); await ctx.sync(); });
+  },
+  async insertTable(head, rows) {   // v40.21: tabla de síntesis; una celda {tag, t} lleva una cita viva
+    await Word.run(async ctx => {
+      const V = [head, ...rows.map(r => r.map(c => typeof c === 'string' ? c : ''))], tb = ctx.document.getSelection().insertTable(V.length, head.length, 'After', V); tb.headerRowCount = 1;
+      rows.forEach((r, i) => r.forEach((c, j) => { if (typeof c === 'string') return; const cc = tb.getCell(i + 1, j).body.getRange('Whole').insertContentControl(); cc.tag = c.tag; cc.title = 'Cita de GPapers'; cc.appearance = 'BoundingBox'; WD.fill(cc, c.t); }));
+      await ctx.sync(); });
+  },
+  async insertHeadings(names) {   // v40.21: un título 1 por sección, cada uno con un párrafo vacío debajo
+    await Word.run(async ctx => { let last = ctx.document.getSelection();
+      for (const n of names) { const h = last.insertParagraph(n, 'After'); h.styleBuiltIn = 'Heading1'; const q = h.insertParagraph('', 'After'); q.styleBuiltIn = 'Normal'; last = q; }
+      await ctx.sync(); });
+  },
+  async words() {   // v40.21: palabras por capítulo (título 1), sin la bibliografía de GPapers
+    return Word.run(async ctx => {
+      const P = ctx.document.body.paragraphs; P.load('items/text,items/styleBuiltIn'); await ctx.sync();
+      const CC = P.items.map(p => { const c = p.contentControls; c.load('items/tag'); return c; }); await ctx.sync();
+      const out = []; let cur = {h: '', n: 0}; out.push(cur);
+      P.items.forEach((p, i) => { const lv = +(/^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] || 0), t = (p.text || '').trim();
+        if (lv === 1) { cur = {h: t, n: 0}; out.push(cur); return; }
+        if (CC[i].items.some(c => c.tag === 'gp:bib')) return;
+        cur.n += (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu) || []).length; });
+      return out.filter(x => x.h || x.n); });
+  },
+  async bodyText() { return Word.run(async ctx => { const b = ctx.document.body; b.load('text'); await ctx.sync(); return b.text || ''; }); },
+  async citeAtCursor() {   // v40.21: la cita de GPapers donde está el cursor (su etiqueta)
+    return Word.run(async ctx => { const c = ctx.document.getSelection().parentContentControlOrNullObject; c.load('tag'); await ctx.sync(); return c.isNullObject ? '' : c.tag || ''; });
   },
   async beforeCursor() {   // v40.20: el texto del párrafo desde su principio hasta el cursor
     return Word.run(async ctx => { const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')); r.load('text'); await ctx.sync(); return r.text || ''; });
@@ -108,7 +148,7 @@ const WD = {
       }
       return out; });
   },
-  async unlink() { await Word.run(async ctx => { const C = ctx.document.contentControls; C.load('items/tag'); await ctx.sync(); let n = 0; for (const c of C.items) if (/^gp:/.test(c.tag || '')) { c.delete(true); n++; } await ctx.sync(); return n; }); },
+  async unlink() { return Word.run(async ctx => { let n = 0; for (const c of await ccAll(ctx, 'items/tag')) if (/^gp:/.test(c.tag || '')) { c.delete(true); n++; } await ctx.sync(); return n; }); },
 };
 
 /* ---- Google y Drive ---- */
@@ -156,9 +196,19 @@ function citeCtx(C) {   // lo que hace falta para escribir todas las citas: esti
   for (const c of C) for (const id of c.ids) if (GPW.lib.has(id) && !cited.has(id)) { cited.add(id); seen.push(id); }
   for (const id of docNoCite()) if (!cited.has(id)) { cited.add(id); seen.push(id); }   // las de solo bibliografía, detrás (en los numéricos, los últimos números)
   const L = seen.map(id => GPW.lib.get(id)), sx = STYLES[o.style]?.dis ? yearSuffixes(L, o) : new Map(), num = new Map(seen.map((id, i) => [id, i + 1]));
-  return {o, sx, num, L};
+  return {o, sx, num, L, seen: new Set()};
 }
-function citeText(c, X) {   // c = {ids, locs, m}
+const noteSt = () => docStyle() === 'chicago_nb';
+const fnMode = () => { const v = DS.get('gp_fn'); return v == null ? noteSt() : !!v; };   // v40.21: citas como notas al pie (por defecto, con Chicago notas)
+function noteText(c, X) {   // la cita dentro de una nota al pie: Chicago, completa la primera vez y abreviada después; los demás estilos, sin paréntesis
+  const P = c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || ''})); if (P.some(x => !x.p)) return '[paper que ya no está en GPapers].';
+  const T = P.map(({p, loc}) => { const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[X.o.style].inText(p, o, loc);
+    if (X.o.style === 'chicago_nb') { const t = (X.seen.has(p.id) ? V[1] || V[0] : V[0]).t; X.seen.add(p.id); return t; }
+    return V[0].t.replace(/^\((.*)\)$/, '$1').replace(/^\[(.*)\]$/, '$1'); });
+  return T.map(t => t.replace(/\.\s*$/, '')).join('; ') + '.';
+}
+function citeText(c, X) {   // c = {ids, locs, m, fn}
+  if (c.fn) return noteText(c, X);
   const st = X.o.style, numSt = isNum(X.o) || STYLES[st].order === 'list';
   let P = c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || ''}));
   if (P.some(x => !x.p)) return '[paper que ya no está en GPapers]';
@@ -189,9 +239,9 @@ function bibHtml(X) {
 
 /* ---- Insertar y actualizar ---- */
 async function insertCite(ids, locs, m) {
-  const cid = uid(), C = docCites(); C[cid] = {ids, locs, m}; DS.set('gpc')(C);
+  const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(); C[cid] = fn ? {ids, locs, m: 'p', fn: true} : {ids, locs, m}; DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([C[cid]]), X = citeCtx(all);
-  await WD.insertCite('gp:' + cid, citeText(C[cid], X)); await DS.save();
+  await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, citeText(C[cid], X)); await DS.save();
   toast('Cita insertada.'); afterChange();
 }
 async function updateAll(quiet) {
@@ -216,12 +266,28 @@ function afterChange() { docIdsLoad().then(() => { if (GPW.only === 'doc') drawC
 
 /* ---- Pestaña Subrayados (v40.16) ---- */
 const annsOf = p => ['pdf', 'pdf2'].flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
+const mdPlain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/^>\s?/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+const notesOf = p => [...(String(p?.general || '').trim() ? [{id: 'gen', t: mdPlain(p.general), s: 'Notas generales'}] : []), ...(p?.notes || []).filter(n => mdPlain(n.content)).map(n => ({id: n.id, t: mdPlain(n.content), s: db.sections.find(x => x.id === n.sectionId)?.name || 'Sin sección'}))];
 function drawHl() {
-  const P = db.papers.filter(p => annsOf(p).length).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
+  const P = db.papers.filter(p => annsOf(p).length || notesOf(p).length).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
   if (!P.some(p => p.id === GPW.hlPid)) GPW.hlPid = P[0]?.id || '';
-  $('#hlP').innerHTML = P.length ? P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.hlPid ? 'selected' : ''}>${esc(pName(p))} (${esc(p.year || 's. f.')}) · ${esc(shortT(p.alias || p.title, 6))}</option>`).join('') : '<option value="">Ningún paper tiene subrayados</option>';
+  $('#hlP').innerHTML = P.length ? P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.hlPid ? 'selected' : ''}>${esc(pName(p))} (${esc(p.year || 's. f.')}) · ${esc(shortT(p.alias || p.title, 6))}</option>`).join('') : '<option value="">Ningún paper tiene subrayados ni notas</option>';
   const p = GPW.lib?.get(GPW.hlPid), used = DS.get('gpq') || {};
-  $('#hlList').innerHTML = p ? annsOf(p).map(a => `<div class="hl${used[a.id] ? ' used' : ''}" style="--c:${esc(a.c)}" data-a="${esc(a.id)}" tabindex="0" title="Clic: insertar entre comillas con su cita y página"><q>${esc(a.t)}</q><small>${a.ep ? 'cap.' : 'p.'} ${a.p + 1}${a.m ? ' · ' + esc(a.m) : ''}</small></div>`).join('') : '';
+  $('#hlList').innerHTML = p ? annsOf(p).map(a => `<div class="hl${used[a.id] ? ' used' : ''}" style="--c:${esc(a.c)}" data-a="${esc(a.id)}" tabindex="0" title="Clic: insertar entre comillas con su cita y página"><q>${esc(a.t)}</q><small>${a.ep ? 'cap.' : 'p.'} ${a.p + 1}${a.m ? ' · ' + esc(a.m) : ''}</small></div>`).join('')
+    + (notesOf(p).length ? '<h4>Notas</h4>' + notesOf(p).map(n => `<div class="hl nt" data-nt="${esc(n.id)}" tabindex="0" title="Clic: insertar la nota como párrafo de borrador, con su cita al final"><small>${esc(n.s)}</small><span>${esc(shortTxtW(n.t, 60))}</span></div>`).join('') : '') : '';
+}
+const shortTxtW = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
+async function insertNoteW(nid) {   // v40.21: una nota del paper como borrador, con su cita al final
+  const p = GPW.lib.get(GPW.hlPid), n = notesOf(p).find(x => x.id === nid); if (!n) return;
+  await WD.insertQuote(n.t.replace(/[.\s]+$/, '') + ' ', false); await insertCite([p.id], [''], 'p');
+}
+async function sendNote() {   // v40.21: lo seleccionado en Word, como nota del paper en GPapers (un archivo por nota; GPapers lo recoge al sincronizar y lo borra)
+  const p = GPW.lib?.get(GPW.hlPid); if (!p) return toast('Elige primero el paper.');
+  const t = await WD.selection(); if (!t) return toast('Selecciona en Word el texto que quieres mandar.');
+  if (!GPW.tok) return toast('Conecta con Google para mandar notas.', 4000);
+  const id = uid(), name = (GPW.pj === 'main' ? 'gpapers-word-n-' : `gpapers-p-${GPW.pj}-word-n-`) + id + '.json';
+  await syUpload(GPW.tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordnote', v: 1, id, pid: p.id, text: t.slice(0, 20000), doc: docName(), at: new Date().toISOString()}), 'application/json');
+  toast(`Mandado a las notas de ${pName(p)} (${p.year || 's. f.'}). GPapers lo añade al sincronizar.`, 4000);
 }
 async function insertHl(aid) {
   const p = GPW.lib.get(GPW.hlPid), a = annsOf(p).find(x => x.id === aid); if (!a) return;
@@ -231,10 +297,71 @@ async function insertHl(aid) {
   await insertCite([p.id], [(a.ep ? 'cap. ' : '') + (a.p + 1)], 'p');
 }
 
+/* ---- v40.21: ir al PDF en la página citada ---- */
+function openPdf(pid, loc) {
+  const p = GPW.lib?.get(pid); if (!p) return;
+  const n = p.pdf ? 1 : p.pdf2 ? 2 : 0; if (!n) return toast('Este paper no tiene PDF en GPapers.');
+  const pg = /cap|párr|sec|fig|tabla/i.test(loc || '') ? 0 : +(/\d+/.exec(loc || '') || [0])[0];
+  const u = new URL('../index.html', location.href); u.searchParams.set('vw', JSON.stringify({pj: GPW.pj, kind: 'paper', id: pid, n, ...(pg ? {pg} : {})}));
+  window.open(u.href, '_blank'); return u.href;
+}
+async function pdfAtCursor() {
+  const tag = await WD.citeAtCursor().catch(() => ''), c = tag && docCites()[tag.slice(3)];
+  if (!c) return toast('Pon el cursor dentro de una cita de GPapers.');
+  return openPdf(c.ids[0], c.locs?.[0] || '');
+}
+
+/* ---- v40.21: revisar antes de entregar ---- */
+async function review() {
+  const by = await docState(), C = docCites(), out = [], X = citeCtx([...by.keys()].filter(id => GPW.lib.has(id)).map(id => ({ids: [id]}))), lb = p => citeTxt(citeText({ids: [p.id], locs: [''], m: 'n'}, X));
+  const ok = [...by.keys()].filter(id => GPW.lib.has(id)).map(id => GPW.lib.get(id)), add = (t, L) => L.length && out.push(t + ': ' + L.join(', ') + '.');
+  add('Cita literal (entre comillas) sin página', [...by.entries()].filter(([id]) => GPW.lib.has(id)).flatMap(([id, L]) => L.filter(x => !x.loc && /[»”"]\s?$/.test(x.pre)).map(x => `${lb(GPW.lib.get(id))}${x.h ? ' (' + x.h + ')' : ''}`)));
+  add('Sin año', ok.filter(p => !String(p.year || '').trim()).map(lb));
+  add('Sin autor', ok.filter(p => !(p.authors || []).length && p.authorType !== 'sin_autor').map(p => shortT(p.title, 6)));
+  add('Artículo sin DOI', ok.filter(p => p.type === 'articulo' && !p.doi).map(lb));
+  add('Retractado según OpenAlex', ok.filter(p => p.retracted).map(lb));
+  const gone = [...by.keys()].filter(id => !GPW.lib.has(id)).length; if (gone) out.push(`${gone} ${gone === 1 ? 'cita es de un paper borrado' : 'citas son de papers borrados'}.`);
+  const T = new Map(); for (const p of ok) { const k = nrm(p.title); if (T.has(k)) out.push(`Posible duplicado: ${lb(T.get(k))} y ${lb(p)} (mismo título).`); else T.set(k, p); }
+  const L = await WD.list().catch(() => []), bib = L.find(x => x.tag === 'gp:bib');
+  if (ok.length && !bib) out.push('Falta la bibliografía: pulsa «Insertar bibliografía».');
+  else if (bib) { const Xb = citeCtx(L.filter(x => C[x.tag.slice(3)]).map(x => C[x.tag.slice(3)])), d = document.createElement('div'); d.innerHTML = bibHtml(Xb);
+    if (d.textContent.replace(/\s+/g, '') !== String(bib.text || '').replace(/\s+/g, '')) out.push('La bibliografía no está al día: pulsa «Actualizar todo».'); }
+  const keys = ((await WD.bodyText().catch(() => '')).match(/(^|[\s(\[;])-?@[A-Za-z][-\w:]*/g) || []).map(x => x.trim());
+  if (keys.length) out.push(`@claves sin convertir: ${[...new Set(keys)].slice(0, 6).join(', ')} (pulsa «@ Convertir claves»).`);
+  GPW.rev = out; await drawDoc(); return out;
+}
+
+/* ---- v40.21: tabla de síntesis ---- */
+async function insertTable() {
+  const src = $('#tbSrc').value, [k, id] = src.split(':'), cols = $$('#tbCols input:checked').map(x => x.value);
+  const P = (k === 's' ? db.papers.filter(p => p.sectionIds.includes(id)) : k === 't' ? db.papers.filter(p => p.tagIds.includes(id)) : $$('#list .it').map(e => GPW.lib.get(e.dataset.id)).filter(Boolean))
+    .sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0) || COLLW.compare(a.title, b.title)).slice(0, 60);
+  if (!P.length) return toast('No hay papers con esa elección.');
+  const H = {venue: 'Revista o editorial', type: 'Tipo', tags: 'Etiquetas', snotes: 'Notas de la sección', gen: 'Notas generales'};
+  const C = docCites(), cell = (p, c) => c === 'venue' ? p.venue || '' : c === 'type' ? (TYPES[p.type] || CTYPES.get(p.type)?.name || p.type || '') : c === 'tags' ? p.tagIds.map(tagName).filter(Boolean).join(', ')
+    : c === 'snotes' ? shortTxtW(p.notes.filter(n => k === 's' ? n.sectionId === id : true).map(n => mdPlain(n.content)).join(' · '), 80) : shortTxtW(mdPlain(p.general), 80);
+  const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean), rows = P.map(p => { const cid = uid(); C[cid] = {ids: [p.id], locs: [''], m: 'n'}; all.push(C[cid]); return [{tag: 'gp:' + cid, cid}, ...cols.map(c => cell(p, c))]; });
+  const X = citeCtx(all); rows.forEach(r => { r[0].t = citeText(C[r[0].cid], X); delete r[0].cid; });
+  DS.set('gpc')(C); await WD.insertTable(['Autor (año)', ...cols.map(c => H[c])], rows); await DS.save();
+  toast(`Tabla con ${P.length} papers.`); afterChange();
+}
+
+/* ---- v40.21: esquema desde las secciones y progreso de escritura ---- */
+async function insertOutline() {
+  if (!db.sections.length) return toast('No tienes secciones en GPapers.');
+  await WD.insertHeadings(db.sections.map(s => s.name)); toast(`${db.sections.length} títulos insertados (Título 1).`); afterChange();
+}
+const today = () => new Date().toISOString().slice(0, 10);
+async function progress() {
+  const W = await WD.words().catch(() => []), tot = W.reduce((a, x) => a + x.n, 0);
+  let d = DS.get('gp_day'); if (!d || d.d !== today()) { d = {d: today(), w0: tot}; DS.put('gp_day', d); }
+  return {W, tot, hoy: Math.max(0, tot - d.w0), goal: +DS.get('gp_goal') || 0};
+}
+
 /* ---- Pestaña Documento (v40.16): lo citado, dónde y avisos ---- */
 async function docState() {
   const C = docCites(), W = await WD.where().catch(() => []), by = new Map();
-  for (const w of W) { const c = C[w.tag.slice(3)]; if (!c) continue; c.ids.forEach((id, i) => { if (!by.has(id)) by.set(id, []); by.get(id).push({tag: w.tag, h: w.h, loc: c.locs?.[i] || ''}); }); }
+  for (const w of W) { const c = C[w.tag.slice(3)]; if (!c) continue; c.ids.forEach((id, i) => { if (!by.has(id)) by.set(id, []); by.get(id).push({tag: w.tag, h: w.h, h1: w.h1 || '', pre: w.pre || '', loc: c.locs?.[i] || '', fn: !!c.fn}); }); }
   return by;
 }
 async function drawDoc() {
@@ -243,16 +370,25 @@ async function drawDoc() {
   const X = citeCtx(ok.map(p => ({ids: [p.id]}))), lb = p => citeTxt(citeText({ids: [p.id], locs: [''], m: 'n'}, X));
   const retr = ok.filter(p => p.retracted), nolc = ok.filter(p => by.get(p.id).every(x => !x.loc));
   const sec = GPW.docSec || '', S = db.sections, miss = sec ? db.papers.filter(p => p.sectionIds.includes(sec) && !by.has(p.id)) : [];
-  let h = `<p><b>${ok.length}</b> ${ok.length === 1 ? 'paper citado' : 'papers citados'} · ${new Set([...by.values()].flat().map(x => x.tag)).size} citas</p>`;
+  let h = GPW.rev ? (GPW.rev.length ? `<div class="warn"><b>Revisión</b><ul>${GPW.rev.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '<div class="okb">✔ Revisión: no he encontrado nada que corregir.</div>') : '';
+  const G = await progress();
+  h += `<p><b>${ok.length}</b> ${ok.length === 1 ? 'paper citado' : 'papers citados'} · ${new Set([...by.values()].flat().map(x => x.tag)).size} citas · ${G.tot.toLocaleString('es-ES')} palabras</p>`;
+  h += `<div class="prog"><small>Hoy: <b>${G.hoy.toLocaleString('es-ES')}</b> palabras${G.goal ? ` de ${G.goal.toLocaleString('es-ES')}` : ' (pon un objetivo diario en ⚙)'}</small>${G.goal ? `<div class="bar"><i style="width:${Math.min(100, Math.round(G.hoy / G.goal * 100))}%"></i></div>` : ''}</div>`;
   if (gone.length) h += `<div class="warn">⚠ ${gone.length} ${gone.length === 1 ? 'cita es de un paper que ya no está' : 'citas son de papers que ya no están'} en GPapers (borrados o fusionados). Salen como «[paper que ya no está en GPapers]».</div>`;
   if (retr.length) h += `<div class="warn">⚠ Retractado según OpenAlex: ${retr.map(p => esc(lb(p))).join(', ')}.</div>`;
-  h += ok.map(p => { const L = by.get(p.id); return `<div class="dl"><button class="add" data-cite="${esc(p.id)}" title="Citarlo otra vez donde está el cursor">❝</button> <b data-go="${esc(L[0].tag)}" title="Ir a la primera cita">${esc(lb(p))}</b> · ${L.length} ${L.length === 1 ? 'vez' : 'veces'}${nolc.includes(p) ? ' · <small>sin página</small>' : ''}<br><small>${L.map((x, i) => `<a href="#" data-go="${esc(x.tag)}" data-n="${i}">${esc(x.h || 'Sin título')}${x.loc ? ', ' + esc(locLbl(x.loc)) : ''}</a>`).join(' · ')}</small></div>`; }).join('');
+  h += ok.map(p => { const L = by.get(p.id); return `<div class="dl"><button class="add" data-cite="${esc(p.id)}" title="Citarlo otra vez donde está el cursor">❝</button> <b data-go="${esc(L[0].tag)}" title="Ir a la primera cita">${esc(lb(p))}</b> · ${L.length} ${L.length === 1 ? 'vez' : 'veces'}${nolc.includes(p) ? ' · <small>sin página</small>' : ''}<br><small>${L.map((x, i) => `<a href="#" data-go="${esc(x.tag)}" data-n="${i}">${esc(x.h || 'Sin título')}${x.loc ? ', ' + esc(locLbl(x.loc)) : ''}</a>${x.loc ? ` <a href="#" class="pdfl" data-pdf="${esc(p.id)}" data-loc="${esc(x.loc)}" title="Abrir el PDF en esta página">📄</a>` : ''}`).join(' · ')}</small></div>`; }).join('');
   const BP = await WD.bibParas().catch(() => []), NCs = new Set(docNoCite()), stale = [], unk = [];   // v40.19: obras de la bibliografía sin cita en el texto
   for (const x of BP) { const p = paperFromText(x.t); if (p) { if (!by.has(p.id) && !NCs.has(p.id) && !stale.includes(p)) stale.push(p); } else if (!x.gp) unk.push(x.t); }
   if (stale.length) h += `<div class="warn">⚠ En la bibliografía pero <b>sin cita en el texto</b>: ${stale.map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ')}. Cítalos (clic) o pulsa «Actualizar todo» para quitarlos de la bibliografía de GPapers.</div>`;
   if (unk.length) h += `<div class="warn">⚠ ${unk.length} ${unk.length === 1 ? 'referencia escrita a mano no está' : 'referencias escritas a mano no están'} en GPapers, así que no puedo comprobar si se citan: ${unk.slice(0, 3).map(t => '«' + esc(shortT(t, 8)) + '»').join(', ')}${unk.length > 3 ? '…' : ''}</div>`;
   const NC = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));
   if (NC.length) h += `<p class="small"><b>Solo en la bibliografía</b> (a propósito, sin cita en el texto):</p>` + NC.map(p => `<div class="dl"><button class="add" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">❝</button> ${esc(lb(p))} <button class="lnk" data-nc="${esc(p.id)}" title="Quitarlo de la bibliografía">✕</button></div>`).join('');
+  const W1 = G.W.filter(x => x.h), secOf = t => db.sections.find(s => nrm(s.name) === nrm(t) || (nrm(t).includes(nrm(s.name)) && nrm(s.name).length > 3));
+  if (W1.length) h += '<h4>Por capítulo</h4>' + W1.map(x => { const s = secOf(x.h), cited = new Set([...by.entries()].filter(([, L]) => L.some(y => y.h1 === x.h)).map(([id]) => id)), M = s ? db.papers.filter(p => p.sectionIds.includes(s.id) && !cited.has(p.id)) : [];
+    return `<div class="dl"><b>${esc(x.h)}</b> · ${x.n.toLocaleString('es-ES')} palabras${s ? ` · <small>sección «${esc(s.name)}»: ${M.length ? 'faltan por citar ' + M.slice(0, 8).map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ') + (M.length > 8 ? '…' : '') : 'todos citados'}</small>` : ''}</div>`; }).join('');
+  h += `<details class="tbf"><summary>▦ Tabla de síntesis</summary><label>Papers <select id="tbSrc"><option value="l">Los de la lista de Citar</option>${S.map(s => `<option value="s:${esc(s.id)}">Sección: ${esc(s.name)}</option>`).join('')}${db.tags.map(t => `<option value="t:${esc(t.id)}">Etiqueta: ${esc(t.name)}</option>`).join('')}</select></label>
+    <div id="tbCols" class="opts"><label><input type="checkbox" value="venue" checked> Revista</label> <label><input type="checkbox" value="type"> Tipo</label> <label><input type="checkbox" value="tags"> Etiquetas</label> <label><input type="checkbox" value="snotes" checked> Notas de la sección</label> <label><input type="checkbox" value="gen"> Notas generales</label></div>
+    <button id="bTbl">Insertar tabla donde está el cursor</button></details>`;
   h += `<label>Papers de una sección aún sin citar <select id="dSec"><option value="">Elige una sección…</option>${S.map(s => `<option value="${esc(s.id)}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`
     + (sec ? (miss.length ? miss.map(p => `<div class="dl">${esc(pName(p))} (${esc(p.year || 's. f.')}) · <small>${esc(p.alias || p.title)}</small></div>`).join('') : '<p class="small">Todos los de esa sección están citados.</p>') : '');
   $('#docInfo').innerHTML = h;
@@ -368,6 +504,7 @@ function wireShortcuts() {   // atajos de teclado (atajos.json): solo con el pan
   const A = Office.actions; if (!A?.associate) return false;
   for (let i = 0; i < 5; i++) A.associate('gpSug' + (i + 1), () => sugPick(i).catch(e => toast(e.message, 4000)));
   A.associate('gpBuscar', () => openFinder());
+  A.associate('gpPdf', () => pdfAtCursor());
   A.associate('gpPanel', () => Office.addin?.showAsTaskpane?.());
   return true;
 }
@@ -411,7 +548,7 @@ function drawCfg() {
   const P = GPW.idx?.projects?.length ? GPW.idx.projects : [{id: 'main', name: 'Proyecto principal'}];
   $('#cPj').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.pj ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const st = docStyle(); $('#cSty').innerHTML = Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-  $('#cAuto').checked = !!DS.get('gp_auto'); $('#ver').textContent = 'GPapers para Word ' + GPW.v;
+  $('#cAuto').checked = !!DS.get('gp_auto'); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPapers para Word ' + GPW.v;
   $('#acct').innerHTML = GPW.tok ? '<p class="small">Conectado con Google Drive.</p>' : '<p class="small">Sin conectar.</p>';
 }
 function drawFilters() {
@@ -437,11 +574,17 @@ function wire() {
   $('#grp').onclick = e => { const r = e.target.closest('[data-rm]'); if (r) { GPW.group.splice(+r.dataset.rm, 1); drawGroup(); } else if (e.target.id === 'bGrp') insertGroup(); };
   $('#bUpd').onclick = () => connect(false).then(() => convertKeys(true)).then(() => updateAll()).catch(e => toast(e.message, 4000));
   $('#hlP').onchange = e => { GPW.hlPid = e.target.value; drawHl(); };
-  $('#hlList').onclick = e => { const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
-  $('#docInfo').onclick = e => { const c = e.target.closest('[data-cite]'); if (c) return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
+  $('#hlList').onclick = e => { const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
+  $('#docInfo').onclick = e => { const pf = e.target.closest('[data-pdf]'); if (pf) { e.preventDefault(); return openPdf(pf.dataset.pdf, pf.dataset.loc); } if (e.target.id === 'bTbl') return insertTable().catch(er => toast('No se pudo: ' + er.message, 4000)); const c = e.target.closest('[data-cite]'); if (c) return insertCite([c.dataset.cite], [$('#loc').value.trim()], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const n = e.target.closest('[data-nc]'); if (n) return toggleNoCite(n.dataset.nc), drawDoc(); const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); WD.goTo(g.dataset.go, 0).catch(() => {}); } };
+  $('#bRev').onclick = () => review().catch(e => toast('No se pudo revisar: ' + e.message, 4000));
+  $('#bOut').onclick = () => insertOutline().catch(e => toast('No se pudo: ' + e.message, 4000));
+  $('#bPdfC').onclick = () => pdfAtCursor();
+  $('#bSendN').onclick = () => sendNote().catch(e => toast('No se pudo mandar: ' + e.message, 4000));
+  $('#cFn').onchange = e => DS.put('gp_fn', e.target.checked);
+  $('#cGoal').onchange = e => { DS.put('gp_goal', Math.max(0, +e.target.value || 0)); };
   $('#bBib').onclick = () => insertBib().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#cPj').onchange = e => { DS.put('gp_pj', e.target.value); GPW.pj = e.target.value; connect(true); };
-  $('#cSty').onchange = e => { DS.put('gp_style', e.target.value); drawCite(); stInfo(); updateAll().catch(() => {}); };
+  $('#cSty').onchange = e => { DS.put('gp_style', e.target.value); $('#cFn').checked = fnMode(); drawCite(); stInfo(); updateAll().catch(() => {}); };
   $('#cAuto').onchange = e => DS.put('gp_auto', e.target.checked);
   $('#bUnlink').onclick = async () => { if (!confirm('¿Dejar todas las citas y la bibliografía como texto normal? El panel ya no podrá actualizarlas.')) return; const n = await WD.unlink(); DS.put('gpc', {}); toast(`Listo: ${n || 'todas las'} citas quedan como texto.`, 4000); };
 }

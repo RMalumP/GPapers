@@ -43,3 +43,9 @@ hr{border:0;border-top:1px solid var(--bd);margin:12px 0}
 .sg{padding:4px 6px;border-radius:4px;cursor:pointer;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sg:hover{background:var(--hl)}
 .sg span{color:var(--mut)}kbd{font:11px monospace;border:1px solid var(--bd);border-radius:3px;padding:0 4px;background:#fff}
 .fnd main{padding:10px}.fnd .it.sel{background:var(--hl);outline:2px solid var(--b)}
+.okb{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:4px;padding:6px 8px;margin:6px 0}
+.warn ul{margin:4px 0 0;padding-left:18px}
+.prog .bar{height:6px;background:#eee;border-radius:3px;margin:3px 0 6px}.prog .bar i{display:block;height:100%;background:#1a7f37;border-radius:3px}
+.hl.nt{--c:#8a8f98}.hl.nt span{display:block}.pdfl{text-decoration:none}
+.tbf{margin:8px 0;border:1px solid var(--bd);border-radius:4px;padding:4px 8px}.tbf summary{cursor:pointer;font-weight:600}
+h4{margin:10px 0 4px;font-size:13px}

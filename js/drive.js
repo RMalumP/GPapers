@@ -319,7 +319,7 @@ async function syGet(tok, id) {
   if (b[0] === 0x1f && b[1] === 0x8b) { if (!SY_GZ) throw Error('formato'); return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
   return JSON.parse(new TextDecoder().decode(b));
 }
-const syDel = (tok, id) => syDrive(tok, '/drive/v3/files/' + id, {method: 'DELETE'}).catch(() => {});
+function syDel(tok, id) { return syDrive(tok, '/drive/v3/files/' + id, {method: 'DELETE'}).catch(() => {}); }
 async function syUpload(tok, id, name, body, type) {   // id: sustituye ese archivo; sin id, lo crea. Devuelve {id, md5Checksum, modifiedTime, size}
   const F = '&fields=id,md5Checksum,modifiedTime,size', meta = JSON.stringify(id ? {} : {name, parents: ['appDataFolder']});
   if (body instanceof Blob || new Blob([body]).size > SY_CFG.big) {   // grande (o binaria, como la copia comprimida): subida reanudable, sin el límite de 5 MB de las otras (se pide la dirección de subida y se envía ahí)

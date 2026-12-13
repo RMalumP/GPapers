@@ -11,7 +11,7 @@
 <header>
   <nav class="tabs" role="tablist">
     <button data-tab="cite" class="on" role="tab">❝ Citar</button>
-    <button data-tab="hl" role="tab">🖍 Subrayados</button>
+    <button data-tab="hl" role="tab">🖍 Subrayados y notas</button>
     <button data-tab="doc" role="tab">📄 Documento</button>
     <button data-tab="cfg" role="tab" title="Ajustes">⚙</button>
   </nav>
@@ -35,10 +35,12 @@
   </section>
   <section id="t-hl" class="tab">
     <select id="hlP" aria-label="Paper"></select>
+    <button class="lnk" id="bSendN" title="Lo que tengas seleccionado en Word pasa a las notas de este paper en GPapers (al sincronizar)">➕ Mandar lo seleccionado a las notas de este paper</button>
     <div id="hlList" class="list"></div>
   </section>
   <section id="t-doc" class="tab">
-    <div class="row"><button class="pri" id="bUpd">↻ Actualizar todo</button><button id="bBib">Insertar bibliografía</button><button id="bKeys" title="Convierte en citas lo que escribiste en el texto como @clave (Autor (año)) o [@clave, p. 45] ((Autor, año, p. 45)); [-@clave] = (año)">@ Convertir claves</button></div>
+    <div class="row"><button class="pri" id="bUpd">↻ Actualizar todo</button><button id="bBib">Insertar bibliografía</button><button id="bRev" title="Repasa el documento: citas literales sin página, papers sin año o sin DOI, retractados, borrados, duplicados, bibliografía y @claves">✔ Revisar</button><button id="bKeys" title="Convierte en citas lo que escribiste en el texto como @clave (Autor (año)) o [@clave, p. 45] ((Autor, año, p. 45)); [-@clave] = (año)">@ Convertir claves</button></div>
+    <div class="row"><button class="lnk" id="bPdfC" title="Abre en GPapers el PDF de la cita donde está el cursor, en la página citada (Ctrl+Alt+Mayús+P)">📄 PDF de la cita del cursor</button><button class="lnk" id="bOut" title="Inserta un Título 1 por cada sección de GPapers, en su orden">▤ Títulos desde mis secciones</button></div>
     <p class="small">Escribe en el texto <b>@clave</b> o <b>[@clave, p. 45; @otra]</b> y pulsa «@ Convertir claves» (o «Actualizar todo»). Vale el principio de la clave si solo hay un paper: @garcia2021.</p>
     <div id="docInfo"></div>
   </section>
@@ -46,6 +48,8 @@
     <div id="acct"></div>
     <label>Proyecto de GPapers <select id="cPj"></select></label>
     <label>Estilo de cita de este documento <select id="cSty"></select></label>
+    <label class="chk"><input type="checkbox" id="cFn"> Citas como notas al pie (Chicago notas: completa la primera vez y abreviada después)</label>
+    <label>Objetivo diario de palabras <input id="cGoal" type="number" min="0" step="100" placeholder="500" style="width:90px"></label>
     <label class="chk"><input type="checkbox" id="cAuto"> Actualizar citas y bibliografía al abrir el documento</label>
     <p class="small">El proyecto y el estilo se guardan dentro del documento: lo abras donde lo abras, el panel los recuerda.</p>
     <hr>

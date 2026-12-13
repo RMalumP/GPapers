@@ -130,9 +130,9 @@ async function vwOpen(src, file) {
     $('#vwPages').innerHTML = VW.pages.map(p => `<div class="vwp" data-i="${p.i}"><div class="vwa"></div></div>`).join('');
     VW.pages.forEach(p => { p.el = $('#vwPages').children[p.i]; vwSize(p); });
     VW.cur = 0; vwFlipShow(); VW.fit = true; vwFitW(true);
-    const pf = vwHolders()[0], start = Math.min(doc.numPages, Math.max(1, pdfPage(pf?.page) || 1)) - 1; VW.startPage = start;
-    if (start) vwGo(start, true); vwPosRestore(start); vwObserve(); vwDrawAnn(); vwBmDraw(); vwOnScroll();
-    if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
+    const pf = vwHolders()[0], forced = VW.goPage || 0, start = Math.min(doc.numPages, Math.max(1, forced || pdfPage(pf?.page) || 1)) - 1; VW.startPage = start; VW.goPage = 0;
+    if (start) vwGo(start, true); if (!forced) vwPosRestore(start); vwObserve(); vwDrawAnn(); vwBmDraw(); vwOnScroll();
+    if (forced) toast(`Página ${start + 1}, la citada en Word.`, [], 3000); else if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
     if (!VW.szOk) vwSizes(gen); vwIdle(() => vwForeign(gen));   // v39.45: las anotaciones de otros programas, cuando el visor está quieto
     vxOnOpen(gen);   // v40.8: columna a columna, marcas, regla y texto reconocido (OCR)
     if (VW.crop) vwCropCalc(gen);   // v39.52: el recorte, también al volver a abrir (se había quedado dentro del comentario de arriba)

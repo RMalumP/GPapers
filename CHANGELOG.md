@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.21: Word, más productivo
+- **📄 Ir al PDF**: en Documento, junto a cada página citada, y con **📄 PDF de la cita del cursor** (Ctrl+Alt+Mayús+P), se abre GPapers con ese PDF en esa página.
+- **✔ Revisar**: citas literales (entre comillas) sin página, papers sin año o sin autor, artículos sin DOI, retractados, borrados, posibles duplicados, falta de bibliografía o bibliografía sin actualizar y @claves sin convertir.
+- **Notas en los dos sentidos**: la pestaña «Subrayados y notas» inserta tus notas de un paper como párrafo de borrador con su cita; **➕ Mandar lo seleccionado** lleva un texto de Word a las notas del paper en GPapers (entra al sincronizar, una sola vez).
+- **▦ Tabla de síntesis**: los papers de una sección, una etiqueta o la lista de Citar, con columnas a elegir (revista, tipo, etiquetas, notas) y la cita viva en la primera.
+- **Notas al pie**: con Chicago notas (o si lo marcas en ⚙ con otro estilo), cada cita va como nota al pie de Word: completa la primera vez y abreviada después. Necesita Word 2019 o posterior.
+- **▤ Títulos desde mis secciones** y, en Documento, **por capítulo**: palabras y los papers de su sección que faltan por citar.
+- **Progreso**: palabras del documento y de hoy, con un objetivo diario (⚙).
+
 ## v40.20: sugerencias al escribir @ en Word
 - **Escribe @ en el documento** y el principio del autor o de la clave (`@gar`, `@garcia2021`): el panel muestra arriba hasta 5 papers posibles, que se afinan según escribes. Clic en uno, o **Ctrl+Alt+Mayús+1…5** sin salir del texto, y lo escrito se cambia por la cita (con la forma y la página del panel; `[-@…` = solo el año). Word no deja poner la lista junto al cursor, por eso sale en el panel.
 - **🔎 Ventana de búsqueda** (o **Ctrl+Alt+Mayús+C**): una ventanita aparte; escribes (`wolf, 12` = con página), ↑↓, **Enter** inserta, **Mayús+Enter** añade al grupo, **Tab** cambia la forma, **Esc** cierra.

@@ -283,16 +283,23 @@ function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get(
 async function wordCitesLoad(tok, pj = PJ.cur) {
   if (PJ.cur !== pj) return;
   const pre = wcPre(pj), files = (await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
-  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [];
+  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [];
   for (const f of files) {
     const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
     if (prev) { docs.push(prev); continue; }
+    if (/-word-n-/.test(f.name)) { notes.push(f); continue; }   // v40.21: notas mandadas desde Word (un archivo por nota)
     try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites}); } catch (e) { if (e.estado === 401) throw e; }
   }
   if (PJ.cur !== pj) return;
   WC.pj = pj; WC.docs = docs; await idb('readwrite', st => st.put(docs, 'wc:' + pj)).catch(() => {});
   const d = new Date().toISOString().slice(0, 10); let n = 0;
   for (const p of db.papers) if (!p.cited && docs.some(x => x.cites[p.id])) { p.cited = d; logChange(p, 'Citado en Word'); n++; }
+  for (const f of notes) {   // v40.21: cada nota de Word pasa a las notas de su paper y su archivo se borra (así no entra dos veces, tampoco en otro dispositivo)
+    try { const j = await syGet(tok, f.id), p = syOk(j) && j.kind === 'wordnote' && db.papers.find(x => x.id === j.pid);
+      if (p && typeof j.text === 'string' && j.text.trim() && !p.notes.some(x => x.id === j.id)) {
+        const note = {id: typeof j.id === 'string' && j.id ? j.id.slice(0, 40) : uid(), sectionId: db.sections.some(s => s.id === j.sec) ? j.sec : p.sectionIds?.[0] || '', content: j.text.slice(0, 20000) + (j.doc ? `\n\n— Desde Word: ${String(j.doc).slice(0, 120)}` : '')};
+        p.notes.push(note); if (D && D.id === p.id && D !== p && Array.isArray(D.notes)) D.notes.push({...note}); p.modified = new Date().toISOString(); logChange(p, 'Nota desde Word'); n++; }
+      await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
 }

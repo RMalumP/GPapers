@@ -11,6 +11,12 @@ Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los d
 - **@claves**: escribe en el texto `@clave` → Autor (año), `[@clave, p. 45; @otra]` → (Autor, año, p. 45; Otro, año) o `[-@clave]` → (año), y pulsa **@ Convertir claves** (en Documento) o **Actualizar todo**. Basta el principio de la clave si solo coincide un paper (`@garcia2021`).
 - **🖍 Subrayados**: eliges un paper y ves sus subrayados por página. Clic para insertar el texto entre comillas con su cita y página. Con 40 palabras o más, en APA va en bloque con sangría. Los ya usados quedan marcados.
 - **📄 Documento**: cuántos papers y citas hay, dónde se cita cada uno (capítulo › apartado y página; ❝ lo cita otra vez), avisos de papers borrados o retractados, **obras de la bibliografía sin cita en el texto** (también en una bibliografía escrita a mano bajo «Referencias») y los papers de una sección que aún no has citado.
+- **📄 Ir al PDF**: en Documento, el 📄 junto a cada página citada abre GPapers con el PDF en esa página. **📄 PDF de la cita del cursor** (o Ctrl+Alt+Mayús+P) hace lo mismo con la cita donde tienes el cursor.
+- **✔ Revisar** (Documento): avisa de citas literales sin página, papers sin año o sin autor, artículos sin DOI, retractados, borrados, posibles duplicados, bibliografía que falta o no está al día y @claves sin convertir.
+- **Notas**: en «Subrayados y notas», clic en una nota del paper la inserta como párrafo con su cita al final. **➕ Mandar lo seleccionado** envía a GPapers el texto seleccionado en Word como nota de ese paper; aparece al sincronizar.
+- **▦ Tabla de síntesis** (Documento): los papers de una sección, de una etiqueta o de la lista de Citar, con las columnas que elijas y la cita viva en la primera.
+- **Notas al pie**: con Chicago notas, cada cita va como nota al pie (completa la primera vez, abreviada después). Con otros estilos, actívalo en ⚙. Necesita Word 2019 o posterior.
+- **▤ Títulos desde mis secciones** crea un Título 1 por sección. En Documento, **Por capítulo** cuenta las palabras y dice qué papers de su sección faltan por citar. Con un **objetivo diario** (⚙), una barra muestra lo escrito hoy.
 - **⚙**: proyecto, estilo (los mismos de la app, incluidos los tuyos), actualizar solo al abrir y **Quitar vínculos**, que convierte las citas en texto normal antes de entregar.
 - **Vuelta a GPapers**: el panel guarda en Drive qué papers citas, cuántas veces y dónde. Al sincronizar, GPapers lo muestra en la ficha (**Cita → 📄 Citado en Word**) y marca esos papers como **❝ Citados**.
 
@@ -26,7 +32,7 @@ Necesita Word de Microsoft 365 o Word 2016 o posterior.
 
 Otra forma, sin carpeta compartida: [`instalar-gpapers-word.reg`](instalar-gpapers-word.reg) añade el manifiesto guardado en `C:\GPapersWord` desde el registro de tu usuario (`HKCU\Software\Microsoft\Office\16.0\WEF\Developer`). Doble clic, aceptar y reiniciar Word.
 
-**Atajos de teclado** (Ctrl+Alt+Mayús+1…5, C y G) y el botón **GPapers** en la pestaña Inicio: necesitan Word de Microsoft 365 versión 2408 o posterior (Archivo → Cuenta → Acerca de Word). Si tu Word no carga el complemento con `manifest.xml`, usa [`manifest-basico.xml`](manifest-basico.xml) (renómbralo a `manifest.xml`): es el mismo, sin botón ni atajos. Si un atajo choca con otro, Word te pregunta cuál usar.
+**Atajos de teclado** (Ctrl+Alt+Mayús+1…5, C, P y G) y el botón **GPapers** en la pestaña Inicio: necesitan Word de Microsoft 365 versión 2408 o posterior (Archivo → Cuenta → Acerca de Word). Si tu Word no carga el complemento con `manifest.xml`, usa [`manifest-basico.xml`](manifest-basico.xml) (renómbralo a `manifest.xml`): es el mismo, sin botón ni atajos. Si un atajo choca con otro, Word te pregunta cuál usar.
 
 Si ya tenías la versión de prueba, es el mismo complemento: basta con cambiar `manifest.xml` en la carpeta por el nuevo. Si Word sigue mostrando el panel viejo, cierra Word y borra la caché de complementos (`%LOCALAPPDATA%\Microsoft\Office\16.0\Wef\`).
 
