@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.36: apartados dentro de la bibliografía y a qué lista va cada cita (Word)
+- **Apartados dentro de una bibliografía**: el título principal («Bibliografía») y debajo sus apartados («Fuentes primarias», «Fuentes secundarias»…), cada uno con su subtítulo y sus obras. Se crean en Documento → 📚 Bibliografías con **＋ Apartado**. Las bibliografías aparte siguen funcionando igual.
+- **Las citas nuevas van a…**: eliges una lista o apartado y todas las citas que pongas desde entonces van ahí, hasta que lo cambies. En Citar se ve a dónde van, con **✕ quitar**.
+- **Mover una cita de lista**: con el cursor en la cita, el editor tiene **Va en la bibliografía**.
+- Una obra asignada a mano (desplegable junto a cada obra) manda sobre lo que digan sus citas; lo que digan las citas, sobre lo que lleve cada lista.
 ## v40.35: el panel del visor de PDF, en el lado que quieras
 - El panel de **Anotaciones, Índice, Páginas, Figuras y Referencias** puede ir **a la derecha** (como hasta ahora), **a la izquierda**, **abajo** o **arriba**. Se elige en ⋯ → ⚙ Ajustes del visor, y se recuerda en el dispositivo.
 - Su **tamaño se arrastra** por el borde (ancho a los lados, alto arriba y abajo; cada uno se guarda aparte). Doble clic en el borde: el tamaño de siempre. También con las flechas del teclado.

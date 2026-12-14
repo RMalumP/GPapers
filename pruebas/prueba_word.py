@@ -412,6 +412,31 @@ with sync_playwright() as pw:
         A.evaluate(f"bibDrop('{t2}')"); A.wait_for_timeout(700)
         eq('quitar una bibliografía', [A.evaluate("DOC.filter(x => /^gp:bib/.test(x.tag)).length"), A.evaluate(f"'{t2}' in DOCSET.gpb")], [1, False])
         A.evaluate("DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; window.SELPARA = ''; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
+
+        # ---- v40.35: apartados dentro de la bibliografía, a qué lista van las citas nuevas y mover una cita
+        mb = "DOC.find(x => x.tag === 'gp:bib').text"
+        A.evaluate("DOCSET.gp_autob = true; DOCSET.gp_bl = ''; insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(600)
+        A.evaluate("bibSub('gp:bib', 'Fuentes primarias')"); A.wait_for_timeout(600)
+        sub = A.evaluate("Object.keys(DOCSET.gpb).find(k => k.includes('#'))")
+        eq('apartado dentro: el título principal, lo suyo y el subtítulo', [A.evaluate(mb).startswith('Referencias'), A.evaluate(mb).endswith('Fuentes primarias'), A.evaluate("DOCSET.gpb['gp:bib'].f"), A.evaluate("DOC.filter(x => /^gp:bib/.test(x.tag)).length")], [True, True, 'rest', 1])
+        A.evaluate(f"blSet('{sub}')"); A.wait_for_timeout(400)
+        eq('aviso en Citar: a dónde van las citas nuevas', [A.evaluate("!$('#blInfo').hidden"), A.evaluate("$('#blInfo').textContent.includes('Referencias › Fuentes primarias')")], [True, True])
+        A.evaluate("insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(600)
+        t = A.evaluate(mb)
+        eq('la cita nueva va al apartado elegido', [A.evaluate("Object.values(DOCSET.gpc).at(-1).bl") == sub, t.index('Fuentes primarias') < t.index('Atención'), t.index('Memoria') < t.index('Fuentes primarias')], [True, True, True])
+        if SHOTS:
+            A.screenshot(path=f'{SHOTS}/v4035_citar_destino.png'); A.click('.tabs button[data-tab=doc]'); A.evaluate("GPW.bbOpen = true; drawDoc().then(() => $('#bibBox').scrollIntoView())"); A.wait_for_timeout(600); A.screenshot(path=f'{SHOTS}/v4035_apartados.png')
+            A.evaluate("tabGo('cite')")
+        A.evaluate("blSet('')"); A.wait_for_timeout(300)
+        eq('quitar el ajuste', A.evaluate("$('#blInfo').hidden"), True)
+        A.evaluate("window.CURCC = DOC.filter(x => x.kind === 'cc' && !/^gp:bib/.test(x.tag)).at(-1); edCheck()"); A.wait_for_timeout(400)
+        eq('editar la cita: elegir su bibliografía', A.evaluate("[...document.querySelectorAll('#edit [data-edf=bl] option')].map(o => o.textContent)"), ['Según lo que lleve cada lista', 'Referencias', 'Referencias › Fuentes primarias'])
+        A.select_option('#edit [data-edf=bl]', 'gp:bib'); A.click('#edit [data-ed=ok]'); A.wait_for_timeout(700)
+        t = A.evaluate(mb)
+        eq('mover la cita de lista: sale del apartado', [t.index('Atención') < t.index('Fuentes primarias'), A.evaluate("Object.values(DOCSET.gpc).at(-1).bl")], [True, 'gp:bib'])
+        A.evaluate(f"bibDrop('{sub}')"); A.wait_for_timeout(600)
+        eq('quitar el apartado', [A.evaluate(mb).endswith('Fuentes primarias'), A.evaluate(f"'{sub}' in DOCSET.gpb")], [False, False])
+        A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
         if SHOTS:
             A.evaluate("DOCSET.gp_style = 'apa'; drawCfg(); DOC.length = 0; DOCSET.gpc = {}; insertCite(['p1'], ['45'], 'p')"); A.wait_for_timeout(400)
             for t in ['cite', 'hl', 'doc', 'exp', 'cfg']:

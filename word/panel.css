@@ -134,3 +134,6 @@ button.danger{color:#b3261e}
 /* v40.34: varias bibliografías */
 .bbl{margin:6px 0;padding:6px 0;border-bottom:1px solid var(--line)}.bbl input,.bbl select{width:100%}.bbl small a{color:var(--b)}
 .bbo{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.bbo .chk{flex:1 1 60%}.bbm{max-width:100%;font-size:11px}
+/* v40.35: apartados dentro de una bibliografía y a qué lista van las citas */
+.bbs{margin:6px 0 6px 12px;padding-left:8px;border-left:3px solid var(--line)}.bbs input,.bbs select{width:100%}.bbn{display:flex;gap:4px;align-items:center}.bbn input{flex:1}.bbn button{white-space:nowrap}
+.bbt{display:block;margin:6px 0}.bbt select{width:100%}.blinfo{margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--line)}
