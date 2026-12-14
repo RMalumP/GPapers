@@ -82,7 +82,7 @@ function uiFzSet(z) {
   if (VW.open && VW.fit) setTimeout(() => vwFitW(true), 60);   // las barras del visor cambian de alto
 }
 function uiFzStep(d) { const i = UI_FZ.indexOf(uiFz()), z = UI_FZ[Math.max(0, Math.min(UI_FZ.length - 1, i + d))]; uiFzSet(z); toast(`Texto de la interfaz: ${Math.round(z * 100)} %`, [], 1200); }
-function bibCfgSet(on) { setCfg('bibSecs', on); render(); if ($('#dlg').open && D) drawD(); }   // v40.39
+function bibCfgSet(on) { setCfg('bibSecs', on); render(); if ($('#dlg').open && D) drawD(); }   // v40.40
 function setCfg(k, v) { db.settings[k] = v; applySettings(); markDirty(); }
 let CFG_TAB = 'ap';   // pestaña abierta de Configuración
 const CFG_TABS = [['ap', 'Apariencia'], ['no', 'Notas y citas'], ['sc', 'Atajos'], ['da', 'Datos y Drive']];

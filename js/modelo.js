@@ -6,7 +6,7 @@
            tagIds[]            <- relación Paper–Etiqueta
            notes:[{id,sectionId,content}]   <- notas (paper_id implícito)
            cites:{apa:"..."}}]}   <- solo citas editadas a mano; el resto se genera
- v40.39: bibSecs:[{id,name}] secciones de bibliografía (apartados: fuentes primarias, secundarias…), aparte de las secciones de tema;
+ v40.40: bibSecs:[{id,name}] secciones de bibliografía (apartados: fuentes primarias, secundarias…), aparte de las secciones de tema;
   cada paper lleva como mucho una en p.bibIds[] (lista para admitir grupos más adelante). Siempre en gris. Apagadas de entrada (settings.bibSecs). */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -58,7 +58,7 @@ const SORTS = {created: 'Fecha de creación', modified: 'Última modificación',
 const ORD_FMT = {num: 'Números (1, 2, 3…)', alpha: 'Letras (A, B, C…)', roman: 'Números romanos (I, II, III…)', text: 'Texto libre (orden alfabético)'};
 const ORD_PH = {num: '1', alpha: 'A', roman: 'I', text: 'texto'};
 const ordOf = k => (db.orders || []).filter(o => o.of === k);
-const BIB_GRAY = '#8a8a8a', bibOn = () => !!db.settings.bibSecs, bibL = () => db.bibSecs || (db.bibSecs = []);   // v40.39: secciones de bibliografía (siempre grises)
+const BIB_GRAY = '#8a8a8a', bibOn = () => !!db.settings.bibSecs, bibL = () => db.bibSecs || (db.bibSecs = []);   // v40.40: secciones de bibliografía (siempre grises)
 function romanVal(s) {
   const V = {I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000}, u = s.toUpperCase(); if (!u || !/^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(u)) return null;   // solo bien escritos («IIII» no)
   let n = 0; for (let i = 0; i < u.length; i++) { const a = V[u[i]], b = V[u[i + 1]] || 0; n += a < b ? -a : a; } return n;

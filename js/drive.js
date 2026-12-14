@@ -120,7 +120,7 @@ function syMerge(L, R, B) {   // L = este dispositivo, R = Google Drive, B = úl
   const T = new Set(o.tags.map(t => t.id)), S = new Set(o.sections.map(s => s.id));   // sin referencias a etiquetas o secciones borradas en el otro lado
   o.papers.forEach(p => { p.tagIds = (p.tagIds || []).filter(i => T.has(i)); p.sectionIds = (p.sectionIds || []).filter(i => S.has(i)); p.notes = (p.notes || []).filter(n => !n.sectionId || S.has(n.sectionId)); });
   o.sections.forEach(s => s.tagIds = (s.tagIds || []).filter(i => T.has(i)));
-  const BS = new Set((o.bibSecs || []).map(x => x.id));   // v40.39: secciones de bibliografía borradas en el otro lado
+  const BS = new Set((o.bibSecs || []).map(x => x.id));   // v40.40: secciones de bibliografía borradas en el otro lado
   o.papers.forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(i => BS.has(i)).slice(0, 1); if (!p.bibIds.length) delete p.bibIds; } });
   return o;
 }

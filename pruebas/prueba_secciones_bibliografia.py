@@ -1,4 +1,4 @@
-# Pruebas de las secciones de bibliografía (v40.39, fase 1): apagadas de entrada, el botón de la ficha siempre visible,
+# Pruebas de las secciones de bibliografía (v40.40, fase 1): apagadas de entrada, el botón de la ficha siempre visible,
 # crearlas desde la ficha (enciende la función), una por paper, siempre grises, Gestionar (renombrar, fusionar, borrar),
 # el JSON (validar, guardar, compatibilidad), la fusión con Google Drive y juntar papers repetidos.
 import sys, json, os, pathlib

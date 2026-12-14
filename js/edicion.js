@@ -50,7 +50,7 @@ function drawD() {
     const rows = [...D.related.map(id => ['rel', id]), ...D.refTo.map(id => ['ref', id]), ...by.map(id => ['by', id])].map(([k, id]) => [k, db.papers.find(p => p.id === id)]).filter(x => x[1]);
     h += blk('rel', `Relacionados${rows.length ? ` <small class="dgn">(${rows.length})</small>` : ''}`, `<div class="rell">${rows.map(([k, p]) => `<div class="relrow"><span class="relk" style="--rc:${RK[k][1]}">${RK[k][0]}</span><span class="relt">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></span>${RK[k][2] ? `<button class="sm" title="Quitar esta relación" aria-label="Quitar esta relación" data-onclick="${RK[k][2]}('${p.id}')">✕</button>` : `<small class="relh" title="Se quita desde la ficha del otro paper">desde el otro paper</small>`}</div>`).join('') || '<small class="empty">Sin relaciones todavía.</small>'}</div>
       <div class="row relad" style="margin-top:8px;flex-wrap:nowrap"><select style="width:auto" aria-label="Tipo de relación" data-onchange="reltSet(this.value)"><option value="rel" ${RELT === 'rel' ? 'selected' : ''}>＋ Relacionar con</option><option value="ref" ${RELT === 'ref' ? 'selected' : ''}>＋ Este paper cita a</option></select><input id="relQ" placeholder="Buscar un paper…" data-oninput="relSearch()" style="flex:1;min-width:0"></div><div id="relRes"></div>`);
-    h += blk('bib', '📚 Bibliografía', bibBlk(), true);   // v40.39: siempre, aunque la función esté apagada (el botón es la entrada)
+    h += blk('bib', '📚 Bibliografía', bibBlk(), true);   // v40.40: siempre, aunque la función esté apagada (el botón es la entrada)
   }
   if (tab === 'hist') h += `<div class="hist">${D.history.filter(e => isToday(e.t)).reverse().map(e => `<div class="he"><small>${new Date(e.t).toLocaleString('es-ES')}</small> ${esc(e.s)}</div>`).join('') || '<small>Sin cambios hoy.</small>'}</div><small>Solo lectura. Solo muestra los cambios de hoy y no se guarda en el archivo. Creado el ${D.created ? new Date(D.created).toLocaleDateString('es-ES') : '—'}.</small>`;
   $('#dlg').innerHTML = h; hydrateImgs(); dPrevPaint();
@@ -575,7 +575,7 @@ function diffPaper(a, b) {   // a = versión guardada, b = borrador; solo guarda
   if ((a.general || '') !== (b.general || '')) out.push('Notas generales modificadas');
   if (JSON.stringify(a.image || null) !== JSON.stringify(b.image || null)) out.push(b.image ? 'Imagen cambiada' : 'Imagen quitada');
   if (!same('notes')) out.push('Notas por sección editadas');
-  if (JSON.stringify(a.bibIds || []) !== JSON.stringify(b.bibIds || [])) { const n = x => bibL().find(s => s.id === x?.[0])?.name || 'ninguna'; out.push(`Bibliografía: ${n(a.bibIds)} → ${n(b.bibIds)}`); }   // v40.39
+  if (JSON.stringify(a.bibIds || []) !== JSON.stringify(b.bibIds || [])) { const n = x => bibL().find(s => s.id === x?.[0])?.name || 'ninguna'; out.push(`Bibliografía: ${n(a.bibIds)} → ${n(b.bibIds)}`); }   // v40.40
   if (!same('cites')) out.push('Citas editadas a mano');
   const lst = (label, x, y, name) => { const add = y.filter(i => !x.includes(i)).map(name), del = x.filter(i => !y.includes(i)).map(name);
     if (add.length || del.length) out.push(`${label}: ${[...add.map(n => '+' + n), ...del.map(n => '−' + n)].join(', ')}`); };
@@ -669,7 +669,7 @@ $('#side').addEventListener('drop', e => {   // paper -> sección o etiqueta de 
   if (n) { markDirty(); render(); } toast(n ? `«${name}» añadida a ${n === 1 ? '1 paper' : n + ' papers'}.` : `Ya la tenía${ids.length > 1 ? 'n' : ''}.`, [], 3000);
 });
 function toggleS(id) { const i = D.sectionIds.indexOf(id); i < 0 ? D.sectionIds.push(id) : D.sectionIds.splice(i, 1); drawD(); }
-/* ---- v40.39: secciones de bibliografía en la ficha: una por paper, en gris; apagadas, solo el botón para crearlas ---- */
+/* ---- v40.40: secciones de bibliografía en la ficha: una por paper, en gris; apagadas, solo el botón para crearlas ---- */
 function bibBlk() {
   const L = bibL(), cur = D.bibIds?.[0] || '';
   if (!bibOn() || !L.length) return `<button class="bibnew" data-onclick="bibStart()">＋ Secciones de bibliografía</button>`;
@@ -707,7 +707,7 @@ function commit() {
     if (keysUsed(D.id).has(D.key.toLowerCase())) { tab = 'data'; drawD(); return say(`Otro paper ya usa la clave «${D.key}».`); } } else delete D.key;
   if (D.url && !/^https?:\/\//i.test(D.url)) return say('La URL debe empezar por http:// o https://');
   D.year = D.year ? +D.year : '';
-  if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // v40.39: sin secciones de bibliografía borradas mientras estaba abierta
+  if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // v40.40: sin secciones de bibliografía borradas mientras estaba abierta
   const nameFix = x => { if (x.includes(',') || isOrg(x)) return x; const w = x.trim().split(/\s+/); return w.length < 2 ? x : `${w.slice(1).join(' ')}, ${w[0]}`; };   // «Nombre Apellidos» → «Apellidos, Nombre»
   if (!['entidad', 'sin_autor'].includes(D.authorType || 'auto')) D.authors = D.authors.map(nameFix);
   D.editors = (D.editors || []).map(nameFix);
@@ -769,7 +769,7 @@ function mgOrdSortList() {   // reordena las etiquetas o secciones según sus va
   markDirty(); drawMg(); render();
 }
 function drawMg() {   // v40.6: una fila por línea (color, nombre, descripción, cuántos papers, ↑ ↓, fusionar y 🗑); las clasificaciones, abajo y plegadas
-  const B = MG === 'bibSecs', o = !B && !MGO_FORM && ordOf(MG).find(x => x.id === MGO), kv = x => x.rk?.[o.id] || '', T = MG === 'tags', w = T ? 'etiqueta' : B ? 'sección de bibliografía' : 'sección', fld = mgFld();   // v40.39: B = secciones de bibliografía (grises, sin descripción ni clasificaciones)
+  const B = MG === 'bibSecs', o = !B && !MGO_FORM && ordOf(MG).find(x => x.id === MGO), kv = x => x.rk?.[o.id] || '', T = MG === 'tags', w = T ? 'etiqueta' : B ? 'sección de bibliografía' : 'sección', fld = mgFld();   // v40.40: B = secciones de bibliografía (grises, sin descripción ni clasificaciones)
   const cnt = id => db.papers.reduce((n, p) => n + ((p[fld] || []).includes(id) ? 1 : 0), 0);
   const ordOpen = !!(MGO || MGO_FORM || CFG_OPEN.has('mgo') || ordOf(MG).length), ordOn = !B && (!uiSimple() || MGO || MGO_FORM);
   $('#mg').innerHTML = `<div class="dh"><h2>${T ? 'Etiquetas' : B ? '📚 Secciones de bibliografía' : 'Secciones'}</h2><div class="dbtn"><button data-onclick="mgClose()">Cerrar ✕</button></div></div>` + (B && !db[MG].length ? '<p class="empty">Aún no hay ninguna. Crea la primera (p. ej. «Fuentes primarias»).</p>' : '') + db[MG].map(x => `<div class="mgr ${T || B ? 'mgt' : 'mgs'}${B ? ' mgbib' : ''}${o ? ' mgkon' : ''}">
@@ -799,7 +799,7 @@ async function mgMerge(from, to) {
   db[MG] = db[MG].filter(y => y.id !== from); markDirty(); drawMg(); render();
   toast(`«${a.name}» se ha juntado con «${b.name}» (${n === 1 ? '1 paper' : n + ' papers'}).`, [{t: 'Deshacer', fn: () => { undo(); if ($('#mg').open) drawMg(); }}], 6000);
 }
-const mgFld = () => MG === 'tags' ? 'tagIds' : MG === 'bibSecs' ? 'bibIds' : 'sectionIds';   // v40.39: el campo del paper que lleva lo que se gestiona
+const mgFld = () => MG === 'tags' ? 'tagIds' : MG === 'bibSecs' ? 'bibIds' : 'sectionIds';   // v40.40: el campo del paper que lleva lo que se gestiona
 function upd(id, k, v) { db[MG].find(x => x.id === id)[k] = v; markDirty(); }
 function moveM(id, d) { const a = db[MG], i = a.findIndex(x => x.id === id), j = i + d;
   if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; markDirty(); drawMg(); }
@@ -810,7 +810,7 @@ async function delM(id) {
   if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.`)) return;
   db[MG] = db[MG].filter(y => y.id !== id);
   if (MG === 'tags') { db.papers.forEach(p => p.tagIds = p.tagIds.filter(t => t !== id)); F.tags.delete(id); F.exTags.delete(id); db.sections.forEach(s => s.tagIds = s.tagIds.filter(t => t !== id)); }
-  else if (MG === 'bibSecs') db.papers.concat(db.trash.map(t => t.paper)).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } });   // v40.39
+  else if (MG === 'bibSecs') db.papers.concat(db.trash.map(t => t.paper)).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } });   // v40.40
   else { db.papers.forEach(p => { p.notes = p.notes.filter(n => n.sectionId !== id); p.sectionIds = p.sectionIds.filter(x => x !== id); }); F.secs.delete(id); }
   markDirty(); drawMg();
 }
