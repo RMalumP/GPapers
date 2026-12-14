@@ -209,6 +209,7 @@ function record() {   // antes de cada cambio guarda el estado anterior; los cam
   lastRecAt = Date.now(); REDO.length = 0; lastSnap = cur;
 }
 function touch() { DB_REV++; SNAP_SES = null; CITED = null; if (TAB.passive) return; hdr(); sessionSoon(); clearTimeout(timer); if (auto && handle) timer = setTimeout(() => save(false), 1000); if (!SY.applying && syAuto()) sySoon(); }   // con Google Drive conectado, el cambio se sube a los 3 s
+let TYPING = false;   // dentro de un data-oninput (se está escribiendo): la copia para deshacer se hace al parar, no en cada tecla (ver markDirty)
 /* Mientras se escribe en un campo (TYPING), la copia para deshacer no se hace en cada tecla (recorre toda la biblioteca: 20 ms con 2000 papers, 86 ms con 5000):
    se hace 0,4 s después de la última. Lo demás (aviso de cambios, copia de trabajo, Drive) sigue igual. Deshacer, o cualquier otro cambio, la hace antes de seguir. */
 let tRec = 0, tFold = 0, DB_REV = 0;   // DB_REV: sube con cada cambio (save() sabe así si hubo cambios mientras escribía el archivo)
