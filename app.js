@@ -46,7 +46,7 @@ async function forgetAppData() {
   BOOTED = false; clearTimeout(tSes); clearTimeout(tUi);
   try {   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
     const ks = await idb('readonly', st => st.getAllKeys());
-    await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); });
+    await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session$|last$|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); });
   } catch (e) {
     console.warn('forgetAppData', e); BOOTED = true; sessionSoon(); uiSoon();
     return toast(`No se pudieron borrar los datos de este navegador (${e?.name || e?.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000);
@@ -62,18 +62,18 @@ function checkUpdate() {
 const afterPaint = fn => requestAnimationFrame(() => setTimeout(() => window.requestIdleCallback ? requestIdleCallback(fn, {timeout: 1500}) : setTimeout(fn, 200)));   // tras el primer pintado y cuando el navegador quede libre
 async function bootApp() {
   navigator.storage?.persist?.().catch(() => {});   // pide que el navegador no borre estos datos por falta de espacio
-  let ses = null, ui = null, pj = null, old = false; try { pj = await idb('readonly', st => st.get('projects')); ui = await idb('readonly', st => st.get('ui')); } catch (e) {}
+  let ses = null, ui = null, pj = null; try { pj = await idb('readonly', st => st.get('projects')); ui = await idb('readonly', st => st.get('ui')); } catch (e) {}
   const okId = x => x && typeof x.id === 'string' && /^[a-z0-9]+$/.test(x.id) && typeof x.name === 'string';
   if (pj && pj.v === 1 && Array.isArray(pj.list) && pj.list.some(okId)) {   // proyectos guardados: se abre el último
     PJ.list = pj.list.filter(okId); PJ.cur = PJ.list.some(p => p.id === pj.cur && !p.remote) ? pj.cur : (PJ.list.find(p => !p.remote) || PJ.list[0]).id; PJ.gone = Array.isArray(pj.gone) ? pj.gone.filter(x => typeof x === 'string') : [];
     if (VW_TAB && PJ.list.some(p => p.id === VW_TAB.pj && !p.remote)) PJ.cur = VW_TAB.pj;   // pestaña del visor: su proyecto
     try { ses = await idb('readonly', st => st.get('proj:' + PJ.cur)); } catch (e) {}
-  } else { try { ses = await idb('readonly', st => st.get('session')); old = !!ses; } catch (e) {} }   // versión anterior (una sola biblioteca): pasa a ser el primer proyecto
+  }
   let restored = false;
   let sd = null; try { sd = await projData(ses); } catch (e) {}
   if (sd && await loadText(sd, typeof ses.path === 'string' ? ses.path : null, true)) {
-    restored = true; dirty = !!ses.dirty; if (old) PJ.list[0].name = pjNameFor(path); hdr();
-    try { const h = FSA && (await idb('readonly', st => st.get('h:' + PJ.cur)) || old && await idb('readonly', st => st.get('last'))); if (h && ses.path && h.name === ses.path) handle = h; } catch (e) {}
+    restored = true; dirty = !!ses.dirty; hdr();
+    try { const h = FSA && await idb('readonly', st => st.get('h:' + PJ.cur)); if (h && ses.path && h.name === ses.path) handle = h; } catch (e) {}
     toast(dirty ? `Sesión recuperada con cambios sin guardar${ses.path ? ' de «' + ses.path + '»' : ''}. Guarda para no perderlos.` : `Sesión recuperada${ses.path ? ': «' + ses.path + '»' : ''}.`, [], 6000);
   } else {
     syBaseSet(syNames(PJ.cur), null);   // no hay copia de trabajo: lo que se abra ahora no es lo último sincronizado
@@ -81,8 +81,7 @@ async function bootApp() {
     if (!pj) PJ.list[0].name = pjNameFor(path);
   }
   pjShow(); instShow(); applyUI(ui); BOOTED = true; lastUi = JSON.stringify(uiState()); if (restored) uiNow();
-  if (pj && !restored) pjSave(); else if (!restored || old) await sessionNow(); else clearTimeout(tSes);   // recuperada tal cual: no hace falta volver a escribirla
-  if (old) { if (handle) rememberHandle(); idb('readwrite', st => st.delete('session')).catch(() => {}); }
+  if (pj && !restored) pjSave(); else if (!restored) await sessionNow(); else clearTimeout(tSes);   // recuperada tal cual: no hace falta volver a escribirla
   bkDaily(); favLoad(); afterPaint(gcDaily); tabHello();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sessionNow(); uiNow(); } });

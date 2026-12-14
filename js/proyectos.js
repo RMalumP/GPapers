@@ -53,27 +53,23 @@ async function psGo(tid) {
    Una copia al abrir cada día (y antes de restaurar o de sustituirlo todo por lo de Drive) en IndexedDB: las últimas 10 (4 si son muy grandes).
    «bk:<id>» es solo el índice (fecha, motivo, papers, tamaño y huella), así abrir la app no lee las copias enteras; cada copia va en
    «bkd:<id>:<k>», en el mismo formato compacto que la copia de trabajo (las imágenes incrustadas, una sola vez, en «imgd:<huella>»).
-   Las copias de versiones anteriores (con el JSON dentro del índice) se pasan a este formato la próxima vez que se guarda una.
    Solo viven en este navegador; la papelera y Drive no las sustituyen. */
 const BK_MAX = 10;
-const bkList = (id = PJ.cur) => idb('readonly', st => st.get('bk:' + id)).then(L => Array.isArray(L) ? L : []).catch(() => []);
+const bkList = (id = PJ.cur) => idb('readonly', st => st.get('bk:' + id)).then(L => Array.isArray(L) ? L.filter(c => c && c.k) : []).catch(() => []);
 const bkKey = (id, k) => `bkd:${id}:${k}`;
 const bkRange = id => IDBKeyRange.bound(`bkd:${id}:`, `bkd:${id}:\uffff`);
 async function bkJSON(c, id = PJ.cur) {   // el JSON completo de una copia, con sus imágenes (como el archivo que se guarda)
-  if (typeof c.json === 'string') return c.json;   // copia antigua
   const d = await projData(await idb('readonly', st => st.get(bkKey(id, c.k))).catch(() => null));
   if (!d) throw Error('no se encuentra la copia');
   return JSON.stringify(d, null, 2);
 }
-async function bkPutList(id, L, add) {   // escribe el índice (sin JSON dentro) y lo que haga falta: copias nuevas, antiguas por convertir y borrados
-  const keep = new Set(L.map(c => c.k).filter(Boolean)), old = L.filter(c => typeof c.json === 'string');
-  old.forEach(c => { c.k = c.k || uid(); c.h = c.h || ''; keep.add(c.k); });
+async function bkPutList(id, L, add) {   // escribe el índice y lo que haga falta: copias nuevas y borrados
+  const keep = new Set(L.map(c => c.k).filter(Boolean));
   const ks = await idb('readonly', st => st.getAllKeys(bkRange(id))).catch(() => []);
   await idb('readwrite', st => {
     (add || []).forEach(([k, rec, imgs]) => projPut(st, bkKey(id, k), rec, imgs));
-    old.forEach(c => st.put({v: 1, json: c.json}, bkKey(id, c.k)));
     ks.filter(k => !keep.has(k.slice(`bkd:${id}:`.length))).forEach(k => st.delete(k));
-    return st.put(L.map(({json, ...c}) => c), 'bk:' + id);
+    return st.put(L, 'bk:' + id);
   }).then(() => (add || []).forEach(([, , imgs]) => projSaved(imgs))).catch(() => {});
 }
 async function bkTake(why, force, id = PJ.cur) {   // la copia se hace del estado que hay al llamar (antes de cualquier await)

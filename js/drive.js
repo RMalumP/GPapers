@@ -342,28 +342,26 @@ const syForget = async () => { const ks = await idb('readonly', st => st.getAllK
 const syEmpty = () => ({version: 1, sections: [], tags: [], papers: [], trash: [], settings: {}});
 const syOk = j => j && j.app === 'gpapers';
 async function syRemote(tok, files, N) {   // el proyecto en Drive (con huellas en lugar de imágenes): copia completa + los cambios posteriores, por orden
-  const c = await syCache(N), sf = files.find(f => f.name === N.snap), lf = !sf && N.legacy && files.find(f => f.name === N.legacy) || null;
+  const c = await syCache(N), sf = files.find(f => f.name === N.snap);
+  if (!sf && N.legacy && files.some(f => f.name === N.legacy)) throw Error('formato');   // solo la copia de un archivo de las primeras versiones: no se lee (sin ella parecería que se ha borrado todo)
   let w = null, inc = [];
   if (sf) {
     if (!c.snap || c.snap.ver !== syVer(sf)) { const j = await syGet(tok, sf.id); if (!syOk(j) || !j.db) throw Error('formato'); c.snap = {ver: syVer(sf), inc: j.inc || [], db: j.db}; }
     w = structuredClone(c.snap.db); inc = c.snap.inc;
-  } else {
-    c.snap = null;
-    if (lf) { const j = await syGet(tok, lf.id); if (!syOk(j) || !j.db) throw Error('formato'); w = syWire(j.db)[0]; }   // copia de un solo archivo (versión anterior)
-  }
+  } else c.snap = null;
   const all = files.filter(f => f.name.startsWith(N.d)).sort((a, b) => a.name < b.name ? -1 : 1), ds = all.filter(f => !inc.includes(f.name));
   for (const k of Object.keys(c.deltas)) if (!all.some(f => f.name === k)) delete c.deltas[k];
   await syPool(ds.filter(f => !c.deltas[f.name]), async f => { const j = await syGet(tok, f.id); if (syOk(j) && j.patch) c.deltas[f.name] = j.patch; });   // se descargan a la vez (hasta 6)
   for (const f of ds) if (c.deltas[f.name]) w = syPatch(w || syEmpty(), c.deltas[f.name]);   // y se aplican en orden
   await syCacheSet(N, c);
-  return {w, c, sf, lf, all, files, n: ds.length, N};
+  return {w, c, sf, all, files, n: ds.length, N};
 }
-async function syCompact(tok, R, mw, refs) {   // reescribe la copia completa y borra lo que ya incluye: los cambios sueltos, la copia antigua y las imágenes que nadie usa
+async function syCompact(tok, R, mw, refs) {   // reescribe la copia completa y borra lo que ya incluye: los cambios sueltos y las imágenes que nadie usa
   const inc = R.all.map(f => f.name), js = JSON.stringify({app: 'gpapers', v: 2, at: new Date().toISOString(), inc, db: mw});
   const f = SY_GZ ? await syUpload(tok, R.sf && R.sf.id, R.N.snap, await syGz(js), 'application/gzip') : await syUpload(tok, R.sf && R.sf.id, R.N.snap, js, 'application/json');
   R.c.snap = {ver: syVer(f), inc, db: mw}; R.c.deltas = {}; await syCacheSet(R.N, R.c);
   const old = Date.now() - 864e5;   // una imagen que otro dispositivo acaba de subir aún no está en esta copia: solo se borran las de más de un día
-  await syPool([...R.all, ...(R.lf ? [R.lf] : []), ...R.files.filter(x => x.name.startsWith(R.N.img) && !refs.has(x.name.slice(R.N.img.length)) && Date.parse(x.modifiedTime) < old)], x => syDel(tok, x.id));
+  await syPool([...R.all, ...R.files.filter(x => x.name.startsWith(R.N.img) && !refs.has(x.name.slice(R.N.img.length)) && Date.parse(x.modifiedTime) < old)], x => syDel(tok, x.id));
 }
 const syDev = () => { let d = syP().dev; if (!d) { d = Math.random().toString(36).slice(2, 8); sySet({dev: d}); } return d; };
 const syWho = async tok => { try { return (await (await syDrive(tok, '/drive/v3/about?fields=user(emailAddress)')).json()).user?.emailAddress || ''; } catch (e) { return ''; } };
@@ -437,7 +435,7 @@ async function syOnce(inter) {
   await idb('readwrite', st => st.put(iF, 'syncIdxBase')).catch(() => {});
   const [mw, refs] = syWire(m), have = new Set(files.filter(f => f.name.startsWith(N.img)).map(f => f.name.slice(N.img.length)));
   await syPool([...refs].filter(h => !have.has(h)), h => syUpload(tok, null, N.img + h, SY.img.get(h), 'text/plain'));   // cada imagen se sube una sola vez (varias a la vez)
-  if (!R.sf || R.n >= SY_CFG.maxDeltas) await syCompact(tok, R, mw, refs);   // primera vez, copia de la versión anterior o muchos cambios sueltos: copia completa
+  if (!R.sf || R.n >= SY_CFG.maxDeltas) await syCompact(tok, R, mw, refs);   // primera vez o muchos cambios sueltos: copia completa
   else { const p = syDiff(R.w, mw); if (p) {   // autoguardado: se sube solo lo que cambió
     const name = `${N.d}${String(Date.now()).padStart(14, '0')}-${syDev()}.json`;
     await syUpload(tok, null, name, JSON.stringify({app: 'gpapers', v: 2, at: new Date().toISOString(), patch: p}), 'application/json');

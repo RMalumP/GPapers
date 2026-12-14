@@ -195,12 +195,12 @@ with sync_playwright() as pw:
     A2 = cA.new_page(); A2.on('pageerror', lambda e: errs.append(str(e))); A2.goto('http://localhost:8792/index.html'); A2.wait_for_timeout(1500)
     eq('otra pestaña (o al reabrir la app) usa el mismo acceso sin abrir la ventana de Google', (A2.evaluate("window.__tok || 0"), A2.evaluate("$('#syncBtn').dataset.st")), (0, 'ok'))
     A2.close()
-    A.evaluate("window.__deny = true; window.__tok = 0; localStorage.setItem(SY_TRY, '0'); const t = JSON.parse(localStorage.getItem(SY_TOK)); t.exp = Date.now() + 300; localStorage.setItem(SY_TOK, JSON.stringify(t)); syTokWatch(t.exp)")
+    A.evaluate("window.__deny = true; window.__tok = 0; const t = JSON.parse(localStorage.getItem(SY_TOK)); t.exp = Date.now() + 300; localStorage.setItem(SY_TOK, JSON.stringify(t)); syTokWatch(t.exp)")
     A.wait_for_timeout(1600)
     eq('al caducar no intenta abrir Google sin un clic (el navegador lo bloquearía) y avisa', (A.evaluate("window.__tok"), A.evaluate("$('#syncBtn').dataset.st"), 'próximo clic' in A.inner_text('#toast')), (0, 'reconnect', True))
     A.evaluate("db.papers[0].title = 'sin acceso'; markDirty()"); A.wait_for_timeout(3500)
     eq('mientras tanto no insiste a cada cambio y lo guarda en el dispositivo', (A.evaluate("window.__tok"), A.evaluate("dirty"), A.evaluate("$('#syncBtn').dataset.st")), (0, True, 'reconnect'))
-    A.evaluate("window.__deny = false; localStorage.setItem(SY_TRY, '0')")
+    A.evaluate("window.__deny = false")
     A.evaluate("window.__needGesture = true"); A.click('#appName'); A.wait_for_timeout(800)
     eq('el siguiente clic en cualquier parte reconecta (sin que se bloquee la ventana) y sube lo pendiente', (A.evaluate("[window.__tok, window.__blocked || 0, window.__hint]"), remote()['db']['papers'][0]['title'], A.evaluate("[$('#syncBtn').dataset.st, dirty]")), ([1, 0, 'yo@example.com'], 'sin acceso', ['ok', False]))
     A.evaluate("window.__needGesture = false")
@@ -211,7 +211,7 @@ with sync_playwright() as pw:
     A3.click('#appName'); A3.wait_for_timeout(1000)
     eq('…y el primer clic, aunque sea enseguida, reconecta sin pedir «Conectar»', A3.evaluate("[window.__tok, window.__blocked || 0, $('#syncBtn').dataset.st, !!SY.consent]"), [1, 0, 'ok', False])
     cA3.close()
-    A.evaluate("syTokDel(); syTry(); SY.st = 'reconnect'; syIcon()")   # cortada otra vez y un intento reciente: el menú también ofrece reconectar
+    A.evaluate("syTokDel(); SY.st = 'reconnect'; syIcon()")   # cortada otra vez y un intento reciente: el menú también ofrece reconectar
     A.click('#syncBtn')
     eq('el menú ofrece volver a conectar y cerrar sesión', [x for x in A.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent)") if 'conectar' in x or 'Cerrar sesión' in x], ['🔑 Volver a conectar', '🚪 Cerrar sesión'])
     eq('el menú ofrece borrar mis datos de Google Drive', A.evaluate("[...document.querySelectorAll('#ctx button')].at(-1).textContent"), '🗑 Borrar mis datos de Google Drive')
@@ -257,10 +257,11 @@ with sync_playwright() as pw:
     eq('Privacidad explica el permiso y la carpeta oculta', all(s in B.inner_text('#pv') for s in ['drive.appdata', 'carpeta privada y oculta', 'myaccount.google.com/permissions', 'yo@example.com', 'r.malumbresp@gmail.com o rmalum01@ucm.es']), True)
     B.evaluate("$('#pv').close()"); B.click('#syncBtn'); B.click('#ctx button:has-text("Borrar mis datos de Google Drive")'); B.wait_for_timeout(600)
     eq('borrar la copia de Drive y cerrar sesión (sin tocar archivos de otras webs)', (names(), [f['name'] for f in STORE.values()], B.evaluate("syOn()")), ([], ['supc1-sync.json'], False))
-    # copia de la versión anterior (un solo archivo): se lee y se pasa al formato nuevo
+    # copia de las primeras versiones (un solo archivo): ya no se lee; la sincronización se para sin tocar nada (sin ella parecería que se ha borrado todo)
     STORE['viejo'] = {'name': 'gpapers-sync.json', 'parents': ['appDataFolder'], 'mt': now(), 'content': json.dumps({'app': 'gpapers', 'v': 1, 'db': {'version': 1, 'sections': [], 'tags': [], 'trash': [], 'papers': [{'id': 'v1', 'title': 'De la versión anterior', 'authors': [], 'image': {'kind': 'data', 'data': PNG}}]}})}
     cD, D = device(); D.click('#syncBtn'); D.click('#sy button:has-text("Continuar")'); D.wait_for_timeout(800)
-    eq('la copia anterior se lee y se convierte', (D.evaluate("[db.papers[0].title, db.papers[0].image.data.length]"), names()), (['De la versión anterior', len(PNG)], sorted(['gpapers-projects.json', 'gpapers-snap.json', 'gpapers-img-' + D.evaluate(f"syHash('{PNG}')")])))
+    eq('la copia de un solo archivo no se lee y no se borra', (D.evaluate("db.papers.some(p => p.title === 'De la versión anterior')"), any(f['name'] == 'gpapers-sync.json' for f in STORE.values()), 'gpapers-snap.json' in names()), (False, True, False))
+    del STORE['viejo']
     B.evaluate("openHelp('sync')")
     eq('la ayuda tiene su apartado', 'Autoguardado activado' in B.inner_text('#hp_sync'), True)
     # sesión iniciada con el proyecto anterior: aviso para dar permiso una vez, sin intentos sueltos
@@ -276,7 +277,7 @@ with sync_playwright() as pw:
     eq('si vuelve el acceso (sin pulsar el aviso), el aviso de reconectar también se quita', E.evaluate("[$('#toast').hidden, $('#syncBtn').dataset.st]"), [True, 'ok'])
     # móvil: el toque que reconecta tiene que poder abrir la ventana de Google (el navegador solo lo deja al levantar el dedo y dentro del propio toque)
     cT, T = device(touch=True); T.evaluate("syConnect()"); T.wait_for_timeout(1000); T.evaluate("$('#sy').close()")
-    T.evaluate("window.__needGesture = true; window.__tok = 0; syTokDel(); localStorage.setItem(SY_TRY, '0'); SY.st = 'reconnect'; syGesture(); syIcon()")
+    T.evaluate("window.__needGesture = true; window.__tok = 0; syTokDel(); SY.st = 'reconnect'; syGesture(); syIcon()")
     tch = cT.new_cdp_session(T)   # un toque de verdad: el dedo se apoya y se levanta un poco después
     tch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 200, 'y': 600}]}); T.wait_for_timeout(200)
     tch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); T.wait_for_timeout(800)

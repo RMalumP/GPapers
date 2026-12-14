@@ -100,7 +100,7 @@ async function txBuild() {   // Configuración → Datos: prepara el texto de to
 }
 
 /* ===== Espacio usado en este navegador: Configuración → Datos ===== */
-const STO_K = [['pdfb', 'Copias de los PDF y EPUB'], ['pdftx', 'Texto para buscar en los PDF y EPUB'], ['pdft', 'Portadas y miniaturas'], ['bkd', 'Copias de seguridad'], ['bk', 'Copias de seguridad (formato antiguo)'], ['proj', 'Proyectos (copia de trabajo)'], ['imgd', 'Imágenes de los papers']];
+const STO_K = [['pdfb', 'Copias de los PDF y EPUB'], ['pdftx', 'Texto para buscar en los PDF y EPUB'], ['pdft', 'Portadas y miniaturas'], ['bkd', 'Copias de seguridad'], ['bk', 'Índice de las copias de seguridad'], ['proj', 'Proyectos (copia de trabajo)'], ['imgd', 'Imágenes de los papers']];
 const stoFmt = x => x < 1024 ? x + ' B' : x < 1048576 ? Math.round(x / 1024) + ' KB' : x < 1073741824 ? (x / 1048576).toFixed(1) + ' MB' : (x / 1073741824).toFixed(2) + ' GB';
 const stoSz = v => v instanceof Blob ? v.size : typeof v === 'string' ? v.length * 2 : v == null ? 0 : (JSON.stringify(v)?.length || 0) * 2;   // aproximado: en memoria, las letras ocupan 2 bytes
 const stoRange = pre => IDBKeyRange.bound(pre + ':', pre + ':￿');

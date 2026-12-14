@@ -63,10 +63,9 @@ async function pdfGc() {
     const used = new Set(), pids = new Set(), byPj = new Map();
     const take = (d, pj) => { if (!d || typeof d !== 'object') throw Error('copia ilegible'); const S = byPj.get(pj) || byPj.set(pj, new Set()).get(pj);
       pdfSlots(d, true).forEach(({key, pf}) => { for (const k of pf.from ? [key, pf.from] : [key]) { used.add(k); S.add(k); } }); syPapersOf(d).forEach(p => pids.add(String(p.id))); };
-    for (const k of keys.filter(k => /^(proj:|bkd:|bk:|session$)/.test(k))) {
+    for (const k of keys.filter(k => /^(proj:|bkd:)/.test(k))) {
       const r = await idb('readonly', st => st.get(k)), pj = k.split(':')[1] || '';
-      if (k.startsWith('bk:')) { for (const c of Array.isArray(r) ? r : []) if (typeof c.json === 'string') take(JSON.parse(c.json), pj); }   // copias de seguridad antiguas, con el JSON en el índice
-      else if (r != null) take(JSON.parse(r.json), pj);
+      if (r != null) take(JSON.parse(r.json), pj);
     }
     take(db, PJ.cur); if (D && D.id) PDF_N.forEach(n => used.add(pdfKey(D.id, n)));   // el proyecto abierto, aunque aún no se haya guardado, y la ficha abierta
     const pjs = new Set(PJ.list.map(p => p.id));
@@ -83,7 +82,7 @@ async function gcDaily() {   // una vez al día (antes, la limpieza de imágenes
   if (!gcDue() || TAB.passive) return; try { localStorage.setItem('gp-gc', String(Date.now())); } catch (e) {}
   await imgGc(); await pdfGc();
 }
-const rememberHandle = () => idb('readwrite', st => { st.put(handle, 'h:' + PJ.cur); return st.put(handle, 'last'); }).catch(() => {});   // el archivo de cada proyecto
+const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur)).catch(() => {});   // el archivo de cada proyecto
 /* Ajustes sencillos de settings (y de settings.export) al leer un archivo: 'b' sí/no (de serie no), 't' sí/no (de serie sí),
    o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
