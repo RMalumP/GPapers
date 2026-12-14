@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.35: apartados dentro de la bibliografía y a qué lista va cada cita (Word)
+- **Apartados dentro de una bibliografía**: el título principal («Bibliografía») y debajo sus apartados («Fuentes primarias», «Fuentes secundarias»…), cada uno con su subtítulo y sus obras. Se crean en Documento → 📚 Bibliografías con **＋ Apartado**. Las bibliografías aparte siguen funcionando igual.
+- **Las citas nuevas van a…**: eliges una lista o apartado y todas las citas que pongas desde entonces van ahí, hasta que lo cambies. En Citar se ve a dónde van, con **✕ quitar**.
+- **Mover una cita de lista**: con el cursor en la cita, el editor tiene **Va en la bibliografía**.
+- Una obra asignada a mano (desplegable junto a cada obra) manda sobre lo que digan sus citas; lo que digan las citas, sobre lo que lleve cada lista.
+
 ## v40.34: título de la bibliografía y varias bibliografías en Word
 - **El título sale en español** («Referencias») aunque GPapers exporte en inglés. Solo sale «References» si el documento está en inglés (Ajustes → Idioma de citas y bibliografía).
 - **Título propio o sin título**: en Documento → **📚 Bibliografías y sus obras**, escribe el título que quieras («Bibliografía», «Obras citadas»…) o déjalo vacío para que no lleve ninguno.
