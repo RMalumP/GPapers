@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.39: secciones de bibliografía (1.ª parte: en la ficha)
+- **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
+- **Apagadas de entrada** (Configuración → Apariencia → Qué se ve → «Secciones de bibliografía»), pero la ficha muestra siempre el bloque **📚 Bibliografía**, debajo de Relacionados, con el botón **＋ Secciones de bibliografía**. Al crear la primera, la función se enciende.
+- Encendidas, el bloque deja elegir la del paper (o «Ninguna») y **✎ Gestionar** abre su lista: renombrar, ordenar, juntar y borrar, como las secciones (sin color ni descripción).
+- Si se apagan, lo asignado se conserva. Van en el JSON (`bibSecs` y `bibIds` en cada paper) y se sincronizan con Google Drive.
+
 ## v40.38: orden, números y autor repetido en la bibliografía de Word
 - **Orden**: como manda el estilo, autor A→Z o Z→A, por aparición en el texto, por año (antiguo → reciente o al revés) o por título.
 - **Números**: como el estilo, numerada (1., 2., 3.…) o sin números.

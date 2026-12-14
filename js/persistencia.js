@@ -87,7 +87,7 @@ const rememberHandle = () => idb('readwrite', st => { st.put(handle, 'h:' + PJ.c
 function validate(d) {
   if (!d || typeof d !== 'object' || !['papers', 'tags', 'sections'].every(k => Array.isArray(d[k])))
     throw Error('faltan las listas "papers", "tags" o "sections"');
-  const pIds = p => { if (!p || typeof p !== 'object') return; p.id = idFix(p.id); for (const k of ['tagIds', 'sectionIds', 'related', 'refTo']) if (p[k] != null) p[k] = idsFix(p[k]);
+  const pIds = p => { if (!p || typeof p !== 'object') return; p.id = idFix(p.id); for (const k of ['tagIds', 'sectionIds', 'bibIds', 'related', 'refTo']) if (p[k] != null) p[k] = idsFix(p[k]);
     if (Array.isArray(p.notes)) p.notes.forEach(n => { if (n && typeof n === 'object') { n.id = idFix(n.id); n.sectionId = idFix(n.sectionId); } }); };
   d.papers.forEach(pIds); if (Array.isArray(d.trash)) d.trash.forEach(t => t && pIds(t.paper));   // ids y referencias: solo caracteres seguros (ver idFix)
   [...d.tags, ...d.sections].forEach(x => { if (!x || typeof x !== 'object') return; x.id = idFix(x.id); if (x.tagIds != null) x.tagIds = idsFix(x.tagIds); if (x.color != null && !HEX_RX.test(x.color)) x.color = '#888888'; });
@@ -101,6 +101,9 @@ function validate(d) {
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
   [...d.tags, ...d.sections].forEach((x, i) => { if (!x.id || typeof x.name !== 'string') throw Error(`etiqueta/sección n.º ${i + 1} sin id o nombre`); });
   d.sections.forEach(s => s.tagIds ??= []);  // compatibilidad con archivos antiguos
+  { const seen = new Set(); d.bibSecs = (Array.isArray(d.bibSecs) ? d.bibSecs : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string').map(x => ({id: idFix(x.id) || uid(), name: x.name})).filter(x => !seen.has(x.id) && seen.add(x.id));   // v40.39: secciones de bibliografía
+    const ok = new Set(d.bibSecs.map(x => x.id)), fix = p => { if (!p || typeof p !== 'object') return; const L = Array.isArray(p.bibIds) ? [...new Set(p.bibIds)].filter(i => ok.has(i)).slice(0, 1) : []; if (L.length) p.bibIds = L; else delete p.bibIds; };
+    d.papers.forEach(fix); d.trash.forEach(t => fix(t.paper)); if (!d.bibSecs.length) delete d.bibSecs; }
   d.orders = (Array.isArray(d.orders) ? d.orders : []).filter(o => o && typeof o.id === 'string' && o.id && typeof o.name === 'string' && ['tags', 'sections'].includes(o.of))
     .map(o => ({id: idFix(o.id), name: o.name, of: o.of, fmt: Object.hasOwn(ORD_FMT, o.fmt) ? o.fmt : 'num'}));   // clasificaciones para ordenar
   const manOk = m => m && typeof m === 'object' && !Array.isArray(m) ? Object.fromEntries(Object.entries(m).filter(([k, v]) => k && Array.isArray(v)).map(([k, v]) => [k === '_' || k === '*' ? k : idFix(k), [...new Set(v.filter(i => typeof i === 'string' && i).map(idFix))]])) : {};   // orden manual: {sección: [ids]}
