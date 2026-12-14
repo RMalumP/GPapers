@@ -1,5 +1,5 @@
 'use strict';
-/* ===== GPapers para Word · ventana de búsqueda (v40.20) =====
+/* ===== GPapers para Word · ventana de búsqueda =====
    La abre el panel (botón «🔎 Ventana de búsqueda» o Ctrl+Alt+Mayús+C). Lee la biblioteca que el panel dejó guardada en este mismo
    origen (IndexedDB «gpw-lib:<proyecto>»), así que no necesita Google. Devuelve al panel {ids, locs, m} y el panel inserta la cita. */
 const FD = {L: [], i: 0, group: [], m: 'p', st: 'apa'};
@@ -26,7 +26,7 @@ function pick(i, add) {
 }
 function start() {
   const U = new URLSearchParams(location.search), pj = U.get('pj') || 'main'; FD.m = U.get('m') || 'p';
-  try { const t = localStorage.getItem('gpw-theme') || ''; document.body.classList.toggle('dark', t === 'dark' || (!t && !!matchMedia('(prefers-color-scheme: dark)').matches)); } catch (e) {}   // v40.27: como el panel
+  try { const t = localStorage.getItem('gpw-theme') || ''; document.body.classList.toggle('dark', t === 'dark' || (!t && !!matchMedia('(prefers-color-scheme: dark)').matches)); } catch (e) {}   // como el panel
   const r = document.querySelector(`input[name=mode][value="${FD.m}"]`); if (r) r.checked = true;
   if (U.get('nc')) { document.title = 'Añadir a la bibliografía · GPapers'; $('#q').placeholder = 'Busca la obra que quieres en la bibliografía (sin citarla)'; document.querySelector('.seg').hidden = true; const h = document.querySelector('main > p.small'); if (h) h.innerHTML = '↑↓ elegir · <b>Enter</b> añadir a la bibliografía · <b>Mayús+Enter</b> elegir varias · <b>Esc</b> cerrar'; }   // v40.31
   idb('readonly', st => st.get('gpw-lib:' + pj)).catch(() => null).then(c => {

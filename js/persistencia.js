@@ -11,7 +11,7 @@ const idbOpen = () => IDB_CONN ??= new Promise((res, rej) => {
   r.onerror = () => { IDB_CONN = null; rej(r.error); };
   r.onsuccess = () => { const c = r.result; c.onversionchange = c.onclose = () => { c.close(); IDB_CONN = null; }; res(c); }; });
 const idb = (mode, fn, again) => idbOpen().then(c => new Promise((res, rej) => {   // IndexedDB: recuerda el último archivo entre sesiones
-  // v40.2: si la conexión se cerró (Android la cierra a veces al dejar la app en segundo plano), se abre otra y se repite enseguida.
+  // si la conexión se cerró (Android la cierra a veces al dejar la app en segundo plano), se abre otra y se repite enseguida.
   // Antes fallaba esa lectura: la copia del PDF parecía no estar y se volvía a descargar de Google Drive.
   const retry = e => { IDB_CONN = null; if (again) rej(e); else res(idb(mode, fn, true)); };
   let t; try { t = c.transaction('k', mode); } catch (e) { return retry(e); }
@@ -108,7 +108,7 @@ function validate(d) {
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
   [...d.tags, ...d.sections].forEach((x, i) => { if (!x.id || typeof x.name !== 'string') throw Error(`etiqueta/sección n.º ${i + 1} sin id o nombre`); });
   d.sections.forEach(s => s.tagIds ??= []);  // compatibilidad con archivos antiguos
-  { const seen = new Set(); d.bibSecs = (Array.isArray(d.bibSecs) ? d.bibSecs : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string').map(x => ({id: idFix(x.id) || uid(), name: x.name})).filter(x => !seen.has(x.id) && seen.add(x.id));   // v40.40: secciones de bibliografía
+  { const seen = new Set(); d.bibSecs = (Array.isArray(d.bibSecs) ? d.bibSecs : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string').map(x => ({id: idFix(x.id) || uid(), name: x.name})).filter(x => !seen.has(x.id) && seen.add(x.id));   // secciones de bibliografía
     const ok = new Set(d.bibSecs.map(x => x.id)), fix = p => { if (!p || typeof p !== 'object') return; const L = Array.isArray(p.bibIds) ? [...new Set(p.bibIds)].filter(i => ok.has(i)).slice(0, 1) : []; if (L.length) p.bibIds = L; else delete p.bibIds; };
     d.papers.forEach(fix); d.trash.forEach(t => fix(t.paper)); if (!d.bibSecs.length) delete d.bibSecs;
     d.bibRules = (Array.isArray(d.bibRules) ? d.bibRules : []).filter(r => r && ['y', 't'].includes(r.k) && typeof r.v === 'string' && r.v && ok.has(r.sec)).map(r => ({id: idFix(r.id) || uid(), k: r.k, v: r.v, sec: r.sec})); if (!d.bibRules.length) delete d.bibRules; }   // reglas automáticas (tipo o etiqueta → sección)
@@ -117,7 +117,7 @@ function validate(d) {
   const manOk = m => m && typeof m === 'object' && !Array.isArray(m) ? Object.fromEntries(Object.entries(m).filter(([k, v]) => k && Array.isArray(v)).map(([k, v]) => [k === '_' || k === '*' ? k : idFix(k), [...new Set(v.filter(i => typeof i === 'string' && i).map(idFix))]])) : {};   // orden manual: {sección: [ids]}
   d.manual = manOk(d.manual); if (!Object.keys(d.manual).length) delete d.manual;
   d.posSaves = (Array.isArray(d.posSaves) ? d.posSaves : []).filter(x => x && typeof x.id === 'string' && x.id && typeof x.name === 'string').map(x => ({id: idFix(x.id), name: x.name, manual: manOk(x.manual)})); if (!d.posSaves.length) delete d.posSaves;
-  { const L = d.readLog, o = {}, num = (v, hi) => Math.min(hi, Math.max(0, Math.round(+v) || 0));   // v40: estadísticas de lectura, día → dispositivo → {s: segundos, p: páginas, d: papers}; los últimos 400 días
+  { const L = d.readLog, o = {}, num = (v, hi) => Math.min(hi, Math.max(0, Math.round(+v) || 0));   // estadísticas de lectura, día → dispositivo → {s: segundos, p: páginas, d: papers}; los últimos 400 días
     if (L && typeof L === 'object' && !Array.isArray(L)) for (const day of Object.keys(L).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-400)) {
       const v = L[day], e = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
       for (const [dv, x] of Object.entries(v)) { if (!/^[a-z0-9]{1,12}$/.test(dv) || !x || typeof x !== 'object') continue;
@@ -134,11 +134,11 @@ function validate(d) {
   d.settings.dgOrder = Array.isArray(d.settings.dgOrder) ? d.settings.dgOrder.filter(x => typeof x === 'string').slice(0, 10) : [];
   if (typeof d.settings.mainStyle !== 'string') d.settings.mainStyle = 'apa';
   d.settings.citeFmt = CITE_FMTS.some(f => f[0] === d.settings.citeFmt) ? d.settings.citeFmt : 'word';
-  { const o = sIn.annLbl, ok = o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).filter(([c, v]) => /^#[0-9a-f]{6}$/.test(c) && typeof v === 'string' && v.trim()).slice(0, 10).map(([c, v]) => [c, v.replace(/\s+/g, ' ').trim().slice(0, 40)]) : [];   // v39.51: significado de los colores
+  { const o = sIn.annLbl, ok = o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).filter(([c, v]) => /^#[0-9a-f]{6}$/.test(c) && typeof v === 'string' && v.trim()).slice(0, 10).map(([c, v]) => [c, v.replace(/\s+/g, ' ').trim().slice(0, 40)]) : [];   // significado de los colores
     delete d.settings.annLbl; if (ok.length) d.settings.annLbl = Object.fromEntries(ok); }
   { const c = sIn.tblCols, ok = a => Array.isArray(a) ? [...new Set(a.filter(k => typeof k === 'string' && /^[a-z]+$/.test(k)))] : [];   // columnas de la tabla: orden y ocultas
     delete d.settings.tblCols; if (c && typeof c === 'object') { const o = ok(c.order), h = ok(c.hidden); if (o.length || h.length) d.settings.tblCols = {...(o.length ? {order: o} : {}), ...(h.length ? {hidden: h} : {})}; } }
-  if (d.settings.jsonPretty !== true) delete d.settings.jsonPretty;   // v40: JSON con sangría (opcional)
+  if (d.settings.jsonPretty !== true) delete d.settings.jsonPretty;   // JSON con sangría (opcional)
   if (!Array.isArray(d.settings.templates)) d.settings.templates = defSettings().templates;
   d.settings.templates = d.settings.templates.filter(t => t && typeof t.name === 'string' && typeof t.text === 'string').map(t => ({id: idFix(t.id) || uid(), name: t.name, text: t.text}));
   d.settings.customTypes = [...new Map((Array.isArray(sIn.customTypes) ? sIn.customTypes : []).map(ctClean).filter(Boolean).map(c => [c.id, c])).values()];
@@ -228,7 +228,7 @@ function foldSnap() {   // un cambio que no crea paso de deshacer (opciones de e
   recFlush(); clearTimeout(tFold); tFold = 0;
   if (TYPING) tFold = setTimeout(() => { tFold = 0; if (!tRec) lastSnap = snapDb(); }, 400); else lastSnap = snapDb();
 }
-/* Fuera de los campos de texto, la copia también se hace un momento después (v40): recorrer la biblioteca (~100 ms con 2000 papers en un móvil medio)
+/* Fuera de los campos de texto, la copia también se hace un momento después: recorrer la biblioteca (~100 ms con 2000 papers en un móvil medio)
    justo tras el clic retrasaba que se viera el cambio. Se hace cuando el navegador está libre, como mucho a los 250 ms (antes de la copia de trabajo,
    que sale a los 0,7 s y la reutiliza). Deshacer, rehacer o cualquier otro paso que la necesite la hacen antes (recFlush). */
 const recLater = f => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, {timeout: 250}) : setTimeout(f, 60);

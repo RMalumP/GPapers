@@ -102,7 +102,7 @@ async function covFromOpen(id, n, file) {   // al abrir un PDF: si el paper aún
 async function pdfSniffDoc(doc) {   // {doi, title} de las dos primeras páginas y los metadatos de un PDF ya abierto con PDF.js
     let txt = '', big = {h: 0, s: ''}; for (let i = 1; i <= Math.min(2, doc.numPages); i++) { const tc = await (await doc.getPage(i)).getTextContent();
       for (const t of tc.items) { if (typeof t.str !== 'string') continue; txt += t.str + (t.hasEOL ? '\n' : ' '); const h = Math.hypot(t.transform[2], t.transform[3]); if (i === 1 && t.str.trim().length > 3 && h > big.h + .5) big = {h, s: t.str.trim()}; else if (i === 1 && Math.abs(h - big.h) < .5 && big.s.length < 200) big.s += ' ' + t.str.trim(); } }
-    const flat = txt.replace(/\s*\n\s*/g, ' '), ax = (flat.match(ARXIV_RE) || [])[1];   // sin DOI, el sello «arXiv:2401.12345» del margen da el suyo (v40)
+    const flat = txt.replace(/\s*\n\s*/g, ' '), ax = (flat.match(ARXIV_RE) || [])[1];   // sin DOI, el sello «arXiv:2401.12345» del margen da el suyo
     const doi = ((flat.match(DOI_RE) || [''])[0].replace(/[.,;:)\]}>'"]+$/, '') || (ax ? '10.48550/arxiv.' + ax : '')).toLowerCase();
     const meta = await doc.getMetadata().catch(() => null), mt = String(meta?.info?.Title || '').trim();
     const guess = (mt.length > 8 && !/^(microsoft word|untitled|doi|\S+\.(docx?|pdf|tex))/i.test(mt) ? mt : big.s).replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -274,12 +274,12 @@ async function syBibVis(tok, pj = PJ.cur) {
 /* ---- v40.17: lo que cuenta el complemento de Word (word/panel.js): qué papers cita cada documento, cuántas veces y dónde ----
    El complemento deja un archivo por documento en la carpeta oculta de Drive (gpapers-word-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-word-<id>.json).
    Se leen en cada vuelta de la sincronización (solo los que cambiaron) y se guardan en el navegador, no en el JSON del proyecto.
-   Un paper citado en Word pasa a «❝ citado» (v40.12) si aún no lo estaba. */
+   Un paper citado en Word pasa a «❝ citado» si aún no lo estaba. */
 const WC = {pj: null, docs: []};   // docs: [{id, name, at, cites: {pid: {n, at: [...], locs: [...]}}}]
 const wcPre = pj => pj === 'main' ? 'gpapers-word-' : `gpapers-p-${pj}-word-`;
 function wcOf(id) { if (WC.pj !== PJ.cur) wcCache(); return WC.docs.filter(d => d.cites[id]).map(d => ({doc: d.name, did: d.id, slots: d.slots, when: d.at, ...d.cites[id]})); }
-const WMV = new Map();   // v40.40: movimientos mandados a un documento y aún no aplicados (doc|paper → lista)
-async function wordMove(did, pid, slot) {   // v40.40: mover un paper solo en un documento (lo aplica el documento al abrirse)
+const WMV = new Map();   // movimientos mandados a un documento y aún no aplicados (doc|paper → lista)
+async function wordMove(did, pid, slot) {   // mover un paper solo en un documento (lo aplica el documento al abrirse)
   const tok = syTokGet(); if (!tok) return say('Para mover un paper en un documento hace falta la sincronización con Google Drive conectada.');
   const name = (PJ.cur === 'main' ? 'gpapers-word-m-' : `gpapers-p-${PJ.cur}-word-m-`) + did + '-' + uid() + '.json';
   try { await syUpload(tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordmove', v: 1, pid, slot, at: new Date().toISOString()}), 'application/json'); }
@@ -296,26 +296,26 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
     if (prev) { docs.push(prev); continue; }
     if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
     if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
-    if (/-word-m-/.test(f.name)) continue;   // v40.40: los que manda GPapers a un documento (los lee Word)   // v40.40: órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // v40.21: notas mandadas desde Word (un archivo por nota)
+    if (/-word-m-/.test(f.name)) continue;   // los que manda GPapers a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
     try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
   }
   if (PJ.cur !== pj) return;
   WC.pj = pj; WC.docs = docs; await idb('readwrite', st => st.put(docs, 'wc:' + pj)).catch(() => {});
   const d = new Date().toISOString().slice(0, 10); let n = 0;
   for (const p of db.papers) if (!p.cited && docs.some(x => x.cites[p.id])) { p.cited = d; logChange(p, 'Citado en Word'); n++; }
-  for (const f of notes) {   // v40.21: cada nota de Word pasa a las notas de su paper y su archivo se borra (así no entra dos veces, tampoco en otro dispositivo)
+  for (const f of notes) {   // cada nota de Word pasa a las notas de su paper y su archivo se borra (así no entra dos veces, tampoco en otro dispositivo)
     try { const j = await syGet(tok, f.id), p = syOk(j) && j.kind === 'wordnote' && db.papers.find(x => x.id === j.pid);
       if (p && typeof j.text === 'string' && j.text.trim() && !p.notes.some(x => x.id === j.id)) {
         const note = {id: typeof j.id === 'string' && j.id ? j.id.slice(0, 40) : uid(), sectionId: db.sections.some(s => s.id === j.sec) ? j.sec : p.sectionIds?.[0] || '', content: j.text.slice(0, 20000) + (j.doc ? `\n\n— Desde Word: ${String(j.doc).slice(0, 120)}` : '')};
         p.notes.push(note); if (D && D.id === p.id && D !== p && Array.isArray(D.notes)) D.notes.push({...note}); p.modified = new Date().toISOString(); logChange(p, 'Nota desde Word'); n++; }
       await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
   const SJ = []; for (const f of secs) try { const j = await syGet(tok, f.id); SJ.push([f, syOk(j) && j.kind === 'wordsec' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
-  for (const [f, j] of SJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) {   // v40.40: en el orden en que se mandaron; cada archivo se aplica una vez y se borra
+  for (const [f, j] of SJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) {   // en el orden en que se mandaron; cada archivo se aplica una vez y se borra
     try { if (j && wordSecApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
 }
-function wordSecApply(j) {   // v40.40: {op: 'new', id, name} crea la sección de bibliografía (y enciende la función); {op: 'set', pid, sec} cambia la de un paper ('' = ninguna)
+function wordSecApply(j) {   // {op: 'new', id, name} crea la sección de bibliografía (y enciende la función); {op: 'set', pid, sec} cambia la de un paper ('' = ninguna)
   const L = bibL(), name = typeof j.name === 'string' ? j.name.trim().slice(0, 120) : '', id = typeof j.id === 'string' ? idFix(j.id) : '';
   if (j.op === 'new') { if (!id || !name || L.some(s => s.id === id)) return false; L.push({id, name}); db.settings.bibSecs = true; return true; }
   if (j.op === 'set') { const sec = typeof j.sec === 'string' ? j.sec : ''; if (sec && !L.some(s => s.id === sec)) return false;
@@ -393,7 +393,7 @@ async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPap
     setTimeout(() => URL.revokeObjectURL(u), 120000);
   } catch (e) { w?.close(); $('#shotDlg')?.close(); toast('No se pudo abrir la captura de Google Drive.', [], 6000); }
 }
-function shotView(s, u) {   // v40.41: visor de la captura dentro de GPapers
+function shotView(s, u) {   // visor de la captura dentro de GPapers
   let d = $('#shotDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'shotDlg'; d.className = 'shotdlg'; document.body.appendChild(d); d.addEventListener('close', () => { const im = d.querySelector('img'); if (im?.src.startsWith('blob:')) URL.revokeObjectURL(im.src); d.innerHTML = ''; }); }
   d.innerHTML = `<div class="shb"><b title="${esc(s.name)}">🖼 ${esc(s.name)}</b><button data-onclick="shotZoom()" title="Ajustar al ancho o ver a tamaño real">🔍 Tamaño real</button>${u ? `<a class="btn" href="${u}" download="${esc(s.name)}.png">⬇ Descargar</a>` : ''}<button data-onclick="$('#shotDlg').close()" aria-label="Cerrar">✕</button></div><div class="shs">${u ? `<img src="${u}" alt="Captura de la página">` : '<p class="empty">Bajando la captura de Google Drive…</p>'}</div>`;
   if (!d.open) d.showModal();
@@ -432,7 +432,7 @@ async function regBaja() {
     toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
   } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
 }
-/* v40.41: las etiquetas que llegan de la extensión: las tuyas (por id) y las nuevas (por nombre: se crean, o se usa la que ya se llame así) */
+/* las etiquetas que llegan de la extensión: las tuyas (por id) y las nuevas (por nombre: se crean, o se usa la que ya se llame así) */
 function webTags(j) {
   const ids = [j.tag, ...(Array.isArray(j.tags) ? j.tags : [])].filter(id => typeof id === 'string' && db.tags.some(t => t.id === id));
   for (const n0 of Array.isArray(j.tagsNew) ? j.tagsNew.slice(0, 30) : []) {
@@ -465,7 +465,7 @@ function webIn(C, j, files) {
   const {pj, now, used, added, upd, inb, dois, tits} = C, nm = s => s.replace(/[\\/:*?"<>|\n\r]+/g, ' ').slice(0, 260);
   const pdf = j.pdf && typeof j.pdf.name === 'string' && /^w-[a-z0-9]{4,40}$/.test(j.pdf.key || '') && (!files || files.pdf) ? (files && !files.drive ? {name: nm(j.pdf.name)} : {name: nm(j.pdf.name), from: j.pdf.key}) : null;   // con Drive, también su copia allí
   const keep = (p, slot) => { if (files?.pdf) pdfKeep(slot === 'in' ? inKey(p) : pdfKey(p.id, slot), new File([files.pdf], pdf.name, {type: docMime(pdf.name)})); };   // sin Drive: el archivo, en la copia de este navegador
-  const shot = j.shot && typeof j.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(j.shot.key || '') ? {name: nm(j.shot.name), key: j.shot.key, pj, url: typeof j.shot.url === 'string' && /^https?:\/\//.test(j.shot.url) ? j.shot.url.slice(0, 2000) : '', at: typeof j.at === 'string' ? j.at.slice(0, 30) : now} : null, img = imgOk({kind: 'data', data: j.img});   // v40.41: captura de la página entera
+  const shot = j.shot && typeof j.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(j.shot.key || '') ? {name: nm(j.shot.name), key: j.shot.key, pj, url: typeof j.shot.url === 'string' && /^https?:\/\//.test(j.shot.url) ? j.shot.url.slice(0, 2000) : '', at: typeof j.at === 'string' ? j.at.slice(0, 30) : now} : null, img = imgOk({kind: 'data', data: j.img});   // captura de la página entera
   if (shot && files) shotKeep(shot.key, files);
   if (j.link) {   // solo la captura, enlazada a un paper que ya tenías (si lo borraste, se queda en Drive)
     const tgt = db.papers.find(p => p.id === j.link);
@@ -607,7 +607,7 @@ function annCite(p, page, ep) {
   return `(${who}, ${p.year || 's. f.'}, ${ep ? 'cap.' : 'p.'} ${page})`;
 }
 function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotaciones de un EPUB (capítulos, no páginas)
-  const G = typeof annLbls === 'function' && Object.keys(annLbls()).length && new Set(L.map(a => a.c)).size > 1;   // v39.51: con colores con significado, agrupadas por significado
+  const G = typeof annLbls === 'function' && Object.keys(annLbls()).length && new Set(L.map(a => a.c)).size > 1;   // con colores con significado, agrupadas por significado
   if (G) return VW_COLORS.map(([c]) => c).concat([...new Set(L.map(a => a.c))].filter(c => !VW_COLORS.some(x => x[0] === c))).map(c => { const S = L.filter(a => a.c === c); return S.length ? (fmt === 'md' ? `### ${annColName(c)}\n\n` : `${annColName(c).toUpperCase()}\n\n`) + annText1(p, S, fmt, ep) : ''; }).filter(Boolean).join('\n\n');
   return annText1(p, L, fmt, ep);
 }

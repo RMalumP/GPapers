@@ -114,7 +114,7 @@ async function lnPrev(t, R) {   // la vista previa del destino: el trozo de la p
     await p.proxy.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp, pageColors: vwPC()}).promise;
     if (gen !== VW.gen || LN.t !== t) return; box.replaceChildren(cv); lnPlace(pp, R, $('#vw'));
   } catch (e) { if (LN.t === t) pp.querySelector('.lncv').innerHTML = '<p class="empty">No se pudo pintar la vista previa.</p>'; }
-  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // v40.8: «➕ Añadir a GPapers» o «✓ Ya en tu biblioteca»
+  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // «➕ Añadir a GPapers» o «✓ Ya en tu biblioteca»
 }
 async function lnCol(p, t) {   // qué trozo enseñar: desde el destino hacia abajo y, en un PDF a dos columnas, solo su columna (si no, la letra sale diminuta)
   const v = vwVp(p), c = vwCropOn(), L = c ? c.l : 0, Rr = p.w - (c ? c.r : 0), y0 = Math.max(0, t.y - 6);
@@ -130,7 +130,7 @@ async function lnCol(p, t) {   // qué trozo enseñar: desde el destino hacia ab
   return {x: x0, y: y0, w: Math.max(40, x1 - x0), h: Math.min(Math.max(60, p.h - y0), 170)};
 }
 function lnGoPrev() { const t = LN.t; lnClose(); if (t) lnGo(t); }
-function lnPush() {   // v40.8: un salto nuevo borra «adelante» (como en el navegador); el mismo sitio dos veces no se repite
+function lnPush() {   // un salto nuevo borra «adelante» (como en el navegador); el mismo sitio dos veces no se repite
   const a = vwAnchor(); if (!a) return; const l = LN.back.at(-1); LN.fwd = [];
   if (!(l && l.i === VW.cur && Math.abs(l.a.f - a.f) < .05)) { LN.back.push({i: VW.cur, a, sl: $('#vwScroll').scrollLeft}); if (LN.back.length > 40) LN.back.shift(); }
   lnBackShow();
@@ -320,7 +320,7 @@ function lnPaceTick() {   // cada 5 s: cuánto tiempo pasas en cada página (o c
   lnLeftShow();
 }
 setInterval(lnPaceTick, 5000);
-/* ---- Estadísticas de lectura (v40, F10): tiempo leyendo, páginas y papers de cada día, en el proyecto (db.readLog: día → dispositivo → {s, p, d})
+/* ---- Estadísticas de lectura (F10): tiempo leyendo, páginas y papers de cada día, en el proyecto (db.readLog: día → dispositivo → {s, p, d})
    para que se sumen los de todos tus dispositivos con Google Drive. Solo cuenta mientras lees de verdad (la misma regla que el ritmo de lectura).
    Se guarda cada 5 minutos, al cerrar el visor y al salir, sin crear pasos de deshacer. En el EPUB, una página son ~2000 letras. */
 const RL = {s: 0, p: 0, ids: new Set(), at: Date.now()}, RL_CH = 2000;

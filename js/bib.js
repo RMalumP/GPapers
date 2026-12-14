@@ -12,7 +12,7 @@ const texBal = s => { let d = 0; for (const c of s) { if (c === '{') d++; else i
 const texEsc = s => { s = String(s); return s.replace(texBal(s) ? /[\\~^&%$#_]/g : /[\\~^&%$#_{}]/g, c => TEX_C[c] || '\\' + c); };   // una llave suelta o una barra invertida rompían el archivo .bib
 const bibSuf = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(97 + (n - 1) % 26) + s; return s; };   // a…z, aa, ab… (antes, la 27.ª clave repetida salía con «{»)
 const bibName = (p, x) => { x = x.trim(); return p.authorType === 'entidad' || (p.authorType !== 'persona' && isOrg(x)) ? `{${texEsc(x)}}` : texEsc(x); };   // entidades entre llaves
-/* ---- Clave de cita fija (v40): ver js/lista.js (keyFix, keysFix) ---- */
+/* ---- Clave de cita fija: ver js/lista.js (keyFix, keysFix) ---- */
 const bibBase = p => { const au = p.authorType === 'sin_autor' ? [] : p.authors;
   return (ascii(au.length ? parse(au.slice(0, 1))[0]?.l : 'anon') + (p.year || '') + (p.title.split(/\s+/).map(ascii).find(w => w.length > 3 && !STOPW.has(w)) || '')) || 'ref'; };
 const keysUsed = (skip) => new Set(db.papers.filter(p => p.key && p.id !== skip).map(p => p.key.toLowerCase()));

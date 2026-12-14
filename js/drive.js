@@ -47,7 +47,7 @@ function syNormS(d, s = syS(d)) {
   return o;
 }
 const syNorm = d => JSON.parse(syNormS(d));   // como objeto (lo usan las pruebas)
-/* ---- Trabajo pesado en segundo plano (v40): normalizar, fusionar y leer BibTeX grandes en un Web Worker (js/trabajo.js) para que la app no se congele.
+/* ---- Trabajo pesado en segundo plano: normalizar, fusionar y leer BibTeX grandes en un Web Worker (js/trabajo.js) para que la app no se congele.
    Si no hay worker (file://, un navegador sin él) o falla, se hace aquí, como antes: el resultado es el mismo. ---- */
 const WK = {w: null, n: 0, cb: new Map(), off: typeof importScripts === 'function'};   // dentro del propio worker, nunca
 function wkGet() {
@@ -102,7 +102,7 @@ const syAnn = syLst((a, b, c) => syObj(a, b, c, (a.up || '') >= (b.up || ''))); 
 const syPdf = mine => (x, y, z, h) => x && y && typeof x === 'object' && typeof y === 'object' && x.name === y.name ? syObj(x, y, h && z && z.name === x.name ? z : null, mine, {ann: syAnn}) : syVal(x, y, z, h, mine);   // el mismo PDF: campo a campo
 function syPaper(a, b, c) { const mine = syWhen(a) >= syWhen(b); return syObj(a, b, c, mine, {notes: syLst((p, q, r) => syObj(p, q, r, mine)), pdf: syPdf(mine), pdf2: syPdf(mine)}); }
 const syMap = f => (x, y, z, h) => { if (!syIsObj(x || {}) || !syIsObj(y || {})) return syVal(x, y, z, h, true); const r = syObj(x, y, h ? (syIsObj(z) ? z : {}) : null, true, f); return Object.keys(r).length ? r : undefined; };
-const syReadLog = syMap(syMap((x, y, z, h) => syVal(x, y, z, h, true)));   // estadísticas de lectura (v40): día → dispositivo → {s, p, d}; cada dispositivo solo escribe lo suyo, así que no chocan
+const syReadLog = syMap(syMap((x, y, z, h) => syVal(x, y, z, h, true)));   // estadísticas de lectura: día → dispositivo → {s, p, d}; cada dispositivo solo escribe lo suyo, así que no chocan
 const syInbox = (a, b, c) => syObj(a, b, c, (a.up || '') >= (b.up || ''), {ann: syAnn});
 function sySettings(x, y, z) {
   const o = syObj(x, y, z, true, {customTypes: syLst(syGen), customStyles: syLst(syGen), templates: syLst(syGen),
@@ -120,7 +120,7 @@ function syMerge(L, R, B) {   // L = este dispositivo, R = Google Drive, B = úl
   const T = new Set(o.tags.map(t => t.id)), S = new Set(o.sections.map(s => s.id));   // sin referencias a etiquetas o secciones borradas en el otro lado
   o.papers.forEach(p => { p.tagIds = (p.tagIds || []).filter(i => T.has(i)); p.sectionIds = (p.sectionIds || []).filter(i => S.has(i)); p.notes = (p.notes || []).filter(n => !n.sectionId || S.has(n.sectionId)); });
   o.sections.forEach(s => s.tagIds = (s.tagIds || []).filter(i => T.has(i)));
-  const BS = new Set((o.bibSecs || []).map(x => x.id));   // v40.40: secciones de bibliografía borradas en el otro lado
+  const BS = new Set((o.bibSecs || []).map(x => x.id));   // secciones de bibliografía borradas en el otro lado
   o.papers.forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(i => BS.has(i)).slice(0, 1); if (!p.bibIds.length) delete p.bibIds; } });
   if (o.bibRules) { o.bibRules = o.bibRules.filter(r => BS.has(r.sec)); if (!o.bibRules.length) delete o.bibRules; }
   return o;
@@ -194,9 +194,9 @@ async function syPdfs(tok, files, m, N, pj = PJ.cur) {
 const pdfSlots = (m, trash) => [...(trash ? syPapersOf(m) : m.papers || []).flatMap(p => pdfsOf(p).map(n => ({key: pdfKey(p.id, n), pf: p[pdfF(n)], p, n}))),
   ...(m.inbox || []).map(it => ({key: inKey(it.id), pf: it, it}))];   // todos los PDF del proyecto: de los papers (y de la papelera) y de la bandeja
 async function pdfFromDrive(id, name, quiet, ui) {   // id: clave del hueco (pdfKey). El PDF subido por otro dispositivo (solo con acceso vigente: no se abre ninguna ventana de Google)
-  const tok = syOn() && syTokGet(); if (!tok) return null;   // ui (v40.2): la ventana de descarga, con su progreso y Cancelar
+  const tok = syOn() && syTokGet(); if (!tok) return null;   // ui: la ventana de descarga, con su progreso y Cancelar
   try { const nm = syNames(PJ.cur).pdf + id; ui?.show(name);
-    for (const known of [true, false]) {   // v40.2: con el número del archivo ya visto en Drive no hace falta buscarlo antes (si ya no está, se busca)
+    for (const known of [true, false]) {   // con el número del archivo ya visto en Drive no hace falta buscarlo antes (si ya no está, se busca)
       const f = known ? SY_FID.get(nm) : (await syLs(tok, `name = '${nm}'`, ui?.signal)).find(x => x.name === nm); if (!f) continue;
       if (!quiet && !ui) toast('Descargando el PDF de tu Google Drive…', [], 3000);
       try { return new File([await syBlob(tok, f, ui)], name, {type: docMime(name)}); } catch (e) { if (!known || e.estado !== 404) throw e; SY_FID.delete(nm); }
@@ -204,7 +204,7 @@ async function pdfFromDrive(id, name, quiet, ui) {   // id: clave del hueco (pdf
     return null;
   } catch (e) { return null; }
 }
-async function syBlob(tok, f, ui) {   // v40.2: descarga contando lo que llega, para la barra de progreso
+async function syBlob(tok, f, ui) {   // descarga contando lo que llega, para la barra de progreso
   const r = await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`, {signal: ui?.signal}), tot = +f.size || +r.headers.get('content-length') || 0;
   if (!ui || !r.body?.getReader) return r.blob();
   const rd = r.body.getReader(), parts = []; let got = 0; ui.prog(0, tot);
@@ -296,7 +296,7 @@ async function syDrive(tok, ruta, o = {}) {
   if (!r.ok) { const e = Error('drive ' + r.status); e.estado = r.status; throw e; }
   return r;
 }
-const SY_FID = new Map();   // v40.2: nombre → archivo de Drive (id y tamaño) de los PDF vistos al listar: abrir uno no tiene que buscarlo antes
+const SY_FID = new Map();   // nombre → archivo de Drive (id y tamaño) de los PDF vistos al listar: abrir uno no tiene que buscarlo antes
 async function syLs(tok, q = "name contains 'gpapers-'", signal) {   // archivos de esta aplicación en la carpeta oculta (que comparte con otras webs del mismo proyecto de Google); q: solo esos
   const out = []; let pt = '';
   do {
@@ -311,7 +311,7 @@ const syLsFor = (tok, N) => syLs(tok, [SY_IDX, N.snap, N.legacy].filter(Boolean)
 const syGcDue = () => { try { return Date.now() - (+localStorage.getItem('gp-sy-gc') || 0) > 864e5; } catch (e) { return true; } };   // la limpieza de proyectos borrados, una vez al día
 const syGcDone = () => { try { localStorage.setItem('gp-sy-gc', String(Date.now())); } catch (e) {} };
 const syVer = f => f.md5Checksum || `${f.modifiedTime}:${f.size}`;
-/* Copia completa comprimida (v40, R6): «gpapers-snap.json» (y la de cada proyecto) se sube en gzip, de 5 a 10 veces más pequeña: menos datos móviles
+/* Copia completa comprimida (R6): «gpapers-snap.json» (y la de cada proyecto) se sube en gzip, de 5 a 10 veces más pequeña: menos datos móviles
    y vueltas más cortas. Se lee igual comprimida o no (los cambios sueltos y el índice siguen en JSON plano, son pequeños). */
 const SY_GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 const syGz = s => new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then(b => new Blob([b], {type: 'application/gzip'}));

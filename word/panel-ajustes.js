@@ -27,7 +27,7 @@ function tabGo(tab) {
   $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab)); $$('.tab').forEach(t => t.classList.toggle('on', t.id === 't-' + tab));
   if (tab === 'doc') drawDoc(); if (tab === 'hl') drawHl(); if (tab === 'exp') drawExp(); if (tab === 'cite') docIdsLoad().then(drawCite);
 }
-/* v40.27: claro u oscuro: automático según el tema de Office (o del sistema), o el que elijas en Ajustes */
+/* claro u oscuro: automático según el tema de Office (o del sistema), o el que elijas en Ajustes */
 const themeGet = () => { try { return localStorage.getItem('gpw-theme') || ''; } catch (e) { return ''; } };
 function themeApply() {
   const t = themeGet(); let dark = t === 'dark';
@@ -45,7 +45,7 @@ function wire() {
   $('#sug').onclick = e => { const g = e.target.closest('[data-sg]'); if (g) sugPick(+g.dataset.sg).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
   $('#bFind').onclick = () => openFinder();
   $('#bFlt').onclick = () => { $('#flt').hidden = !$('#flt').hidden; $('#bFlt').setAttribute('aria-expanded', String(!$('#flt').hidden)); drawCite(); };
-  $('#q').onkeydown = e => { const f = $('#list .it'); if (!f) return; if (e.key === 'Enter') { e.preventDefault(); pick(f.dataset.id, e.shiftKey); } else if (e.key === 'ArrowDown') { e.preventDefault(); f.focus(); } };   // v40.19: Enter = el primero
+  $('#q').onkeydown = e => { const f = $('#list .it'); if (!f) return; if (e.key === 'Enter') { e.preventDefault(); pick(f.dataset.id, e.shiftKey); } else if (e.key === 'ArrowDown') { e.preventDefault(); f.focus(); } };   // Enter = el primero
   $('#fDoc').onchange = e => { GPW.only = e.target.checked ? 'doc' : ''; docIdsLoad().then(drawCite); };
   $('#onlyBar').onclick = e => { if (e.target.id === 'bAllP') { GPW.only = ''; drawCite(); } };
   $('#bSel').onclick = () => fromSelection().catch(er => toast('No se pudo leer la selección: ' + er.message, 4000));
@@ -74,7 +74,7 @@ function wire() {
   $('#hlList').onclick = e => { const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt, nt.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a, a.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
   $('#hlList').onkeydown = e => { if (e.key === 'Enter' && e.target.closest('[data-a],[data-nt]')) { e.preventDefault(); e.target.click(); } };
   $('#blInfo').onclick = e => { if (e.target.id === 'blOff') blSet('').catch(() => {}); };
-  $('#docInfo').onchange = e => { const t = e.target, E = er => toast('No se pudo: ' + er.message, 4000);   // v40.34: título y obras de cada bibliografía
+  $('#docInfo').onchange = e => { const t = e.target, E = er => toast('No se pudo: ' + er.message, 4000);   // título y obras de cada bibliografía
     if (t.id === 'bbTo') return blSet(t.value).catch(E);
     if (t.dataset.bo) { const [k, x] = t.dataset.bo.split('|'); return bibOrd(k, x, t.value).catch(E); }
     if (t.dataset.bh != null) return bibSet(t.dataset.bh, 'h', t.value.trim()).catch(E); if (t.dataset.bf != null) return bibSet(t.dataset.bf, 'f', t.value).catch(E); if (t.dataset.bm != null) return bibAssign(t.dataset.bm, t.value).catch(E); };

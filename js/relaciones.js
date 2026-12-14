@@ -4,7 +4,7 @@
 let GR = {all: false, vis: false, help: false};   // help: explicación desplegada con relaciones (la primera vez que se abre y con el botón ❓)
 function grLayout(n, edges, W, H) {   // disposición de fuerzas determinista: repulsión entre nodos, muelles en las aristas y gravedad al centro
   const P = Array.from({length: n}, (_, i) => ({x: W / 2 + Math.cos(2 * Math.PI * i / Math.max(n, 1)) * W * .35, y: H / 2 + Math.sin(2 * Math.PI * i / Math.max(n, 1)) * H * .35, vx: 0, vy: 0}));
-  const REP = 40000, LEN = W < 600 ? 150 : 200;   // v40.7: un poco más separados, para que quepan los títulos (en el móvil el gráfico mide lo que la pantalla)
+  const REP = 40000, LEN = W < 600 ? 150 : 200;   // un poco más separados, para que quepan los títulos (en el móvil el gráfico mide lo que la pantalla)
   const its = n <= 200 ? 300 : Math.max(40, Math.round(300 * 4e4 / (n * n)));   // cada pasada compara todos los nodos entre sí: con muchos, menos pasadas (1000 nodos tardaban 2,5 s)
   for (let it = 0; it < its; it++) {
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = Math.max(dx * dx + dy * dy, 1), d = Math.sqrt(d2), f = REP / d2; P[i].vx += dx / d * f; P[i].vy += dy / d * f; P[j].vx -= dx / d * f; P[j].vy -= dy / d * f; }
@@ -24,9 +24,9 @@ function grOpen() {
   GR.help = !seen; grDraw(); $('#gr').showModal();   // quien lo abre por primera vez ve la explicación (v40.6: debajo del gráfico); después, solo el gráfico
 }
 function grDraw() {
-  const W = Math.min(880, Math.max(300, Math.round(Math.min(920, innerWidth * .96) - 36))), H = W >= 600 ? 560 : Math.round(W * 1.25);   // v40.7: el dibujo, del ancho de la ventana (en el móvil, a tamaño real)
+  const W = Math.min(880, Math.max(300, Math.round(Math.min(920, innerWidth * .96) - 36))), H = W >= 600 ? 560 : Math.round(W * 1.25);   // el dibujo, del ancho de la ventana (en el móvil, a tamaño real)
   const {nodes, E} = grData(), ix = new Map(nodes.map((p, i) => [p.id, i])), P = grLayout(nodes.length, E.map(e => [ix.get(e.a), ix.get(e.b)]), W, H);
-  const cut = (t, k) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > k ? t.slice(0, k - 1).trimEnd() + '…' : t; };   // v40.7: de verdad corto (shortTxt dejaba hasta 60 letras)
+  const cut = (t, k) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > k ? t.slice(0, k - 1).trimEnd() + '…' : t; };   // de verdad corto (shortTxt dejaba hasta 60 letras)
   const lbl = p => esc(cut(p.alias || p.title, W < 600 ? 22 : 28)) + (p.year ? ' · ' + p.year : '');
   $('#gr').innerHTML = `<h2>Relaciones entre papers</h2>
     <div class="row"><label class="row"><input type="checkbox" ${GR.vis ? 'checked' : ''} data-onchange="put(GR,'vis',this.checked,grDraw)"> Solo los papers visibles con los filtros actuales</label><label class="row"><input type="checkbox" ${GR.all ? 'checked' : ''} data-onchange="put(GR,'all',this.checked,grDraw)"> Incluir los que no tienen relaciones</label><button class="sm" style="margin-left:auto" data-onclick="put(GR,'help',!GR.help,grDraw)" aria-expanded="${GR.help}">${GR.help ? 'Ocultar la explicación' : '❓ ¿Para qué sirve?'}</button></div>
@@ -38,7 +38,7 @@ function grDraw() {
     <div class="row" style="margin-top:12px"><button data-onclick="relFind()" title="Envía a OpenAlex los DOI de tus papers: propone las relaciones «cita a» entre ellos y te dice qué obras citan varios de ellos y aún no tienes">🔗 Buscar relaciones con OpenAlex</button><button style="margin-left:auto" data-onclick="$('#gr').close()">Cerrar</button></div>`;
   requestAnimationFrame(() => grFit(W));
 }
-function grFit(W) {   // v40.7: cada título con su fondo (las líneas ya no lo tachan); si se sale por la derecha, al otro lado del punto; si pisa a otro, un poco más arriba o abajo
+function grFit(W) {   // cada título con su fondo (las líneas ya no lo tachan); si se sale por la derecha, al otro lado del punto; si pisa a otro, un poco más arriba o abajo
   const done = [], hit = b => done.some(d => b.x < d.x + d.width && d.x < b.x + b.width && b.y < d.y + d.height && d.y < b.y + b.height);
   for (const t of document.querySelectorAll('#grSvg .nd text')) {
     let b; try { b = t.getBBox(); } catch (e) { return; } if (!b.width) return;
@@ -209,7 +209,7 @@ $('#side').addEventListener('dragover', e => { const t = sbDropT(e); if (!t) ret
 $('#side').addEventListener('drop', e => {   // paper -> sección o etiqueta de la barra: se la añade (a todos los seleccionados si el paper lo está)
   const t = sbDropT(e); clearOver(); if (!t) return; e.preventDefault();
   const {id} = JSON.parse(e.dataTransfer.getData('application/x-paper')), ids = SEL.has(id) ? [...SEL] : [id], sec = t.dataset.sec, tag = t.dataset.tag;
-  if (t.dataset.bib) return bulkBib(t.dataset.bib, ids);   // v40.40: a una sección de bibliografía (la cambia: va en una sola)
+  if (t.dataset.bib) return bulkBib(t.dataset.bib, ids);   // a una sección de bibliografía (la cambia: va en una sola)
   const name = sec ? secName(sec) : db.tags.find(x => x.id === tag)?.name || '?'; let n = 0;
   ids.forEach(pid => { const p = db.papers.find(x => x.id === pid); if (!p) return;
     if (sec && !p.sectionIds.includes(sec)) { p.sectionIds.push(sec); logChange(p, 'Sección añadida: ' + name); n++; }
@@ -224,7 +224,7 @@ function bibBlk() {
   return `<div class="bibch" role="radiogroup" aria-label="Sección de bibliografía">${[{id: '', name: 'Ninguna'}, ...L].map(s => `<span role="radio" aria-checked="${s.id === cur}" tabindex="0" data-onkeydown="bibKey(event,this)">${chip({name: s.name, color: BIB_GRAY}, s.id === cur, `bibPick('${s.id}')`)}</span>`).join('')}</div>
     <div class="row" style="margin-top:6px"><button class="sm" data-onclick="openMg('bibSecs')">✎ Gestionar</button></div>${uiSimple() ? '' : bibDocs()}`;
 }
-function bibDocs() {   // v40.40: en cada documento con varias listas, en cuál va el paper; se cambia solo para ese documento (modo Completo)
+function bibDocs() {   // en cada documento con varias listas, en cuál va el paper; se cambia solo para ese documento (modo Completo)
   const W = wcOf(D.id).filter(w => w.slots?.length > 1); if (!W.length) return '';
   return '<div class="bibdocs">' + W.map(w => { const pend = WMV.get(w.did + '|' + D.id), cur = pend ?? w.bm ?? '';
     return `<label class="bibdoc">En <b>${esc(w.doc)}</b> va en <select data-onchange="wordMove('${esc(w.did)}','${D.id}',this.value)"><option value="">${esc(pend == null && w.bl?.length ? (w.bm ? 'Según su sección' : w.bl.map(k => w.slots.find(s => s.k === k)?.n || '').filter(Boolean).join(', ')) : 'Según su sección')}</option>${w.slots.map(s => `<option value="${esc(s.k)}"${cur === s.k ? ' selected' : ''}>Solo en: ${esc(s.n)}</option>`).join('')}</select>${pend != null ? ' <small>(pendiente de abrir el documento)</small>' : ''}</label>`; }).join('') + '</div>';
@@ -260,7 +260,7 @@ function commit() {
     if (keysUsed(D.id).has(D.key.toLowerCase())) { tab = 'data'; drawD(); return say(`Otro paper ya usa la clave «${D.key}».`); } } else delete D.key;
   if (D.url && !/^https?:\/\//i.test(D.url)) return say('La URL debe empezar por http:// o https://');
   D.year = D.year ? +D.year : '';
-  if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // v40.40: sin secciones de bibliografía borradas mientras estaba abierta
+  if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // sin secciones de bibliografía borradas mientras estaba abierta
   const nameFix = x => { if (x.includes(',') || isOrg(x)) return x; const w = x.trim().split(/\s+/); return w.length < 2 ? x : `${w.slice(1).join(' ')}, ${w[0]}`; };   // «Nombre Apellidos» → «Apellidos, Nombre»
   if (!['entidad', 'sin_autor'].includes(D.authorType || 'auto')) D.authors = D.authors.map(nameFix);
   D.editors = (D.editors || []).map(nameFix);
@@ -272,7 +272,7 @@ function commit() {
     if (PEND_PDF.has(k)) idb('readwrite', st => st.put(PEND_PDF.get(k), 'pdf:' + k)).catch(() => {});
     if (!D[pdfF(n)]) pdfForget(k); else if (old && old[pdfF(n)]?.name !== D[pdfF(n)].name) covForget(k); }   // otro PDF: su portada se vuelve a sacar
   syncRelated(old ? old.related : [], D);
-  if (i < 0 && !D.bibIds) bibRulesApply([D]);   // v40.40: un paper nuevo sin sección de bibliografía, por las reglas
+  if (i < 0 && !D.bibIds) bibRulesApply([D]);   // un paper nuevo sin sección de bibliografía, por las reglas
   i < 0 ? db.papers.push(D) : db.papers[i] = D;
   markDirty(); $('#dlg').close(); render();
 }

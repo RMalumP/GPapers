@@ -108,7 +108,7 @@ document.addEventListener('scroll', e => {   // la cabecera fija de un diálogo 
   const d = e.target, h = d.tagName === 'DIALOG' && d.querySelector(':scope > .dh'); if (!h) return;
   if (d.scrollTop > 40) h.classList.add('sm'); else if (d.scrollTop < 10) h.classList.remove('sm');
 }, true);
-/* v40, accesibilidad: un botón que solo lleva un emoji o un símbolo (📋, ✕, ⋯, 🔖…) se lee en voz alta con su descripción (title), no con el nombre del dibujo */
+/* un botón que solo lleva un emoji o un símbolo (📋, ✕, ⋯, 🔖…) se lee en voz alta con su descripción (title), no con el nombre del dibujo */
 const A11Y_TXT = /[\p{L}\p{N}]/u;
 function a11yFix(root) {
   if (!root?.querySelectorAll) return; const L = [...root.querySelectorAll('button[title]:not([aria-label])')]; if (root.matches?.('button[title]:not([aria-label])')) L.push(root);

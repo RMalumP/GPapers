@@ -6,7 +6,7 @@
            tagIds[]            <- relación Paper–Etiqueta
            notes:[{id,sectionId,content}]   <- notas (paper_id implícito)
            cites:{apa:"..."}}]}   <- solo citas editadas a mano; el resto se genera
- v40.40: bibSecs:[{id,name}] secciones de bibliografía (apartados: fuentes primarias, secundarias…), aparte de las secciones de tema;
+ bibSecs:[{id,name}] secciones de bibliografía (apartados: fuentes primarias, secundarias…), aparte de las secciones de tema;
   cada paper lleva como mucho una en p.bibIds[] (lista para admitir grupos más adelante). Siempre en gris. Apagadas de entrada (settings.bibSecs). */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,7 +47,7 @@ const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustitu
   {id: 't_res', name: 'Resumen del paper', text: '**Objetivo:** \n**Método:** \n**Resultados:** \n**Limitaciones:** '},
   {id: 't_cit', name: 'Cita textual', text: '**Cita:** \n**Página:** \n**Comentario:** '},
   {id: 't_ide', name: 'Idea propia', text: '**Idea:** \n**Relación con mi tema:** \n**Siguiente paso:** '}];
-const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // v40.11: formato de «Copiar como cita» (js/citar.js)
+const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // formato de «Copiar como cita» (js/citar.js)
 const defSettings = () => ({citeFmt: 'word', bibDrive: false, hideInstall: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
 let db = {version: 1, sections: [], tags: [], papers: [], trash: [], inbox: [], settings: defSettings()}, path = null, dirty = false, auto = false, D, tab = 'data', MG, timer;
 const F = {cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
@@ -61,7 +61,7 @@ const ORD_FMT = {num: 'Números (1, 2, 3…)', alpha: 'Letras (A, B, C…)', rom
 const ORD_PH = {num: '1', alpha: 'A', roman: 'I', text: 'texto'};
 const ordOf = k => (db.orders || []).filter(o => o.of === k);
 const BIB_GRAY = '#8a8a8a', bibOn = () => !!db.settings.bibSecs, bibL = () => db.bibSecs || (db.bibSecs = []);
-const bibOf = p => p.bibIds?.length ? bibL().find(s => s.id === p.bibIds[0]) || null : null, bibVis = () => bibOn() && !!db.settings.bibShow;   // bibVis: la etiqueta 📚 en tarjetas y tabla (botón 📚 de la cabecera, propio de cada dispositivo)   // v40.40: secciones de bibliografía (siempre grises)
+const bibOf = p => p.bibIds?.length ? bibL().find(s => s.id === p.bibIds[0]) || null : null, bibVis = () => bibOn() && !!db.settings.bibShow;   // bibVis: la etiqueta 📚 en tarjetas y tabla (botón 📚 de la cabecera, propio de cada dispositivo)   // secciones de bibliografía (siempre grises)
 function romanVal(s) {
   const V = {I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000}, u = s.toUpperCase(); if (!u || !/^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(u)) return null;   // solo bien escritos («IIII» no)
   let n = 0; for (let i = 0; i < u.length; i++) { const a = V[u[i]], b = V[u[i + 1]] || 0; n += a < b ? -a : a; } return n;
@@ -88,7 +88,7 @@ const STR_F = ['volume', 'issue', 'pages', 'publisher', 'place', 'edition', 'pub
 const FLD_T = {volume: ['articulo'], issue: ['articulo', 'legislacion'], pages: ['articulo', 'capitulo', 'congreso', 'prensa', 'legislacion', 'diccionario'], publisher: ['capitulo', 'congreso', 'jurisprudencia'],
   place: ['libro', 'capitulo', 'congreso', 'tesis', 'web', 'informe', 'norma', 'patente', 'mapa', 'software', 'basedatos', 'audiovisual', 'legislacion', 'jurisprudencia'],
   edition: ['libro', 'norma', 'mapa', 'dataset', 'software', 'ia', 'diccionario'], editors: ['capitulo'],
-  origYear: Object.keys(TYPES).filter(t => !['personal', 'legislacion', 'jurisprudencia'].includes(t)),   // año de la publicación original (v40.4): opcional, en todos los estilos
+  origYear: Object.keys(TYPES).filter(t => !['personal', 'legislacion', 'jurisprudencia'].includes(t)),   // año de la publicación original: opcional, en todos los estilos
   pubDate: ['articulo', 'web', 'prensa', 'blog', 'informe', 'norma', 'patente', 'dataset', 'software', 'audiovisual', 'audio', 'redsocial', 'ia', 'presentacion', 'personal', 'legislacion', 'jurisprudencia'], thesisType: ['tesis'],
   isbn: ['libro'], issn: ['articulo'], institution: ['tesis'], series: ['informe', 'mapa', 'audiovisual', 'audio', 'ia', 'jurisprudencia'], seriesNumber: ['informe', 'mapa', 'audiovisual', 'audio', 'jurisprudencia'], docNumber: ['informe', 'norma', 'patente', 'mapa', 'legislacion', 'jurisprudencia'],
   conferenceName: [], conferencePlace: [], conferenceDates: [],
@@ -133,12 +133,12 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
   p.linkMode = Object.hasOwn(LINK_MODES, p.linkMode) ? p.linkMode : 'auto'; p.hideAccessed = !!p.hideAccessed; p.image = imgOk(p.image);
   for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
   if (p.retracted !== true) delete p.retracted;
-  if (p.webExt !== true) delete p.webExt;   // v40.32: página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // v40: retractado según OpenAlex (solo se guarda si lo está)
+  if (p.webExt !== true) delete p.webExt;   // página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // retractado según OpenAlex (solo se guarda si lo está)
   if (p.shot) { p.shots = [p.shot]; delete p.shot; }
   p.shots = Array.isArray(p.shots) ? p.shots.filter(x => x && typeof x.name === 'string' && /^[a-z0-9]{4,40}$/.test(x.key || '') && typeof x.pj === 'string').slice(0, 50).map(x => ({name: x.name.slice(0, 260), key: x.key, pj: x.pj, url: typeof x.url === 'string' && /^https?:\/\//.test(x.url) ? x.url.slice(0, 2000) : '', at: typeof x.at === 'string' ? x.at.slice(0, 30) : ''})) : [];
-  if (!p.shots.length) delete p.shots;   // v40.41: capturas de páginas web (PDF y PNG en la carpeta oculta de Drive), hechas con la extensión; no cuentan como los PDF del paper
-  if (typeof p.cited !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.cited)) delete p.cited;   // v40.12: citado en tu trabajo (fecha de la primera vez; solo se guarda si lo está)
-  if (typeof p.key !== 'string' || !KEY_RX.test(p.key)) delete p.key;   // v40: clave de cita fija (BibTeX, Pandoc), solo si se fijó
+  if (!p.shots.length) delete p.shots;   // capturas de páginas web (PDF y PNG en la carpeta oculta de Drive), hechas con la extensión; no cuentan como los PDF del paper
+  if (typeof p.cited !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.cited)) delete p.cited;   // citado en tu trabajo (fecha de la primera vez; solo se guarda si lo está)
+  if (typeof p.key !== 'string' || !KEY_RX.test(p.key)) delete p.key;   // clave de cita fija (BibTeX, Pandoc), solo si se fijó
   return p;
 }
 /* ===== PDF: subrayados, comentarios y notas (visor, js/visor.js) =====
@@ -163,14 +163,14 @@ function annClean(l) {   // el mismo orden de campos siempre: normalizar dos vec
   }
   return out;
 }
-/* EPUB (v39.42): van en los mismos huecos que los PDF («pdf» y «pdf2», la bandeja); el formato lo dice la extensión del nombre */
+/* EPUB: van en los mismos huecos que los PDF («pdf» y «pdf2», la bandeja); el formato lo dice la extensión del nombre */
 const pdfPage = v => { v = parseInt(v, 10); return Number.isInteger(v) && v > 0 && v < 100000 ? v : 0; };   // (v40: aquí, para que validate() funcione también en el worker)
 const isEpub = n => /\.epub$/i.test(String(n || ''));
 const isDoc = f => !!f && (/\.(pdf|epub)$/i.test(f.name || '') || f.type === 'application/pdf' || f.type === 'application/epub+zip');   // un archivo que se puede enlazar (PDF o EPUB)
 const docMime = n => isEpub(n) ? 'application/epub+zip' : 'application/pdf';
 const docKind = n => isEpub(n) ? 'EPUB' : 'PDF';
 const annPg = (a, ep) => (ep ? 'cap. ' : 'p. ') + (a.p + 1);   // dónde está una anotación: página del PDF o capítulo del EPUB
-/* Marcadores rápidos del visor (v39.40): «bm», las páginas marcadas (desde 0), ordenadas y sin repetir */
+/* Marcadores rápidos del visor: «bm», las páginas marcadas (desde 0), ordenadas y sin repetir */
 const bmClean = l => Array.isArray(l) ? [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x <= 99999))].sort((a, b) => a - b).slice(0, 500) : [];
 const PDF_VIS = new Set(['si', 'no']);   // por PDF: también en el Drive normal (si), solo en la carpeta oculta (no); sin el campo, lo de Configuración
 function pdfClean(v) {
@@ -185,7 +185,7 @@ function inboxClean(l) {   // bandeja «PDF por citar»: PDF sin paper todavía
     return {id: x.id, ...p, ...(doi ? {doi} : {}), ...(guess ? {guess} : {}), at: annStr(x.at, 40), up: annStr(x.up, 40)}; }).filter(Boolean).slice(0, 2000);
 }
 
-/* v40.10: funciones del visor de PDF y EPUB (el resto en js/visor-funciones.js) */
+/* funciones del visor de PDF y EPUB (el resto en js/visor-funciones.js) */
 const VF_GROUPS = [['an', 'Anotar'], ['rd', 'Leer'], ['pg', 'Página y zoom'], ['nv', 'Navegar'], ['sl', 'Con el texto seleccionado'], ['tl', 'Herramientas']];
 // [id, grupo, nombre, en el Sencillo de serie, explicación corta]
 const VF = [

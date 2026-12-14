@@ -1,11 +1,11 @@
 'use strict';
 /* GPapers para Word: pestañas Subrayados, Documento y Exportar (Typst, LaTeX, .bib), ir al PDF, revisar, síntesis, esquema y lo citado a Drive.
    Se carga justo después de panel.js (el mapa está en su cabecera). */
-/* ---- Pestaña Subrayados (v40.16) ---- */
+/* ---- Pestaña Subrayados ---- */
 const annsOf = p => PDF_N.map(pdfF).flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
 const mdPlain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/^>\s?/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 const notesOf = p => [...(String(p?.general || '').trim() ? [{id: 'gen', t: mdPlain(p.general), s: 'Notas generales'}] : []), ...(p?.notes || []).filter(n => mdPlain(n.content)).map(n => ({id: n.id, t: mdPlain(n.content), s: db.sections.find(x => x.id === n.sectionId)?.name || 'Sin sección'}))];
-function drawHl() {   // v40.27: buscar en todos los subrayados y notas, filtrar por color, y los papers en un desplegable
+function drawHl() {   // buscar en todos los subrayados y notas, filtrar por color, y los papers en un desplegable
   const P = db.papers.filter(p => annsOf(p).length || notesOf(p).length).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
   if (!P.some(p => p.id === GPW.hlPid)) GPW.hlPid = P[0]?.id || '';
   $('#hlP').innerHTML = P.length ? P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.hlPid ? 'selected' : ''}>${esc(pName(p))} (${esc(p.year || 's. f.')}) · ${esc(shortT(p.alias || p.title, 6))}${GPW.docIds.has(p.id) ? ' ❝' : ''}</option>`).join('') : '<option value="">Ningún paper tiene subrayados ni notas</option>';
@@ -24,11 +24,11 @@ function drawHl() {   // v40.27: buscar en todos los subrayados y notas, filtrar
   $('#bSendN').hidden = !cur || !!W.length;
 }
 const shortTxtW = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
-async function insertNoteW(nid, pid) {   // v40.21: una nota del paper como borrador, con su cita al final
+async function insertNoteW(nid, pid) {   // una nota del paper como borrador, con su cita al final
   const p = GPW.lib.get(pid || GPW.hlPid), n = notesOf(p).find(x => x.id === nid); if (!n) return;
   await WD.insertQuote(n.t.replace(/[.\s]+$/, '') + ' ', false); await insertCite([p.id], [''], 'p');
 }
-async function sendNote() {   // v40.21: lo seleccionado en Word, como nota del paper en GPapers (un archivo por nota; GPapers lo recoge al sincronizar y lo borra)
+async function sendNote() {   // lo seleccionado en Word, como nota del paper en GPapers (un archivo por nota; GPapers lo recoge al sincronizar y lo borra)
   const p = GPW.lib?.get(GPW.hlPid); if (!p) return toast('Elige primero el paper.');
   const t = await WD.selection(); if (!t) return toast('Selecciona en Word el texto que quieres mandar.');
   if (!GPW.tok) return toast('Conecta con Google para mandar notas.', 4000);
@@ -125,7 +125,7 @@ async function tyKeys() {   // los papers del documento (citados y solo en la bi
   if (JSON.stringify(gpk) !== JSON.stringify(K0)) { DS.put('gpk', gpk); await DS.save().catch(() => {}); }   // las claves van en el documento: el paquete de Typst las lee de ahí
   return {P, bib, gpk};
 }
-/* v40.25: con el paquete de Typst (leer el .docx en vivo), el .bib se mantiene al día sin exportar: tras cada cambio, si el documento ya usa Typst */
+/* con el paquete de Typst (leer el .docx en vivo), el .bib se mantiene al día sin exportar: tras cada cambio, si el documento ya usa Typst */
 async function tySync(force) {
   if (!GPW.tok || !GPW.lib || !(force || DS.get('gpk'))) return false;
   const {P, bib, gpk} = await tyKeys(), o = {doc: {id: docId(), name: docName(), dir: docName().replace(/\.docx?$/i, '') || 'documento'}, keys: gpk, ids: P.map(p => p.id), bib}, sig = syHash(JSON.stringify(o));
@@ -174,7 +174,7 @@ async function pdfAtCursor() {
 }
 
 /* ---- v40.21: revisar antes de entregar ---- */
-async function review() {   // v40.27: cada aviso lleva qué hacer (Ir a la cita, Insertar, Actualizar o Convertir); devuelve los textos
+async function review() {   // cada aviso lleva qué hacer (Ir a la cita, Insertar, Actualizar o Convertir); devuelve los textos
   const by = await docState(), C = docCites(), out = [], X = citeCtx([...by.keys()].filter(id => GPW.lib.has(id)).map(id => ({ids: [id]}))), lb = p => citeTxt(citeText({ids: [p.id], locs: [''], m: 'n'}, X));
   const ok = [...by.keys()].filter(id => GPW.lib.has(id)).map(id => GPW.lib.get(id)), add = (t, L, k = 'w', a = '') => L.length && out.push({t: t + ': ' + L.join(', ') + '.', k, a});
   const lit = [...by.entries()].filter(([id]) => GPW.lib.has(id)).flatMap(([id, L]) => L.filter(x => !x.loc && /[»”"]\s?$/.test(x.pre)).map(x => ({x, p: GPW.lib.get(id)})));
@@ -227,13 +227,13 @@ async function progress() {
   return {W, tot, hoy: Math.max(0, tot - d.w0), goal: +DS.get('gp_goal') || 0};
 }
 
-/* ---- Pestaña Documento (v40.16): lo citado, dónde y avisos ---- */
+/* ---- Pestaña Documento: lo citado, dónde y avisos ---- */
 async function docState() {
   const C = docCites(), W = await WD.where().catch(() => []), by = new Map();
   for (const w of W) { const c = C[w.tag.slice(3)]; if (!c) continue; c.ids.forEach((id, i) => { if (!by.has(id)) by.set(id, []); by.get(id).push({tag: w.tag, h: w.h, h1: w.h1 || '', pre: w.pre || '', loc: c.locs?.[i] || '', fn: !!c.fn}); }); }
   return by;
 }
-async function drawDoc() {   // v40.27: revisión con botones, cifras, avisos, lo citado, por capítulo y herramientas
+async function drawDoc() {   // revisión con botones, cifras, avisos, lo citado, por capítulo y herramientas
   if (!GPW.lib) { $('#docInfo').innerHTML = ''; return; }
   const by = await docState(), ids = [...by.keys()], gone = ids.filter(id => !GPW.lib.has(id)), ok = ids.filter(id => GPW.lib.has(id)).map(id => GPW.lib.get(id)).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
   const X = citeCtx(ok.map(p => ({ids: [p.id]}))), lb = p => citeTxt(citeText({ids: [p.id], locs: [''], m: 'n'}, X));
@@ -246,7 +246,7 @@ async function drawDoc() {   // v40.27: revisión con botones, cifras, avisos, l
   h += `<div class="prog" style="margin-top:8px"><small>Hoy: <b>${G.hoy.toLocaleString('es-ES')}</b> palabras${G.goal ? ` de ${G.goal.toLocaleString('es-ES')}` : ' (pon un objetivo diario en Ajustes)'}</small>${G.goal ? `<div class="bar"><i style="width:${Math.min(100, Math.round(G.hoy / G.goal * 100))}%"></i></div>` : ''}</div>`;
   if (gone.length) h += `<div class="err">⛔ ${gone.length} ${gone.length === 1 ? 'cita es de un paper que ya no está' : 'citas son de papers que ya no están'} en GPapers (borrados o fusionados). Salen como «[paper que ya no está en GPapers]».</div>`;
   if (retr.length) h += `<div class="err">⛔ Retractado según OpenAlex: ${retr.map(p => esc(lb(p))).join(', ')}.</div>`;
-  const BP = await WD.bibParas().catch(() => []), NCs = new Set(docNoCite()), stale = [], unk = [];   // v40.19: obras de la bibliografía sin cita en el texto
+  const BP = await WD.bibParas().catch(() => []), NCs = new Set(docNoCite()), stale = [], unk = [];   // obras de la bibliografía sin cita en el texto
   for (const x of BP) { const p = paperFromText(x.t); if (p) { if (!by.has(p.id) && !NCs.has(p.id) && !stale.includes(p)) stale.push(p); } else if (!x.gp) unk.push(x.t); }
   if (stale.length) h += `<div class="warn">⚠ En la bibliografía pero <b>sin cita en el texto</b>: ${stale.map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ')}. Cítalos (clic) o pulsa «Actualizar» para quitarlos de la bibliografía de GPapers.</div>`;
   if (unk.length) h += `<div class="warn">⚠ ${unk.length} ${unk.length === 1 ? 'referencia escrita a mano no está' : 'referencias escritas a mano no están'} en GPapers, así que no puedo comprobar si se citan: ${unk.slice(0, 3).map(t => '«' + esc(shortT(t, 8)) + '»').join(', ')}${unk.length > 3 ? '…' : ''}</div>`;
@@ -257,9 +257,9 @@ async function drawDoc() {   // v40.27: revisión con botones, cifras, avisos, l
   const W1 = G.W.filter(x => x.h), secOf = t => db.sections.find(s => nrm(s.name) === nrm(t) || (nrm(t).includes(nrm(s.name)) && nrm(s.name).length > 3));
   if (W1.length) h += '<h5>Por capítulo</h5>' + W1.map(x => { const s = secOf(x.h), cited = new Set([...by.entries()].filter(([, L]) => L.some(y => y.h1 === x.h)).map(([id]) => id)), M = s ? db.papers.filter(p => p.sectionIds.includes(s.id) && !cited.has(p.id)) : [];
     return `<div class="dl"><b>${esc(x.h)}</b> · ${x.n.toLocaleString('es-ES')} palabras${s ? ` · <small>sección «${esc(s.name)}»: ${M.length ? 'faltan por citar ' + M.slice(0, 8).map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ') + (M.length > 8 ? '…' : '') : 'todos citados ✔'}</small>` : ''}</div>`; }).join('');
-  { const EX = new Set(DS.get('gpx') || []), NCb = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));   // v40.29: editar qué obras salen en la bibliografía
+  { const EX = new Set(DS.get('gpx') || []), NCb = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));   // editar qué obras salen en la bibliografía
     const LL = await WD.list().catch(() => []), BT = LL.filter(x => isBibTag(x.tag)).map(x => x.tag), cfg = bibCfg(), XL = citeCtx(LL.filter(x => docCites()[x.tag.slice(3)]).map(x => docCites()[x.tag.slice(3)])), SP = bibSplit(XL, LL), BM = DS.get('gpbm') || {};
-    if (!BT.length) BT.push('gp:bib');   // v40.34: las bibliografías del documento: título y qué obras lleva cada una; v40.36: y sus apartados
+    if (!BT.length) BT.push('gp:bib');   // las bibliografías del documento: título y qué obras lleva cada una; y sus apartados
     const SL = SP.slots, many = SL.length > 1, FO = BIB_F(), nO = n => n === 1 ? '1 obra' : n + ' obras', cnt = t => nO(SP.get(t).filter(p => !EX.has(p.id)).length), bl = blNow();
     const asg = p => many ? ` <select class="bbm" data-bm="${esc(p.id)}" title="En qué lista va"><option value="">${BM[p.id] && SL.includes(BM[p.id]) ? 'Según su cita o cada lista' : 'Va en: ' + esc(SL.filter(t => SP.get(t).includes(p)).map(bibLbl).join(', ') || 'ninguna')}</option>${SL.map(t => `<option value="${esc(t)}"${BM[p.id] === t ? ' selected' : ''}>Solo en: ${esc(bibLbl(t))}</option>`).join('')}</select>` : '';
     const lleva = t => `<label>Lleva <select data-bf="${esc(t)}">${FO.map(([v, l]) => `<option value="${esc(v)}"${(cfg[t]?.f || 'all') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
@@ -337,7 +337,7 @@ function unwrapGp(xml) {   // quita los controles de contenido de GPapers (w:sdt
     if (c) while (c.firstChild) s.parentNode.insertBefore(c.firstChild, s); s.remove(); n++; }
   return n ? decl + new XMLSerializer().serializeToString(d).replace(/^<\?xml[^>]*\?>/, '') : xml;
 }
-async function exportClean() {   // v40.27: copia para entregar: el .docx de ahora, sin controles de GPapers ni el complemento; el documento abierto no cambia
+async function exportClean() {   // copia para entregar: el .docx de ahora, sin controles de GPapers ni el complemento; el documento abierto no cambia
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
   if (autoBib()) await updateAll(true).catch(() => {});
   const [docx, cv] = await Promise.all([WD.docx(), conv()]);
@@ -356,7 +356,7 @@ async function exportClean() {   // v40.27: copia para entregar: el .docx de aho
   toast(`Descargado «${nom}»: las citas y la bibliografía van como texto normal.`, 5000); expDone('copia para entregar');
   return files;
 }
-async function bibOnly(copy) {   // v40.27: solo la bibliografía de este documento: texto con el estilo, BibTeX o al portapapeles
+async function bibOnly(copy) {   // solo la bibliografía de este documento: texto con el estilo, BibTeX o al portapapeles
   const C = docCites(), on = (await WD.list()).filter(x => C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)]));
   if (!X.L.length) return toast('Aún no hay obras citadas en este documento.');
   const html = bibHtml(X), d = document.createElement('div'); d.innerHTML = html; const txt = [...d.querySelectorAll('p')].map(p => p.textContent.trim()).join('\r\n\r\n'), nom = docName().replace(/\.docx?$/i, '') || 'documento';
@@ -366,10 +366,10 @@ async function bibOnly(copy) {   // v40.27: solo la bibliografía de este docume
   dlFile('﻿' + txt + '\r\n', nom + ' - bibliografía.txt', 'text/plain;charset=utf-8'); expDone('bibliografía en texto'); return txt;
 }
 
-/* ---- Lo citado, a Drive (v40.16): GPapers lo enseña en la ficha de cada paper («Citado en…») ---- */
+/* ---- Lo citado, a Drive: GPapers lo enseña en la ficha de cada paper («Citado en…») ---- */
 const repName = () => (GPW.pj === 'main' ? 'gpapers-word-' : `gpapers-p-${GPW.pj}-word-`) + docId() + '.json';
 function docName() { try { const u = Office.context.document.url || ''; return decodeURIComponent(u.split(/[\\/]/).pop() || '') || 'Documento de Word'; } catch (e) { return 'Documento de Word'; } }
-async function docMoves() {   // v40.40: lo que se movió desde GPapers solo en este documento (gpapers-word-m-<doc>-…): pasa a las obras asignadas a mano (gpbm) y el archivo se borra
+async function docMoves() {   // lo que se movió desde GPapers solo en este documento (gpapers-word-m-<doc>-…): pasa a las obras asignadas a mano (gpbm) y el archivo se borra
   const pre = (GPW.pj === 'main' ? 'gpapers-word-m-' : `gpapers-p-${GPW.pj}-word-m-`) + docId() + '-', F = (await syLs(GPW.tok, `name contains '${pre}'`)).filter(f => f.name.startsWith(pre)); if (!F.length) return;
   const M = DS.get('gpbm') || {}, J = []; for (const f of F) { try { const j = await syGet(GPW.tok, f.id); if (syOk(j) && j.kind === 'wordmove' && typeof j.pid === 'string') J.push(j); await syDel(GPW.tok, f.id); } catch (e) { console.debug('[move]', e); } }
   let n = 0; for (const j of J.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))) { const t = typeof j.slot === 'string' ? j.slot : ''; if (t && !(t === 'gp:bib' || isBibTag(t) || bibCfg()[t])) continue; if (t) M[j.pid] = t; else delete M[j.pid]; n++; }
@@ -380,11 +380,11 @@ async function docReport() {
   await docMoves().catch(e => console.debug('[move]', e));   // v40.40
   const by = await docState(), cites = {};
   for (const [id, L] of by) if (GPW.lib.has(id)) cites[id] = {n: L.length, at: [...new Set(L.map(x => x.h).filter(Boolean))].slice(0, 30), locs: L.map(x => x.loc).filter(Boolean).slice(0, 30)};
-  let slots;   // v40.40: con varias listas, en cuál va cada obra (para moverla desde la ficha de GPapers solo en este documento)
+  let slots;   // con varias listas, en cuál va cada obra (para moverla desde la ficha de GPapers solo en este documento)
   try { const L0 = await WD.list(), C = docCites(), on = L0.filter(x => !isBibTag(x.tag) && C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)])), SP = bibSplit(X, L0), M = DS.get('gpbm') || {};
     if (SP.slots.length > 1) { slots = SP.slots.map(k => ({k, n: bibLbl(k)})); for (const t of SP.slots) for (const p of SP.get(t)) if (cites[p.id]) (cites[p.id].bl ||= []).push(t); for (const id of Object.keys(cites)) if (M[id]) cites[id].bm = M[id]; } } catch (e) { console.debug('[rep]', e); }
   const body = JSON.stringify({app: 'gpapers', kind: 'word', v: 1, doc: {id: docId(), name: docName()}, pj: GPW.pj, at: new Date().toISOString(), cites, ...slots ? {slots} : {}}), sig = syHash(body.replace(/"at":"[^"]*"/, ''));
-  await tySync().catch(e => console.debug('[typst]', e));   // v40.25: el .bib para el paquete de Typst
+  await tySync().catch(e => console.debug('[typst]', e));   // el .bib para el paquete de Typst
   if (sig === GPW.repSig) return;
   const name = repName(), f = (GPW.files || []).find(x => x.name === name) || (await syLs(GPW.tok, `name = '${name}'`))[0];
   { const r = await syUpload(GPW.tok, f?.id, name, body, 'application/json'); GPW.repSig = sig; if (!f && r?.id) (GPW.files ||= []).push({id: r.id, name}); }

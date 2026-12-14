@@ -182,7 +182,7 @@ function ceVal(el) {   // DOM del cuadro de cita → texto con marcas
   return run(el, {});
 }
 const citeRaw = k => { const e = document.getElementById('c_' + k); return e ? ceVal(e) : D.cites[k] ?? STYLES[k].fn(D); };
-const citeBar = () => { const o = ex(), sel = (k, opts, tt) => `<select title="${tt}" data-onchange="citeOpt('${k}',this.value)">${Object.entries(opts).map(([v, t]) => `<option value="${v}" ${v === o[k] ? 'selected' : ''}>${t}</option>`).join('')}</select>`;   // v40.6: una línea; idioma y fecha, plegados
+const citeBar = () => { const o = ex(), sel = (k, opts, tt) => `<select title="${tt}" data-onchange="citeOpt('${k}',this.value)">${Object.entries(opts).map(([v, t]) => `<option value="${v}" ${v === o[k] ? 'selected' : ''}>${t}</option>`).join('')}</select>`;   // una línea; idioma y fecha, plegados
   const LG = {es: 'Español', en: 'English'}, DF = dfOpts();
   return `<div class="cbar" data-onmousedown="noBtnFocus(event)"><div class="cbg"><button data-onclick="citeCmd('italic')" title="Cursiva en lo seleccionado de la cita (${esc(db.settings.shortcuts.italic)})" ><i>K</i> Cursiva</button><button data-onclick="citeCmd('bold')" title="Negrita en lo seleccionado de la cita"><b>N</b> Negrita</button></div>
     <details class="cbopt" ${CFG_OPEN.has('citeopt') ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'citeopt',this.open)"><summary>Opciones <span class="cbsum">${LG[o.lang] || ''} · fecha ${DF_NAME[o.dateFmt] || ''}</span></summary><div class="cbg"><span class="cbt">Idioma</span>${sel('lang', {es: 'Español (y, En, consultado)', en: 'English (&, In, cited)'}, 'Idioma de los conectores de la cita')}<span class="cbt">Fecha de consulta</span>${sel('dateFmt', DF, 'Cómo se escribe la fecha de consulta (el «[consultado el …]» de las páginas web)')}</div></details>
@@ -203,7 +203,7 @@ function tplMenu(e, key) {
 function tplInsert(key, id) { const t = db.settings.templates.find(x => x.id === id); ctxClose(); if (t) edInsert(key, tplText(t)); }
 function addNote(tid, sid) { const t = tid && db.settings.templates.find(x => x.id === tid); D.notes.push({id: uid(), sectionId: sid || sec1() || db.sections[0].id, content: t ? tplText(t) : ''}); drawD(); }
 const NOTE_FOLD = new Set();   // notas plegadas en la ficha (se recuerdan)
-function addNotePick(e) {   // v40.6: «+ Añadir nota» pregunta la sección (si hay más de una)
+function addNotePick(e) {   // «+ Añadir nota» pregunta la sección (si hay más de una)
   if (db.sections.length < 2) return addNote();
   ctxShow(e, '<div class="ctxh">¿En qué sección?</div>' + db.sections.map(s => `<button data-onclick="ctxClose();addNote('','${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join(''));
 }

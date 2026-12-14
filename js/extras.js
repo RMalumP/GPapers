@@ -32,11 +32,11 @@ function appInstall() {
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
 }
-function extBaja() {   // v40.30: la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)
+function extBaja() {   // la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)
   const k = $('#extSel')?.value || 'chrome.zip', f = 'gpapers-' + k, a = document.createElement('a'); a.href = 'navegador/dist/' + f; a.download = f; a.click();
   toast({'chrome.zip': 'Descargado ' + f + ': descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', 'chrome-crx.zip': 'Descargado ' + f + ': dentro está gpapers-chrome.crx.', 'firefox.xpi': 'Descargado ' + f + ': cárgalo en about:debugging → Este Firefox, o súbelo a addons.mozilla.org para que lo firmen y arrástralo firmado a Firefox.'}[k], [], 7000);
 }
-async function wordZip() {   // v40.22: el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
+async function wordZip() {   // el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
   try {
     const N = ['manifest.xml', 'manifest-basico.xml', 'instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'];
     const T = await Promise.all(N.map(async n => { const r = await fetch('word/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return r.text(); }));
@@ -45,7 +45,7 @@ async function wordZip() {   // v40.22: el complemento de Word en un .zip, con l
     toast('Descargado GPapersWord.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
   } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
 }
-async function typstZip() {   // v40.25: el paquete gpapers de Typst, la extensión de VS Code (.vsix, montada aquí) y el instalador, tal como están publicados
+async function typstZip() {   // el paquete gpapers de Typst, la extensión de VS Code (.vsix, montada aquí) y el instalador, tal como están publicados
   try {
     const get = async (n, bin) => { const r = await fetch('typst/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return bin ? new Uint8Array(await r.arrayBuffer()) : r.text(); };
     const PK = ['typst.toml', 'lib.typ', 'plantilla.typ', 'conversor.wasm'], VX = [['package.json', 'package.json'], ['extension.js', 'extension.js'], ['README.md', 'readme.md'], ['LICENSE', 'LICENSE.txt']];
@@ -123,7 +123,7 @@ function dpMerge(keepId, ids) {
       const n = PDF_N.find(x => pdfF(x) === key); if (n) { const from = pdfKey(q.id, n); k[key].from ||= from; moved.push([from, pdfKey(k.id, n)]); }   // el archivo del PDF va con sus datos (como al citar desde la bandeja)
       if (key === 'image' && q.image.kind === 'file') moved.push(['img:' + q.id, 'img:' + k.id]); }
     k.tagIds = uniq([...k.tagIds, ...q.tagIds]); k.sectionIds = uniq([...(k.sectionIds || []), ...(q.sectionIds || [])]); k.notes.push(...q.notes.map(n => ({...n})));
-    if (!k.bibIds?.length && q.bibIds?.length) k.bibIds = [...q.bibIds];   // v40.40: su sección de bibliografía, si el que se queda no tenía
+    if (!k.bibIds?.length && q.bibIds?.length) k.bibIds = [...q.bibIds];   // su sección de bibliografía, si el que se queda no tenía
     for (const [s, v] of Object.entries(q.cites || {})) if (!(s in k.cites)) k.cites[s] = v;
     if (q.general && q.general.trim() && q.general.trim() !== (k.general || '').trim()) k.general = (k.general ? k.general + '\n\n' : '') + q.general;
     k.rating = Math.max(k.rating || 0, q.rating || 0); if ((READ_N[q.reading] || 0) > (READ_N[k.reading] || 0)) k.reading = q.reading;
@@ -203,7 +203,7 @@ function recDraw() {
   const L = REC.map(id => db.papers.find(p => p.id === id)).filter(Boolean).slice(0, 5), g = $('#sg-rec'); if (!g) return; g.hidden = !L.length;
   $('#recL').innerHTML = L.map(p => `<button class="rec" data-onclick="openPaper('${p.id}')" title="${esc(p.title)}">${esc(shortTxt(p.alias || p.title) || '(sin título)')}</button>`).join('');
 }
-/* ---- Seguir leyendo (v40, I2): una franja sobre la lista con el último PDF o EPUB abierto de este proyecto, su página y el tiempo que falta.
+/* ---- Seguir leyendo (I2): una franja sobre la lista con el último PDF o EPUB abierto de este proyecto, su página y el tiempo que falta.
    Se recuerda en el dispositivo (gp-cont:<proyecto>); ✕ la oculta hasta que abras otro documento. ---- */
 const contK = () => 'gp-cont:' + PJ.cur;
 const contGet = () => { try { const o = JSON.parse(localStorage.getItem(contK()) || 'null'); return o && typeof o.id === 'string' ? o : null; } catch (e) { return null; } };
@@ -245,7 +245,7 @@ async function pdfChoose(key) {   // elige el archivo de un hueco (guardándolo 
 /* Sin acceso a archivos (móvil, Safari, Firefox) el navegador no puede volver a leer un PDF elegido: se guarda una copia en este navegador
    («pdfb:<clave>», hasta 100 MB), igual que la que se descarga de Google Drive, para no tener que elegirlo ni descargarlo cada vez. */
 const PDF_KEEP = 100 * 1048576;
-/* v40.2: guardar la copia ya no falla en silencio. Si no se puede (sin espacio, más de 100 MB), se avisa; y se apunta de qué PDF hay copia («gp-kept»),
+/* guardar la copia ya no falla en silencio. Si no se puede (sin espacio, más de 100 MB), se avisa; y se apunta de qué PDF hay copia («gp-kept»),
    para que, si al abrirlo ya no está, se sepa que la borró el navegador y no que nunca se guardó. */
 const KEPT_LS = 'gp-kept';
 const keptGet = () => { try { return new Set(JSON.parse(localStorage.getItem(KEPT_LS)) || []); } catch (e) { return new Set(); } };
@@ -321,10 +321,10 @@ function pdfNative(file, page) {   // el visor del navegador, en otra pestaña (
 }
 async function pdfOpen(id, n = 1, ev, page) {
   const p = D && D.id === id && $('#dlg').open ? D : db.papers.find(x => x.id === id), pf = p && p[pdfF(n)], key = pdfKey(id, n); if (!pf) return;   // con el editor abierto, el borrador
-  if (vwCan() && !isEpub(pf.name)) vwLib().catch(() => {});   // v40.2: PDF.js se va cargando mientras se busca o se descarga el archivo
+  if (vwCan() && !isEpub(pf.name)) vwLib().catch(() => {});   // PDF.js se va cargando mientras se busca o se descarga el archivo
   try {
     const file = await pdfFile(key, pf); if (!file) return;
-    const pg = typeof page === 'number' ? page + 1 : 0; if (pg) VW.goPage = VW.pgNext = pg;   // v40.41: desde un subrayado de la lista, en su página
+    const pg = typeof page === 'number' ? page + 1 : 0; if (pg) VW.goPage = VW.pgNext = pg;   // desde un subrayado de la lista, en su página
     vwOpenAny({kind: 'paper', id, n}, file, ev, pg || pf.page); VW.pgNext = 0; covFromOpen(id, n, file); contSet(id, n);
   } catch (e) { if (e.name !== 'AbortError') say(`No se pudo abrir el ${docKind(pf.name)}: ` + e.message); }
 }
@@ -333,7 +333,7 @@ const pdfBtns = (p, full) => pdfsOf(p).map(n => { const pf = p[pdfF(n)], a = ann
   const ep = isEpub(pf.name); return `<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'}: ${esc(pf.name)}${a ? ` · ${a} ${a === 1 ? 'anotación' : 'anotaciones'} (subrayados y notas)` : ''}">${ep ? '📘' : '📄'}${full ? (ep ? ' EPUB' : ' PDF') : ''}${n === 2 ? ' 2' : ''}${a ? `<span class="annc">${a}</span>` : ''}</button>`; }).join('')
   + (p.shots?.length ? `<button class="sm" data-onclick="shotMenu(event,'${p.id}')" title="Capturas de páginas web enlazadas (${p.shots.length}): verlas como imagen o PDF">🖼${full ? (p.shots.length > 1 ? ` ${p.shots.length} capturas` : ' Captura') : (p.shots.length > 1 ? ' ' + p.shots.length : '')}</button>` : '');   // botones de la tarjeta (full) y de la tabla, con cuántas anotaciones tiene
 
-/* ---- Insertar PDF y EPUB (v39.42) ----
+/* ---- Insertar PDF y EPUB ----
    · Soltar un archivo sobre una tarjeta o una fila (docAttach) lo enlaza a ese paper; sobre la ficha abierta, o pegarlo con Ctrl+V (docDraft), al borrador.
    · Al enlazarlo se lee lo que trae (docSniff: DOI y título de la primera página del PDF; título, autores, año, editorial e ISBN del EPUB) y, si falta en
      la ficha, se ofrece completarla (solo los campos vacíos; con DOI, con los datos de CrossRef). Nada sale a internet sin pulsar el botón. */

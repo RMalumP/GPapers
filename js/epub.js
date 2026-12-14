@@ -255,7 +255,7 @@ function epSet() {
   return {fs: fs >= 12 && fs <= 36 ? fs : 19, lh: [1.35, 1.6, 1.9].includes(o.lh) ? o.lh : 1.6, w: EP_W[o.w] ? o.w : 'm', font: o.font === 'sans' ? 'sans' : 'serif', just: !!o.just,
     th: ['light', 'sepia', 'night', 'auto'].includes(o.th) ? o.th : np === 'on' ? 'night' : np === 'auto' ? 'auto' : 'light', mode: o.mode === 'page' && (o.two ? vfOn('two') || vfOn('flip') : vfOn('flip')) ? 'page' : 'scroll', two: !!o.two && vfOn('two'), one: !!o.one};
 }
-function epSetPut(k, v) { let o = {}; try { o = JSON.parse(localStorage.getItem(EP_SET_K) || '{}') || {}; } catch (e) {} o[k] = v;   // v40.10: lo demás, tal cual estaba (también lo de una función apagada)
+function epSetPut(k, v) { let o = {}; try { o = JSON.parse(localStorage.getItem(EP_SET_K) || '{}') || {}; } catch (e) {} o[k] = v;   // lo demás, tal cual estaba (también lo de una función apagada)
   try { localStorage.setItem(EP_SET_K, JSON.stringify(o)); } catch (e) {} epSetApply(true); }
 function epSetApply(keep) {
   const s = epSet(), d = $('#ep'); if (!d) return; const loc = keep && EP.secs.length ? epLoc() : null;
@@ -305,7 +305,7 @@ function epGoLoc(l, keepAnchor) {
 function epStep(d) {   // página a página: la siguiente o la anterior (en el modo seguido, una pantalla)
   const sc = $('#epScroll'); EP.moved = true;
   if (!EP.paged) return sc.scrollBy({top: d * sc.clientHeight * .9});
-  const P = EP.pw || sc.clientWidth, W = EP.cols === 2 && epSet().one ? P / 2 : P;   // doble página de una en una (v39.43): avanza una columna
+  const P = EP.pw || sc.clientWidth, W = EP.cols === 2 && epSet().one ? P / 2 : P;   // doble página de una en una: avanza una columna
   const n = Math.round(sc.scrollLeft / W) + d, max = Math.max(0, Math.ceil((sc.scrollWidth - P) / W - .02));
   sc.scrollLeft = Math.max(0, Math.min(max, n)) * W; epOnScroll();
 }
@@ -337,7 +337,7 @@ function epShow(el) {   // lleva a la vista un elemento (un subrayado, un result
 /* ---- Toques y enlaces ---- */
 function epClick(e) {
   const a = e.target.closest('a');
-  if (a && a.dataset.go) { e.preventDefault(); lnClose(); return lnEpLink(a); }   // v39.50: vista previa y «↩ Volver»
+  if (a && a.dataset.go) { e.preventDefault(); lnClose(); return lnEpLink(a); }   // vista previa y «↩ Volver»
   if (lnShown()) return lnClose();
   if (a && a.target === '_blank') return;
   if (tsJust()) return;   // el toque que acaba de seleccionar (táctil)
@@ -346,7 +346,7 @@ function epClick(e) {
   if (tsStr() || EP.swiped && Date.now() - EP.swiped < 400) return;
   if (EP.auto) { if (epConcTap()) return; const x = e.clientX / innerWidth; return x < .3 ? epAutoSpeed(-1) : x > .7 ? epAutoSpeed(1) : epAutoPause(); }
   if (!$('#epPop').hidden) return epPopClose();
-  if (EP.paged) { const z = pzAt(e.clientX, e.clientY, $('#epScroll')); if (z) epStep(z); }   // v40.3: zonas a elegir (👆 Zonas para pasar)
+  if (EP.paged) { const z = pzAt(e.clientX, e.clientY, $('#epScroll')); if (z) epStep(z); }   // zonas a elegir (👆 Zonas para pasar)
 }
 function epNotePop(a, i, f) {   // las llamadas a nota: el texto de la nota en una ventanita, sin saltar
   const el = f && document.getElementById('ep' + i + '-' + f), box = el && (el.closest('li, aside, p, div, section') || el), t = box && box !== EP.secs[i] && epTxt(box);
@@ -449,7 +449,7 @@ function epSideShow() {
 }
 function epSideDraw() {
   const s = $('#epSide'), t = EP.tab;
-  const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // v39.50: resultados de la búsqueda
+  const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // resultados de la búsqueda
   const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="epTab('${k}')">${n}</button>`).join('')}</div><button class="vwib" data-onclick="epSideClose()" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'find') return lnEpFindDraw(s, head);
   if (t === 'toc') {

@@ -564,7 +564,7 @@ function syncTypes(list) {
    que se cita: «(2018) [1995]», «Madrid: Alianza, 2018 [1995].», «(Freud, 2018 [1995], p. 24)». Se busca el año en la cita ya hecha,
    saltando el título y la revista por si lo llevan; si el año va entre paréntesis seguido de punto (APA), los corchetes van detrás del paréntesis. */
 const origY = p => String(p.origYear ?? '').trim();
-/* v40.7: el volumen, el número, las páginas o el DOI pueden ser el mismo número que el año (vol. 2018, pp. 2018-2030): se hace la cita otra vez
+/* el volumen, el número, las páginas o el DOI pueden ser el mismo número que el año (vol. 2018, pp. 2018-2030): se hace la cita otra vez
    con ese número tapado en todos los campos del paper menos los de fecha, y el año se busca en esa copia (mide lo mismo, así que la posición vale). */
 const ORIG_KEEP = new Set(['year', 'origYear', 'pubDate', 'accessed', 'id', 'type', 'authorType', 'linkMode']);
 function origMask(p) {

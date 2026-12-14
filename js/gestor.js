@@ -45,8 +45,8 @@ function mgOrdSortList() {   // reordena las etiquetas o secciones según sus va
   db[MG] = db[MG].map((x, i) => ({x, i, v: v(x)})).sort((a, b) => (a.v == null) - (b.v == null) || (a.v == null ? 0 : typeof a.v === 'number' ? a.v - b.v : COLL.compare(a.v, b.v)) || a.i - b.i).map(e => e.x);
   markDirty(); drawMg(); render();
 }
-function drawMg() {   // v40.6: una fila por línea (color, nombre, descripción, cuántos papers, ↑ ↓, fusionar y 🗑); las clasificaciones, abajo y plegadas
-  const B = MG === 'bibSecs', o = !B && !MGO_FORM && ordOf(MG).find(x => x.id === MGO), kv = x => x.rk?.[o.id] || '', T = MG === 'tags', w = T ? 'etiqueta' : B ? 'sección de bibliografía' : 'sección', fld = mgFld();   // v40.40: B = secciones de bibliografía (grises, sin descripción ni clasificaciones)
+function drawMg() {   // una fila por línea (color, nombre, descripción, cuántos papers, ↑ ↓, fusionar y 🗑); las clasificaciones, abajo y plegadas
+  const B = MG === 'bibSecs', o = !B && !MGO_FORM && ordOf(MG).find(x => x.id === MGO), kv = x => x.rk?.[o.id] || '', T = MG === 'tags', w = T ? 'etiqueta' : B ? 'sección de bibliografía' : 'sección', fld = mgFld();   // B = secciones de bibliografía (grises, sin descripción ni clasificaciones)
   const cnt = id => db.papers.reduce((n, p) => n + ((p[fld] || []).includes(id) ? 1 : 0), 0);
   const ordOpen = !!(MGO || MGO_FORM || CFG_OPEN.has('mgo') || ordOf(MG).length), ordOn = !B && (!uiSimple() || MGO || MGO_FORM);
   $('#mg').innerHTML = `<div class="dh"><h2>${T ? 'Etiquetas' : B ? '📚 Secciones de bibliografía' : 'Secciones'}</h2><div class="dbtn"><button data-onclick="mgClose()">Cerrar ✕</button></div></div>` + (B && !db[MG].length ? '<p class="empty">Aún no hay ninguna. Crea la primera (p. ej. «Fuentes primarias»).</p>' : '') + db[MG].map(x => `<div class="mgr ${T || B ? 'mgt' : 'mgs'}${B ? ' mgbib' : ''}${o ? ' mgkon' : ''}"${B ? ` draggable="true" data-mgid="${x.id}" title="Arrastra para cambiar el orden"` : ''}>
@@ -58,7 +58,7 @@ function drawMg() {   // v40.6: una fila por línea (color, nombre, descripción
     (B ? bibMgExtra() : '') + `<div class="row mgadd"><button class="pri" data-onclick="mgAdd('${uid()}')">+ Añadir ${w}</button>${MG === 'sections' && bibOn() ? `<button data-onclick="openMg('bibSecs')">📚 Secciones de bibliografía…</button>` : B ? `<button data-onclick="openMg('sections')">Secciones de tema…</button>` : ''}</div>` +
     (ordOn ? `<details class="cs mgod" ${ordOpen ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'mgo',this.open)"><summary>Clasificaciones para ordenar <small class="dgn">(avanzado)</small></summary><div class="csb"><small class="mgoh">Para ordenar los papers por un valor de cada ${w} (p. ej. un número o un día de la semana).</small>${mgOrdHTML()}</div></details>` : '');
 }
-function mgMergeMenu(e, id) {   // v40.6: juntar dos etiquetas o secciones en una
+function mgMergeMenu(e, id) {   // juntar dos etiquetas o secciones en una
   const x = db[MG].find(y => y.id === id); if (!x) return;
   ctxShow(e, `<div class="ctxh">Juntar «${esc(x.name)}» con…</div>` + db[MG].filter(y => y.id !== id).map(y => `<button data-onclick="ctxClose();mgMerge('${id}','${y.id}')"><span class="ndot" style="background:${esc(y.color || '#888')}"></span> ${esc(y.name)}</button>`).join(''));
 }
@@ -66,7 +66,7 @@ async function mgMerge(from, to) {
   const T = MG === 'tags', B = MG === 'bibSecs', fld = mgFld(), a = db[MG].find(y => y.id === from), b = db[MG].find(y => y.id === to); if (!a || !b) return;
   if (!await askOk(`¿Juntar «${a.name}» con «${b.name}»? Los papers ${T ? 'con' : 'de'} «${a.name}» pasan a «${b.name}»${T || B ? '' : ', con sus notas'}, y «${a.name}» desaparece. Se puede deshacer.`, {ok: 'Juntar'})) return;
   let n = 0;
-  for (const p of db.papers.concat(db.trash.map(t => t.paper))) {   // v40.7: también las notas de esa sección en papers que no la tienen marcada, y los de la papelera
+  for (const p of db.papers.concat(db.trash.map(t => t.paper))) {   // también las notas de esa sección en papers que no la tienen marcada, y los de la papelera
     const L = p[fld] || [], has = L.includes(from), hasN = !T && !B && p.notes.some(q => q.sectionId === from); if (!has && !hasN) continue;
     if (has) p[fld] = [...new Set(L.map(i => i === from ? to : i))];
     if (hasN) p.notes.forEach(q => { if (q.sectionId === from) q.sectionId = to; });
@@ -114,7 +114,7 @@ $('#mg').addEventListener('dragover', e => { if (MG_DRAG && e.target.closest?.('
 $('#mg').addEventListener('drop', e => { const r = e.target.closest?.('.mgr[data-mgid]'); if (!MG_DRAG || !r) return; e.preventDefault(); const L = bibL(), a = L.findIndex(x => x.id === MG_DRAG), b = L.findIndex(x => x.id === r.dataset.mgid); MG_DRAG = '';
   if (a < 0 || b < 0 || a === b) return; L.splice(b, 0, L.splice(a, 1)[0]); markDirty(); drawMg(); render(); });
 $('#mg').addEventListener('dragend', () => { MG_DRAG = ''; });
-const mgFld = () => MG === 'tags' ? 'tagIds' : MG === 'bibSecs' ? 'bibIds' : 'sectionIds';   // v40.40: el campo del paper que lleva lo que se gestiona
+const mgFld = () => MG === 'tags' ? 'tagIds' : MG === 'bibSecs' ? 'bibIds' : 'sectionIds';   // el campo del paper que lleva lo que se gestiona
 function upd(id, k, v) { db[MG].find(x => x.id === id)[k] = v; markDirty(); }
 function moveM(id, d) { const a = db[MG], i = a.findIndex(x => x.id === id), j = i + d;
   if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; markDirty(); drawMg(); }

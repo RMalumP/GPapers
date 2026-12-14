@@ -41,6 +41,8 @@ function declNames(src, at) {   // nombres de «const a = …, b = …» desde l
     if (c === "'" || c === '"' || c === '`') { const q = c; i++; while (i < src.length && src[i] !== q) { if (src[i] === '\\') i++; else if (q === '`' && src[i] === '$' && src[i + 1] === '{') { let k = 1; i += 2; while (i < src.length && k) { if (src[i] === '{') k++; else if (src[i] === '}') k--; i++; } continue; } i++; } i++; continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
     if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 2; continue; }
+    if (c === '/' && /[(,=:[!&|?{};+\-*%<>~^]|^$/.test(src.slice(at, i).trimEnd().slice(-1))) {   // una expresión regular: /…/ (con sus [clases])
+      i++; let k = false; while (i < src.length && (src[i] !== '/' || k)) { if (src[i] === '\\') i++; else if (src[i] === '[') k = true; else if (src[i] === ']') k = false; i++; } i++; continue; }
     if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--;
     else if (d === 0 && c === ',') want = true;
     else if (d === 0 && (c === ';' || c === '\n' && !/[,=(\[{]\s*$/.test(src.slice(at, i)))) break;
@@ -50,5 +52,10 @@ function declNames(src, at) {   // nombres de «const a = …, b = …» desde l
 }
 const lexical = new Set(); for (const f of files.filter(f => f.endsWith('.js'))) { const src = rd(f); for (const m of src.matchAll(/^(?:const|let)\s/gm)) declNames(src, m.index + m[0].length).forEach(k => lexical.add(k)); }
 eq('cada const/let que usa un data-on está en ON_VARS', [...roots].filter(r => lexical.has(r) && !onVars.has(r)).sort(), []);
-fs.writeFileSync(path.join(require('os').tmpdir(), 'gpapers-roots.json'), JSON.stringify([...roots].sort()));
+// Todos los archivos comparten un mismo ámbito: un nombre de primer nivel repetido en dos archivos rompe la carga (const/let) o, peor, una función tapa a la otra sin avisar.
+const seen = new Map(), dup = [];
+for (const f of files.filter(f => f.endsWith('.js'))) { const src = rd(f), names = [...src.matchAll(/^(?:async\s+)?function\s*\*?\s*([\w$]+)/gm)].map(m => m[1]);
+  for (const m of src.matchAll(/^(?:const|let|var)\s/gm)) names.push(...declNames(src, m.index + m[0].length));
+  for (const k of names) { if (seen.has(k) && seen.get(k) !== f) dup.push(`${k}: ${seen.get(k)} y ${f}`); else if (seen.has(k)) dup.push(`${k}: dos veces en ${f}`); seen.set(k, f); } }
+eq('ningún nombre de primer nivel está definido dos veces', dup, []);
 console.log(`${n - fail}/${n} pruebas correctas`); process.exit(fail ? 1 : 0);

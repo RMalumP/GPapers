@@ -19,7 +19,7 @@ document.addEventListener('keydown', e => {
   if (act === 'bold' || act === 'italic') { const ed = e.target.closest?.('.ned'), ce = e.target.closest?.('.ced'); if (ed || ce) { e.preventDefault(); ed ? edCmd(ed.dataset.key, act) : citeCmd(act); } return; }   // solo dentro de una nota o de una cita
   const inText = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   // Dentro de campos de texto o con una ventana abierta, solo funciona Guardar; lo demás es el comportamiento nativo (p. ej. Ctrl+Z en una nota)
-  if (act === 'palette' && !inText && typeof rdOpen === 'function' && rdOpen() && !$('#cmdk').open) { e.preventDefault(); return vfOn('cmdk') ? cmdOpen(true) : undefined; }   // en el visor: sus órdenes (v40)
+  if (act === 'palette' && !inText && typeof rdOpen === 'function' && rdOpen() && !$('#cmdk').open) { e.preventDefault(); return vfOn('cmdk') ? cmdOpen(true) : undefined; }   // en el visor: sus órdenes
   if (act !== 'save' && (inText || document.querySelector('dialog[open]') && !act.startsWith('ui'))) return;   // el tamaño del texto también con una ventana o el visor abiertos
   e.preventDefault(); SC_ACT[act]();
 });
@@ -56,8 +56,8 @@ function applySettings() {
   const c = db.settings, root = document.documentElement.style, dark = isDark(), v = c.palette === 'custom' && c.custom ? c.custom : (PAL[c.palette] || PAL.azul)[dark ? 'd' : 'l'];
   VARS.forEach(k => v[k] ? root.setProperty('--' + k, v[k]) : root.removeProperty('--' + k));
   $('#appName').textContent = c.appName || 'Papers';   // solo cambia la cabecera; el título «Gestor de papers» no se toca
-  document.documentElement.classList.toggle('simple', c.uiMode === 'simple');   // v40.6: modo Sencillo de toda la app (lo esconde movil/style.css)
-  vfApply();   // v40.10: funciones del visor (sigue al modo de la app mientras no se elige otro)
+  document.documentElement.classList.toggle('simple', c.uiMode === 'simple');   // modo Sencillo de toda la app (lo esconde movil/style.css)
+  vfApply();   // funciones del visor (sigue al modo de la app mientras no se elige otro)
   hdr(); progDraw();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
@@ -71,7 +71,7 @@ function setCustom(k, v) { db.settings.custom[k] = v; applySettings(); markDirty
 function resetPal() { delete db.settings.custom; setCfg('palette', 'azul'); drawCfg(); }
 function setInText(v) { db.settings.export.inText = !!v; markDirty(); }   // ajuste opcional (F4): por defecto oculto
 function setMainStyle(v) { db.settings.mainStyle = v; ex().style = v; CITE_SEL = ''; markDirty(); uiSoon(); }   // también pasa a ser el estilo de Exportar
-/* Tamaño del texto de la interfaz (v39.41, accesibilidad): en este dispositivo (gp-ui-fz). Todos los font-size de los CSS van multiplicados por --fz,
+/* Tamaño del texto de la interfaz (accesibilidad): en este dispositivo (gp-ui-fz). Todos los font-size de los CSS van multiplicados por --fz,
    así que crece el texto y, con él, botones, menús y barras; las páginas del PDF no cambian (tienen su propio zoom). Se aplica antes de pintar (js/movil.js). */
 const UI_FZ = [.9, 1, 1.1, 1.25, 1.4, 1.6];
 function uiFz() { try { const z = +localStorage.getItem('gp-ui-fz'); return UI_FZ.includes(z) ? z : 1; } catch (e) { return 1; } }
@@ -88,7 +88,7 @@ let CFG_TAB = 'ap';   // pestaña abierta de Configuración
 const CFG_TABS = [['ap', 'Apariencia'], ['no', 'Notas y citas'], ['sc', 'Atajos'], ['da', 'Datos y Drive']];
 function cfgTab(t) { CFG_TAB = t; if (t === 'sc') CFG_OPEN.add('sc'); drawCfg(); }
 function openCfg(tab) { if (tab) CFG_TAB = tab; CFG_Q = ''; drawCfg(); $('#cfg').showModal(); }
-/* v40.6: Configuración más clara. Cada ajuste va en un «.ci» (así el buscador de arriba puede filtrarlos), «Datos y Drive» va en bloques plegables, las explicaciones largas en ⓘ
+/* Configuración más clara. Cada ajuste va en un «.ci» (así el buscador de arriba puede filtrarlos), «Datos y Drive» va en bloques plegables, las explicaciones largas en ⓘ
    y lo que vale solo en este dispositivo lleva la marca «este dispositivo». Arriba de «Apariencia», el modo general de la app (Sencillo o Completo), que se guarda en el JSON. */
 let CFG_Q = '';
 const ci = h => `<div class="ci">${h}</div>`, cDev = '<span class="cdev" title="Se guarda solo en este navegador, no en el JSON">este dispositivo</span>';
@@ -141,7 +141,7 @@ function cfgBodies() {
     + cChk(c.jsonPretty, "setCfg('jsonPretty', this.checked)", 'Guardar el archivo JSON con sangría', 'Más fácil de leer a mano, pero más grande y algo más lento.'))};
 }
 function cfgBody() {   // con texto en el buscador: los ajustes de todas las pestañas que coinciden, con los bloques abiertos
-  queueMicrotask(() => typeof tyDraw === "function" && tyDraw().catch(() => {}));   // v40.24: el bloque Typst se rellena aparte (lee el navegador)
+  queueMicrotask(() => typeof tyDraw === "function" && tyDraw().catch(() => {}));   // el bloque Typst se rellena aparte (lee el navegador)
   const B = cfgBodies(), q = norm(CFG_Q).trim();
   if (!q) return B[CFG_TAB] + `<p class="cfgfoot"><small>Estos ajustes son comunes a todos los proyectos y se guardan en el JSON de cada uno, salvo los que llevan ${cDev}.</small></p>`;
   return CFG_TABS.map(([k, t]) => `<section class="cfgsr" data-t="${k}"><h3>${t}</h3>${B[k]}</section>`).join('') + '<p class="empty cfgnone" hidden>Ningún ajuste coincide.</p>';

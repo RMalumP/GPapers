@@ -85,4 +85,4 @@ function reltSet(v) { RELT = v; relSearch(); }
 function recActSet(a) { recAct = a; drawCfg(); }
 function cuPick(id) { CU.id = id; CU.type = '*'; drawCfg(); }
 function impOn(i, on) { IMP.refs[i].on = on; impCount(); }
-function mgAdd(id) { if (MG === 'bibSecs') { bibL().push({id, name: 'Nueva'}); db.settings.bibSecs = true; } else db[MG].push({id, name: 'Nueva', color: '#2457c5', tagIds: []}); markDirty(); drawMg(); setTimeout(() => { const i = [...document.querySelectorAll('#mg .mgn')].pop(); i?.focus(); i?.select(); }); }   // v40.40: la primera de bibliografía enciende la función; el nombre, listo para escribir
+function mgAdd(id) { if (MG === 'bibSecs') { bibL().push({id, name: 'Nueva'}); db.settings.bibSecs = true; } else db[MG].push({id, name: 'Nueva', color: '#2457c5', tagIds: []}); markDirty(); drawMg(); setTimeout(() => { const i = [...document.querySelectorAll('#mg .mgn')].pop(); i?.focus(); i?.select(); }); }   // la primera de bibliografía enciende la función; el nombre, listo para escribir
