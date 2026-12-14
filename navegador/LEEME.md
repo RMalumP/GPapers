@@ -22,7 +22,8 @@ Una extensión para Chrome, Chromium, Edge, Brave y Firefox que hace lo del cone
 - **Nota desde lo subrayado**: subraya un texto y, en el clic derecho, «📝 Mandar a GPapers como nota del paper de esta página». En la ventana, lo subrayado sale ya en la nota.
 - **Importar .bib y .ris**: clic derecho sobre un enlace a un .bib o .ris, o abre el archivo en la pestaña y pulsa «Importar». Cada referencia entra aparte.
 - **Listas de DOI con título**: en una página con varios DOI, cada uno sale con su título, autor y año para elegir.
-- El icono se enciende: **✓** azul si el paper ya está en tu biblioteca, **+** verde si la página es un paper, **PDF** si es un PDF y un número si hay varios DOI.
+- **La página se lee solo al pulsar «📄 Leer esta página»** (en ⚙ se puede pedir que se lea sola al abrir la ventana y al cargar cada página, para encender el icono).
+- Con la lectura automática activada, el icono se enciende: **✓** azul si el paper ya está en tu biblioteca, **+** verde si la página es un paper, **PDF** si es un PDF y un número si hay varios DOI.
 - Atajo para abrirla: **Alt+Mayús+G** (se cambia en `chrome://extensions/shortcuts`).
 
 ## Cómo llega a GPapers

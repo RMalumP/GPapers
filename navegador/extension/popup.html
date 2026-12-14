@@ -15,7 +15,8 @@
 <div id="aviso" class="aviso" hidden></div>
 
 <section id="pGuardar" role="tabpanel" aria-labelledby="tGuardar">
-  <div id="cargando" class="cargando"><span class="spin"></span>Leyendo la página…</div>
+  <div id="cargando" class="cargando" hidden><span class="spin"></span>Leyendo la página…</div>
+  <div id="leerB" class="leerB" hidden><p id="leerTxt">Pulsa el botón para buscar en esta página los datos del paper, su DOI y su PDF.</p><button id="bLeer" type="button" class="pri">📄 Leer esta página</button></div>
   <div id="ficha" hidden>
     <div class="card">
       <div class="meta"><span id="fTipo" class="chip"></span><span id="fYa" class="chip ok" hidden>✓ Ya está en tu biblioteca</span><span id="fRet" class="chip mal" hidden title="Según OpenAlex, este paper se ha retractado">⚠ Retractado</span></div>
@@ -72,6 +73,7 @@
   <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
   <label class="campo">Proxy de la biblioteca de tu universidad<input id="aProxy" placeholder="https://proxy.tu-universidad.es/login?url="></label>
   <p class="small">Lo da tu biblioteca (busca «EZproxy» o «acceso remoto»). Con él, «🔓 Con la biblioteca» abre la página como si estuvieras en la universidad.</p>
+  <label class="fila"><input type="checkbox" id="aAuto"> Leer la página sin pulsar «Leer esta página» (al abrir esta ventana y al cargar cada página, para encender el icono)</label>
   <label class="fila"><input type="checkbox" id="aReg" checked> Apuntar en un registro de consultas (en tu Google Drive) lo que guardo, lo que apunto y lo que busco, con fecha y hora</label>
   <p class="small">GPapers lo enseña en Ajustes → Instalar → «GPapers para el navegador» y, si copias los PDF a tu Drive normal, lo deja también en la carpeta «GPapers». <button type="button" id="aRegB" class="peq">⬇ Descargar el registro (.txt)</button></p>
   <label class="fila"><input type="checkbox" id="aSel" checked> En Scholar, buscar primero el texto seleccionado</label>

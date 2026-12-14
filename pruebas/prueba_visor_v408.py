@@ -66,6 +66,7 @@ with sync_playwright() as pw:
     try:
         c = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
         c.route('https://api.crossref.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'message': CR_WORK} if '/works/' in r.request.url else {'message': {'items': [CR_OLD, CR_WORK]}})))
+        c.route('https://api.openalex.org/**', lambda r: r.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body='{"results": []}'))   # v40.33: la tarjeta de la referencia al pasar el ratón
         A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept'")
         A.on('console', lambda m: m.type == 'error' and errs.append('console: ' + m.text))
         A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(1000); A.evaluate(f"window.P = {PAPER}; {MAKE}; 0")

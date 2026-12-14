@@ -100,7 +100,7 @@ function vwBuild() {
   sc.addEventListener('wheel', vwWheel, {passive: false});
   for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) sc.addEventListener(t, vwTouch, {passive: false});
   VW.ts = tsBind(d, sc, '.textLayer', {can: () => VW.mode === 'sel' && !VW.pinch, start: () => { VW.tap = null; clearTimeout(VW.lpT); }, done: vwSelShow});
-  sc.addEventListener('pointerdown', vwDown); sc.addEventListener('pointermove', vwMove); sc.addEventListener('pointermove', lnHover); sc.addEventListener('pointerup', vwUp); sc.addEventListener('pointercancel', vwUp);
+  sc.addEventListener('pointerdown', vwDown); sc.addEventListener('pointermove', vwMove); sc.addEventListener('pointermove', lnHover); sc.addEventListener('pointermove', lcHover); sc.addEventListener('pointerleave', e => { clearTimeout(LC.hT); if (e.pointerType === 'mouse') lcHideSoon(); }); sc.addEventListener('scroll', () => { clearTimeout(LC.hT); if (!$('#lcCard')?.hidden) lcHide(); }, {passive: true}); sc.addEventListener('pointerup', vwUp); sc.addEventListener('pointercancel', vwUp);
   document.addEventListener('selectionchange', () => { if (VW.open) { clearTimeout(VW.selT); VW.selT = setTimeout(vwSelShow, VW.mode === 'sel' ? 250 : 0); } });
   new ResizeObserver(() => { if (VW.open && VW.fit && VW.pages.length) vwFitW(true); }).observe(sc);
   window.addEventListener('popstate', e => {

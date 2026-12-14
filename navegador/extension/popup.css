@@ -123,3 +123,4 @@ button.peq{padding:2px 8px;font-size:12px}
 #bFich{margin-top:10px;width:100%}
 #otrosL li .tt{font-weight:600;color:var(--fg)}
 .doi a.url{word-break:break-all}
+.leerB{padding:14px 2px;text-align:center}.leerB p{margin:0 0 12px;color:var(--mu,#666);font-size:13px}.leerB button{width:100%}
