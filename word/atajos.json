@@ -1,0 +1,22 @@
+{
+  "actions": [
+    {"id": "gpSug1", "type": "ExecuteFunction", "name": "GPapers: citar la sugerencia 1"},
+    {"id": "gpSug2", "type": "ExecuteFunction", "name": "GPapers: citar la sugerencia 2"},
+    {"id": "gpSug3", "type": "ExecuteFunction", "name": "GPapers: citar la sugerencia 3"},
+    {"id": "gpSug4", "type": "ExecuteFunction", "name": "GPapers: citar la sugerencia 4"},
+    {"id": "gpSug5", "type": "ExecuteFunction", "name": "GPapers: citar la sugerencia 5"},
+    {"id": "gpBuscar", "type": "ExecuteFunction", "name": "GPapers: ventana de búsqueda"},
+    {"id": "gpPdf", "type": "ExecuteFunction", "name": "GPapers: abrir el PDF de la cita del cursor"},
+    {"id": "gpPanel", "type": "ExecuteFunction", "name": "GPapers: mostrar el panel"}
+  ],
+  "shortcuts": [
+    {"action": "gpSug1", "key": {"default": "Ctrl+Alt+Shift+1"}},
+    {"action": "gpSug2", "key": {"default": "Ctrl+Alt+Shift+2"}},
+    {"action": "gpSug3", "key": {"default": "Ctrl+Alt+Shift+3"}},
+    {"action": "gpSug4", "key": {"default": "Ctrl+Alt+Shift+4"}},
+    {"action": "gpSug5", "key": {"default": "Ctrl+Alt+Shift+5"}},
+    {"action": "gpBuscar", "key": {"default": "Ctrl+Alt+Shift+C"}},
+    {"action": "gpPdf", "key": {"default": "Ctrl+Alt+Shift+P"}},
+    {"action": "gpPanel", "key": {"default": "Ctrl+Alt+Shift+G"}}
+  ]
+}

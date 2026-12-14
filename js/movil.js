@@ -22,7 +22,7 @@ function mvDrawer(open) {   // la barra lateral, como panel que entra desde la i
   mvSideA11y(); mv$('#mvMenuBtn')?.setAttribute('aria-expanded', String(on));
   if (on) mvCount();
 }
-function mvSideA11y() {   // v40: la barra lateral solo se oculta a los lectores de pantalla (y al tabulador) cuando es el panel cerrado del móvil
+function mvSideA11y() {   // la barra lateral solo se oculta a los lectores de pantalla (y al tabulador) cuando es el panel cerrado del móvil
   const sd = mv$('#side'); if (!sd) return; const h = document.documentElement, off = h.classList.contains('mv') && !h.classList.contains('mv-dr');
   if (off) sd.setAttribute('aria-hidden', 'true'); else sd.removeAttribute('aria-hidden'); sd.inert = off;
 }
@@ -65,6 +65,9 @@ function mvFMenu(k) {
       + db.sections.map(x => it(F.secs.has(x.id), esc(x.name), `mvFAct('sec','pick','${x.id}')`, cnt.get(x.id) || 0, x.color)).join('')
       + (db.sections.length ? it(F.noSec, 'Sin sección', "mvFAct('sec','none')", none, '#888888') : '<div class="ctxh">Aún no hay secciones.</div>')
       + `<hr><button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones</button>`;
+    if (bibOn() && bibL().length) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });   // las de bibliografía, tras las secciones
+      h += '<hr><div class="ctxh">📚 Bibliografía</div>' + it(!F.bibs.size && !F.noBib, 'Todas', "mvFAct('bib','pick','')", N, BIB_GRAY) + bibL().map(s => it(F.bibs.has(s.id), esc(s.name), `mvFAct('bib','pick','${s.id}')`, cB.get(s.id) || 0, BIB_GRAY)).join('')
+        + it(F.noBib, 'Sin apartado', "mvFAct('bib','none')", nB, BIB_GRAY) + `<button data-onclick="ctxClose();openMg('bibSecs')">✎ Gestionar secciones de bibliografía</button>`; }
   } else {
     h = '<div class="ctxh">Etiquetas</div>' + it(F.tbTag, 'Mostrarlas debajo', "mvFAct('tag','show')")
       + '<hr><div class="ctxh">Si eliges varias, mostrar los papers con…</div>' + [['any', 'Al menos una'], ['all', 'Todas']].map(([v, l]) => it(F.mode === v, l, `mvFAct('tag','mode','${v}')`)).join('')
@@ -79,7 +82,8 @@ function mvFMenu(k) {
   if (keep >= 0) m.scrollTop = keep;
 }
 function mvFAct(k, a, v) {   // una opción del menú; al elegir una sección se cierra, lo demás se vuelve a pintar abierto
-  if (k === 'sec') { if (a === 'show') F.tbSec = !F.tbSec; else if (a === 'group') F.group = !F.group; else if (a === 'pick') setSecF(v); else if (a === 'none') noSecF(); }
+  if (k === 'bib') { if (a === 'pick') bibFSet(v); else bibNoF(); k = 'sec'; }   // se repinta el menú de Secciones
+  else if (k === 'sec') { if (a === 'show') F.tbSec = !F.tbSec; else if (a === 'group') F.group = !F.group; else if (a === 'pick') setSecF(v); else if (a === 'none') noSecF(); }
   else { if (a === 'show') F.tbTag = !F.tbTag; else if (a === 'mode') F.mode = v; else if (a === 'all') tagsAll(); else if (a === 'pick') toggleF(v); else if (a === 'none') noTagF(); }
   if (a === 'show' || a === 'group' || a === 'mode') render();
   if (k === 'sec' && (a === 'none' || a === 'pick' && !v)) return ctxClose();   // elegir secciones deja el menú abierto para marcar varias

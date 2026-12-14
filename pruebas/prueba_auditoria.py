@@ -119,6 +119,13 @@ with sync_playwright() as pw:
     eq('BibTeX: barra invertida, llaves sueltas y claves repetidas', pg.evaluate("[texEsc('a\\\\b {c'), texEsc('El {ADN} y 5%'), [0, 1, 26, 27, 28].map(bibSuf)]"), ['a\\textbackslash{}b \\{c', 'El {ADN} y 5\\%', ['', 'a', 'z', 'aa', 'ab']])
     eq('Word: sin caracteres de control', pg.evaluate("[docxRuns('a\\u0001\\u000bb <c>'), noteRuns('x\\u0008y')].map(s => /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]/.test(s))"), [False, False])
     eq('grafo: muchos nodos, en poco tiempo', pg.evaluate("(() => { const t = performance.now(), P = grLayout(1000, [[0, 1], [1, 2]], 1200, 800); return P.length === 1000 && performance.now() - t < 1500; })()"), True)
+    # ---- 12. Olvidar la copia de sesión: si IndexedDB falla, no se dice que se borró ----
+    r = pg.evaluate("""(async () => { await idb('readwrite', st => st.put({v: 1, list: []}, 'projects')); window.ASK_AUTO = 'accept';
+      const del = IDBObjectStore.prototype.delete; IDBObjectStore.prototype.delete = function () { throw new DOMException('simulado', 'UnknownError'); };
+      try { await forgetAppData(); } finally { IDBObjectStore.prototype.delete = del; }
+      const a = [$('#toast').textContent.includes('No se pudieron borrar'), $('#toast').textContent.includes('borrados.'), BOOTED, (await idb('readonly', st => st.getAllKeys())).includes('projects')];
+      await forgetAppData(); return [...a, $('#toast').textContent.includes('Datos de este navegador borrados'), (await idb('readonly', st => st.getAllKeys())).includes('projects')]; })()""")
+    eq('olvidar la copia: un fallo se avisa y no se da por borrado; sin fallo, se borra', r, [True, False, True, True, True, False])
     eq('sin errores de consola', errs, [])
     b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

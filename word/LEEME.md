@@ -1,24 +1,55 @@
-# GPapers para Word · prueba de conexión (v0.1)
+# GPapers para Word
 
-Panel mínimo para comprobar, antes de construir el complemento completo, que Word puede:
+Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los datos de Google Drive con la misma cuenta y el mismo permiso que la app, así que no hay servidor aparte ni nada que configurar en Google Cloud. Todo se sirve desde GitHub Pages.
 
-1. **Entrar con Google** y leer la biblioteca que GPapers guarda en Drive (mismo ID de cliente y mismo permiso `drive.appdata` que la app: no hay que tocar Google Cloud, porque se sirve desde el mismo origen `https://rmalump.github.io`).
-   - Botón **1**: la ventana de Google se abre desde el propio panel.
-   - Botón **1b**: si la 1 falla, se abre en una ventana aparte de Office (`login.html`).
-   - Botón **1c**: si las dos fallan, se abre a mano el JSON del proyecto (plan B que funciona siempre).
-2. **Insertar citas «vivas»**: cada cita va en un control de contenido con la etiqueta `gp:<id del paper>`; **Actualizar** las rehace con los datos actuales de la biblioteca.
+## Qué hace
+**Arriba, siempre**: el proyecto, el **estilo del documento** (cámbialo con un clic) y **↻ Actualizar**. Con Microsoft 365, además, la pestaña **GPapers** de la cinta de Word tiene lo de todos los días sin abrir el panel. **?** abre la ayuda con los atajos.
 
-Solo lee: no escribe nada en Drive ni en GPapers. Lee la copia completa del proyecto (`gpapers-snap.json`), no los cambios sueltos de los últimos minutos. Las citas de prueba son un formato simple (Autor, año); la versión de verdad usará `js/citas.js`.
+- **Bibliografía automática** (v40.27, en Ajustes): cada obra que citas entra sola en la bibliografía, con el estilo del documento. Si no hay bibliografía, se crea al final; para ponerla en otro sitio, cursor ahí y **📍 La bibliografía va aquí** (Documento). Una `@clave` escrita entera seguida de espacio o coma se convierte sola en cita. Tras citar, el aviso de abajo trae **Deshacer**.
+- **Título y varias bibliografías** (v40.34, en Documento → 📚 Bibliografías y sus obras): cambia el título («Referencias» por defecto) o déjalo vacío. Si pones 📍 sobre tu propio título, no se añade otro. **＋ Añadir aquí** crea otra bibliografía con su nombre donde está el cursor; cada una lleva todas las obras, las citadas en su parte, las que le asignes, las que no van en otra, o las de una sección, etiqueta o tipo.
+- **Apartados y a qué lista va cada cita** (v40.36): **＋ Apartado** pone subapartados con su subtítulo dentro de una bibliografía. **Las citas nuevas van a…** manda las citas que pongas desde entonces a una lista o apartado, y en **Editar cita** puedes mover una cita a otra.
+- **En la cinta** (v40.37, manifiesto 1.4): grupos **Bibliografías** (Bibliografía aquí, Otra bibliografía, Apartado, Citas van a) y **Herramientas** (Tabla de síntesis, Títulos de secciones, Copia para entregar, Ajustes). Para verlos, vuelve a ejecutar `instalar.cmd`.
+- **Orden, números y autor repetido** (v40.38): ordenar por autor (A→Z o Z→A), aparición en el texto, año o título; numerar o no; y, si quieres, una raya (———, — o -) en vez del autor cuando se repite. Regla general en Ajustes o en la cinta (Ordenar, Números y autor), y por lista o apartado en Documento.
+- **⬇ Exportar** (pestaña): **Copia para entregar** (un .docx con todo como texto normal, sin tocar tu documento), Typst, LaTeX y **solo la bibliografía**.
+- **❝ Citar**: buscas por autor, año, título, etiqueta o clave, con filtros por sección y etiqueta. Hay campo **Página** y tres formas de cita: (Autor, año), Autor (año) y (año). Clic para insertar. **＋** o Mayús+clic añade el paper a un grupo, que se inserta ordenado.
+- **Citas vivas**: cada cita es un control de contenido de Word. **Actualizar** rehace todas las citas y la bibliografía con los datos y el estilo actuales, con letras 2021a/2021b y numeración si el estilo es numérico. **Bibliografía** inserta o rehace la lista al final del documento.
+- **Más rápido**: Enter en el buscador inserta el primero. **⤵ Buscar lo seleccionado** encuentra el paper de una entrada de la bibliografía (pon el cursor en ella), para citarlo donde quieras. **Solo los de este documento** deja en la lista lo ya citado. **📚** pone una obra en la bibliografía sin citarla en el texto.
+- **Sugerencias al escribir @**: escribe en el documento `@` y el principio del autor o de la clave (`@gar`). El panel muestra arriba hasta 5 papers que encajan, y se afinan según escribes. Clic en uno, o **Ctrl+Alt+Mayús+1** (2, 3…) sin salir del texto, y `@gar` se cambia por la cita. Word no deja que un complemento ponga una lista junto al cursor, por eso aparece en el panel.
+- **🔎 Ventana de búsqueda** (o **Ctrl+Alt+Mayús+C**): una ventanita para buscar con el teclado. Escribe (`wolf, 12` lleva la página 12), elige con ↑↓ y **Enter** inserta. **Mayús+Enter** añade al grupo, **Tab** cambia la forma y **Esc** cierra.
+- **@claves**: escribe en el texto `@clave` → Autor (año), `[@clave, p. 45; @otra]` → (Autor, año, p. 45; Otro, año) o `[-@clave]` → (año), y pulsa **@ Convertir claves** (en Documento) o **Actualizar todo**. Basta el principio de la clave si solo coincide un paper (`@garcia2021`).
+- **🖍 Subrayados**: eliges un paper y ves sus subrayados por página. Clic para insertar el texto entre comillas con su cita y página. Con 40 palabras o más, en APA va en bloque con sangría. Los ya usados quedan marcados.
+- **📄 Documento**: cuántos papers y citas hay, dónde se cita cada uno (capítulo › apartado y página; ❝ lo cita otra vez), avisos de papers borrados o retractados, **obras de la bibliografía sin cita en el texto** (también en una bibliografía escrita a mano bajo «Referencias») y los papers de una sección que aún no has citado.
+- **📄 Ir al PDF**: en Documento, el 📄 junto a cada página citada abre GPapers con el PDF en esa página. **📄 PDF de la cita del cursor** (o Ctrl+Alt+Mayús+P) hace lo mismo con la cita donde tienes el cursor.
+- **✔ Revisar** (Documento): avisa de citas literales sin página, papers sin año o sin autor, artículos sin DOI, retractados, borrados, posibles duplicados, bibliografía que falta o no está al día y @claves sin convertir.
+- **Notas**: en «Subrayados y notas», clic en una nota del paper la inserta como párrafo con su cita al final. **➕ Mandar lo seleccionado** envía a GPapers el texto seleccionado en Word como nota de ese paper; aparece al sincronizar.
+- **▦ Tabla de síntesis** (Documento): los papers de una sección, de una etiqueta o de la lista de Citar, con las columnas que elijas y la cita viva en la primera.
+- **Notas al pie**: con Chicago notas, cada cita va como nota al pie (completa la primera vez, abreviada después). Con otros estilos, actívalo en ⚙. Necesita Word 2019 o posterior.
+- **▤ Títulos desde mis secciones** crea un Título 1 por sección. En Documento, **Por capítulo** cuenta las palabras y dice qué papers de su sección faltan por citar. Con un **objetivo diario** (⚙), una barra muestra lo escrito hoy.
+- **⬇ Exportar a Typst** (Documento): baja un `.zip` con el documento pasado a Typst (`main.typ`), la plantilla (tesis o artículo), `refs.bib` y las imágenes. Ábrelo en typst.app o en VS Code para sacar el PDF. Las citas pasan a citas de Typst con el estilo equivalente; con «Texto fijo» se copian tal cual. Con Google conectado, el `.bib` queda también en tu Drive privado y GPapers lo mantiene al día (Configuración → Notas y citas → Typst). **🔗 En vivo con Typst** prepara el documento para el paquete `gpapers` de Typst, que lo lee directamente (sin zip): ver «Instalar → Descargar para Typst» en GPapers. Detalles en `typst/LEEME.md`.
+- **⚙**: proyecto, estilo (los mismos de la app, incluidos los tuyos), actualizar solo al abrir y **Quitar vínculos**, que convierte las citas en texto normal antes de entregar.
+- **Vuelta a GPapers**: el panel guarda en Drive qué papers citas, cuántas veces y dónde. Al sincronizar, GPapers lo muestra en la ficha (**Cita → 📄 Citado en Word**) y marca esos papers como **❝ Citados**.
 
-## Instalar en Word para Windows (una vez, unos 5 minutos)
-Necesita Word de Microsoft 365 o Word 2016 o posterior. Los archivos tienen que estar publicados en GitHub Pages (rama `main`).
+Los datos de las citas viajan dentro del propio .docx, así que el documento se puede abrir en otro PC: con el complemento instalado sigue funcionando, y sin él se ve como texto normal.
 
-1. Crea una carpeta, por ejemplo `C:\GPapersWord`, y guarda dentro [`manifest.xml`](manifest.xml) (botón «Download raw file» en GitHub).
-2. Clic derecho en la carpeta → **Propiedades** → pestaña **Compartir** → **Compartir…** → **Compartir**. Copia la ruta de red que aparece (algo como `\\MI-PC\GPapersWord`).
-3. En Word: **Archivo → Opciones → Centro de confianza → Configuración del Centro de confianza → Catálogos de complementos de confianza**. Pega la ruta en **URL del catálogo**, pulsa **Agregar catálogo**, marca **Mostrar en el menú** y **Aceptar**. Cierra y vuelve a abrir Word.
-4. En Word: **Inicio → Complementos → Más complementos** (o **Insertar → Mis complementos**) → pestaña **CARPETA COMPARTIDA** → **GPapers (prueba)** → **Agregar**. Se abre el panel a la derecha.
+## Instalar en Word para Windows (una vez, un minuto)
+Necesita Word de Microsoft 365 o Word 2016 o posterior.
 
-Guía oficial: <https://learn.microsoft.com/es-es/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins>
+1. En GPapers, botón **⬇️ Instalar** (barra lateral, en «Información») → **Descargar el complemento (.zip)**. También puedes bajar los archivos de esta carpeta de GitHub.
+2. Descomprime `GPapersWord.zip` (clic derecho → «Extraer todo»).
+3. Doble clic en **`instalar.cmd`**. Si Windows avisa («Windows protegió tu PC»), pulsa «Más información» → «Ejecutar de todas formas».
+4. Cierra Word y vuelve a abrirlo. En la pestaña **Inicio** aparece el botón **GPapers**. Si no lo ves: **Inicio → Complementos → Más complementos → Mis complementos → Complementos de desarrollador → GPapers**.
 
-## Qué mirar
-Pulsa los botones en orden y copia lo que salga en el cuadro de abajo (verde = funciona, rojo = falla).
+Qué hace `instalar.cmd`: copia `manifest.xml` a `%LOCALAPPDATA%\GPapersWord` y lo registra en Word para tu usuario (`HKCU\Software\Microsoft\Office\16.0\WEF\Developer`). No necesita permisos de administrador ni carpeta compartida. Para quitarlo, **`desinstalar.cmd`**. El complemento se carga siempre desde GitHub Pages, así que se actualiza solo.
+
+**Atajos de teclado** (Ctrl+Alt+Mayús+1…5, C, P y G) y el botón **GPapers** en Inicio: necesitan Word de Microsoft 365 versión 2408 o posterior (Archivo → Cuenta → Acerca de Word). Si tu Word no carga el complemento, renombra `manifest-basico.xml` a `manifest.xml` y vuelve a ejecutar `instalar.cmd`: es el mismo complemento, sin botón ni atajos. Si un atajo choca con otro, Word te pregunta cuál usar.
+
+Si ya lo tenías instalado con la carpeta compartida, quita ese catálogo en Word (Centro de confianza → Catálogos de complementos de confianza) para no verlo dos veces.
+
+Otra forma (sin el .cmd): la carpeta compartida. Guarda `manifest.xml` en una carpeta, compártela y añade su ruta de red en **Archivo → Opciones → Centro de confianza → Configuración → Catálogos de complementos de confianza**; luego **Mis complementos → CARPETA COMPARTIDA**. Guía oficial: <https://learn.microsoft.com/es-es/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins>
+
+## Primer uso
+1. Abre el panel y pulsa **Entrar con Google** (la misma cuenta que usas en GPapers).
+2. Elige el proyecto y el estilo en **⚙**. Se guardan en el documento.
+3. Cita desde **❝ Citar**. Al terminar, pulsa **Bibliografía**.
+
+Si no hay conexión, el panel usa la última copia de la biblioteca que descargó.

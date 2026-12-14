@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     pg.evaluate(SEED, 3)
     CHECK = """() => { const bad = [];   // cada data-on… que haya en la página se puede leer y todos sus nombres existen
       for (const el of document.querySelectorAll('*')) for (const a of el.attributes) if (a.name.startsWith('data-on')) {
-        try { const walk = x => { if (x.t === 'ref') { if (!['this', 'event'].includes(x.root) && !(x.root in ON_VARS) && window[x.root] === undefined) bad.push(x.root + ' ← ' + a.value); x.ops.forEach(o => o.a && o.a.forEach(walk)); } else if (x.e) walk(x.e); else if (x.a) x.a.forEach(walk); };
+        try { const walk = x => { if (x.t === 'ref') { if (!onHas(x.root)) bad.push(x.root + ' ← ' + a.value); x.ops.forEach(o => o.a && o.a.forEach(walk)); } else if (x.e) walk(x.e); else if (x.a) x.a.forEach(walk); };
           onParse(a.value).forEach(walk); } catch (e) { bad.push(String(e)); } }
       for (const el of document.querySelectorAll('*')) for (const a of el.attributes) if (/^on[a-z]+$/.test(a.name)) bad.push('en línea: ' + a.name + '=' + a.value);
       return bad; }"""

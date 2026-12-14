@@ -378,3 +378,48 @@ html.mv .vxfls article{padding:10px 16px 40vh}
 html.mv #vwSel{max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}html.mv #vwSel::-webkit-scrollbar{display:none}html.mv #vwSel>*{flex:none}
 @media(max-width:440px){html.mv #vwSel{gap:4px;padding:6px}html.mv #vwSel>button:not(.vwc){padding-left:6px;padding-right:6px}}
 #vxRl .vxrlg{touch-action:none}   /* html.mv button pone «manipulation» y el navegador se quedaba el gesto: el asa no se podía arrastrar con el dedo */
+/* v40.33: lector de papers (js/lector.js): tarjeta de la referencia, índice sacado del texto y pestaña Referencias */
+.lccard{width:min(380px,calc(100vw - 16px))}.lccard .lcb{font-size:calc(13px * var(--fz,1));line-height:1.4}
+.lccard .lcraw{margin:0;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.lccard .lct{display:block;font-size:calc(14px * var(--fz,1));line-height:1.3;margin-bottom:2px}.lccard .lca{opacity:.7;margin-bottom:4px}
+.lccard .lcab{margin:4px 0;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.lccard .lcm{opacity:.6}
+.lcnote{margin:2px 4px 8px;font-size:calc(12px * var(--fz,1));opacity:.65}
+.lcref{flex-direction:row;align-items:flex-start;gap:6px;padding:4px 6px;margin-bottom:6px}.lcref .lcrt{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;padding:2px;font:inherit;color:inherit;cursor:pointer;min-width:0}
+.lcref .lcrt .vwit{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.lcref .lcra{flex:none;font-size:calc(12px * var(--fz,1));padding:3px 7px}.lcref .lcra.ok{color:#2f9e44}
+/* ---- v40.35: el panel (Anotaciones, Índice, Páginas…) a la derecha, a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su borde se arrastra.
+   .vwwrap lleva el PDF (.vwbody, con las notas o el segundo PDF dentro) y el panel; en el móvil el panel sigue siendo la hoja de abajo. ---- */
+.vwwrap{flex:1;display:flex;min-height:0;min-width:0;position:relative}.vwwrap>.vwbody{min-width:0}
+#vwSide{width:var(--vwsw,320px);height:auto;align-self:stretch;transition:none}   /* es un <aside>: sin lo de la barra lateral de la lista (alto de pantalla, pegajoso, animación del ancho) */
+@media(min-width:901px){html:not(.mv) #vwSide{position:relative;top:auto}}
+#vw.sdl #vwSide{order:-2;border-left:0;border-right:1px solid var(--bd)}#vw.sdl .vwsgrip{order:-1}
+#vw.sdb .vwwrap,#vw.sdt .vwwrap{flex-direction:column}
+#vw.sdb #vwSide,#vw.sdt #vwSide{width:auto;height:var(--vwsh,280px);border-left:0;border-top:1px solid var(--bd)}
+#vw.sdt #vwSide{order:-2;border-top:0;border-bottom:1px solid var(--bd)}#vw.sdt .vwsgrip{order:-1}
+/* borde para arrastrar: fino, encima de la línea del panel */
+.vwsgrip{flex:none;width:10px;margin:0 -5px;z-index:6;cursor:col-resize;touch-action:none;position:relative;outline:none}
+.vwsgrip::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:44px;transform:translateY(-50%);border-radius:2px;background:var(--bd);opacity:0;transition:opacity .15s}
+.vwsgrip:hover::after,.vwsgrip.on::after,.vwsgrip:focus-visible::after{opacity:1;background:var(--pri)}
+#vw.sdb .vwsgrip,#vw.sdt .vwsgrip{width:auto;height:10px;margin:-5px 0;cursor:row-resize}
+#vw.sdb .vwsgrip::after,#vw.sdt .vwsgrip::after{top:4px;bottom:4px;left:50%;right:auto;width:56px;height:auto;transform:translateX(-50%)}
+#vw:not(.side) .vwsgrip,html.mv .vwsgrip,#vw.conc .vwsgrip{display:none}
+/* abajo o arriba el panel es ancho y bajo: las listas van en columnas */
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));align-content:start}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsl>.vwgh,html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsl>.empty{grid-column:1/-1}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwth{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwst{padding-top:2px}
+/* … y lo de arriba y abajo de la lista, en una fila cada uno (gana alto para la lista) */
+.vwshw,.vwsxw{display:contents}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide :is(.vwshw,.vwsxw){display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwshw{border-bottom:1px solid var(--bd);padding:2px 0}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwshw>.vwsh{padding:4px 0 4px 10px}html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwshw>.vwsh .vwpk{order:9}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwshw>.vwsf{border-bottom:0;padding:4px 10px;flex:1}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsxw{border-top:1px solid var(--bd)}html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsxw>.vwsx{border-top:0;padding:5px 10px}
+html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsxw>.vwsx+.vwsx{padding-left:0}
+/* ventana estrecha (sin el modo móvil): el panel tapa el PDF por su lado, como antes por la derecha */
+@media(max-width:900px){
+  html:not(.mv) #vw.sdl #vwSide{right:auto;left:0;box-shadow:4px 0 18px #0003}
+  html:not(.mv) #vw:is(.sdb,.sdt) #vwSide{left:0;right:0;width:auto;top:auto;bottom:0;height:min(var(--vwsh,280px),70%);box-shadow:0 -4px 18px #0003}
+  html:not(.mv) #vw.sdt #vwSide{top:0;bottom:auto;box-shadow:0 4px 18px #0003}
+  html:not(.mv) .vwsgrip{display:none}
+}
+html.mv #vw #vwSide{order:0;height:auto;border-top:0;border-right:0;border-bottom:0}

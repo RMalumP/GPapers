@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Lector de EPUB (v39.42) =====
+/* ===== Lector de EPUB (el mapa de los archivos del visor está en js/visor.js) =====
    Los EPUB se enlazan y se guardan igual que los PDF: los mismos huecos del paper («pdf» y «pdf2»), la bandeja, la copia en este navegador y en
    Google Drive. El campo se sigue llamando «pdf»; el formato lo dice la extensión del nombre (isEpub, js/modelo.js).
    Se abren en este lector, sin librerías: un EPUB es un ZIP (se descomprime con DecompressionStream), META-INF/container.xml dice dónde está el OPF
@@ -255,7 +255,7 @@ function epSet() {
   return {fs: fs >= 12 && fs <= 36 ? fs : 19, lh: [1.35, 1.6, 1.9].includes(o.lh) ? o.lh : 1.6, w: EP_W[o.w] ? o.w : 'm', font: o.font === 'sans' ? 'sans' : 'serif', just: !!o.just,
     th: ['light', 'sepia', 'night', 'auto'].includes(o.th) ? o.th : np === 'on' ? 'night' : np === 'auto' ? 'auto' : 'light', mode: o.mode === 'page' && (o.two ? vfOn('two') || vfOn('flip') : vfOn('flip')) ? 'page' : 'scroll', two: !!o.two && vfOn('two'), one: !!o.one};
 }
-function epSetPut(k, v) { let o = {}; try { o = JSON.parse(localStorage.getItem(EP_SET_K) || '{}') || {}; } catch (e) {} o[k] = v;   // v40.10: lo demás, tal cual estaba (también lo de una función apagada)
+function epSetPut(k, v) { let o = {}; try { o = JSON.parse(localStorage.getItem(EP_SET_K) || '{}') || {}; } catch (e) {} o[k] = v;   // lo demás, tal cual estaba (también lo de una función apagada)
   try { localStorage.setItem(EP_SET_K, JSON.stringify(o)); } catch (e) {} epSetApply(true); }
 function epSetApply(keep) {
   const s = epSet(), d = $('#ep'); if (!d) return; const loc = keep && EP.secs.length ? epLoc() : null;
@@ -305,7 +305,7 @@ function epGoLoc(l, keepAnchor) {
 function epStep(d) {   // página a página: la siguiente o la anterior (en el modo seguido, una pantalla)
   const sc = $('#epScroll'); EP.moved = true;
   if (!EP.paged) return sc.scrollBy({top: d * sc.clientHeight * .9});
-  const P = EP.pw || sc.clientWidth, W = EP.cols === 2 && epSet().one ? P / 2 : P;   // doble página de una en una (v39.43): avanza una columna
+  const P = EP.pw || sc.clientWidth, W = EP.cols === 2 && epSet().one ? P / 2 : P;   // doble página de una en una: avanza una columna
   const n = Math.round(sc.scrollLeft / W) + d, max = Math.max(0, Math.ceil((sc.scrollWidth - P) / W - .02));
   sc.scrollLeft = Math.max(0, Math.min(max, n)) * W; epOnScroll();
 }
@@ -337,7 +337,7 @@ function epShow(el) {   // lleva a la vista un elemento (un subrayado, un result
 /* ---- Toques y enlaces ---- */
 function epClick(e) {
   const a = e.target.closest('a');
-  if (a && a.dataset.go) { e.preventDefault(); lnClose(); return lnEpLink(a); }   // v39.50: vista previa y «↩ Volver»
+  if (a && a.dataset.go) { e.preventDefault(); lnClose(); return lnEpLink(a); }   // vista previa y «↩ Volver»
   if (lnShown()) return lnClose();
   if (a && a.target === '_blank') return;
   if (tsJust()) return;   // el toque que acaba de seleccionar (táctil)
@@ -346,7 +346,7 @@ function epClick(e) {
   if (tsStr() || EP.swiped && Date.now() - EP.swiped < 400) return;
   if (EP.auto) { if (epConcTap()) return; const x = e.clientX / innerWidth; return x < .3 ? epAutoSpeed(-1) : x > .7 ? epAutoSpeed(1) : epAutoPause(); }
   if (!$('#epPop').hidden) return epPopClose();
-  if (EP.paged) { const z = pzAt(e.clientX, e.clientY, $('#epScroll')); if (z) epStep(z); }   // v40.3: zonas a elegir (👆 Zonas para pasar)
+  if (EP.paged) { const z = pzAt(e.clientX, e.clientY, $('#epScroll')); if (z) epStep(z); }   // zonas a elegir (👆 Zonas para pasar)
 }
 function epNotePop(a, i, f) {   // las llamadas a nota: el texto de la nota en una ventanita, sin saltar
   const el = f && document.getElementById('ep' + i + '-' + f), box = el && (el.closest('li, aside, p, div, section') || el), t = box && box !== EP.secs[i] && epTxt(box);
@@ -383,8 +383,7 @@ function epDrawAnn() {
 function epCount() { const n = epAnns().length, b = $('#epAn'); if (b) b.textContent = n || ''; }
 function epMut(fn, quiet) {   // cambia las anotaciones (en todos sus sitios), lo apunta para deshacer y sincronizar, y repinta
   const hs = epHolders(); if (!hs.length) return;
-  for (const h of hs) { if (!Array.isArray(h.ann)) h.ann = []; fn(h.ann); if (EP.src.kind === 'inbox') h.up = vwNow(); }
-  const P = EP.src.kind === 'paper' && db.papers.find(p => p.id === EP.src.id); if (P && hs.includes(P[pdfF(EP.src.n)])) P.modified = vwNow();
+  rdStore(EP, hs, rdAnnPut(fn));
   annAutoSync(EP.src); markDirty(); if (!quiet) epDrawAnn();
 }
 function epSelRange() { const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return null; const r = s.getRangeAt(0); return $('#epDoc')?.contains(r.commonAncestorContainer) ? r : null; }
@@ -417,7 +416,7 @@ function epPopOpen(id, focus) {
   const a = epAnns().find(x => x.id === id), pp = $('#epPop'); if (!a || !pp) return; epSaveComment(); EP.pop = id;
   pp.innerHTML = `<div class="vwpoph"><span class="vwk">🖍 Subrayado · cap. ${a.p + 1}${annLbl(a.c) ? ' · ' + esc(annLbl(a.c)) : ''}</span><span class="vwcs">${VW_COLORS.map(([c, t], i) => `<button class="vwc${a.c === c ? ' on' : ''}" style="--c:${c}" title="${t}" aria-label="${t}" data-onclick="epPopColor(${i})"></button>`).join('')}</span><button class="vwib" data-onclick="epPopClose()" aria-label="Cerrar">✕</button></div>
     ${a.t ? `<blockquote class="vwq">${esc(a.t)}</blockquote>` : ''}<textarea id="epCm" placeholder="Comentario…" data-oninput="epCmIn()">${esc(a.m || '')}</textarea>
-    <div class="row vwpopb">${lnStyRow(a, 'epPopStyle')}<button data-onclick="epPopCopy()">📋 Copiar</button>${EP.src?.kind === 'paper' ? '<button data-onclick="epToNote()" title="Añade el texto y el comentario a las notas del paper">📝 A las notas</button>' : ''}<button class="danger" data-onclick="epPopDel()">🗑 Borrar</button></div>`;
+    <div class="row vwpopb">${lnStyRow(a, 'epPopStyle')}<button data-onclick="epPopCopy()">📋 Copiar</button>${EP.src?.kind === 'paper' && a.t ? '<button data-onclick="copyAsCite(\'ep\')" title="Copiar el texto entre comillas con su cita y capítulo, en el formato de Configuración → Citas">❝ Como cita</button>' : ''}${EP.src?.kind === 'paper' ? '<button data-onclick="epToNote()" title="Añade el texto y el comentario a las notas del paper">📝 A las notas</button>' : ''}<button class="danger" data-onclick="epPopDel()">🗑 Borrar</button></div>`;
   pp.hidden = false; const m = $('#epDoc').querySelector(`mark[data-a="${id}"]`); if (m) { epShow(m); epPlace(pp, m.getBoundingClientRect()); } else { pp.style.left = '50%'; pp.style.top = '30%'; }
   document.querySelectorAll('#ep mark.eph.on').forEach(x => x.classList.remove('on')); document.querySelectorAll(`#ep mark[data-a="${id}"]`).forEach(x => x.classList.add('on'));
   if (focus) $('#epCm').focus({preventScroll: true}); if (EP.side && EP.tab === 'ann') epSideDraw();
@@ -450,7 +449,7 @@ function epSideShow() {
 }
 function epSideDraw() {
   const s = $('#epSide'), t = EP.tab;
-  const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // v39.50: resultados de la búsqueda
+  const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // resultados de la búsqueda
   const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="epTab('${k}')">${n}</button>`).join('')}</div><button class="vwib" data-onclick="epSideClose()" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'find') return lnEpFindDraw(s, head);
   if (t === 'toc') {
@@ -516,8 +515,7 @@ function epBmTol(i) { const st = epStarts(); return (epEnd(st, i) - st[i]) / 100
 function epBmShow() { const b = $('#epBmB'); if (b) b.classList.toggle('on', epBmHere().length > 0); }
 function epBmSet(L) {
   const hs = epHolders(); if (!hs.length) return; L = bmClean(L);
-  for (const h of hs) { if (L.length) h.bm = [...L]; else delete h.bm; if (EP.src.kind === 'inbox') h.up = vwNow(); }
-  const P = EP.src.kind === 'paper' && db.papers.find(p => p.id === EP.src.id); if (P && hs.includes(P[pdfF(EP.src.n)])) P.modified = vwNow();
+  rdStore(EP, hs, rdBmPut(L));
   markDirty(); epBmShow();
 }
 function epBmToggle() {
@@ -532,7 +530,7 @@ function epBmStep(d) {
   epGoLoc(epBmLoc(t.v));
 }
 function epBmGo(v) { epGoLoc(epBmLoc(v)); }
-function epBmClear() { const n = epBms().length; if (!n) return; epBmSet([]); toast(`${n} ${n === 1 ? 'marcador quitado' : 'marcadores quitados'}.`, [{t: 'Deshacer', fn: () => undo()}], 4000); }
+function epBmClear() { rdBmClear(epBms().length, epBmSet); }
 function epBmMenu() {
   const L = epBms();
   epMenu(EP.menuR, `<button data-keep data-onclick="epMoreBack()">‹ Volver</button><hr><button data-onclick="epBmToggle()">${epBmHere().length ? '🔖 Quitar el marcador de aquí' : '🔖 Marcar este punto'} <small class="vwsub">B</small></button>
@@ -558,8 +556,7 @@ function epConcTap() { if (!epConcHidden()) return false; epAutoPause(true); ret
 function epConcSet(on) { try { localStorage.setItem(VW_CONC_K, on ? '1' : '0'); } catch (e) {} if (on && !EP.auto) epAutoStart(); else epAutoShow(); if (on) toast('Modo concentración: toca la página para sacar las barras.', [], 2600); }
 function epAutoShow() {
   epConcShow(); wlSync(); const b = epAutoBar(); b.hidden = !EP.auto; if (!EP.auto) return;
-  b.querySelector('.vwcb').classList.toggle('on', vwConcOn()); $('#epAutoR').value = EP.autoLv; $('#epAutoV').textContent = vwAutoFmt(EP.autoLv); b.classList.toggle('paused', !!EP.autoPaused);
-  const p = b.querySelector('.vwap'); p.textContent = EP.autoPaused ? '▶' : '⏸'; p.ariaLabel = EP.autoPaused ? 'Seguir' : 'Pausa';
+  rdAutoBar(EP, b, 'ep');
 }
 function epAutoStart() {
   if (!EP.open || !EP.secs.length) return; const was = EP.paged;
@@ -568,13 +565,9 @@ function epAutoStart() {
   EP.autoY = $('#epScroll').scrollTop; epAutoShow(); cancelAnimationFrame(EP.autoRaf); EP.autoRaf = requestAnimationFrame(epAutoTick);
 }
 function epAutoStop() { if (!EP.auto) return; EP.auto = false; cancelAnimationFrame(EP.autoRaf); epAutoShow(); if (epSet().mode === 'page') epSetApply(true); }
-function epAutoPause(on) {
-  if (!EP.auto) return; EP.autoPaused = on ?? !EP.autoPaused;
-  if (!EP.autoPaused) { const sc = $('#epScroll'); EP.autoY = sc.scrollTop; EP.autoT = 0; if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) EP.autoPaused = true; }
-  epAutoShow();
-}
-function epAutoSet(v) { EP.autoLv = vwAutoR(v); try { localStorage.setItem(VW_AUTO_K, EP.autoLv); } catch (e) {} epAutoShow(); }
-function epAutoSpeed(d) { epAutoSet((EP.auto ? EP.autoLv : vwAutoLv()) + d / 2); toast(`Velocidad ${vwAutoFmt(EP.autoLv)} de 20`, [], 900); }
+function epAutoPause(on) { if (rdAutoPause(EP, $('#epScroll'), on)) epAutoShow(); }
+function epAutoSet(v) { rdAutoSet(EP, v); epAutoShow(); }
+function epAutoSpeed(d) { rdAutoSpeed(EP, epAutoSet, d); }
 function epAutoTick(t) {   // la velocidad va en líneas: con letra más grande, más píxeles por segundo
   if (!EP.auto || !EP.open) return; EP.autoRaf = requestAnimationFrame(epAutoTick);
   const dt = EP.autoT ? Math.min(.1, (t - EP.autoT) / 1000) : 0; EP.autoT = t; if (EP.autoPaused || EP.autoHold || !dt) return;

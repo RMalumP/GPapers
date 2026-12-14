@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF: doce mejoras (v40.8) =====
+/* ===== Visor de PDF: herramientas del visor completo (el mapa de los archivos del visor está en js/visor.js) =====
    1 · ➕ Añadir a GPapers desde una cita: en la vista previa de «[12]» (o de cualquier enlace a la bibliografía) se lee la referencia; si ya está en la
        biblioteca (mismo DOI o el título dentro de la referencia), «✓ Ya en tu biblioteca» con «Abrir»; si no, «➕ Añadir a GPapers» la busca en CrossRef
        (por DOI si lo trae) y abre la ventana de importar. El paper nuevo queda en Relaciones como citado por el que lees.
@@ -500,7 +500,7 @@ async function vxOcrForget() {
 
 /* ===== 11 · 🃏 Anki ===== */
 function vxAnkiTxt(P, L, ep) {
-  const one = s => esc(String(s || '').replace(/\t/g, ' ').trim()).replace(/\r?\n/g, '<br>'), tag = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const one = s => esc(String(s || '').replace(/\t/g, ' ').trim()).replace(/\r?\n/g, '<br>'), tag = s => noAcc(s || '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
   const ttl = P ? shortTxt(P.alias || P.title || '') : vwTitle(), key = tag(P?.key || (P?.authors?.[0] ? String(P.authors[0]).split(',')[0] + (P.year || '') : ''));
   const rows = annSorted(L).filter(a => a.t || a.m).map(a => {
     const ref = P ? annCite(P, a.p + 1, ep) : `(${ep ? 'cap.' : 'p.'} ${a.p + 1})`, front = a.t ? one(a.t) : one(a.m);

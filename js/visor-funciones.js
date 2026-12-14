@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF y EPUB: modo Sencillo o Completo y funciones a elegir (v40.10) =====
+/* ===== Visor de PDF y EPUB: modo Sencillo o Completo y funciones a elegir =====
    · Sencillo: subrayar, notas, índice, doble página, página a página, desplazamiento automático, pantalla completa, buscar, modo noche,
      candado del tamaño y recorte de márgenes. Completo: todo.
    · Cada modo tiene sus casillas, independientes: quitar algo del Sencillo no lo quita del Completo, y al revés.
@@ -40,7 +40,8 @@ function vfStopPdf() {
     if (!vfOn('p2') && P2.doc) p2Close();
     if (!vfOn('diff') && VX.diff) vxDiffClear();
     if (!vfOn('fwd')) { LN.fwd = []; lnBackShow(); }
-    if (VW.side && (!vfOn('toc') && (VW.tab === 'toc' || VW.tab === 'th') || !vfOn('fig') && VW.tab === 'fig' || !vfOn('findL') && VW.tab === 'find')) vwTab('ann');
+    if (!vfOn('card')) lcHide();
+    if (VW.side && (!vfOn('toc') && (VW.tab === 'toc' || VW.tab === 'th') || !vfOn('fig') && VW.tab === 'fig' || !vfOn('findL') && VW.tab === 'find' || !vfOn('refs') && VW.tab === 'refs')) vwTab('ann');
     else if (VW.side) vwSideDraw();   // las pestañas del panel (Figuras, Índice…) también siguen al modo
     vwRdClass(); vxMapDraw(); lnLeftShow(); vwNightApply();
   } catch (e) { console.warn('vfStopPdf', e); }

@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Bandeja «PDF por citar» y copia de los PDF en el Drive normal (v39) =====
+/* ===== Bandeja «PDF por citar» y copia de los PDF en el Drive normal =====
    La bandeja guarda PDF que aún no tienen cita (db.inbox, ver inboxClean en js/modelo.js): se abren en el mismo visor, con subrayados y comentarios,
    y salen de uno en uno encima de la lista para crear su cita (por el DOI de la primera página) o asignarlos a un paper que ya existe.
    El archivo vive como el de cualquier PDF enlazado, con la clave «in-<id>»: copia en este navegador («pdfb:»), miniatura («pdft:») y, si se
@@ -102,7 +102,7 @@ async function covFromOpen(id, n, file) {   // al abrir un PDF: si el paper aún
 async function pdfSniffDoc(doc) {   // {doi, title} de las dos primeras páginas y los metadatos de un PDF ya abierto con PDF.js
     let txt = '', big = {h: 0, s: ''}; for (let i = 1; i <= Math.min(2, doc.numPages); i++) { const tc = await (await doc.getPage(i)).getTextContent();
       for (const t of tc.items) { if (typeof t.str !== 'string') continue; txt += t.str + (t.hasEOL ? '\n' : ' '); const h = Math.hypot(t.transform[2], t.transform[3]); if (i === 1 && t.str.trim().length > 3 && h > big.h + .5) big = {h, s: t.str.trim()}; else if (i === 1 && Math.abs(h - big.h) < .5 && big.s.length < 200) big.s += ' ' + t.str.trim(); } }
-    const flat = txt.replace(/\s*\n\s*/g, ' '), ax = (flat.match(ARXIV_RE) || [])[1];   // sin DOI, el sello «arXiv:2401.12345» del margen da el suyo (v40)
+    const flat = txt.replace(/\s*\n\s*/g, ' '), ax = (flat.match(ARXIV_RE) || [])[1];   // sin DOI, el sello «arXiv:2401.12345» del margen da el suyo
     const doi = ((flat.match(DOI_RE) || [''])[0].replace(/[.,;:)\]}>'"]+$/, '') || (ax ? '10.48550/arxiv.' + ax : '')).toLowerCase();
     const meta = await doc.getMetadata().catch(() => null), mt = String(meta?.info?.Title || '').trim();
     const guess = (mt.length > 8 && !/^(microsoft word|untitled|doi|\S+\.(docx?|pdf|tex))/i.test(mt) ? mt : big.s).replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -187,7 +187,6 @@ async function ibpGo(id, pid) {
 }
 
 /* ---- Copia en el Drive normal (carpeta «GPapers») ---- */
-const SY_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 function pdfVisAsk() {   // al activar la copia en el Drive normal: el permiso de Google, si aún no se ha dado
   if (!syAvail()) return;
   if (!syOn()) return toast('Para copiar los PDF a tu Drive normal, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
@@ -238,6 +237,349 @@ async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive
     } catch (e) { if (e.estado === 401) throw e; if (e.estado === 403 && !SY.visWarned) { SY.visWarned = true; toast('No se pudo copiar un PDF a tu Drive normal: falta el permiso o el Drive está lleno.', [{t: 'Dar permiso', fn: syGrantFile}], 8000); } console.debug('[visible]', e); }
   }
 }
+/* ---- v40.14: «<proyecto>.bib» siempre al día en la carpeta «GPapers» del Drive normal (Configuración → Citas) ----
+   Para Overleaf, Typst o TeXstudio con Google Drive para ordenador: en cada vuelta de la sincronización, si cambió algo, se rehace el BibTeX
+   de todo el proyecto y se sube (un archivo por proyecto). Antes se fijan las claves de cita que falten, para que \cite{clave} no cambie nunca. */
+function setBibDrive(on) {
+  setCfg('bibDrive', on); if (!on || !syAvail()) return;
+  if (!syOn()) return toast('Para guardar el .bib en tu Drive, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
+  if (syP().fileScope) { if (syAuto()) sySoon(800); return; }
+  toast('Google te pedirá permiso para crear la carpeta «GPapers» en tu Drive (la app solo verá lo que ella crea).', [{t: 'Dar permiso', fn: syGrantFile}], 0, 'vis');
+}
+const bibVisName = () => String(pjCur()?.name || 'Mi biblioteca').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.bib';
+function bibVisText() {   // fija las claves que falten (una vez por paper) y devuelve el BibTeX del proyecto
+  let n = 0; const used = keysUsed(); for (const p of db.papers) if (!p.key) { const k = keyNew(p, used); p.key = k; used.add(k.toLowerCase()); n++; }
+  if (n) markDirty(); return bibtex(db.papers);
+}
+async function syBibUp(tok, id, folder, name, text) {
+  const mt = 'text/plain', r = await syDrive(tok, `/upload/drive/v3/files${id ? '/' + id : ''}?uploadType=resumable&fields=id`, {method: id ? 'PATCH' : 'POST',
+    headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify(id ? {name} : {name, parents: [folder], mimeType: mt})});
+  const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
+  const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt + '; charset=UTF-8'}, body: text, cache: 'no-store'});
+  if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+  return u.json();
+}
+async function syBibVis(tok, pj = PJ.cur) {
+  if (!db.settings.bibDrive || !syP().fileScope || PJ.cur !== pj) return;
+  try {
+    const text = bibVisText(), name = bibVisName(), sig = syHash(text + '|' + name), k = 'bibVis:' + pj, lk = 'gp-bib-' + pj;
+    let id = null; try { id = localStorage.getItem(lk); } catch (e) {}
+    const rec = await idb('readonly', st => st.get(k)).catch(() => null); if (rec === sig && id) return;
+    const folder = await syVisFolder(tok);
+    let r; try { r = await syBibUp(tok, id, folder, name, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, name, text); else throw e; }   // lo borraste de Drive: se crea otro
+    if (r.id) try { localStorage.setItem(lk, r.id); } catch (e) {}
+    await idb('readwrite', st => st.put(sig, k)).catch(() => {});
+  } catch (e) { if (e.estado === 401) throw e; console.debug('[bib]', e); }
+}
+/* ---- v40.17: lo que cuenta el complemento de Word (word/panel.js): qué papers cita cada documento, cuántas veces y dónde ----
+   El complemento deja un archivo por documento en la carpeta oculta de Drive (gpapers-word-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-word-<id>.json).
+   Se leen en cada vuelta de la sincronización (solo los que cambiaron) y se guardan en el navegador, no en el JSON del proyecto.
+   Un paper citado en Word pasa a «❝ citado» si aún no lo estaba. */
+const WC = {pj: null, docs: []};   // docs: [{id, name, at, cites: {pid: {n, at: [...], locs: [...]}}}]
+const wcPre = pj => pj === 'main' ? 'gpapers-word-' : `gpapers-p-${pj}-word-`;
+function wcOf(id) { if (WC.pj !== PJ.cur) wcCache(); return WC.docs.filter(d => d.cites[id]).map(d => ({doc: d.name, did: d.id, slots: d.slots, when: d.at, ...d.cites[id]})); }
+const WMV = new Map();   // movimientos mandados a un documento y aún no aplicados (doc|paper → lista)
+async function wordMove(did, pid, slot) {   // mover un paper solo en un documento (lo aplica el documento al abrirse)
+  const tok = syTokGet(); if (!tok) return say('Para mover un paper en un documento hace falta la sincronización con Google Drive conectada.');
+  const name = (PJ.cur === 'main' ? 'gpapers-word-m-' : `gpapers-p-${PJ.cur}-word-m-`) + did + '-' + uid() + '.json';
+  try { await syUpload(tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordmove', v: 1, pid, slot, at: new Date().toISOString()}), 'application/json'); }
+  catch (e) { return say('No se pudo mandar el cambio: ' + (e.message || e)); }
+  WMV.set(did + '|' + pid, slot); if ($('#dlg').open && D) drawD(); toast('Se aplicará la próxima vez que se abra ese documento.', [], 4000);
+}
+function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get('wc:' + PJ.cur)).then(v => { if (v && WC.pj === PJ.cur && !WC.docs.length && v.length) { WC.docs = v; render(); } }).catch(() => {}); }
+async function wordCitesLoad(tok, pj = PJ.cur) {
+  if (PJ.cur !== pj) return;
+  const pre = wcPre(pj), files = (await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
+  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [];
+  for (const f of files) {
+    const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
+    if (prev) { docs.push(prev); continue; }
+    if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
+    if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
+    if (/-word-m-/.test(f.name)) continue;   // los que manda GPapers a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
+    try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
+  }
+  if (PJ.cur !== pj) return;
+  WC.pj = pj; WC.docs = docs; await idb('readwrite', st => st.put(docs, 'wc:' + pj)).catch(() => {});
+  const d = new Date().toISOString().slice(0, 10); let n = 0;
+  for (const p of db.papers) if (!p.cited && docs.some(x => x.cites[p.id])) { p.cited = d; logChange(p, 'Citado en Word'); n++; }
+  for (const f of notes) {   // cada nota de Word pasa a las notas de su paper y su archivo se borra (así no entra dos veces, tampoco en otro dispositivo)
+    try { const j = await syGet(tok, f.id), p = syOk(j) && j.kind === 'wordnote' && db.papers.find(x => x.id === j.pid);
+      if (p && typeof j.text === 'string' && j.text.trim() && !p.notes.some(x => x.id === j.id)) {
+        const note = {id: typeof j.id === 'string' && j.id ? j.id.slice(0, 40) : uid(), sectionId: db.sections.some(s => s.id === j.sec) ? j.sec : p.sectionIds?.[0] || '', content: j.text.slice(0, 20000) + (j.doc ? `\n\n— Desde Word: ${String(j.doc).slice(0, 120)}` : '')};
+        p.notes.push(note); if (D && D.id === p.id && D !== p && Array.isArray(D.notes)) D.notes.push({...note}); p.modified = new Date().toISOString(); logChange(p, 'Nota desde Word'); n++; }
+      await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
+  const SJ = []; for (const f of secs) try { const j = await syGet(tok, f.id); SJ.push([f, syOk(j) && j.kind === 'wordsec' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
+  for (const [f, j] of SJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) {   // en el orden en que se mandaron; cada archivo se aplica una vez y se borra
+    try { if (j && wordSecApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
+  if (n) markDirty();
+  if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
+}
+function wordSecApply(j) {   // {op: 'new', id, name} crea la sección de bibliografía (y enciende la función); {op: 'set', pid, sec} cambia la de un paper ('' = ninguna)
+  const L = bibL(), name = typeof j.name === 'string' ? j.name.trim().slice(0, 120) : '', id = typeof j.id === 'string' ? idFix(j.id) : '';
+  if (j.op === 'new') { if (!id || !name || L.some(s => s.id === id)) return false; L.push({id, name}); db.settings.bibSecs = true; return true; }
+  if (j.op === 'set') { const sec = typeof j.sec === 'string' ? j.sec : ''; if (sec && !L.some(s => s.id === sec)) return false;
+    const p = db.papers.find(x => x.id === j.pid); if (!p || (p.bibIds?.[0] || '') === sec) return false;
+    const a = bibOf(p)?.name || 'ninguna'; if (sec) p.bibIds = [sec]; else delete p.bibIds; p.modified = new Date().toISOString(); logChange(p, `Bibliografía (desde ${String(j.doc || 'Word').slice(0, 60)}): ${a} → ${bibOf(p)?.name || 'ninguna'}`);
+    if (D && D.id === p.id && D !== p) { if (sec) D.bibIds = [sec]; else delete D.bibIds; } return true; }
+  return false;
+}
+/* ---- v40.30: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
+   La extensión deja en la carpeta oculta de Drive un archivo por paper (gpapers-web-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-web-<id>.json)
+   con la referencia en CSL-JSON (o en BibTeX o RIS), la sección, la etiqueta, el estado de lectura y una nota; el PDF va aparte (gpapers-pdf-w-<id>).
+   En cada sincronización del proyecto, cada archivo pasa a la biblioteca y se borra. El PDF se queda en Drive y se abre desde ahí (pdf.from = 'w-<id>',
+   como los de la bandeja). Si el paper ya estaba (mismo DOI o título), se le pone el PDF si no tenía y la nota; un PDF sin datos va a «PDF por citar». */
+const webPre = pj => pj === 'main' ? 'gpapers-web-' : `gpapers-p-${pj}-web-`;
+function webRef(j) {   // la referencia del archivo → referencia de la app (como al importar)
+  let r = null;
+  try { if (j.csl && typeof j.csl === 'object') { r = parseCsl(JSON.stringify([j.csl]))[0]; if (r) { if (!r.venue) r.venue = cleanText(j.csl.publisher || ''); if (r.publisher === r.venue) r.publisher = ''; if (!r.url && r.doi) r.url = 'https://doi.org/' + r.doi; } }
+    else if (typeof j.bib === 'string') r = parseBib(j.bib.slice(0, 100000))[0] || null;
+    else if (typeof j.ris === 'string') r = parseRis(j.ris.slice(0, 100000))[0] || null; } catch (e) { r = null; }
+  return r && r.title ? r : null;
+}
+/* ---- v40.32: las páginas web guardadas con la extensión: ocultas de la lista salvo con «🌐 Webs» (botón opcional en la cabecera) ---- */
+function webBtnDraw() {
+  const b = $('#webBtn'); if (!b) return; const s = db.settings, n = db.papers.filter(p => p.webExt).length;
+  b.hidden = !s.webBtn; b.querySelector('b').textContent = n || ''; b.setAttribute('aria-pressed', String(!!s.showWebs)); b.classList.toggle('on', !!s.showWebs);
+  b.title = (s.showWebs ? 'Ocultar' : 'Mostrar') + ` en la lista las páginas web guardadas con la extensión (${n})`;
+}
+function webToggle() { setCfg('showWebs', !db.settings.showWebs); render(); toast(db.settings.showWebs ? 'Se ven las páginas web guardadas con la extensión.' : 'Ocultas las páginas web guardadas con la extensión (siguen en tu biblioteca).', [], 3000); }
+async function extAjLoad(tok, pj = PJ.cur) {   // lo que cambias en la extensión (⚙ → En GPapers): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
+  try {
+    const [f] = await syLs(tok, "name = 'gpapers-ext-ajustes.json'"); if (!f || PJ.cur !== pj) return;
+    const j = await syGet(tok, f.id), k = 'gp-extaj-' + pj; let ya = ''; try { ya = localStorage.getItem(k) || ''; } catch (e) {}
+    if (!syOk(j) || j.kind !== 'extaj' || typeof j.at !== 'string' || j.at <= ya) return;
+    let ch = false; for (const c of ['webBtn', 'showWebs']) if (typeof j[c] === 'boolean' && db.settings[c] !== j[c]) { db.settings[c] = j[c]; ch = true; }
+    try { localStorage.setItem(k, j.at); } catch (e) {} if (ch) { markDirty(); render(); }
+  } catch (e) { if (e.estado === 401) throw e; }
+}
+/* ---- v40.32: el registro de consultas de la extensión (gpapers-consultas.txt en la carpeta oculta: lo que guardas, apuntas y buscas, con fecha y hora).
+   Se baja desde Instalar → «GPapers para el navegador» y, con la copia en el Drive normal activada, se copia a la carpeta «GPapers» al sincronizar ---- */
+const REG_TXT = 'gpapers-consultas.txt', REG_VIS = 'Registro de consultas web.txt';
+async function regVis(tok) {
+  if (!syP().fileScope) return;
+  try {
+    const [f] = await syLs(tok, `name = '${REG_TXT}'`); if (!f) return;
+    let mt = null, id = null; try { mt = localStorage.getItem('gp-reg-mt'); id = localStorage.getItem('gp-reg-vid'); } catch (e) {}
+    if (mt === syVer(f) && id) return;
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), folder = await syVisFolder(tok);
+    let r; try { r = await syBibUp(tok, id, folder, REG_VIS, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, REG_VIS, text); else throw e; }   // lo borraste de Drive: se crea otro
+    try { if (r.id) localStorage.setItem('gp-reg-vid', r.id); localStorage.setItem('gp-reg-mt', syVer(f)); } catch (e) {}
+  } catch (e) { if (e.estado === 401) throw e; console.debug('[registro]', e); }
+}
+/* ---- v40.41: capturas de páginas web que hace la extensión: gpapers-shot-<id>.pdf y .png en la carpeta oculta. Son archivos aparte (no ocupan los dos PDF del paper)
+   y se pueden enlazar a cualquier paper (desde la extensión). 🖼 abre un menú con cada captura: imagen, PDF, la web y quitarla. Con la copia en el Drive normal, se copian a «GPapers» ---- */
+const shotPre = pj => pj === 'main' ? 'gpapers-shot-' : `gpapers-p-${pj}-shot-`;
+function shotMenu(e, id) {
+  const p = db.papers.find(x => x.id === id); if (!p?.shots?.length) return;
+  ctxShow(e, `<div class="ctxh">🖼 Capturas de páginas web</div>` + p.shots.map((s, i) => `<div class="ctxh" style="font-weight:normal">${esc(s.name)}</div>`
+    + `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>`
+    + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
+    + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
+}
+async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPapers (ajustada al ancho o a tamaño real); el PDF, en otra pestaña
+  const s = db.papers.find(x => x.id === id)?.shots?.[i]; if (!s) return;
+  const w = ext === 'pdf' ? window.open('', '_blank') : null; if (w) w.document.title = 'Captura…';
+  const loc = await shotLocal(s.key, ext);   // guardada sin Drive, en este navegador
+  if (loc) { const u = URL.createObjectURL(new Blob([loc], {type: ext === 'pdf' ? 'application/pdf' : 'image/png'})); if (ext === 'png') return shotView(s, u); if (w) w.location.href = u; setTimeout(() => URL.revokeObjectURL(u), 120000); return; }
+  if (!syAvail() || !syOn()) { w?.close(); return toast('Para ver la captura, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000); }
+  try {
+    if (ext === 'png') shotView(s, null);
+    const tok = await syToken(true), [f] = await syLs(tok, `name = '${shotPre(s.pj)}${s.key}.${ext}'`);
+    if (!f) { w?.close(); $('#shotDlg')?.close(); return toast('No se encontró la captura en Google Drive.', [], 6000); }
+    const u = URL.createObjectURL(new Blob([await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob()], {type: ext === 'pdf' ? 'application/pdf' : 'image/png'}));
+    if (ext === 'png') return shotView(s, u);
+    if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = `${s.name}.${ext}`; a.click(); }
+    setTimeout(() => URL.revokeObjectURL(u), 120000);
+  } catch (e) { w?.close(); $('#shotDlg')?.close(); toast('No se pudo abrir la captura de Google Drive.', [], 6000); }
+}
+function shotView(s, u) {   // visor de la captura dentro de GPapers
+  let d = $('#shotDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'shotDlg'; d.className = 'shotdlg'; document.body.appendChild(d); d.addEventListener('close', () => { const im = d.querySelector('img'); if (im?.src.startsWith('blob:')) URL.revokeObjectURL(im.src); d.innerHTML = ''; }); }
+  d.innerHTML = `<div class="shb"><b title="${esc(s.name)}">🖼 ${esc(s.name)}</b><button data-onclick="shotZoom()" title="Ajustar al ancho o ver a tamaño real">🔍 Tamaño real</button>${u ? `<a class="btn" href="${u}" download="${esc(s.name)}.png">⬇ Descargar</a>` : ''}<button data-onclick="$('#shotDlg').close()" aria-label="Cerrar">✕</button></div><div class="shs">${u ? `<img src="${u}" alt="Captura de la página">` : '<p class="empty">Bajando la captura de Google Drive…</p>'}</div>`;
+  if (!d.open) d.showModal();
+}
+function shotZoom() { const d = $('#shotDlg'), on = d.classList.toggle('real'); d.querySelector('.shb button').textContent = on ? '🔍 Ajustar al ancho' : '🔍 Tamaño real'; }
+function shotWeb(id, i) { const u = db.papers.find(x => x.id === id)?.shots?.[i]?.url; if (u) window.open(u, '_blank', 'noopener'); }
+function shotDel(id, i) {
+  const p = db.papers.find(x => x.id === id), s = p?.shots?.[i]; if (!s) return;
+  p.shots.splice(i, 1); if (!p.shots.length) delete p.shots; p.modified = new Date().toISOString(); logChange(p, 'Captura quitada'); markDirty(); render();
+  toast(`Captura quitada de «${shortTxt(p.title)}» (sigue en tu Drive).`, [{t: 'Deshacer', fn: undo}], 6000);
+}
+async function shotVis(tok, pj = PJ.cur) {
+  if (!syP().fileScope || PJ.cur !== pj) return;
+  for (const s of db.papers.flatMap(x => x.shots || []).filter(s => s.pj === pj)) {
+    const k = 'gp-shotvis-' + s.key; try { if (localStorage.getItem(k)) continue; } catch (e) { continue; }
+    try {
+      let n = 0;
+      for (const [ext, mt] of [['pdf', 'application/pdf'], ['png', 'image/png']]) {
+        const [f] = await syLs(tok, `name = '${shotPre(pj)}${s.key}.${ext}'`); if (!f) continue;
+        const bytes = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob(), folder = await syVisFolder(tok);
+        const r = await syDrive(tok, '/upload/drive/v3/files?uploadType=resumable&fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify({name: `${s.name}.${ext}`, parents: [folder], mimeType: mt})});
+        const loc = r.headers.get('Location'); if (!loc) continue;
+        if ((await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt}, body: bytes, cache: 'no-store'})).ok) n++;
+      }
+      if (n) try { localStorage.setItem(k, '1'); } catch (e) {}
+    } catch (e) { if (e.estado === 401) throw e; console.debug('[captura]', e); }
+  }
+}
+async function regBaja() {
+  if (!syAvail() || !syOn()) return toast('Para ver el registro, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
+  try {
+    const tok = await syToken(true), [f] = await syLs(tok, `name = '${REG_TXT}'`);
+    if (!f) return toast('Aún no hay registro: la extensión lo empieza al guardar, apuntar o buscar algo.', [], 6000);
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
+  } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
+}
+/* las etiquetas que llegan de la extensión: las tuyas (por id) y las nuevas (por nombre: se crean, o se usa la que ya se llame así) */
+function webTags(j) {
+  const ids = [j.tag, ...(Array.isArray(j.tags) ? j.tags : [])].filter(id => typeof id === 'string' && db.tags.some(t => t.id === id));
+  for (const n0 of Array.isArray(j.tagsNew) ? j.tagsNew.slice(0, 30) : []) {
+    const n = String(n0).replace(/\s+/g, ' ').trim().slice(0, 60); if (!n) continue;
+    let t = db.tags.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!t) { t = {id: uid(), name: n, color: '#2457c5', tagIds: []}; db.tags.push(t); }
+    ids.push(t.id);
+  }
+  return [...new Set(ids)];
+}
+async function webLoad(tok, pj = PJ.cur) {
+  if (PJ.cur !== pj) return;
+  const pre = webPre(pj), files = (await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))
+    .sort((a, b) => a.modifiedTime < b.modifiedTime ? -1 : 1);
+  if (!files.length) return;
+  const C = webCtx(pj);
+  for (const f of files) {
+    let j; try { j = await syGet(tok, f.id); } catch (e) { if (e.estado === 401) throw e; continue; }
+    if (PJ.cur !== pj) return;   // cambiaste de proyecto: sigue la próxima vez
+    if (syOk(j) && j.kind === 'web') webIn(C, j, null);
+    await syDel(tok, f.id);   // borrado: no entra dos veces (tampoco en otro dispositivo)
+  }
+  await webFin(C);
+}
+/* Lo que llega de la extensión, por Drive (webLoad) o directamente a este navegador (extLocal): files = los archivos que trae consigo (sin Drive) */
+function webCtx(pj) {
+  return {pj, now: new Date().toISOString(), used: keysUsed(), added: [], upd: [], inb: [],
+    dois: new Map(db.papers.filter(p => p.doi).map(p => [normDoi(p.doi), p])), tits: new Map(db.papers.filter(p => p.title).map(p => [normTitle(p.title), p]))};
+}
+function webIn(C, j, files) {
+  const {pj, now, used, added, upd, inb, dois, tits} = C, nm = s => s.replace(/[\\/:*?"<>|\n\r]+/g, ' ').slice(0, 260);
+  const pdf = j.pdf && typeof j.pdf.name === 'string' && /^w-[a-z0-9]{4,40}$/.test(j.pdf.key || '') && (!files || files.pdf) ? (files && !files.drive ? {name: nm(j.pdf.name)} : {name: nm(j.pdf.name), from: j.pdf.key}) : null;   // con Drive, también su copia allí
+  const keep = (p, slot) => { if (files?.pdf) pdfKeep(slot === 'in' ? inKey(p) : pdfKey(p.id, slot), new File([files.pdf], pdf.name, {type: docMime(pdf.name)})); };   // sin Drive: el archivo, en la copia de este navegador
+  const shot = j.shot && typeof j.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(j.shot.key || '') ? {name: nm(j.shot.name), key: j.shot.key, pj, url: typeof j.shot.url === 'string' && /^https?:\/\//.test(j.shot.url) ? j.shot.url.slice(0, 2000) : '', at: typeof j.at === 'string' ? j.at.slice(0, 30) : now} : null, img = imgOk({kind: 'data', data: j.img});   // captura de la página entera
+  if (shot && files) shotKeep(shot.key, files);
+  if (j.link) {   // solo la captura, enlazada a un paper que ya tenías (si lo borraste, se queda en Drive)
+    const tgt = db.papers.find(p => p.id === j.link);
+    if (tgt && shot && !(tgt.shots || []).some(x => x.key === shot.key)) { (tgt.shots ||= []).push(shot); if (img && !tgt.image) tgt.image = img; tgt.modified = now; logChange(tgt, 'Captura de una web, desde el navegador'); upd.push(tgt); }
+    return;
+  }
+  if (db.papers.some(p => p.id === j.id) || pdf?.from && (db.inbox || []).some(x => x.from === pdf.from)) return;   // ya entregado directamente a este navegador
+  const r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tags = webTags(j);
+  const nNote = p => note && !p.notes.some(x => x.content === note) && p.notes.push({id: uid(), sectionId: sec || p.sectionIds?.[0] || '', content: note});
+  if (!r) { if (pdf) { const it = {id: uid(), ...pdf, at: now, up: now}; inb.push(it); keep(it.id, 'in'); } return; }
+  const ex = (r.doi && dois.get(normDoi(r.doi))) || tits.get(normTitle(r.title));
+  if (ex) {   // ya estaba: el PDF si no tenía, la nota, la sección y la etiqueta
+    let ch = false; if (shot && !(ex.shots || []).some(x => x.key === shot.key)) { (ex.shots ||= []).push(shot); ch = true; } if (img && !ex.image) { ex.image = img; ch = true; }
+    if (pdf && !ex.pdf) { ex.pdf = pdf; keep(ex, 1); ch = true; } else if (pdf && !ex.pdf2 && ex.pdf.name !== pdf.name && (!pdf.from || ex.pdf.from !== pdf.from)) { ex.pdf2 = pdf; keep(ex, 2); ch = true; }
+    if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } for (const t of tags) if (!ex.tagIds.includes(t)) { ex.tagIds.push(t); ch = true; }
+    if (ch) { ex.modified = now; logChange(ex, 'Desde el navegador'); upd.push(ex); }
+    return;
+  }
+  const p = NEWF({id: /^[a-z0-9]{4,40}$/.test(j.id || '') && !db.papers.some(x => x.id === j.id) ? j.id : uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
+    sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
+    ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tags, notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
+  if (pdf) keep(p, 1);
+  nNote(p); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
+}
+async function webFin(C) {
+  const {added, upd, inb} = C;
+  if (inb.length) { db.inbox = [...(db.inbox || []), ...inb]; inboxDraw(); }
+  if (!added.length && !upd.length && !inb.length) return;
+  markDirty(); if (VW.open) RENDER_VW = true; else render();
+  const t = [added.length ? (added.length === 1 ? `«${shortTxt(added[0].title)}»` : `${added.length} papers`) : '', upd.length ? `${upd.length === 1 ? '1 que ya tenías' : upd.length + ' que ya tenías'} (con lo nuevo)` : '', inb.length ? `${inb.length} PDF a «PDF por citar»` : ''].filter(Boolean);
+  toast('Desde el navegador: ' + t.join(', ') + '.', [{t: 'Deshacer', fn: undo}], 7000);
+  for (const it of inb) if (vwCan()) try { const file = await pdfFile(inKey(it.id), it, false); if (file) await inboxScan(it.id, file); } catch (e) {}   // busca el DOI dentro del PDF
+}
+/* ---- v40.41: la extensión también funciona sin Google Drive: con GPapers abierto en este navegador, le entrega lo guardado directamente
+   (por navegador/extension/app-puente.js, con window.postMessage). Lo de otro proyecto espera en la extensión hasta que abras ese proyecto ---- */
+const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.shotPng, 'shotb:' + key + '.png'); if (f.shotPdf) st.put(f.shotPdf, 'shotb:' + key + '.pdf'); }).catch(() => {});
+const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
+function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
+  return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
+    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf})), sections: db.sections.map(s => ({id: s.id, name: s.name})), tags: db.tags.map(t => ({id: t.id, name: t.name}))};
+}
+async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf}}] → los ids que se han recogido
+  const C = webCtx(PJ.cur), ok = [];
+  for (const it of items) { if (!it || it.pj !== PJ.cur || !it.j || it.j.kind !== 'web') continue; try { webIn(C, it.j, it.files || {}); ok.push(it.id); } catch (e) { console.debug('[extensión]', e); } }
+  await webFin(C); return ok;
+}
+window.addEventListener('message', async e => {
+  if (e.source !== window || e.origin !== location.origin || !e.data || e.data.gpExt !== 1) return;
+  const m = e.data, di = r => window.postMessage({gpApp: 1, re: m.n, ...r}, location.origin);
+  if (TAB.passive) return di({error: 'pasiva'});   // una pestaña satélite (PDF en otra pestaña) no recoge nada
+  if (m.q === 'hola' || m.q === 'resumen') return di({r: extResumen()});
+  if (m.q === 'entrega') return di({r: await extLocal(Array.isArray(m.items) ? m.items : [])});
+});
+/* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento
+   (gpapers-typst-<id>.json: las claves de cita y los papers del documento). En cada sincronización GPapers rehace su refs.bib con la biblioteca
+   al día y las mismas claves, y si elegiste una carpeta del ordenador (para VS Code) lo escribe en <carpeta>/<documento>/refs.bib
+   (v40.25: o en <carpeta>/refs.bib si el .docx está en esa misma carpeta, para el paquete gpapers que lee el .docx en vivo).
+   La carpeta se recuerda en este dispositivo (no va en el JSON); para typst.app, el botón «refs.bib» lo descarga. */
+const TY = {pj: null, docs: [], note: ''};
+const tyPre = pj => pj === 'main' ? 'gpapers-typst-' : `gpapers-p-${pj}-typst-`;
+const tyDirOk = s => String(s || '').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 120) || 'documento';
+function tyBib(d) { const P = d.ids.map(id => db.papers.find(p => p.id === id)).filter(Boolean); return P.length ? bibtex(P.map(p => d.keys[p.id] ? {...p, key: d.keys[p.id]} : p)) + '\n' : d.bib || ''; }
+async function tyLoad(tok, pj = PJ.cur) {
+  if (PJ.cur !== pj) return;
+  const pre = tyPre(pj), files = (await syLs(tok, `name contains '-typst-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
+  const old = await idb('readonly', st => st.get('ty:' + pj)).catch(() => null) || [], docs = [];
+  for (const f of files) {
+    const prev = old.find(d => d.fid === f.id && d.ver === syVer(f)); if (prev) { docs.push(prev); continue; }
+    try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'typst' && j.keys && typeof j.keys === 'object' && Array.isArray(j.ids))
+      docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), dir: tyDirOk(j.doc?.dir || j.doc?.name), at: String(j.at || ''), keys: j.keys, ids: j.ids.map(String), bib: typeof j.bib === 'string' ? j.bib : ''}); } catch (e) { if (e.estado === 401) throw e; }
+  }
+  if (PJ.cur !== pj) return;
+  TY.pj = pj; TY.docs = docs; await idb('readwrite', st => st.put(docs, 'ty:' + pj)).catch(() => {});
+  await tyWrite(false);
+}
+async function tyCache() { if (TY.pj !== PJ.cur) { TY.pj = PJ.cur; TY.docs = await idb('readonly', st => st.get('ty:' + PJ.cur)).catch(() => null) || []; } return TY.docs; }
+function tyDirH() { return idb('readonly', st => st.get('tyDir')).catch(() => null); }   // la carpeta elegida (función aparte: las pruebas le dan otra)
+async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; ask: viene de un clic (puede pedir permiso al navegador)
+  const h = await tyDirH(); if (!h) return 0;
+  let perm = await h.queryPermission?.({mode: 'readwrite'}).catch(() => 'denied');
+  if (perm !== 'granted' && ask) perm = await h.requestPermission?.({mode: 'readwrite'}).catch(() => 'denied');
+  if (perm !== 'granted') { TY.note = 'Pulsa «Escribir ahora» para dar permiso a la carpeta.'; return 0; }
+  let n = 0;
+  for (const d of await tyCache()) {
+    const text = tyBib(d), sig = syHash(text), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
+    if (!ask && await idb('readonly', st => st.get(k)).catch(() => null) === sig) continue;
+    try { const dir = await h.getFileHandle(d.name).then(() => h, () => h.getDirectoryHandle(d.dir, {create: true})), fh = await dir.getFileHandle('refs.bib', {create: true}), w = await fh.createWritable(); await w.write(text); await w.close();
+      await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; } catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; }
+  }
+  if (n) TY.note = ''; return n;
+}
+async function tyPick() {
+  if (!window.showDirectoryPicker) return toast('Este navegador no deja elegir carpetas. Usa Chrome o Edge (mejor con GPapers instalado) o baja el refs.bib con su botón.', [], 6000);
+  let h; try { h = await showDirectoryPicker({id: 'gpapers-typst', mode: 'readwrite'}); } catch (e) { return; }
+  await idb('readwrite', st => st.put(h, 'tyDir')).catch(() => {});
+  const n = await tyWrite(true); toast(`Carpeta «${h.name}»: ${n} refs.bib escritos. Se actualizan solos al sincronizar.`, [], 5000); tyDraw();
+}
+async function tyNow() { const n = await tyWrite(true); toast(TY.note || `${n} refs.bib escritos.`, [], 4000); tyDraw(); }
+async function tyForget() { await idb('readwrite', st => st.delete('tyDir')).catch(() => {}); tyDraw(); }
+async function tyGet(id) { const d = (await tyCache()).find(x => x.id === id); if (d) download(tyBib(d), 'refs.bib', 'text/plain'); }
+async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
+  const el = document.getElementById('tyCfg'); if (!el) return;
+  const D = await tyCache(), h = await tyDirH();
+  el.innerHTML = !D.length ? '<p class="cfgnote2"><small>Aún no hay documentos. En Word, «⬇ Exportar a Typst» (pestaña Documento) con Google conectado; aparecen aquí al sincronizar.</small></p>'
+    : `<p class="cfgnote2"><small>El refs.bib de cada documento se rehace con tus datos al día (mismas claves de cita). Para <b>typst.app</b>, bájalo y súbelo al proyecto; para <b>VS Code</b>, elige la carpeta donde descomprimiste los zip y se escribe solo al sincronizar.</small></p>`
+    + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('')
+    + `<p class="row"><button data-onclick="tyPick()">📁 ${h ? 'Cambiar carpeta' : 'Carpeta para VS Code'}</button>${h ? `<span><small>«${esc(h.name)}»</small></span><button data-onclick="tyNow()">Escribir ahora</button><button title="Olvidar la carpeta" data-onclick="tyForget()">✕</button>` : ''}</p>`
+    + (TY.note ? `<p class="cfgnote2"><small>${esc(TY.note)}</small></p>` : '');
+}
+function wcHTML(id) {
+  return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString('es-ES'))})</small>` : ''}</p>`
+    + (x.at?.length || x.locs?.length ? `<ul class="wcl">${(Array.isArray(x.at) ? x.at : []).map(h => `<li>${esc(h)}</li>`).join('')}${x.locs?.length ? `<li><small>Páginas citadas: ${esc([...new Set(x.locs)].join(', '))}</small></li>` : ''}</ul>` : '')).join('')
+    + '<p><small>Lo cuenta el complemento GPapers para Word al actualizar el documento.</small></p>';
+}
 function setPdfVis(on) { setCfg('pdfVis', on); if (on) pdfVisAsk(); }
 function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }
 
@@ -265,7 +607,7 @@ function annCite(p, page, ep) {
   return `(${who}, ${p.year || 's. f.'}, ${ep ? 'cap.' : 'p.'} ${page})`;
 }
 function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotaciones de un EPUB (capítulos, no páginas)
-  const G = typeof annLbls === 'function' && Object.keys(annLbls()).length && new Set(L.map(a => a.c)).size > 1;   // v39.51: con colores con significado, agrupadas por significado
+  const G = typeof annLbls === 'function' && Object.keys(annLbls()).length && new Set(L.map(a => a.c)).size > 1;   // con colores con significado, agrupadas por significado
   if (G) return VW_COLORS.map(([c]) => c).concat([...new Set(L.map(a => a.c))].filter(c => !VW_COLORS.some(x => x[0] === c))).map(c => { const S = L.filter(a => a.c === c); return S.length ? (fmt === 'md' ? `### ${annColName(c)}\n\n` : `${annColName(c).toUpperCase()}\n\n`) + annText1(p, S, fmt, ep) : ''; }).filter(Boolean).join('\n\n');
   return annText1(p, L, fmt, ep);
 }

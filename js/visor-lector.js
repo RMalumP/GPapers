@@ -1,0 +1,181 @@
+'use strict';
+/* ===== Visor de PDF como lector de papers (solo en el visor completo, de serie apagadas en el sencillo) =====
+   1 · 🪪 Tarjeta de la referencia al pasar el ratón por una cita: «[12]», «[3, 5]» o un enlace a la bibliografía. Enseña la referencia y, si
+       OpenAlex la reconoce (por su DOI o porque su título está en la referencia), el título, los autores, el año, la revista, las veces que se ha
+       citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPapers»; «➜ Ir» lleva a la bibliografía.
+   2 · 📑 Índice sacado del texto: si el PDF no trae índice, se arma con los títulos de sección (numerados, más grandes o los de siempre:
+       Introducción, Métodos, Resultados…). Tocar uno lleva a su sitio.
+   3 · 📚 Pestaña Referencias: la bibliografía del PDF, una a una, con «✓» si ya está en tu biblioteca y «➕» para añadirla.
+   La bibliografía se lee una vez por PDF (las últimas páginas, desde «References», «Referencias», «Bibliografía»…). Nada se guarda. */
+const LC = {gen: -1};
+function lcReset() { if (LC.gen !== VW.gen) { clearTimeout(LC.hT); clearTimeout(LC.xT); Object.assign(LC, {gen: VW.gen, bib: null, bibP: null, toc: null, tocP: null, meta: LC.meta || new Map(), key: null, hT: 0, xT: 0}); lcHide(); } }
+const LC_REFH = /^(references?|bibliography|referencias(\s+bibliogr[aá]ficas)?|bibliograf[ií]a|works\s+cited|literature\s+cited|cited\s+literature|refer[eê]ncias(\s+bibliogr[aá]ficas)?|r[eé]f[eé]rences)\s*:?$/i;
+const LC_END = /^(appendix|appendices|ap[eé]ndices?|anexos?|supplementary|supporting information|annexe)\b/i;
+const lcNum = s => { const m = /^\s*(?:\[(\d{1,4})\]|(\d{1,4})\.\s|\((\d{1,4})\)\s)/.exec(s); return m ? +(m[1] || m[2] || m[3]) : null; };
+
+/* ---- La bibliografía del PDF: [{n, s, i, y, x}] ---- */
+function lcBib() {
+  lcReset(); if (LC.bib) return Promise.resolve(LC.bib); if (LC.bibP) return LC.bibP;
+  const gen = VW.gen;
+  return LC.bibP = (async () => {
+    const N = VW.pages.length; let st = null;
+    for (let i = N - 1; i >= Math.max(0, N - 30) && !st; i--) {
+      const B = await vxCols(VW.pages[i]); if (gen !== VW.gen) return [];
+      for (let bi = 0; bi < B.length && !st; bi++) { const k = B[bi].lines.findIndex(l => LC_REFH.test(l.s.replace(/^(\d+|[IVX]+)\.?\s+/, ''))); if (k >= 0) st = {i, bi, k}; }
+    }
+    const out = []; if (!st) return LC.bib = out;
+    const L = [];
+    for (let i = st.i; i < N && L.length < 6000; i++) {
+      const B = await vxCols(VW.pages[i]); if (gen !== VW.gen) return [];
+      let fin = false;
+      B.forEach((b, bi) => { if (fin || i === st.i && bi < st.bi) return;
+        if (!(i === st.i && bi === st.bi) && !b.lines.some(l => lcNum(l.s) != null || /^[\p{Lu}][\p{L}'’-]+,\s+\p{Lu}/u.test(l.s))) { fin = true; return; }   // un bloque sin ninguna referencia: se acabó la bibliografía
+        b.lines.forEach((l, k) => { if (fin || i === st.i && bi === st.bi && k <= st.k) return;
+        if (LC_END.test(l.s) && l.s.length < 60) { fin = true; return; } L.push({...l, i, bx: b.x0}); }); });
+      if (fin) break;
+    }
+    const numd = L.filter(l => lcNum(l.s) != null).length >= 3;
+    const hang = !numd && L.filter(l => l.x0 > l.bx + 4).length > L.length * .25;
+    let cur = null, prev = null;
+    for (const l of L) {
+      const gap = prev && prev.i === l.i && prev.bx === l.bx && l.y0 - prev.y1 > Math.max(prev.h, l.h) * .9;
+      const nuevo = !cur || (numd ? lcNum(l.s) != null : hang ? l.x0 <= l.bx + 3 : gap || /[.]$/.test(prev.s) && /^[\p{Lu}][\p{L}'’-]+,\s/u.test(l.s));
+      if (nuevo) { if (cur) out.push(cur); cur = {n: numd ? lcNum(l.s) : null, t: [l.s], i: l.i, y: l.y0, x: l.x0}; }
+      else cur.t.push(l.s);
+      prev = l; if (out.length >= 600) break;
+    }
+    if (cur) out.push(cur);
+    LC.bib = out.map(r => ({n: r.n, i: r.i, y: r.y, x: r.x, s: r.t.join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/\s+/g, ' ').trim().slice(0, 900)})).filter(r => r.n != null || vxIsRef(r.s));
+    return LC.bib;
+  })();
+}
+
+/* ---- Lo que sabe OpenAlex de una referencia (solo si es la misma: su DOI, o su título está dentro de la referencia) ---- */
+async function lcMeta(s) {
+  const k = s.slice(0, 300); if (LC.meta.has(k)) return LC.meta.get(k);
+  const d = vxDoiIn(s), q = s.replace(/https?:\/\/\S+/g, ' ').replace(/^\s*(\[\d+\]|\d+\.)\s*/, '').slice(0, 260);
+  const P = (async () => {
+    try {
+      const r = await fetch(d ? `https://api.openalex.org/works/doi:${encodeURIComponent(d)}` : `https://api.openalex.org/works?per_page=3&search=${encodeURIComponent(q)}`); if (!r.ok) return null;
+      const j = await r.json(), n = ' ' + normTitle(s) + ' ';
+      const w = d ? j : (j.results || []).find(x => { const t = normTitle(x.display_name || x.title || ''); return t.length >= 12 && n.includes(' ' + t + ' '); });
+      if (!w || !(w.display_name || w.title)) return null;
+      let ab = ''; const ii = w.abstract_inverted_index;
+      if (ii && typeof ii === 'object') { const A = []; for (const [word, pos] of Object.entries(ii)) for (const p of pos || []) if (p < 120) A[p] = word; ab = A.filter(Boolean).join(' '); }
+      return {t: String(w.display_name || w.title), au: (w.authorships || []).map(a => a.author?.display_name).filter(Boolean), y: w.publication_year || '', v: w.primary_location?.source?.display_name || '',
+        c: +w.cited_by_count || 0, oa: !!w.open_access?.is_oa, doi: normDoi(w.doi), ab};
+    } catch (e) { return null; }
+  })();
+  LC.meta.set(k, P); return P;
+}
+
+/* ===== 1 · Tarjeta al pasar el ratón ===== */
+function lcHover(e) {
+  if (e.pointerType !== 'mouse' || e.buttons || VW.mode !== 'sel' || !vfOn('card') || !VW.doc) return;
+  clearTimeout(LC.hT); const x = e.clientX, y = e.clientY; LC.hT = setTimeout(() => lcHoverAt(x, y), 420);
+}
+function lcCardEl() {
+  let c = $('#lcCard'); if (c) return c;
+  c = document.createElement('div'); c.id = 'lcCard'; c.className = 'vwfloat vwpop lccard'; c.hidden = true; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Referencia');
+  c.addEventListener('pointerenter', () => clearTimeout(LC.xT)); c.addEventListener('pointerleave', () => lcHideSoon());
+  $('#vw').append(c); return c;
+}
+function lcHide() { const c = $('#lcCard'); if (c && !c.hidden) { c.hidden = true; c.innerHTML = ''; } LC.key = null; LC.cur = null; }
+function lcHideSoon() { clearTimeout(LC.xT); LC.xT = setTimeout(lcHide, 350); }
+function lcBracketAt(x, y) {   // «[12]» o «[3, 5–7]» bajo el ratón, en la capa de texto: {n, R}
+  const el = document.elementFromPoint(x, y); if (!el || !el.closest?.('#vw .textLayer')) return null;
+  let node = null, off = 0;
+  if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); node = c?.offsetNode; off = c?.offset || 0; }
+  else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); node = r?.startContainer; off = r?.startOffset || 0; }
+  if (!node || node.nodeType !== 3) return null; const s = node.textContent || '';
+  for (const m of s.matchAll(/\[(\d{1,4}(?:\s*[,;–-]\s*\d{1,4})*)\]/g)) {
+    if (off < m.index || off > m.index + m[0].length) continue;
+    let n = null; for (const k of m[1].matchAll(/\d{1,4}/g)) { const a = m.index + 1 + k.index; if (n == null || off >= a) n = +k[0]; }   // el número bajo el ratón (o el primero)
+    const rg = document.createRange(); rg.setStart(node, m.index); rg.setEnd(node, m.index + m[0].length); return {n, R: rg.getBoundingClientRect()};
+  }
+  return null;
+}
+async function lcHoverAt(x, y) {
+  lcReset(); const c = $('#lcCard'); if (c && !c.hidden && c.matches(':hover')) return;
+  let s = '', go = null, R = null, lbl = '';
+  const h = lnAt(x, y);
+  if (h?.l.dest) {
+    const t = await lnDest(h.l.dest); if (!t) return;
+    const k = 'L' + t.i + ':' + Math.round(t.y); if (LC.key === k) return;
+    try { s = await vxRefText(VW.pages[t.i], t); } catch (e) { return; }
+    if (!vxIsRef(s)) return; go = t; R = lnRect(h.p, h.l.r); LC.key = k; const n = lcNum(s); lbl = n != null ? `[${n}]` : '';
+  } else {
+    const b = lcBracketAt(x, y); if (!b) { if (c && !c.hidden) lcHideSoon(); return; }
+    const k = 'N' + b.n; if (LC.key === k && c && !c.hidden) { clearTimeout(LC.xT); return; }
+    const L = await lcBib(), r = L.find(e => e.n === b.n); if (!r) return;
+    s = r.s; go = {i: r.i, x: r.x, y: Math.max(0, r.y - 4)}; R = b.R; LC.key = k; lbl = `[${b.n}]`;
+  }
+  clearTimeout(LC.xT); lcShow(s, go, R, lbl);
+}
+function lcShow(s, go, R, lbl) {
+  const c = lcCardEl(), key = LC.key, have = vxRefHave(s); LC.cur = {s, go, have: have?.id || null};
+  const body = `<p class="lcraw">${esc(s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</p>`;
+  c.innerHTML = `<div class="vwpoph"><span class="vwk">❝ Referencia ${esc(lbl)}</span><button class="vwib" data-onclick="lcHide()" aria-label="Cerrar">✕</button></div>
+    <div class="lcb">${body}</div><div class="row vwpopb">${have ? `<span class="vxrefok" title="${esc(have.title || '')}">✓ Ya en tu biblioteca</span><button data-onclick="lcOpen()">📝 Abrir</button>`
+      : vfOn('refadd') ? `<button data-onclick="lcAdd()">➕ Añadir a GPapers</button>` : ''}<button data-onclick="lcGo()" title="Ir a la referencia en la bibliografía">➜ Ir</button></div>`;
+  c.hidden = false; lnPlace(c, R, $('#vw'));
+  lcMeta(s).then(m => {
+    if (!m || LC.key !== key || c.hidden) return; LC.cur.doi = m.doi;
+    const au = m.au.length > 3 ? m.au.slice(0, 3).join(', ') + ' y otros' : m.au.join(', ');
+    c.querySelector('.lcb').innerHTML = `<b class="lct">${esc(m.t)}</b><div class="lca">${esc([au, m.y, m.v].filter(Boolean).join(' · '))}</div>`
+      + (m.ab ? `<p class="lcab">${esc(m.ab.length > 300 ? m.ab.slice(0, 300).replace(/\s+\S*$/, '') + '…' : m.ab)}</p>` : '')
+      + `<small class="lcm">${[m.c ? `Citado ${m.c.toLocaleString('es-ES')} ${m.c === 1 ? 'vez' : 'veces'}` : '', m.oa ? '🔓 Acceso abierto' : ''].filter(Boolean).join(' · ') || 'Datos de OpenAlex'}</small>`;
+    lnPlace(c, R, $('#vw'));
+  });
+}
+function lcOpen() { const id = LC.cur?.have; lcHide(); if (id && db.papers.some(p => p.id === id)) openPaper(id); }
+function lcAdd() { const r = LC.cur; if (!r) return; VX.ref = {s: r.doi && !vxDoiIn(r.s) ? r.s + ' https://doi.org/' + r.doi : r.s, have: null}; lcHide(); vxRefAdd(); }
+function lcGo() { const g = LC.cur?.go; lcHide(); if (g) lnGo(g); }
+
+/* ===== 2 · Índice sacado del texto (PDF sin índice) ===== */
+const LC_SEC = /^(abstract|resumen|summary|introduc|background|antecedentes|related work|trabajos? relacionados|methods?\b|methodology|metodolog|m[eé]todos?|materials?|materiales|results?\b|resultados|discussion|discusi[oó]n|conclusi|acknowledg|agradecim|references?|bibliograf|referencias|appendix|ap[eé]ndice|anexo|limitations|limitaciones|future work)/i;
+function lcToc() {
+  lcReset(); if (LC.toc) return Promise.resolve(LC.toc); if (LC.tocP) return LC.tocP;
+  const gen = VW.gen;
+  return LC.tocP = (async () => {
+    const N = Math.min(VW.pages.length, 80), all = [];
+    for (let i = 0; i < N; i++) { const L = await vxLines(VW.pages[i]); if (gen !== VW.gen) return []; L.forEach(l => all.push({...l, i})); if (i % 4 === 3) await vxSleep(); }
+    if (!all.length) return LC.toc = [];
+    const H = all.map(l => l.h).sort((a, b) => a - b), med = H[Math.floor(H.length / 2)] || 10;
+    const seen = new Map(); for (const l of all) { const k = l.s.toLowerCase(); seen.set(k, (seen.get(k) || new Set()).add(l.i)); }   // cabeceras y pies que se repiten: fuera
+    const out = []; let inRefs = false;
+    for (const l of all) {
+      const s = l.s, w = s.split(/\s+/).length; if (s.length < 3 || s.length > 90 || !/\p{L}{2}/u.test(s) || seen.get(s.toLowerCase()).size > 2) continue;
+      const num = /^(\d{1,2}(?:\.\d{1,2}){0,3}|[IVX]{1,4})\.?\s+\p{Lu}/u.exec(s), named = LC_SEC.test(s.replace(/^(\d+(\.\d+)*|[IVX]+)\.?\s+/, '')) && w <= 6, big = l.h >= med * 1.25 && w <= 14;
+      const ok = (num && !inRefs && w <= 10 && !/[,;]|\(\d{4}/.test(s) && !/[.:]$/.test(s) && l.h >= med * .95) || (named && l.h >= med * .95 && !/[.,;]$/.test(s)) || (big && !/[,;]$/.test(s));
+      if (!ok) continue;
+      if (out.length && out.at(-1).i === l.i && Math.abs(out.at(-1).y - l.y0) < l.h * 1.6 && out.at(-1).h === Math.round(l.h)) { out.at(-1).t += ' ' + s; continue; }   // un título en dos líneas
+      if (LC_REFH.test(s.replace(/^(\d+|[IVX]+)\.?\s+/, ''))) inRefs = true; else if (LC_END.test(s)) inRefs = false;
+      out.push({t: s, i: l.i, y: Math.max(0, l.y0 - 6), h: Math.round(l.h), d: num && /\./.test(num[1]) ? num[1].split('.').filter(Boolean).length - 1 : 0});
+      if (out.length >= 200) break;
+    }
+    return LC.toc = out;
+  })();
+}
+async function lcTocDraw(box) {
+  box.innerHTML = '<p class="empty">Este PDF no trae índice: buscando los títulos de sección…</p>';
+  const L = await lcToc(); if (!box.isConnected) return;
+  box.innerHTML = L.length ? `<p class="lcnote">Sacado de los títulos del texto (el PDF no trae índice).</p><ul>${L.map((x, k) => `<li><button class="vwtl" style="--d:${Math.min(3, x.d)}" data-onclick="lcTocGo(${k})"><span>${esc(x.t)}</span><small>${x.i + 1}</small></button></li>`).join('')}</ul>`
+    : `<p class="empty">Este PDF no trae índice ni he encontrado títulos de sección. <button data-onclick="vwTab('th')">▦ Ver las páginas</button></p>`;
+}
+function lcTocGo(k) { const x = LC.toc?.[k]; if (!x) return; vxShowH(x.i, x.y); if (vwMv()) vwSide(false); }
+
+/* ===== 3 · Pestaña Referencias ===== */
+VW_TABS.push(['refs', '📚 Referencias']);
+async function lcRefsDraw(s, head) {
+  s.innerHTML = `${head}<div class="vwsl lcrefs"><p class="empty">Leyendo la bibliografía…</p></div>`;
+  const L = await lcBib(), box = s.querySelector('.lcrefs'); if (!box || VW.tab !== 'refs') return;
+  if (!L.length) { box.innerHTML = '<p class="empty">No he encontrado la bibliografía de este PDF (busco un título como «References», «Referencias» o «Bibliografía» en las últimas páginas).</p>'; return; }
+  const H = L.map(r => vxRefHave(r.s)), nH = H.filter(Boolean).length;
+  box.innerHTML = `<p class="lcnote">${L.length} referencias · ${nH} ya en tu biblioteca</p>` + L.map((r, k) => `<div class="vwi lcref" style="--c:${H[k] ? '#5fd068' : 'var(--bd)'}">
+      <button class="lcrt" data-onclick="lcRefGo(${k})" title="Ir a la referencia"><small>${r.n != null ? `[${r.n}] · ` : ''}p. ${r.i + 1}</small><span class="vwit">${esc(r.s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</span></button>
+      ${H[k] ? `<button class="lcra ok" data-onclick="lcRefOpen(${k})" title="${esc(H[k].title || '')}">✓ Abrir</button>` : vfOn('refadd') ? `<button class="lcra" data-onclick="lcRefAdd(${k})" title="Buscarla y añadirla a GPapers">➕</button>` : ''}</div>`).join('');
+}
+function lcRefGo(k) { const r = LC.bib?.[k]; if (!r) return; vxShowH(r.i, Math.max(0, r.y - 4)); if (vwMv()) vwSide(false); }
+function lcRefOpen(k) { const r = LC.bib?.[k], p = r && vxRefHave(r.s); if (p) openPaper(p.id); }
+function lcRefAdd(k) { const r = LC.bib?.[k]; if (!r) return; VX.ref = {s: r.s, have: null}; vxRefAdd(); }

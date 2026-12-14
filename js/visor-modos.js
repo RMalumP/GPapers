@@ -1,7 +1,7 @@
 'use strict';
-/* ===== Visor de PDF (4 de 4): modo de lectura (doble página, página a página, desplazamiento automático), ajustes del visor,
+/* ===== Visor de PDF: modo de lectura (doble página, página a página, desplazamiento automático), ajustes del visor,
    recorte de márgenes, marcadores y gestos de zoom. ===== */
-/* ===== Modo de lectura (v39.39), en ⋯ → «📖 Modo de lectura» (submenú). Se recuerda en este dispositivo.
+/* ===== Modo de lectura, en ⋯ → «📖 Modo de lectura» (submenú). Se recuerda en este dispositivo.
    · Doble página: las páginas de dos en dos, como un libro abierto (con «portada sola», la 1 va sola y luego 2-3, 4-5…).
    · Página a página: solo se ve la página actual (o el par), entera; un toque en el lado izquierdo o derecho pasa a la anterior o la siguiente
      (también ← →, y RePág/AvPág al llegar al borde). El centro sigue como siempre (subrayados, notas, toques de pantalla completa).
@@ -9,9 +9,9 @@
      izquierda, más despacio; derecha, más deprisa. Espera mientras el dedo está en la pantalla. Usa la vista continua. */
 const VW_RD_K = 'gp-vw-read', VW_AUTO_K = 'gp-vw-auto';
 function vwRdGet() { try { const o = JSON.parse(localStorage.getItem(VW_RD_K) || '{}'); return {two: !!o.two && vfOn('two'), cover: o.cover !== false, flip: !!o.flip && vfOn('flip'), crop: !!o.crop && vfOn('crop'), zPinch: o.zPinch !== false, zDbl: o.zDbl !== false, one: !!o.one, tbPos: o.tab === 'l' || o.tab === 'r' ? o.tab : 'c'}; } catch (e) { return {two: false, cover: true, flip: false, crop: false, zPinch: true, zDbl: true, one: false, tbPos: 'c'}; } }
-function vwRdSave() { let o = {}; try { o = JSON.parse(localStorage.getItem(VW_RD_K) || '{}') || {}; } catch (e) {} const kp = (k, v) => vfOn(k) ? v : !!o[k];   // lo de una función apagada se queda como estaba (v40.10)
+function vwRdSave() { let o = {}; try { o = JSON.parse(localStorage.getItem(VW_RD_K) || '{}') || {}; } catch (e) {} const kp = (k, v) => vfOn(k) ? v : !!o[k];   // lo de una función apagada se queda como estaba
   try { localStorage.setItem(VW_RD_K, JSON.stringify({two: kp('two', VW.two), cover: VW.cover, flip: kp('flip', VW.flip), crop: kp('crop', VW.crop), zPinch: VW.zPinch, zDbl: VW.zDbl, one: VW.one, tab: VW.tbPos})); } catch (e) {} }
-/* Doble página «de una en una» (v39.43, solo con página a página): al pasar, la de la derecha pasa a la izquierda y entra la siguiente
+/* Doble página «de una en una» (solo con página a página): al pasar, la de la derecha pasa a la izquierda y entra la siguiente
    (pares 1-2, 2-3, 3-4…; con portada: 1 sola y luego 2-3, 3-4…). Sin ella, de dos en dos como siempre. */
 const vwOne = () => !!(VW.two && VW.flip && VW.one);
 const vwSpread = i => !VW.two ? i : vwOne() ? (VW.cover && i <= 0 ? 0 : Math.max(VW.cover ? 1 : 0, Math.min(i, VW.pages.length - 2))) : VW.cover ? (i === 0 ? 0 : i - ((i - 1) % 2)) : i - i % 2;   // primera página del par
@@ -24,7 +24,7 @@ function vwFlipShow() {   // página a página: solo se ven la actual y su parej
   for (const p of VW.pages) p.el.classList.toggle('cur', !!VW.flip && p.i >= s && p.i < s + n);
 }
 function vwStep(d) {   // página (o par) siguiente o anterior
-  if (!VW.pages.length || vxColStep(d)) return; const s = vwSpread(VW.cur);   // v40.8: columna a columna
+  if (!VW.pages.length || vxColStep(d)) return; const s = vwSpread(VW.cur);   // columna a columna
   vwGo(d > 0 ? s + (vwOne() ? 1 : vwSpreadN(s)) : vwSpread(Math.max(0, s - 1)));
 }
 function vwShowAt(p, y) {   // lleva a la vista el punto y (en puntos de la página) de la página p, a un tercio de la altura
@@ -35,11 +35,11 @@ function vwReadTap(x, y, hadPop) {   // toque en una zona vacía de la página: 
   if (hadPop) return false;   // el toque cerraba una ventanita
   const R = $('#vwScroll').getBoundingClientRect(), f = (x - R.left) / Math.max(1, R.width), z = f < .3 ? -1 : f > .7 ? 1 : 0;
   if (VW.auto) { if (z) vwAutoSpeed(z); else vwAutoPause(); return true; }
-  if (VW.flip) { const p = pzAt(x, y, $('#vwScroll')); if (p) { vwStep(p); return true; } }   // v40.3: zonas a elegir (👆 Zonas para pasar)
+  if (VW.flip) { const p = pzAt(x, y, $('#vwScroll')); if (p) { vwStep(p); return true; } }   // zonas a elegir (👆 Zonas para pasar)
   return false;
 }
 function vwRdSet(k, v) {
-  if (VW.col && (k === 'flip' && !v || k === 'two' && v)) { vxColOff(); VW.fit = true; }   // v40.8: columna a columna va con página a página y una página
+  if (VW.col && (k === 'flip' && !v || k === 'two' && v)) { vxColOff(); VW.fit = true; }   // columna a columna va con página a página y una página
   VW[k] = !!v; const flipOn = k === 'one' && VW.one && VW.two && !VW.flip; if (flipOn) VW.flip = true;   // de una en una: se pasa con toques (página a página)
   vwRdSave(); if ((k === 'flip' || flipOn) && VW.flip && VW.auto) vwAutoStop();
   if (k === 'zPinch' || k === 'zDbl') return toast(VW[k] ? (k === 'zPinch' ? 'Pellizca con dos dedos para acercar o alejar.' : 'Doble toque: acerca donde tocas; otro doble toque vuelve a ajustar.') : 'Gesto desactivado.', [], 2200);
@@ -68,16 +68,48 @@ function vwReadMenu() {
     ${vfH('crop', `<hr><button data-onclick="vwRdSet('crop',${VW.crop ? 0 : 1})" title="Quita los márgenes en blanco de las páginas para que el texto se vea más grande">${tick(VW.crop)}✂ Recortar los márgenes${VW.cropM?.hand ? ' (a mano)' : ' (automático)'}</button>
     ${VW.crop ? '<button data-keep data-onclick="lnCropMenu()">✂ Ajustar el recorte… <small class="vwsub">›</small></button>' : ''}`)}
     ${rd}
-    ${vfOn('rot') || rot ? `<hr>${vfH('rot', `<button data-keep data-onclick="lnRotate(VW.cur);vwReadMenu()">↻ Girar la página ${VW.cur + 1}${vwRot(VW.cur) ? ` <small class="vwsub">${vwRot(VW.cur)}°</small>` : ''}</button><button data-keep data-onclick="lnRotate('*');vwReadMenu()">↻ Girar todas las páginas</button>`)}${rot ? '<button data-keep data-onclick="lnRotate(null);vwReadMenu()">↺ Quitar los giros</button>' : ''}` : ''}${say ? '<hr>' + sayMenuBtn(false) : ''}
+    ${vfOn('rot') || rot ? `<hr>${vfH('rot', `<button data-keep data-onclick="lnRotate(${VW.cur});vwReadMenu()">↻ Girar la página ${VW.cur + 1}${vwRot(VW.cur) ? ` <small class="vwsub">${vwRot(VW.cur)}°</small>` : ''}</button><button data-keep data-onclick="lnRotate('*');vwReadMenu()">↻ Girar todas las páginas</button>`)}${rot ? '<button data-keep data-onclick="lnRotate(null);vwReadMenu()">↺ Quitar los giros</button>' : ''}` : ''}${say ? '<hr>' + sayMenuBtn(false) : ''}
     ${vfOn('two') || vfOn('flip') || vfOn('auto') || vfOn('crop') || rd || vfOn('rot') || rot || say ? '' : '<hr><div class="vwhint">En este modo del visor no hay opciones de lectura. Se eligen en ⚙ Ajustes del visor → ☑ Elegir funciones.</div>'}
 `);
 }
-/* ⚙ Ajustes del visor (v39.47, ⋯ → ⚙): lo que se elige una vez y se olvida, fuera de los submenús de lectura. Mismo panel en el PDF y en
+/* ⚙ Ajustes del visor (⋯ → ⚙): lo que se elige una vez y se olvida, fuera de los submenús de lectura. Mismo panel en el PDF y en
    el EPUB (ep: sin lo que solo tiene el PDF). Todo se recuerda en el dispositivo, menos «Abrir los PDF» (Configuración, pdfTab) y la copia en el Drive normal (de cada PDF). */
 const VW_LITE_K = 'gp-vw-lite';
 const vwLitePref = () => { try { const v = localStorage.getItem(VW_LITE_K); return v === 'on' || v === 'off' ? v : 'auto'; } catch (e) { return 'auto'; } };
 function vwLiteSet(v) { try { localStorage.setItem(VW_LITE_K, v); } catch (e) {} if (VW.open) { VW.lite = vwLiteWant(); $('#vw').classList.toggle('lite', VW.lite); } }
 function vwSidePref(on) { try { localStorage.setItem('gp-vw-side', on ? '1' : '0'); } catch (e) {} }
+/* el lado del panel (Anotaciones, Índice, Páginas…): a la derecha (como siempre), a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su tamaño se arrastra
+   por el borde. Ordenador y tablet; en el móvil sigue siendo la hoja que sube desde abajo. Se recuerda en el dispositivo. */
+const VW_SP = [['r', '◨ A la derecha'], ['l', '◧ A la izquierda'], ['b', '⬓ Abajo'], ['t', '⬒ Arriba']];
+const vwSidePos = () => { try { const v = localStorage.getItem('gp-vw-sidepos'); return v === 'l' || v === 'b' || v === 't' ? v : 'r'; } catch (e) { return 'r'; } };
+const vwSideSz = () => { try { const o = JSON.parse(localStorage.getItem('gp-vw-sidesz') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+const vwSideHz = () => { const p = vwSidePos(); return p === 'l' || p === 'r'; };   // a un lado (ancho) o arriba/abajo (alto)
+function vwSidePosApply() {
+  const d = $('#vw'); if (!d) return; const p = vwSidePos(), z = vwSideSz();
+  for (const k of 'lbt') d.classList.toggle('sd' + k, p === k);
+  d.style.setProperty('--vwsw', (+z.w >= 200 ? +z.w : 320) + 'px'); d.style.setProperty('--vwsh', (+z.h >= 120 ? +z.h : 280) + 'px');
+  const g = d.querySelector('.vwsgrip'); if (g) g.setAttribute('aria-orientation', vwSideHz() ? 'vertical' : 'horizontal');
+}
+function vwSidePosSet(v) { try { localStorage.setItem('gp-vw-sidepos', v); } catch (e) {} vwSidePosApply(); if (VW.open && VW.side) vwSideDraw(); }
+function vwSideSzSet(v, save) {
+  const hz = vwSideHz(), w = vw$('.vwwrap')?.getBoundingClientRect(); if (!w) return;
+  v = Math.round(Math.max(hz ? 220 : 120, Math.min(v, hz ? Math.max(220, w.width * .6) : Math.max(120, w.height * .7))));
+  $('#vw').style.setProperty(hz ? '--vwsw' : '--vwsh', v + 'px');
+  if (save) { const z = vwSideSz(); z[hz ? 'w' : 'h'] = v; try { localStorage.setItem('gp-vw-sidesz', JSON.stringify(z)); } catch (e) {} }
+}
+const vwSideSzNow = () => { const s = $('#vwSide').getBoundingClientRect(); return vwSideHz() ? s.width : s.height; };
+function vwSideGrip(e, g) {   // el borde del panel se arrastra
+  if (e.button > 0) return; e.preventDefault(); g.setPointerCapture?.(e.pointerId); g.classList.add('on');
+  const p = vwSidePos(), w = vw$('.vwwrap').getBoundingClientRect();
+  const mv = ev => vwSideSzSet(p === 'r' ? w.right - ev.clientX : p === 'l' ? ev.clientX - w.left : p === 'b' ? w.bottom - ev.clientY : ev.clientY - w.top);
+  const up = () => { g.classList.remove('on'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); vwSideSzSet(vwSideSzNow(), true); };
+  g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+}
+function vwSideGripKey(e) {   // con el teclado: las flechas hacia el PDF lo agrandan
+  const p = vwSidePos(), k = {r: {ArrowLeft: 1, ArrowRight: -1}, l: {ArrowRight: 1, ArrowLeft: -1}, b: {ArrowUp: 1, ArrowDown: -1}, t: {ArrowDown: 1, ArrowUp: -1}}[p][e.key];
+  if (!k) return; e.preventDefault(); vwSideSzSet(vwSideSzNow() + k * 20, true);
+}
+function vwSideSzReset() { const z = vwSideSz(); delete z[vwSideHz() ? 'w' : 'h']; try { localStorage.setItem('gp-vw-sidesz', JSON.stringify(z)); } catch (e) {} vwSidePosApply(); }
 function vwCfgHtml(ep) {
   const back = ep ? 'epMoreBack()' : 'vwMoreBack()', me = ep ? 'epCfgMenu()' : 'vwCfgMenu()', b = (on, fn, t, ti) => `<button data-keep data-onclick="${fn};${me}"${ti ? ` title="${ti}"` : ''}>${tick(on)}${t}</button>`;
   const pf = !ep && vwHolders()[0], desk = !vwMv() && !matchMedia('(pointer: coarse)').matches;
@@ -90,17 +122,18 @@ function vwCfgHtml(ep) {
     ${rdCfgHtml(b, ep)}
     <hr><div class="ctxh">Aa Tamaño del texto de la interfaz</div><div class="epmrow">${UI_FZ.map(z => `<button data-keep class="${uiFz() === z ? 'on' : ''}" data-onclick="uiFzSet(${z});${me}">${Math.round(z * 100)} %</button>`).join('')}</div>
     <hr><div class="ctxh">📂 Al abrir</div>${desk ? `${b(db.settings.pdfTab !== 'app', "setCfg('pdfTab','tab')", 'Los PDF, en una pestaña nueva')}${b(db.settings.pdfTab === 'app', "setCfg('pdfTab','app')", 'Los PDF, dentro de la aplicación')}` : ''}${b(vwSideOn(), `vwSidePref(${vwSideOn() ? 0 : 1})`, 'Con el panel de anotaciones abierto (pantallas anchas)')}
+    ${ep || vwMv() ? '' : `<hr><div class="ctxh">▥ Panel de anotaciones, índice y páginas</div>${VW_SP.map(([v, t]) => b(vwSidePos() === v, `vwSidePosSet('${v}')`, t)).join('')}`}
     ${pf ? b(pdfVisOf(pf), 'vwVis()', '☁ Guardar este PDF también en mi Drive normal (con los subrayados)') : ''}
     <hr><div class="ctxh">⚡ Rendimiento: modo ligero</div>${[['auto', 'Automático (móviles con poca memoria)'], ['on', 'Siempre'], ['off', 'Nunca']].map(([v, t]) => b(vwLitePref() === v, `vwLiteSet('${v}')`, t, 'Menos resolución y menos páginas en memoria: más fluido en móviles de gama baja')).join('')}
     ${desk ? `<hr><button data-keep data-onclick="${ep ? 'epKeysHelp()' : 'vwKeysHelp()'}">⌨ Atajos de teclado <small class="vwsub">? ›</small></button>` : ''}`;
 }
 function vwCfgMenu() { vwMenu(VW.menuR, vwCfgHtml(false)); }
-function vwTabPos(v) { VW.tbPos = v === 'l' || v === 'r' ? v : 'c'; vwRdSave(); vwRdClass(); }   // v39.43: dónde va la pestaña que saca la barra (en el móvil, abajo)
+function vwTabPos(v) { VW.tbPos = v === 'l' || v === 'r' ? v : 'c'; vwRdSave(); vwRdClass(); }   // dónde va la pestaña que saca la barra (en el móvil, abajo)
 
-/* Candado del tamaño (v39.43), en página a página: no deja cambiar el zoom (botones, Ctrl + rueda, pellizco, doble toque, «ajustar»)
+/* Candado del tamaño, en página a página: no deja cambiar el zoom (botones, Ctrl + rueda, pellizco, doble toque, «ajustar»)
    y, al pasar de página, se quedan el tamaño y la zona que veías. Botón 🔓/🔒 en la barra; en pantalla completa, en una esquina y casi transparente.
    Dura mientras el PDF está abierto; salir de página a página (o cambiar a una o dos páginas) lo quita.
-   v39.46: con el candado la hoja tampoco se mueve (ni con el dedo, ni con dos dedos, ni con la rueda; las teclas solo pasan de página). */
+   con el candado la hoja tampoco se mueve (ni con el dedo, ni con dos dedos, ni con la rueda; las teclas solo pasan de página). */
 function vwLockSet(on, quiet) {
   on = !!on; if (on && !vfOn('lock')) return; if (on && !VW.flip) return toast('El candado del tamaño es para página a página (⋯ → 📖 Modo de lectura).', [], 2400);
   if (!!VW.zLock === on) return vwLockShow(); VW.zLock = on; if (on) VW.fit = false;   // se queda la escala exacta, también si cambia la ventana
@@ -112,7 +145,7 @@ function vwLockShow() {
 }
 function vwLockToggle() { vwLockSet(!VW.zLock); }
 function vwLocked() { if (!VW.zLock) return false; toast('🔒 La hoja está bloqueada. Toca el candado para moverla o cambiar el tamaño.', [], 1800); return true; }
-function vwAutoMenu() {   // submenú del desplazamiento automático (v39.41): empezar o parar, velocidad y modo concentración
+function vwAutoMenu() {   // submenú del desplazamiento automático: empezar o parar, velocidad y modo concentración
   vwMenu(VW.menuR, `<button data-keep data-onclick="vwReadMenu()">‹ Volver</button><hr>
     <button data-onclick="${VW.auto ? 'vwAutoStop()' : 'vwAutoStart()'}">${VW.auto ? '⏹ Parar el desplazamiento automático' : '▶ Empezar el desplazamiento automático'}</button>
     <div class="ctxh">Velocidad: ${vwAutoFmt(VW.auto ? VW.autoLv : vwAutoLv())} de 20</div>
@@ -124,7 +157,7 @@ function vwMoreBack() { vwMore({stopPropagation() {}, currentTarget: {getBoundin
 
 /* Desplazamiento automático: velocidad de 1 a 20, en puntos del PDF por segundo (sigue igual al hacer zoom) */
 const vwAutoLv = () => { try { const v = +localStorage.getItem(VW_AUTO_K); return v >= 1 && v <= 20 ? Math.round(v * 2) / 2 : 7; } catch (e) { return 7; } };
-const vwAutoR = v => Math.max(1, Math.min(20, Math.round(+v * 2) / 2 || 7));   // v39.47: también medios puntos (7, 7,5, 8…)
+const vwAutoR = v => Math.max(1, Math.min(20, Math.round(+v * 2) / 2 || 7));   // también medios puntos (7, 7,5, 8…)
 const vwAutoFmt = v => String(v).replace('.', ',');
 const vwAutoPts = l => 2 * Math.pow(1.2, l - 1);
 function vwAutoBar() {
@@ -139,7 +172,7 @@ function vwAutoBar() {
     <button class="vwib" data-onclick="vwAutoStop()" title="Parar el desplazamiento automático" aria-label="Parar">✕</button></div>`);
   return $('#vwAuto');
 }
-/* Modo concentración (v39.41, submenú del desplazamiento automático): mientras baja sola, sin barras, menús ni ventanitas (ni el puntero del ratón).
+/* Modo concentración (submenú del desplazamiento automático): mientras baja sola, sin barras, menús ni ventanitas (ni el puntero del ratón).
    Un toque en cualquier sitio de la página, Esc o la barra espaciadora pausan y las sacan; seguir (toque en el centro) las vuelve a ocultar.
    Se recuerda en este dispositivo (gp-vw-conc). */
 const VW_CONC_K = 'gp-vw-conc';
@@ -157,8 +190,7 @@ function vwConcShow() {
 function vwConcTap() { if (!vwConcHidden()) return false; vwAutoPause(true); return true; }   // con las barras ocultas, un toque solo las saca
 function vwAutoShow() {
   vwConcShow(); wlSync(); const b = vwAutoBar(); b.hidden = !VW.auto; if (!VW.auto) return;
-  b.querySelector('.vwcb').classList.toggle('on', vwConcOn()); $('#vwAutoR').value = VW.autoLv; $('#vwAutoV').textContent = vwAutoFmt(VW.autoLv); b.classList.toggle('paused', !!VW.autoPaused);
-  const p = b.querySelector('.vwap'); p.textContent = VW.autoPaused ? '▶' : '⏸'; p.title = (VW.autoPaused ? 'Seguir' : 'Pausa') + ' (barra espaciadora, o toque en el centro de la página)'; p.ariaLabel = VW.autoPaused ? 'Seguir' : 'Pausa';
+  rdAutoBar(VW, b, 'vw');
 }
 function vwAutoStart() {
   if (!VW.open) return;
@@ -167,13 +199,9 @@ function vwAutoStart() {
   vwAutoShow(); cancelAnimationFrame(VW.autoRaf); VW.autoRaf = requestAnimationFrame(vwAutoTick);
 }
 function vwAutoStop() { if (!VW.auto) return; VW.auto = false; cancelAnimationFrame(VW.autoRaf); vwAutoShow(); }
-function vwAutoPause(on) {
-  if (!VW.auto) return; VW.autoPaused = on ?? !VW.autoPaused;
-  if (!VW.autoPaused) { const sc = $('#vwScroll'); VW.autoY = sc.scrollTop; VW.autoT = 0; if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) VW.autoPaused = true; }   // al final no hay nada más
-  vwAutoShow();
-}
-function vwAutoSet(v) { VW.autoLv = vwAutoR(v); try { localStorage.setItem(VW_AUTO_K, VW.autoLv); } catch (e) {} vwAutoShow(); }
-function vwAutoSpeed(d) { vwAutoSet((VW.auto ? VW.autoLv : vwAutoLv()) + d / 2); toast(`Velocidad ${vwAutoFmt(VW.autoLv)} de 20`, [], 900); }   // cada paso, medio punto
+function vwAutoPause(on) { if (rdAutoPause(VW, $('#vwScroll'), on)) vwAutoShow(); }
+function vwAutoSet(v) { rdAutoSet(VW, v); vwAutoShow(); }
+function vwAutoSpeed(d) { rdAutoSpeed(VW, vwAutoSet, d); }
 function vwAutoTick(t) {
   if (!VW.auto || !VW.open) return; VW.autoRaf = requestAnimationFrame(vwAutoTick);
   const dt = VW.autoT ? Math.min(.1, (t - VW.autoT) / 1000) : 0; VW.autoT = t;
@@ -183,13 +211,13 @@ function vwAutoTick(t) {
   if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) { vwAutoPause(true); toast('Final del PDF.', [], 1500); }
 }
 
-/* ===== Recorte de márgenes, marcadores y gestos de zoom (v39.40) =====
+/* ===== Recorte de márgenes, marcadores y gestos de zoom =====
    · ✂ Recortar los márgenes (⋯ → 📖 Modo de lectura): se pintan en pequeño unas cuantas páginas repartidas por el PDF y se mide dónde hay tinta;
      el mismo recorte para todas (la página no baila al pasar), tolerando una página distinta (una portada a sangre). La página sigue entera por dentro
      (márgenes negativos + clip-path), así las coordenadas de subrayados, notas y búsqueda no cambian. Se recuerda en el dispositivo (gp-vw-read).
    · 🔖 Marcadores (⋯ → 🔖 Marcadores, tecla B, [ y ]): páginas marcadas, guardadas con el PDF del paper («bm», se sincronizan y se deshacen).
    · Gestos de zoom: pellizcar con dos dedos y doble toque (acerca donde tocas; otro doble toque vuelve a ajustar). Se pueden quitar en el submenú.
-     En pantalla completa el doble toque sigue sacando los colores (v39.38). */
+     En pantalla completa el doble toque sigue sacando los colores. */
 const vwCropOn = () => VW.crop && VW.cropM?.any ? VW.cropM : null;
 function vwVisRect(p) {   // la parte de la página que se ve (sin los márgenes recortados), en la pantalla
   const r = p.el.getBoundingClientRect(), c = vwCropOn(); if (!c) return r; const k = r.width / p.w;
@@ -210,7 +238,7 @@ function vwInkBox(img) {   // el rectángulo con tinta de una página pintada en
   return x1 < 0 ? null : {x0, y0, x1: x1 + 1, y1: y1 + 1};
 }
 async function vwCropCalc(gen, show) {
-  const cs = lnCropSaved(); if (cs) { VW.cropM = {...cs, any: cs.t + cs.b + cs.l + cs.r > .5, hand: true}; if (VW.crop) vwCropShow(true); return; }   // v39.52: el que ajustaste a mano
+  const cs = lnCropSaved(); if (cs) { VW.cropM = {...cs, any: cs.t + cs.b + cs.l + cs.r > .5, hand: true}; if (VW.crop) vwCropShow(true); return; }   // el que ajustaste a mano
   const N = VW.pages.length; if (!N || !VW.doc) return; const S = Math.min(N, 9);
   const idx = [...new Set(Array.from({length: S}, (_, k) => Math.round(k * (N - 1) / Math.max(1, S - 1))))], M = {t: [], r: [], b: [], l: []};
   for (const i of idx) {
@@ -233,8 +261,7 @@ async function vwCropCalc(gen, show) {
 const vwBms = () => vwHolders()[0]?.bm || [];
 function vwBmSet(L) {
   const hs = vwHolders(); if (!hs.length) return; L = bmClean(L);
-  for (const h of hs) { if (L.length) h.bm = [...L]; else delete h.bm; if (VW.src.kind === 'inbox') h.up = vwNow(); }
-  const P = VW.src.kind === 'paper' && db.papers.find(p => p.id === VW.src.id); if (P && hs.includes(P[pdfF(VW.src.n)])) P.modified = vwNow();
+  rdStore(VW, hs, rdBmPut(L));
   VW.dirty = true; markDirty(); vwBmDraw(); vwSatPush();
 }
 function vwBmDraw() { const S = new Set(vwBms()); for (const p of VW.pages) p.el?.classList.toggle('bm', S.has(p.i)); vxMapDraw(); }
@@ -247,9 +274,9 @@ function vwBmStep(d) {   // al marcador siguiente o anterior (desde la página, 
   const L = vwBms(); if (!L.length) return toast('Aún no hay marcadores: pon uno con ⋯ → 🔖 Marcadores (o la tecla B).', [], 2500);
   const s = vwSpread(VW.cur), e = s + vwSpreadN(s) - 1, i = d > 0 ? L.find(x => x > e) : L.findLast(x => x < s);
   if (i == null) return toast(d > 0 ? 'No hay más marcadores después de esta página.' : 'No hay más marcadores antes de esta página.', [], 1800);
-  vxGoH(i); if (VW.fs) vwPgTip();   // v40.8: con «atrás»
+  vxGoH(i); if (VW.fs) vwPgTip();   // con «atrás»
 }
-function vwBmClear() { const n = vwBms().length; if (!n) return; vwBmSet([]); toast(`${n} ${n === 1 ? 'marcador quitado' : 'marcadores quitados'}.`, [{t: 'Deshacer', fn: () => undo()}], 4000); }
+function vwBmClear() { rdBmClear(vwBms().length, vwBmSet); }
 function vwBmMenu() {
   const L = vwBms(), c = VW.cur + 1, on = L.includes(VW.cur);
   vwMenu(VW.menuR, `<button data-keep data-onclick="vwMoreBack()">‹ Volver</button><hr>

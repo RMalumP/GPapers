@@ -1,0 +1,166 @@
+/* GPapers para el navegador: captura de la página entera (versión simplificada de la de OneTab Drive, del mismo autor).
+   Se desplaza sola por la página, hace una foto de cada tramo (tabs.captureVisibleTab) y las une; desde el segundo tramo esconde lo fijo
+   (cabeceras, menús, avisos de cookies) para que no se repita. Sale un PNG con la página entera, un PDF con ella en páginas de proporción A4
+   (para leerla y subrayarla en GPapers) y una miniatura para la ficha. Hasta 20 000 px de alto: lo que pase se corta (y se dice). */
+const CAP_MAX_H = 20000, CAP_GAP = 560;   // Chrome deja hacer dos capturas por segundo
+let capUlt = 0;
+const capDuerme = ms => new Promise(r => setTimeout(r, ms));
+async function capVisible(windowId) {
+  for (let i = 0; ; i++) {
+    const w = capUlt + CAP_GAP - Date.now(); if (w > 0) await capDuerme(w);
+    try { return await B.tabs.captureVisibleTab(windowId, {format: 'png'}); }
+    catch (e) { if (i < 3 && /MAX_CAPTURE|per second/i.test(e.message)) { await capDuerme(700); continue; } throw Error('No se pudo hacer la captura: ' + e.message); }
+    finally { capUlt = Date.now(); }
+  }
+}
+/* En la página: prepara (sin barras ni animaciones), desplaza, esconde lo fijo y lo deja todo como estaba */
+function capPrepara() {
+  const de = document.scrollingElement || document.documentElement, vw = innerWidth, vh = innerHeight;
+  if (!document.getElementById('gp-cap-estilo')) { const st = document.createElement('style'); st.id = 'gp-cap-estilo';
+    st.textContent = 'html,body{scroll-behavior:auto!important}*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}*,*::before,*::after{transition-duration:0s!important;animation-play-state:paused!important}';
+    document.documentElement.appendChild(st); }
+  window.__gpCap = {x: scrollX, y: scrollY, ocultos: []};
+  return {w: de.clientWidth || vw, h: vh, total: Math.max(de.scrollHeight, document.body?.scrollHeight || 0, vh), dpr: devicePixelRatio || 1};
+}
+function capVa(y, esconder) {
+  window.scrollTo(0, y);
+  const s = window.__gpCap;
+  if (esconder && !s.hechos) { s.hechos = true;   // desde el segundo tramo: fuera cabeceras y avisos fijos
+    for (const el of document.querySelectorAll('body *')) { const p = getComputedStyle(el).position;
+      if ((p === 'fixed' || p === 'sticky') && el.offsetWidth * el.offsetHeight > 0) { s.ocultos.push([el, el.style.getPropertyValue('visibility'), el.style.getPropertyPriority('visibility')]); el.style.setProperty('visibility', 'hidden', 'important'); } } }
+  return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(scrollY))));
+}
+function capDeja() {
+  const s = window.__gpCap; if (!s) return;
+  for (const [el, v, p] of s.ocultos) { if (v) el.style.setProperty('visibility', v, p); else el.style.removeProperty('visibility'); }
+  document.getElementById('gp-cap-estilo')?.remove(); window.scrollTo(s.x, s.y); delete window.__gpCap;
+}
+
+async function capturaPagina(tabId, progreso = () => {}) {
+  const tab = await B.tabs.get(tabId); if (!/^https?:/i.test(tab.url || '')) throw Error('Esta página no se puede capturar.');
+  if (!tab.active) { await B.tabs.update(tabId, {active: true}); await capDuerme(300); }
+  const ej = (func, args = []) => B.scripting.executeScript({target: {tabId}, func, args}).then(([r]) => r?.result);
+  const m = await ej(capPrepara), H = Math.min(m.total, CAP_MAX_H, Math.floor(30000 / m.dpr)), cortada = m.total > H;   // un lienzo no pasa de unos 32 000 px
+  let lienzo = null, ctx = null, k = 1;
+  try {
+    const n = Math.ceil(H / m.h);
+    for (let i = 0; i < n; i++) {
+      progreso(`Haciendo la captura de la página (${i + 1} de ${n})…`);
+      const y = await ej(capVa, [Math.min(i * m.h, Math.max(0, H - m.h)), i > 0]);
+      await capDuerme(i ? 180 : 60);
+      const bm = await createImageBitmap(await (await fetch(await capVisible(tab.windowId))).blob());
+      if (!lienzo) { k = bm.width / m.w; lienzo = new OffscreenCanvas(bm.width, Math.round(H * k)); ctx = lienzo.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height); }
+      ctx.drawImage(bm, 0, Math.round(y * k)); bm.close?.();
+      if (y + m.h >= H) break;
+    }
+  } finally { await ej(capDeja).catch(() => {}); }
+  progreso('Preparando el PDF y el PNG de la captura…');
+  const png = await lienzo.convertToBlob({type: 'image/png'});
+  /* PDF: la página en hojas de proporción A4 (al ancho de la captura), cada una en JPEG */
+  const W = lienzo.width, hoja = Math.round(W * 1.4142), hojas = [];
+  for (let y0 = 0; y0 < lienzo.height; y0 += hoja) {
+    const h = Math.min(hoja, lienzo.height - y0), c = new OffscreenCanvas(W, h); c.getContext('2d').drawImage(lienzo, 0, y0, W, h, 0, 0, W, h);
+    const jpeg = new Uint8Array(await (await c.convertToBlob({type: 'image/jpeg', quality: .88})).arrayBuffer()), pw = 595.28, ph = pw * h / W;
+    hojas.push({w: pw, h: ph, images: [{jpeg, pxW: W, pxH: h, x: 0, y: 0, dw: pw, dh: ph}]});
+  }
+  const pdf = new Blob([capPdf(hojas)], {type: 'application/pdf'});
+  /* Miniatura para la ficha de GPapers: lo de arriba de la página, 480 px de ancho, en JPEG */
+  const mw = 480, mh = Math.round(Math.min(lienzo.height, W * .75) * mw / W), mc = new OffscreenCanvas(mw, mh);
+  mc.getContext('2d').drawImage(lienzo, 0, 0, W, Math.round(mh * W / mw), 0, 0, mw, mh);
+  const mb = await mc.convertToBlob({type: 'image/jpeg', quality: .8}), mini = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(mb); });
+  return {png, pdf, mini, cortada, ancho: W, alto: lienzo.height};
+}
+
+/* PDF mínimo con imágenes JPEG (de lib/shot/pdf.js de OneTab Drive): pages = [{w, h, images: [{jpeg, pxW, pxH, x, y, dw, dh}]}] en puntos */
+function capPdf(pages) {
+  const enc = new TextEncoder(), num = n => (Math.round(n * 100) / 100).toString(), chunks = [], offs = []; let len = 0;
+  const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+  const obj = (n, body, stream = null) => { offs[n] = len; push(`${n} 0 obj\n${body}\n`); if (stream) { push('stream\n'); push(stream); push('\nendstream\n'); } push('endobj\n'); };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'); let next = 3; const kids = [];
+  const plan = pages.map(p => { const page = next++, content = next++, imgs = p.images.map(() => next++); kids.push(`${page} 0 R`); return {page, content, imgs}; });
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`);
+  pages.forEach((p, i) => { const {page, content, imgs} = plan[i];
+    obj(page, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(p.w)} ${num(p.h)}] /Resources << /XObject << ${imgs.map((n, k) => `/Im${k} ${n} 0 R`).join(' ')} >> >> /Contents ${content} 0 R >>`);
+    const ops = enc.encode(p.images.map((im, k) => `q ${num(im.dw)} 0 0 ${num(im.dh)} ${num(im.x)} ${num(im.y)} cm /Im${k} Do Q`).join('\n'));
+    obj(content, `<< /Length ${ops.length} >>`, ops);
+    p.images.forEach((im, k) => obj(imgs[k], `<< /Type /XObject /Subtype /Image /Width ${im.pxW} /Height ${im.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.length} >>`, im.jpeg)); });
+  const xref = len; let t = `xref\n0 ${next}\n0000000000 65535 f \n`; for (let n = 1; n < next; n++) t += `${String(offs[n] || 0).padStart(10, '0')} 00000 n \n`;
+  push(t); push(`trailer\n<< /Size ${next} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(len); let pos = 0; for (const c of chunks) { out.set(c, pos); pos += c.length; } return out;
+}
+
+/* ---- v1.3: la versión para leer de una web (como el «modo lectura» de las instantáneas de Zotero): el texto del artículo, sin menús ni anuncios,
+   en un EPUB pequeño que GPapers abre en su lector de EPUB (se busca, se subraya y se comenta). Las imágenes del artículo van dentro (hasta 30). ---- */
+function capLegible() {   // en la página: los bloques de texto del artículo, en orden
+  const malo = 'nav,header,footer,aside,form,script,style,noscript,button,iframe,svg,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true],.share,.social,.comments,#comments,.advert,.ads,.cookie,.newsletter';
+  const largo = el => [...el.querySelectorAll('p')].filter(p => !p.closest(malo)).reduce((n, p) => n + p.textContent.trim().length, 0);
+  const cand = [...document.querySelectorAll('article,main,[role=main],[itemprop=articleBody],.post-content,.entry-content,.article-body,#content,.content')];
+  let raiz = cand.sort((a, b) => largo(b) - largo(a))[0];
+  if (!raiz || largo(raiz) < 400) { const ps = [...document.querySelectorAll('p')].filter(p => p.textContent.trim().length > 80), cuenta = new Map();
+    for (const p of ps) { const pa = p.parentElement; cuenta.set(pa, (cuenta.get(pa) || 0) + p.textContent.trim().length); }
+    raiz = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] || document.body; }
+  const B = [], visto = new Set(), txt = el => (el.innerText || el.textContent || '').replace(/[ \t ]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  const oculto = el => { const s = getComputedStyle(el); return s.display === 'none' || s.visibility === 'hidden'; };
+  const anda = el => {
+    for (const c of el.children) {
+      if (c.matches(malo) || oculto(c)) continue;
+      const t = c.localName;
+      if (/^h[1-6]$/.test(t)) { const x = txt(c); if (x) B.push({t: 'h' + Math.min(4, Math.max(2, +t[1])), x}); }
+      else if (t === 'p' || t === 'figcaption' || t === 'dd' || t === 'dt') { const x = txt(c); if (x) B.push({t: t === 'figcaption' ? 'cap' : 'p', x}); c.querySelectorAll('img').forEach(im => img(im)); }
+      else if (t === 'li') { const x = txt(c); if (x) B.push({t: 'li', x}); }
+      else if (t === 'blockquote') { const x = txt(c); if (x) B.push({t: 'q', x}); }
+      else if (t === 'pre') { const x = c.textContent; if (x.trim()) B.push({t: 'pre', x: x.slice(0, 20000)}); }
+      else if (t === 'img') img(c);
+      else anda(c);
+      if (B.length > 3000) return;
+    }
+  };
+  const img = im => { const u = im.currentSrc || im.src; if (!/^https?:/.test(u) || visto.has(u) || (im.naturalWidth && im.naturalWidth < 120)) return; visto.add(u); B.push({t: 'img', src: u, alt: (im.alt || '').slice(0, 300)}); };
+  anda(raiz);
+  const meta = n => document.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content || '';
+  return {titulo: meta('og:title') || document.title, autor: meta('author') || meta('article:author'), sitio: meta('og:site_name') || location.hostname, lang: document.documentElement.lang || 'es', url: location.href, bloques: B};
+}
+const capX = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function capturaLegible(tabId) {
+  const [{result: L}] = await B.scripting.executeScript({target: {tabId}, func: capLegible});
+  if (!L || L.bloques.filter(b => b.t !== 'img').reduce((n, b) => n + b.x.length, 0) < 200) throw Error('No encuentro el texto del artículo en esta página.');
+  const imgs = [], tipos = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp'};
+  for (const b of L.bloques.filter(b => b.t === 'img').slice(0, 30)) try {
+    const r = await fetch(b.src, {credentials: 'include'}), t = (r.headers.get('content-type') || '').split(';')[0], ext = tipos[t];
+    const d = r.ok && ext && new Uint8Array(await r.arrayBuffer()); if (d && d.length < 3 * 1048576) { b.f = `img${imgs.length + 1}.${ext}`; imgs.push({f: b.f, t, d}); }
+  } catch (e) {}
+  const hoy = new Date(), cuerpo = [];
+  let lista = false;
+  for (const b of L.bloques) {
+    if (b.t === 'li' && !lista) { cuerpo.push('<ul>'); lista = true; } else if (b.t !== 'li' && lista) { cuerpo.push('</ul>'); lista = false; }
+    if (b.t === 'img') { if (b.f) cuerpo.push(`<p><img src="${b.f}" alt="${capX(b.alt)}"/></p>`); continue; }
+    const x = capX(b.x).replace(/\n/g, '<br/>');
+    cuerpo.push(b.t === 'li' ? `<li>${x}</li>` : b.t === 'q' ? `<blockquote><p>${x}</p></blockquote>` : b.t === 'pre' ? `<pre>${capX(b.x)}</pre>` : b.t === 'cap' ? `<p><small>${x}</small></p>` : /^h\d$/.test(b.t) ? `<${b.t}>${x}</${b.t}>` : `<p>${x}</p>`);
+  }
+  if (lista) cuerpo.push('</ul>');
+  const tit = capX(L.titulo.trim() || L.url), id = 'urn:gpapers:web:' + Date.now().toString(36);
+  const xhtml = `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="${capX(L.lang)}"><head><meta charset="utf-8"/><title>${tit}</title></head><body>`
+    + `<h1>${tit}</h1><p><small>${[L.autor, L.sitio].filter(Boolean).map(capX).join(' · ')}<br/>${capX(L.url)}<br/>Consultada el ${hoy.getDate()}/${hoy.getMonth() + 1}/${hoy.getFullYear()}</small></p>${cuerpo.join('\n')}</body></html>`;
+  const nav = `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Índice</title></head><body><nav epub:type="toc"><ol><li><a href="texto.xhtml">${tit}</a></li></ol></nav></body></html>`;
+  const opf = `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title>${tit}</dc:title><dc:language>${capX(L.lang)}</dc:language>${L.autor ? `<dc:creator>${capX(L.autor)}</dc:creator>` : ''}<dc:source>${capX(L.url)}</dc:source><meta property="dcterms:modified">${hoy.toISOString().slice(0, 19)}Z</meta></metadata>`
+    + `<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="texto" href="texto.xhtml" media-type="application/xhtml+xml"/>${imgs.map((m, i) => `<item id="i${i + 1}" href="${m.f}" media-type="${m.t}"/>`).join('')}</manifest><spine><itemref idref="texto"/></spine></package>`;
+  const cont = '<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>';
+  const enc = new TextEncoder();
+  return new Blob([capZip([['mimetype', enc.encode('application/epub+zip')], ['META-INF/container.xml', enc.encode(cont)], ['OEBPS/content.opf', enc.encode(opf)], ['OEBPS/nav.xhtml', enc.encode(nav)], ['OEBPS/texto.xhtml', enc.encode(xhtml)], ...imgs.map(m => ['OEBPS/' + m.f, m.d])])], {type: 'application/epub+zip'});
+}
+/* ZIP sin comprimir (lo justo para un EPUB): cabeceras locales, directorio central y CRC-32 */
+const CAP_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const capCrc = d => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CAP_CRC[(c ^ d[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function capZip(files) {
+  const enc = new TextEncoder(), partes = [], dir = []; let off = 0;
+  for (const [nombre, d] of files) {
+    const n = enc.encode(nombre), crc = capCrc(d), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true);
+    partes.push(new Uint8Array(h.buffer), n, d);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint32(16, crc, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+    dir.push(new Uint8Array(c.buffer), n); off += 30 + n.length + d.length;
+  }
+  const tam = dir.reduce((s, x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, tam, true); e.setUint32(16, off, true);
+  return new Blob([...partes, ...dir, new Uint8Array(e.buffer)]);
+}

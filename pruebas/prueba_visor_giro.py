@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     # ---- Girar
     A.evaluate("vwGo(0)"); A.wait_for_timeout(300)
     eq('antes de girar', A.evaluate("[Math.round(VW.pages[0].w), Math.round(VW.pages[0].h)]"), [595, 842])
-    A.evaluate("lnRotate(0)"); A.wait_for_timeout(1500)
+    A.evaluate("vwReadMenu()"); A.wait_for_timeout(100); A.click('#vwMenu button:has-text("Girar la página 1")'); A.wait_for_timeout(1500)   # el botón del menú (antes leía VW en el data-on y fallaba)
     eq('girar la página 1: se tumba (solo ella)', A.evaluate("[Math.round(VW.pages[0].w), Math.round(VW.pages[0].h), Math.round(VW.pages[1].w), vwRot(0), vwRot(1)]"), [842, 595, 595, 90, 0])
     eq('la capa de texto gira con ella', A.evaluate("document.querySelector('#vw .vwp[data-i=\"0\"] .textLayer')?.dataset.mainRotation"), '90')
     eq('el subrayado sigue encima de su texto (y ahora en vertical)', A.evaluate(OVER + "([vwAnns()[0].id, 'linea 700'])"), [True, True])

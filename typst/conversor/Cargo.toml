@@ -1,0 +1,22 @@
+[package]
+name = "gpapers-conversor"
+version = "0.1.0"
+edition = "2021"
+description = "GPapers: lee un .docx (o el OOXML que da Word) y lo pasa a Typst, con las citas de GPapers"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+quick-xml = "0.37"
+miniz_oxide = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

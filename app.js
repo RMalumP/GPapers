@@ -1,45 +1,9 @@
 'use strict';
-/* ===== Eventos: lo que usan los data-on… del HTML (ver «Eventos de la interfaz» en js/modelo.js) =====
-   ON_VARS da acceso a las variables y funciones flecha (const/let no están en window); las funciones normales se encuentran solas. */
-const ON_VARS = {
-  get $() { return $; }, get F() { return F; }, get D() { return D; }, get DATA_ALL() { return DATA_ALL; }, get GR() { return GR; }, get LK() { return LK; }, get SV() { return SV; },
-  get CU() { return CU; }, get CTS() { return CTS; }, get DP_IGN() { return DP_IGN; }, get ALL_FOLD() { return ALL_FOLD; }, get DATA_FOLD() { return DATA_FOLD; }, get CITE_OPEN() { return CITE_OPEN; },
-  get HELP_OPEN() { return HELP_OPEN; }, get CFG_OPEN() { return CFG_OPEN; }, get NOTE_FOLD() { return NOTE_FOLD; }, get ctxClose() { return ctxClose; }, get fmClose() { return fmClose; }, get svSave() { return svSave; }, get syAuto() { return syAuto; },
-};
-function put(o, k, v, then) { o[k] = v; if (then) then(); }   // asigna y, si se pide, redibuja: put(F,'mode',this.value,render)
-function setHas(S, id, on) { on ? S.add(id) : S.delete(id); uiSoon(); }   // bloques plegables que se recuerdan
-function onEnter(e, fn, ...a) { if (e.key === 'Enter') fn(...a); }
-function lines(v) { return v.split('\n').map(s => s.trim()).filter(Boolean); }
-function noBtnFocus(e) { if (e.target.tagName === 'BUTTON') e.preventDefault(); }   // los botones de la barra de formato no quitan el foco al texto
-function imgErr(el) { el.outerHTML = '<span class="imgx" title="No se pudo cargar la imagen">⚠</span>'; }
-function viewToggle() { setView(db.settings.view === 'table' ? 'cards' : 'table'); }
-function pjSize(el) { el.size = Math.max(6, el.value.length + 1); }
-function pjKey(e, el) { if (e.key === 'Enter') el.blur(); else if (e.key === 'Escape') { el.value = pjCur().name; el.blur(); } }
-function sortSet(i, k) { F.sorts[i].k = k; render(); }
-function sortFlip(i) { F.sorts[i].d *= -1; render(); }
-function sortDel(i) { F.sorts.splice(i, 1); render(); }
-function sortAdd(k) { F.sorts.push({k, d: 1}); render(); }
-function exsSet(v) { EXS = v; drawEx(); }
-function tabSet(k) { tab = k; drawD(); }
-function dataAllSet(v) { DATA_ALL = v; uiSoon(); drawD(); }
-function dRate(n) { D.rating = D.rating === n ? 0 : n; drawD(); }
-function noteSec(i, v) { D.notes[i].sectionId = v; drawD(); }
-function noteDel(i) { D.notes.splice(i, 1); drawD(); }
-function citeDel(k) { delete D.cites[k]; drawD(); }
-function clocSet(v) { CLOC = v; drawIT(); }
-function citeSelSet(v) { CITE_SEL = v; drawD(); }
-function citeAllOn() { CITE_ALL = true; drawD(); }
-function reltSet(v) { RELT = v; relSearch(); }
-function recActSet(a) { recAct = a; drawCfg(); }
-function cuPick(id) { CU.id = id; CU.type = '*'; drawCfg(); }
-function impOn(i, on) { IMP.refs[i].on = on; impCount(); }
-function mgAdd(id) { db[MG].push({id, name: 'Nueva', color: '#2457c5', tagIds: []}); markDirty(); drawMg(); }
-
 /* ===== Datos de la aplicación (PWA): copia de la sesión y estado de la interfaz, en IndexedDB =====
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '40.10';   // debe coincidir con la versión de sw.js
+const APP_V = '40.43';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
@@ -80,8 +44,13 @@ async function forgetAppData() {
   const n = PJ.list.filter(p => !p.remote).length;
   if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} (copias de trabajo) y el estado de la interfaz. Tus archivos JSON y tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`)) return;
   BOOTED = false; clearTimeout(tSes); clearTimeout(tUi);
-  const ks = await idb('readonly', st => st.getAllKeys()).catch(() => []);
-  await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); }).catch(() => {});
+  try {   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
+    const ks = await idb('readonly', st => st.getAllKeys());
+    await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session$|last$|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); });
+  } catch (e) {
+    console.warn('forgetAppData', e); BOOTED = true; sessionSoon(); uiSoon();
+    return toast(`No se pudieron borrar los datos de este navegador (${e?.name || e?.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000);
+  }
   try { localStorage.removeItem('gp-kept'); } catch (e) {}
   toast('Datos de este navegador borrados. La próxima vez la aplicación arrancará limpia.');   // en esta pestaña ya no se guarda nada más
 }
@@ -93,18 +62,18 @@ function checkUpdate() {
 const afterPaint = fn => requestAnimationFrame(() => setTimeout(() => window.requestIdleCallback ? requestIdleCallback(fn, {timeout: 1500}) : setTimeout(fn, 200)));   // tras el primer pintado y cuando el navegador quede libre
 async function bootApp() {
   navigator.storage?.persist?.().catch(() => {});   // pide que el navegador no borre estos datos por falta de espacio
-  let ses = null, ui = null, pj = null, old = false; try { pj = await idb('readonly', st => st.get('projects')); ui = await idb('readonly', st => st.get('ui')); } catch (e) {}
+  let ses = null, ui = null, pj = null; try { pj = await idb('readonly', st => st.get('projects')); ui = await idb('readonly', st => st.get('ui')); } catch (e) {}
   const okId = x => x && typeof x.id === 'string' && /^[a-z0-9]+$/.test(x.id) && typeof x.name === 'string';
   if (pj && pj.v === 1 && Array.isArray(pj.list) && pj.list.some(okId)) {   // proyectos guardados: se abre el último
     PJ.list = pj.list.filter(okId); PJ.cur = PJ.list.some(p => p.id === pj.cur && !p.remote) ? pj.cur : (PJ.list.find(p => !p.remote) || PJ.list[0]).id; PJ.gone = Array.isArray(pj.gone) ? pj.gone.filter(x => typeof x === 'string') : [];
     if (VW_TAB && PJ.list.some(p => p.id === VW_TAB.pj && !p.remote)) PJ.cur = VW_TAB.pj;   // pestaña del visor: su proyecto
     try { ses = await idb('readonly', st => st.get('proj:' + PJ.cur)); } catch (e) {}
-  } else { try { ses = await idb('readonly', st => st.get('session')); old = !!ses; } catch (e) {} }   // versión anterior (una sola biblioteca): pasa a ser el primer proyecto
+  }
   let restored = false;
   let sd = null; try { sd = await projData(ses); } catch (e) {}
   if (sd && await loadText(sd, typeof ses.path === 'string' ? ses.path : null, true)) {
-    restored = true; dirty = !!ses.dirty; if (old) PJ.list[0].name = pjNameFor(path); hdr();
-    try { const h = FSA && (await idb('readonly', st => st.get('h:' + PJ.cur)) || old && await idb('readonly', st => st.get('last'))); if (h && ses.path && h.name === ses.path) handle = h; } catch (e) {}
+    restored = true; dirty = !!ses.dirty; hdr();
+    try { const h = FSA && await idb('readonly', st => st.get('h:' + PJ.cur)); if (h && ses.path && h.name === ses.path) handle = h; } catch (e) {}
     toast(dirty ? `Sesión recuperada con cambios sin guardar${ses.path ? ' de «' + ses.path + '»' : ''}. Guarda para no perderlos.` : `Sesión recuperada${ses.path ? ': «' + ses.path + '»' : ''}.`, [], 6000);
   } else {
     syBaseSet(syNames(PJ.cur), null);   // no hay copia de trabajo: lo que se abra ahora no es lo último sincronizado
@@ -112,8 +81,7 @@ async function bootApp() {
     if (!pj) PJ.list[0].name = pjNameFor(path);
   }
   pjShow(); instShow(); applyUI(ui); BOOTED = true; lastUi = JSON.stringify(uiState()); if (restored) uiNow();
-  if (pj && !restored) pjSave(); else if (!restored || old) await sessionNow(); else clearTimeout(tSes);   // recuperada tal cual: no hace falta volver a escribirla
-  if (old) { if (handle) rememberHandle(); idb('readwrite', st => st.delete('session')).catch(() => {}); }
+  if (pj && !restored) pjSave(); else if (!restored) await sessionNow(); else clearTimeout(tSes);   // recuperada tal cual: no hace falta volver a escribirla
   bkDaily(); favLoad(); afterPaint(gcDaily); tabHello();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sessionNow(); uiNow(); } });
@@ -140,7 +108,7 @@ document.addEventListener('scroll', e => {   // la cabecera fija de un diálogo 
   const d = e.target, h = d.tagName === 'DIALOG' && d.querySelector(':scope > .dh'); if (!h) return;
   if (d.scrollTop > 40) h.classList.add('sm'); else if (d.scrollTop < 10) h.classList.remove('sm');
 }, true);
-/* v40, accesibilidad: un botón que solo lleva un emoji o un símbolo (📋, ✕, ⋯, 🔖…) se lee en voz alta con su descripción (title), no con el nombre del dibujo */
+/* un botón que solo lleva un emoji o un símbolo (📋, ✕, ⋯, 🔖…) se lee en voz alta con su descripción (title), no con el nombre del dibujo */
 const A11Y_TXT = /[\p{L}\p{N}]/u;
 function a11yFix(root) {
   if (!root?.querySelectorAll) return; const L = [...root.querySelectorAll('button[title]:not([aria-label])')]; if (root.matches?.('button[title]:not([aria-label])')) L.push(root);

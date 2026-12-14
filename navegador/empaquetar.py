@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""GPapers para el navegador: hace los archivos instalables a partir de la carpeta extension/.
+
+  python3 navegador/empaquetar.py [--clave gpapers-extension.pem] [--salida dist]
+
+Saca, en la carpeta de salida:
+  gpapers-chrome.zip    Chrome, Chromium, Edge, Brave, Opera: «Cargar descomprimida» (o subir a la Chrome Web Store)
+  gpapers-chrome.crx    lo mismo, firmado con la clave (solo si se da --clave); Chrome solo lo instala con una política de empresa
+  gpapers-chrome-crx.zip  el .crx dentro de un .zip (es el que se descarga desde Instalar)
+  gpapers-firefox.xpi   Firefox (se sube tal cual a addons.mozilla.org para firmarlo e instalarlo de forma permanente)
+La clave privada no va en el repositorio: con la misma clave el identificador de la extensión no cambia (ver LEEME.md).
+"""
+import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
+
+AQUI = pathlib.Path(__file__).resolve().parent
+EXT = AQUI / 'extension'
+VERSION = '1.3.0'
+SCHOLAR = ['com', 'es', 'co.uk', 'de', 'fr', 'it', 'pt', 'nl', 'be', 'ch', 'at', 'ca', 'com.mx', 'com.ar', 'cl', 'com.co', 'com.pe', 'com.br', 'com.au', 'co.in', 'co.jp']
+GECKO_ID = 'gpapers@rmalump.github.io'
+
+
+def manifiesto(destino, clave_publica):
+    m = {
+        'manifest_version': 3,
+        'name': 'GPapers para el navegador',
+        'short_name': 'GPapers',
+        'version': VERSION,
+        'description': 'Guarda en tu biblioteca de GPapers el paper de la página (datos, DOI y PDF) y busca en Google Scholar.',
+        'icons': {s: f'iconos/icono-{s}.png' for s in ('16', '32', '48', '128')},
+        'action': {'default_popup': 'popup.html', 'default_title': 'GPapers', 'default_icon': {s: f'iconos/icono-{s}.png' for s in ('16', '32')}},
+        'permissions': ['activeTab', 'scripting', 'storage', 'contextMenus', 'identity'],
+        'host_permissions': ['<all_urls>'],
+        'content_scripts': [
+            {'matches': ['http://*/*', 'https://*/*'], 'js': ['leer.js'], 'run_at': 'document_idle'},
+            {'matches': ['https://rmalump.github.io/GPapers/navegador/conectar.html*'], 'js': ['puente.js'], 'run_at': 'document_idle'},
+            {'matches': ['https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
+            {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
+        ],
+        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPapers'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPapers (sin abrir la ventana)'}},
+        'homepage_url': 'https://github.com/rmalump/gpapers/tree/main/navegador',
+    }
+    if destino == 'chrome':
+        m['background'] = {'service_worker': 'fondo.js'}
+        m['minimum_chrome_version'] = '116'
+        if clave_publica: m['key'] = clave_publica   # identificador fijo (y la dirección para Google Cloud no cambia)
+    else:
+        m['background'] = {'scripts': ['comun.js', 'captura.js', 'fondo.js']}
+        m['browser_specific_settings'] = {'gecko': {'id': GECKO_ID, 'strict_min_version': '121.0', 'data_collection_permissions': {'required': ['none']}}}
+    return m
+
+
+def zipea(destino, clave_publica):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('manifest.json', json.dumps(manifiesto(destino, clave_publica), ensure_ascii=False, indent=2))
+        for f in sorted(EXT.rglob('*')):
+            if f.is_file() and f.name != 'manifest.json' and not f.name.startswith('.'):
+                z.write(f, f.relative_to(EXT).as_posix())
+    return b.getvalue()
+
+
+def pb(campo, datos):   # un campo «bytes» de protobuf
+    def varint(n):
+        o = b''
+        while True:
+            x = n & 0x7f; n >>= 7
+            if n: o += bytes([x | 0x80])
+            else: return o + bytes([x])
+    return varint(campo << 3 | 2) + varint(len(datos)) + datos
+
+
+def crx3(zip_bytes, pem):
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    k = serialization.load_pem_private_key(pem, None)
+    pub = k.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    crx_id = hashlib.sha256(pub).digest()[:16]
+    signed = pb(1, crx_id)
+    firma = k.sign(b'CRX3 SignedData\x00' + struct.pack('<I', len(signed)) + signed + zip_bytes, padding.PKCS1v15(), hashes.SHA256())
+    cab = pb(2, pb(1, pub) + pb(2, firma)) + pb(10000, signed)
+    return b'Cr24' + struct.pack('<II', 3, len(cab)) + cab + zip_bytes
+
+
+def ident(pub_der):
+    return ''.join(chr(ord('a') + int(c, 16)) for c in hashlib.sha256(pub_der).hexdigest()[:32])
+
+
+def main():
+    a = argparse.ArgumentParser(); a.add_argument('--clave'); a.add_argument('--salida', default=str(AQUI / 'dist')); o = a.parse_args()
+    sal = pathlib.Path(o.salida); sal.mkdir(parents=True, exist_ok=True)
+    pubf = AQUI / 'clave-publica.txt'; clave_publica = pubf.read_text().strip() if pubf.exists() else ''
+    pem = pathlib.Path(o.clave).read_bytes() if o.clave else None
+    if pem:
+        from cryptography.hazmat.primitives import serialization
+        der = serialization.load_pem_private_key(pem, None).public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        if clave_publica and base64.b64decode(clave_publica) != der: raise SystemExit('La clave no es la de clave-publica.txt: el identificador cambiaría.')
+        clave_publica = base64.b64encode(der).decode()
+    ch = zipea('chrome', clave_publica); ff = zipea('firefox', '')
+    (sal / 'gpapers-chrome.zip').write_bytes(ch)
+    (sal / 'gpapers-firefox.xpi').write_bytes(ff)
+    if pem:
+        crx = crx3(ch, pem); (sal / 'gpapers-chrome.crx').write_bytes(crx)
+        b = io.BytesIO()   # el .crx dentro de un .zip: los navegadores bloquean a veces la descarga directa de un .crx
+        with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z: z.writestr('gpapers-chrome.crx', crx)
+        (sal / 'gpapers-chrome-crx.zip').write_bytes(b.getvalue())
+    if clave_publica: print('Identificador en Chrome:', ident(base64.b64decode(clave_publica)))
+    print('Hecho en', sal, '·', ', '.join(sorted(p.name for p in sal.iterdir())))
+
+
+if __name__ == '__main__':
+    main()

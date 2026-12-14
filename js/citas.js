@@ -43,7 +43,7 @@ const edLbl = (e, lang) => { e = String(e ?? '').trim(); if (!e) return '';   //
   if (/^\d+$/.test(e)) { const n = +e; return n < 2 ? '' : lang === 'en' ? `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : {1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'} ed.` : `${n}.ª ed.`; }
   return /\bed\.?$/i.test(e) ? e : e + ' ed.'; };
 const pgs = (s, pp) => { s = String(s ?? '').trim(); return !s ? '' : pp ? (/^\d+$|^[A-Za-z]?\d+$/.test(s) ? 'p. ' : 'pp. ') + s : s; };   // páginas con o sin «p.»/«pp.»
-const yE = l => /^(i|hi(?!e))/i.test(String(l).normalize('NFD').replace(/[̀-ͯ]/g, '')) ? ' e' : ' y';   // conjunción española: «e» ante i-/hi- (no hie-)
+const yE = l => /^(i|hi(?!e))/i.test(noAcc(l)) ? ' e' : ' y';   // conjunción española: «e» ante i-/hi- (no hie-)
 const yD = a => yE(a.org || !a.g ? a.l : a.g);   // autor en orden directo («Nombre Apellido»): la palabra que sigue a la conjunción es el nombre de pila
 const apaJoin = (A, P, o) => {   // lista de autores/editores APA: «A», «A y B», «A, B y C» (en inglés «, &»)
   if (A.length < 2) return A[0] || '';
@@ -391,7 +391,7 @@ const fechaEs = s => okDate(s) ? `${+s.slice(8)} de ${MES.es[+s.slice(5, 7) - 1]
 const RANKS = [['Ley Orgánica', 'LO'], ['Real Decreto-ley', 'RDL'], ['Real Decreto Legislativo', 'RDLeg'], ['Real Decreto', 'RD'], ['Decreto-ley', 'DL'], ['Decreto Legislativo', 'DLeg'], ['Decreto', 'D.'], ['Ley', 'Ley'], ['Orden', 'O.'],
   ['Reglamento', 'R'], ['Directiva', 'Dir.'], ['Decisión', 'Dec.'], ['Recomendación', 'Rec.'], ['Dictamen', 'Dict.'], ['Resolución', 'Res.'], ['Circular', 'Circ.'], ['Instrucción', 'Instr.']];   // rango → abreviatura en el texto (de la más larga a la más corta)
 const EU_R = new Set(['R', 'Dir.', 'Dec.', 'Rec.', 'Dict.']);   // normas de la UE: la cita corta lleva el año de la fecha (Dir. 2015/2376 del Consejo, de 8 de diciembre de 2015)
-const unacc = s => String(s ?? '').normalize('NFC').normalize('NFD').replace(/[̀-ͯ]/g, '');   // mismas posiciones que el texto en NFC
+const unacc = s => noAcc(String(s ?? '').normalize('NFC'));   // mismas posiciones que el texto en NFC
 const LAW_ORG = '(?:del?|de la)\\s+(?:Parlamento Europeo y del Consejo|Consejo Europeo|Consejo|Comision|Banco Central Europeo)';
 const LAW_RX = new RegExp(`^(${RANKS.map(([n]) => unacc(n).replace(/[-\s]/g, '[-\\s]')).join('|')})(?![a-z])(?:\\s*\\(([^)]{1,20})\\))?(?:\\s+(${LAW_ORG}))?(?:\\s+(?:n\\.?\\s*[º°o]\\.?\\s*)?((?:[A-Z]{2,5}\\/)?\\d+\\/\\d{2,4}(?:\\/[A-Z]+(?:\\s*,\\s*Euratom)?)?))?(?:\\s+(${LAW_ORG}))?,?(?:\\s+de\\s+(\\d{1,2}\\s+de\\s+[a-z]+)(?:\\s+de\\s+(\\d{4}))?)?`, 'id');
 function lawParse(p) {   // «Ley 40/2015, de 2 de octubre, de …» → {ab: 'Ley', par, num: '40/2015', org, d: '2 de octubre', y: '2015'}; null si el título no empieza por un rango conocido
@@ -564,7 +564,7 @@ function syncTypes(list) {
    que se cita: «(2018) [1995]», «Madrid: Alianza, 2018 [1995].», «(Freud, 2018 [1995], p. 24)». Se busca el año en la cita ya hecha,
    saltando el título y la revista por si lo llevan; si el año va entre paréntesis seguido de punto (APA), los corchetes van detrás del paréntesis. */
 const origY = p => String(p.origYear ?? '').trim();
-/* v40.7: el volumen, el número, las páginas o el DOI pueden ser el mismo número que el año (vol. 2018, pp. 2018-2030): se hace la cita otra vez
+/* el volumen, el número, las páginas o el DOI pueden ser el mismo número que el año (vol. 2018, pp. 2018-2030): se hace la cita otra vez
    con ese número tapado en todos los campos del paper menos los de fecha, y el año se busca en esa copia (mide lo mismo, así que la posición vale). */
 const ORIG_KEEP = new Set(['year', 'origYear', 'pubDate', 'accessed', 'id', 'type', 'authorType', 'linkMode']);
 function origMask(p) {

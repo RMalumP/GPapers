@@ -91,7 +91,7 @@ with sync_playwright() as pw:
         q.goto(f'http://localhost:{PORT}/index.html'); q.wait_for_timeout(1200)
         q.evaluate("""(async () => { window.__pdf = new Uint8Array(await (await fetch('pruebas/prueba.pdf')).arrayBuffer()); db.papers.length = 0;
           db.papers.push(NEWF({id: 'p1', title: 'Paper', authors: [], year: 2024, type: 'articulo', tagIds: [], notes: [], cites: {}, related: [], refTo: [], sectionIds: [], pdf: {name: 'un nombre de archivo bastante largo para un móvil pequeño.pdf'}})); markDirty(); render(); pdfOpen('p1', 1); })(); 0""")
-        q.wait_for_timeout(700)
+        q.wait_for_selector("#dlw", state="attached", timeout=8000)   # en un equipo lento la ventana tarda más de 0,7 s en salir
         eq('móvil: la ventana cabe', q.evaluate("(() => { const r = document.querySelector('#dlw').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; })()"), True)
         q.wait_for_timeout(2500); eq('móvil: el visor se abre', q.evaluate(st.replace('() =>', '(() =>') + ")()")['vw'], True)
     finally:

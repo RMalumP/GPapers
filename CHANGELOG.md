@@ -2,6 +2,267 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.43: limpieza del código (auditoría)
+Nada cambia para quien usa GPapers, salvo los dos arreglos del final. El código queda más ordenado y con más pruebas.
+- **Fuera lo que no se usaba**: 9 funciones y constantes (`noteDel`, `toggleST`, `noteVal`, `secChips`, `dpScore`, `LN_STY`, `txKnown`, `SY_FILE_SCOPE`, `syTried`), el menú antiguo de acciones en lote (`bulkMenu`), la clave `gp-sync-try` (se escribía y nunca se leía) y unas 25 reglas de CSS sin elemento (style.css y la ventana de la extensión).
+- **Migraciones de las primeras versiones, fuera**: la copia «session» de antes de los proyectos, las copias de seguridad con el JSON dentro del índice, la clave «last» y leer la copia de Drive de un solo archivo (`gpapers-sync.json`). Si en Drive solo hubiera esa copia, la sincronización se para sin tocar nada (sin ella parecería que se ha borrado todo).
+- **Archivos nuevos, por tema**: `js/eventos.js` (los `data-on` y `ON_VARS`, que salen de `js/modelo.js` y `app.js`; el panel de Word ya no carga el motor de eventos), `js/ayuda.js` (la mitad de `js/config.js`), `js/notas.js`, `js/relaciones.js` y `js/gestor.js` (de `js/edicion.js`), `js/proyectos.js` (de `js/extras.js`) y `js/visor-comun.js` (lo común al visor de PDF y al lector de EPUB). El panel de Word pasa a cuatro archivos: `panel.js`, `panel-documento.js`, `panel-citar.js` y `panel-ajustes.js`.
+- **El visor, con nombres por función**: `js/lectura.js` → `js/visor-lectura.js`, `js/lector.js` → `js/visor-lector.js`, `js/visor-extra.js` → `js/visor-herramientas.js` y `js/visor-mas.js` → `js/visor-menu.js`; la cabecera de `js/visor.js` tiene el mapa de los 11 archivos.
+- **Más sencillo**: los ajustes del archivo se validan con una tabla (`SET_SPEC`, `EX_SPEC`) en vez de 40 asignaciones; `noAcc` y `norm` en `js/modelo.js` sustituyen a seis copias de «quitar tildes»; `PDF_N` y `pdfF` sustituyen a «pdf»/«pdf2» escritos a mano; el visor y el EPUB comparten guardar cambios, marcadores y el desplazamiento automático.
+- **Comentarios**: 284 comentarios dejan de empezar por el número de versión (eso queda aquí, en el registro); el README explica la regla para nombres nuevos.
+- **Pruebas**: `prueba_eventos_nombres.py` (nueva) comprueba en el navegador que cada nombre que usa un `data-on` existe, también los que se pasan como texto y las órdenes de los menús del visor; `prueba_eventos.js` lee bien las declaraciones de varias variables y avisa si un nombre de primer nivel está repetido entre archivos; `prueba_extension.js` y `prueba_vscode.js` pasan a GitHub Actions.
+- **Arreglos**: el botón de pausa del desplazamiento automático en EPUB perdía la explicación («barra espaciadora, o toque en el centro») al pulsarlo; en Instalar, la extensión para Firefox se ofrece una sola vez (el .xpi sirve también para firmarlo en addons.mozilla.org).
+
+## v40.42: captura de la página entera desde la extensión (extensión 1.3.0)
+- **📸 Captura al guardar una web**: la extensión hace una captura de la página entera (simplificada de la de OneTab Drive: baja trozo a trozo, esconde las barras fijas y une las fotos) y la guarda en Google Drive como **PDF** y **PNG**.
+- **Archivo aparte**: la captura no ocupa los dos PDF del paper. En la ficha, el botón **🖼 Captura** abre un menú con cada captura: ver la imagen, ver el PDF, abrir la web o quitarla del paper. Una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PDF y el PNG se copian también a la carpeta «GPapers».
+- **Enlazar la captura a un paper que ya tienes**: en la extensión, «🔗 O enlaza solo la captura a un paper de GPapers» (eliges el título de la lista). Entonces la web no se guarda como referencia: solo va la captura a ese paper.
+- **Se puede quitar**: casilla «📸 Guardar también una captura» en la ventana de la extensión y ajuste en ⚙.
+- **Pestaña «Guardar» más clara** (extensión): tres bloques (Qué es, Qué guardar, Dónde); «Copiar cita», «Solo apuntar» y «Con la biblioteca» en una fila aparte; en una web, elegir entre **Nueva referencia** o **Solo la captura**; el proyecto pasa al bloque «Dónde»; el botón «Guardar» siempre a la vista; el aviso de «ya está en tu biblioteca» dice qué pasará; ✎ junto al título.
+- **Varias etiquetas al guardar** (extensión), con autocompletado de las tuyas y etiquetas nuevas, que GPapers crea al recogerlas.
+- **Subrayados en la lista**: botón **🖍 Subrayados (N)** en cada tarjeta, que despliega los subrayados y comentarios de sus PDF/EPUB; clic abre el documento en esa página.
+- **Versión para leer de una web** (extensión): el texto del artículo, sin menús ni anuncios, en un EPUB que GPapers abre en su lector para buscar, subrayar y comentar. Es el documento de la web en GPapers (se quita en la ventana o en ⚙).
+- **La captura se ve dentro de GPapers** (ajustada al ancho o a tamaño real, con «Descargar») y sale en la ficha, en «Enlaces y archivos».
+- **Atajo Alt+Mayús+S** para guardar la página sin abrir la ventana, y el icono dice el tipo (ART, LIB, CAP, TES…) con la lectura automática.
+- **Proxy de la biblioteca automático**: si entras a una revista por el proxy de tu universidad (EZproxy y parecidos, también con el nombre reescrito), la extensión lo reconoce y pregunta si usarlo.
+- **Botones 📄 y 🖼 de las tarjetas más discretos**: solo el icono, y solo si el paper tiene PDF, EPUB o captura. En Configuración → Apariencia se elige dónde van: arriba, en una columna al lado de la tarjeta, en los dos sitios u ocultos.
+- **Ficha**: ▲▼ en cada apartado para ordenarlos a tu gusto, y **📌 Arriba** para ver la cita al principio de la ficha.
+- **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
+- **La extensión también guarda en GPapers de este navegador**: además de subirlo a Drive como siempre, si GPapers está abierto en este navegador se lo entrega al momento (con el PDF, la captura y la versión para leer en la copia local). Sin Drive conectado, se guarda solo aquí: espera en la extensión hasta que abres GPapers en este navegador (lo de otro proyecto, hasta que abras ese proyecto). Lo que ya llegó así no se duplica al venir después por Drive. Con GPapers abierto, la ventana de la extensión ve tus proyectos, secciones y etiquetas aunque no haya Drive.
+- Guardar dos veces el mismo PDF ya no lo repite como 2.º PDF del paper.
+
+## v40.41: Typst y VS Code al día con el complemento de Word
+- **Varias bibliografías y apartados en Typst**: lo que tienes en Word (cada bibliografía con su título o sin él, sus apartados y las obras de cada lista, también las secciones de bibliografía de GPapers) sale igual con el paquete `gpapers` y al exportar a Typst. Cada obra va en su lista, citada o no. Hace falta **Typst 0.15** o posterior.
+- **Orden, números y raya del autor repetido**: si en Word eliges otro orden, números o la raya, Typst copia la lista de Word tal cual; las citas del texto siguen siendo de Typst.
+- **LaTeX**: una lista por bibliografía y apartado (categorías de biblatex).
+- **Extensión de VS Code 0.2.0**: «GPapers: nueva bibliografía» (título, sin título o el tuyo; la general, solo las asignadas o las que elijas), «añadir apartado», «las citas nuevas van a…» (también en la barra de abajo) y «mover la cita a otra lista» (clic derecho). Sugiere claves dentro de `claves: ("…")` y avisa de las que no están en los `.bib`.
+- El complemento de Word guarda las listas en el documento (`gpbs`) para Typst y LaTeX.
+- **Revisado de punta a punta** (nueva prueba `prueba_typst_completo.py`): los 11 estilos de GPapers, los 24 tipos de obra y todas las formas de cita, por el .zip y en vivo con el paquete, con una bibliografía o con varias. Arreglado:
+  - **Prefijo y sufijo** de una cita («véase», «cursiva añadida») ya no se pierden: el sufijo va con la página; un prefijo dentro del paréntesis copia el texto de Word. En LaTeX, `\parencite[véase][45]{…}`.
+  - **Notas al pie** (Chicago notas) con prefijo: siguen siendo nota.
+  - **Estilos numéricos** (IEEE, Vancouver, UNE numérico): «Autor (año)» y «(año)» salen como la cita normal, igual que en Word, sin perder la página.
+  - **MLA**: «Martín (45)» en vez de «Martín ()».
+  - **APA**: fuera la coma de «(2006,)» que pone Typst en webs, audios, leyes y otros tipos.
+  - **Vancouver** usa `nlm-citation-sequence` (Typst 0.15 avisaba de que `vancouver` está en desuso).
+  - Las obras citadas que el estilo deja fuera de la bibliografía (p. ej. comunicaciones personales en APA) se resuelven con el mismo estilo.
+
+## v40.40: secciones de bibliografía (GPapers y Word)
+- **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
+- **Apagadas de entrada** (Configuración → Apariencia → Qué se ve → «Secciones de bibliografía»). Aun así, la ficha muestra siempre el bloque **📚 Bibliografía**, debajo de Relacionados, con el botón **＋ Secciones de bibliografía**. Al crear la primera, la función se enciende.
+- **En la ficha** se elige la del paper (o «Ninguna»), y **✎ Gestionar** permite renombrar, ordenar (con ↑↓ o arrastrando), juntar y borrar.
+- **Etiqueta en la lista**: el botón **📚** de la cabecera aparece cuando hay secciones de bibliografía o papers en alguna. La etiqueta solo se ve al pulsarlo: un chip gris en las tarjetas y la columna «📚 Bibliografía» en la tabla, que se puede ordenar. Clic en la etiqueta: cambiarla. El botón es propio de cada dispositivo.
+- **Barra lateral y filtros**: un grupo 📚 Bibliografía con cada sección y **«Sin apartado»**, para dejar la bibliografía lista antes de entregar. Un paper se puede arrastrar a una sección. En el móvil, el grupo va en el menú de Secciones.
+- **Selección**: el panel de ☑ pone a todos los elegidos en una sección de bibliografía.
+- **Plantillas**: Primarias / Secundarias, Legislación / Jurisprudencia / Doctrina, Libros / Artículos / Webs y Por capítulo. Las que encajan traen su regla por tipo.
+- **Reglas automáticas** (modo Completo): «los de tipo Ley van a Legislación», «los de la etiqueta X van a Primarias». Se aplican a los papers sin sección al crear la regla, al guardar un paper nuevo y con «Aplicar ahora». Lo que se pone a mano manda.
+- **Exportar** con «Separar por secciones de bibliografía»: el título, debajo lo que no va en ninguna y luego cada sección con su subtítulo.
+- **Word**: en Documento → Bibliografías, **📚 Usar las secciones de GPapers** crea un apartado enlazado por sección. Esos apartados llevan sus papers y su nombre: lo que muevas en GPapers se mueve allí al actualizar. Cada lista puede llevar también «Sección de bibliografía: X».
+- **Word → GPapers**: «＋ Apartado» con **también en GPapers** crea la sección en GPapers (o se enlaza a una que ya se llame igual). Al mover una cita de lista (Editar cita), **También en GPapers** cambia su sección para todos los documentos. GPapers lo aplica al sincronizar.
+- **Mover solo en un documento** (modo Completo): la ficha dice en qué lista va el paper en cada documento con varias listas, y se puede cambiar solo para ese documento. Se aplica la próxima vez que se abre en Word.
+- Si una sección enlazada se borra en GPapers, el panel de Word lo avisa. Si se apaga la función, lo asignado se conserva. Todo va en el JSON (`bibSecs`, `bibRules` y `bibIds` en cada paper) y se sincroniza con Google Drive.
+
+## v40.39: arreglos de la auditoría
+- **Ajustes → «Botón Instalar en la barra lateral»**: al cambiarlo, el botón aparece o desaparece en el acto (antes daba un error y no cambiaba hasta más tarde).
+- **Olvidar la copia de sesión**: si el navegador no deja borrar (IndexedDB falla), ahora lo dice y no borra nada; antes avisaba «Datos de este navegador borrados» aunque los datos seguían ahí.
+- **Visor → Modo de lectura → «Girar la página N»**: el botón no hacía nada (daba un error); ahora gira la página.
+- **Word: la bibliografía no pisa texto que no escribió GPapers.** Antes, cada «Actualizar» (y cada cita nueva) rehacía por completo el control de la bibliografía, aunque dentro hubiera texto tuyo o el documento llegara con un control «gp:bib» alrededor de otro texto. Ahora GPapers apunta lo que escribió; si encuentra otra cosa, no la toca y avisa arriba con **Ir** y **Rehacer la bibliografía**.
+- Pruebas: al día con «Citado en tu trabajo» y «Typst (desde Word)»; `prueba_eventos.js` comprueba también que ningún `data-on` usa una `const`/`let` que no esté en `ON_VARS`; cada prueba del navegador usa su propio puerto (dos parejas compartían uno y fallaban si se pasaban a la vez). `prueba_citar.py` ya no guarda la carpeta de OPFS en IndexedDB: eso tiraba el Chromium sin ventana de GitHub (`TargetClosed`); la prueba le da la carpeta con `tyDirH`.
+
+## v40.38: orden, números y autor repetido en la bibliografía de Word
+- **Orden**: como manda el estilo, autor A→Z o Z→A, por aparición en el texto, por año (antiguo → reciente o al revés) o por título.
+- **Números**: como el estilo, numerada (1., 2., 3.…) o sin números.
+- **Varias obras del mismo autor** (opcional): el nombre entero o, desde la segunda, una raya: ——— (2021), — (2021) o - (2021).
+- Hay una **regla general** (Ajustes, Documento y los menús **Ordenar** y **Números y autor** de la cinta) y cada bibliografía o apartado puede tener la suya (Documento → 📚 Bibliografías → Orden y números).
+
+## v40.37: lo nuevo de la bibliografía, también en la cinta de Word
+- Grupo **Bibliografías** en la pestaña GPapers: **Bibliografía aquí** (📍), **Otra bibliografía** y **Apartado** (con tu título seleccionado en Word lo usan directamente; si no, abren el campo en el panel) y el menú **Citas van a** (elegir lista o apartado, o «según cada lista»).
+- Grupo **Herramientas**: **Tabla de síntesis**, **Títulos de secciones**, **Copia para entregar** y **Ajustes**.
+- Manifiesto 1.4: hay que volver a ejecutar `instalar.cmd` para ver los botones nuevos.
+
+## v40.36: apartados dentro de la bibliografía y a qué lista va cada cita (Word)
+- **Apartados dentro de una bibliografía**: el título principal («Bibliografía») y debajo sus apartados («Fuentes primarias», «Fuentes secundarias»…), cada uno con su subtítulo y sus obras. Se crean en Documento → 📚 Bibliografías con **＋ Apartado**. Las bibliografías aparte siguen funcionando igual.
+- **Las citas nuevas van a…**: eliges una lista o apartado y todas las citas que pongas desde entonces van ahí, hasta que lo cambies. En Citar se ve a dónde van, con **✕ quitar**.
+- **Mover una cita de lista**: con el cursor en la cita, el editor tiene **Va en la bibliografía**.
+- Una obra asignada a mano (desplegable junto a cada obra) manda sobre lo que digan sus citas; lo que digan las citas, sobre lo que lleve cada lista.
+## v40.35: el panel del visor de PDF, en el lado que quieras
+- El panel de **Anotaciones, Índice, Páginas, Figuras y Referencias** puede ir **a la derecha** (como hasta ahora), **a la izquierda**, **abajo** o **arriba**. Se elige en ⋯ → ⚙ Ajustes del visor, y se recuerda en el dispositivo.
+- Su **tamaño se arrastra** por el borde (ancho a los lados, alto arriba y abajo; cada uno se guarda aparte). Doble clic en el borde: el tamaño de siempre. También con las flechas del teclado.
+- Abajo o arriba, las anotaciones van en columnas y los filtros y botones en una fila cada uno, para que quepan más.
+- Con las notas del paper al lado del PDF, el panel abajo o arriba ocupa todo el ancho, debajo o encima de los dos.
+- En el ordenador y la tablet. En el móvil sigue siendo la hoja que sube desde abajo.
+- Arreglado de paso: el panel heredaba el alto de pantalla de la barra lateral de la lista y su parte de abajo (⬇ PDF anotado, Anki) podía quedar fuera de la vista.
+
+## v40.34: título de la bibliografía y varias bibliografías en Word
+- **El título sale en español** («Referencias») aunque GPapers exporte en inglés. Solo sale «References» si el documento está en inglés (Ajustes → Idioma de citas y bibliografía).
+- **Título propio o sin título**: en Documento → **📚 Bibliografías y sus obras**, escribe el título que quieras («Bibliografía», «Obras citadas»…) o déjalo vacío para que no lleve ninguno.
+- **📍 La bibliografía va aquí** sobre tu propio título (o en el párrafo vacío de debajo): usa ese título y **no pone otro**.
+- **Varias bibliografías con nombres distintos** («Fuentes primarias», «Bibliografía secundaria», una por capítulo…): cursor donde va, título y **＋ Añadir aquí**. Cada una lleva: todas las obras, las citadas en su parte del documento, solo las que le asignes, las que no van en ninguna otra, o las de una sección, etiqueta o tipo. Un desplegable junto a cada obra la pone solo en la lista que elijas. Si una obra no sale en ninguna, el panel y la revisión lo avisan.
+- En los estilos numéricos, cada entrada lleva el mismo número que su cita en el texto.
+
+## v40.31: tres botones nuevos en la cinta de Word
+- **Editar cita**: abre en el panel la cita donde está el cursor.
+- **Añadir a bibliografía**: si tienes seleccionado en Word el título de un paper, lo pone en la bibliografía sin citarlo; si no, abre la ventana de búsqueda en modo «añadir a la bibliografía». Si la obra ya está, lo dice; si la habías quitado, vuelve.
+- **Editar bibliografía**: abre la lista de obras de la bibliografía en Documento.
+- Manifiesto 1.3: hay que volver a ejecutar `instalar.cmd` para ver los botones.
+
+## v40.33: el visor de PDF como lector de papers (solo en el visor completo)
+- **🪪 Tarjeta de la referencia al pasar el ratón por una cita** («[12]», «[3, 5]» o un enlace a la bibliografía): título, autores, año, revista, veces citado y el principio del resumen (de OpenAlex, solo si es la misma referencia), con **✓ Ya en tu biblioteca / 📝 Abrir** o **➕ Añadir a GPapers**, y **➜ Ir** a la bibliografía. Funciona también en PDF sin enlaces.
+- **📑 Índice sacado del texto**: si el PDF no trae índice, se arma con los títulos de sección y se puede tocar para ir.
+- **📚 Pestaña Referencias**: la bibliografía del PDF una a una, con ✓ si ya la tienes y ➕ para añadirla.
+- Las tres van en el visor **completo** y no en el **sencillo**; se quitan o ponen en Configuración → Apariencia → Visor de PDF y EPUB. Con muchas pestañas en el panel, las que no están abiertas se ven solo con su icono.
+
+## Extensión del navegador 1.2.1: la página se lee solo al pulsar el botón
+- La ventana de la extensión ya **no lee la página sola**: muestra **📄 Leer esta página**. En las páginas de Google Scholar explica que cada resultado se guarda con «＋ GPapers».
+- Si una página tarda más de 12 segundos en leerse, lo dice en vez de quedarse «Leyendo la página…».
+- Quien prefiera lo de antes (leer sola y encender el icono + / ✓ al cargar cada página) lo activa en ⚙.
+
+## v40.32: páginas web en la bibliografía y registro de consultas (extensión 1.2)
+- **Una web cualquiera se guarda como referencia de página web**, con su dirección y la **fecha de consulta** (en vez de guardar una copia de la página). La ventana de la extensión la muestra directamente.
+- **Registro de consultas** en tu Google Drive: la extensión apunta, con fecha y hora, lo que guardas, lo que buscas (Scholar, PubMed, Dialnet…, con cuántos resultados) y las páginas que marcas con **📒 Solo apuntar** (también en el clic derecho). Se descarga desde la extensión (⚙) o desde Instalar → «GPapers para el navegador», y con la copia en el Drive normal activada queda en la carpeta «GPapers» como «Registro de consultas web.txt».
+- **Botón «🌐 Webs»** (opcional, apagado de entrada, en Configuración → Apariencia → Qué se ve): las páginas web guardadas con la extensión **no salen en la lista** salvo que lo actives; siguen en la biblioteca y se pueden citar. Las dos cosas se cambian también desde la extensión (⚙ → En GPapers) y GPapers lo aplica al sincronizar.
+
+## Extensión del navegador 1.1: tres pestañas y más ayudas
+- **Google Scholar tiene su propia pestaña**; los buscadores especializados (PubMed, OpenAlex, Dialnet…) van en otra, «Otros buscadores».
+- **PDF gratuito** (OpenAlex/Unpaywall) si la página no lo da, **aviso de retractados**, el icono se pone **✓** si el paper ya está en tu biblioteca.
+- **📋 Copiar cita** en APA, MLA, Chicago, Harvard, Vancouver, IEEE o UNE-ISO 690; **🔓 proxy de la universidad**; **nota desde lo subrayado**; **importar .bib y .ris**; en las listas de DOI, el título de cada uno.
+- GPapers acepta también referencias RIS que lleguen desde la extensión.
+
+## v40.30: GPapers para el navegador (extensión para Chrome, Edge, Brave y Firefox)
+- **Guardar el paper de la página** con un clic, como el conector de Zotero: lee los datos de la página (`citation_*`, Dublin Core, PRISM, JSON-LD, COinS), busca el **DOI** y los completa con doi.org o PubMed. Reconoce arXiv. Se elige proyecto, sección y etiqueta, se puede corregir el título y añadir una nota, y avisa si el paper **ya está** en la biblioteca.
+- **El PDF, si lo encuentra**, con tus cookies (vale el acceso por la universidad); un PDF sin datos va a **«PDF por citar»**. En una página con varios DOI, los muestra para guardar los que marques.
+- **Google Scholar** dentro de la extensión: buscar (con lo seleccionado), filtros de año y revisiones, **❝ Citar** con los estilos de Scholar y BibTeX, Citado por, Relacionados, Versiones y **＋ GPapers** en cada resultado. En la página de resultados de Scholar, un botón **＋ GPapers** en cada uno.
+- **Cómo llega**: la extensión deja cada paper en la carpeta privada de Google Drive y **GPapers lo añade al sincronizar** (con su PDF, que se abre desde Drive). Si ya estaba, le pone el PDF si no tenía y la nota.
+- **Instalar → GPapers para el navegador** descarga la extensión. Detalles en `navegador/LEEME.md`.
+## v40.29: lo que tenía el complemento de Zotero (editar citas, prefijos, ibid y más)
+- **Editar una cita ya puesta**: pon el cursor en una cita y el panel la abre. Cambia la página, el tipo, el prefijo y el sufijo, la forma (paréntesis, narrativa o año), añade o quita obras, o quita la cita. **Guardar** la rehace (con Deshacer).
+- **Prefijo y sufijo**: «＋ prefijo/sufijo» en Citar: (véase García, 2021, p. 4, cursiva añadida). En notas, igual.
+- **Tipo de localizador**: página, capítulo, sección, párrafo, figura, tabla, volumen o artículo (cap. 3, fig. 2…).
+- **Aviso si cambias una cita a mano**: Actualizar ya no pisa tu texto. Sale un aviso arriba con **Ir**, **Mantener mi texto** o **Volver a la de GPapers**.
+- **Editar la bibliografía** (Documento): desmarca una obra citada para que no salga, o busca y añade obras sin citarlas.
+- **Ajustes**: idioma de citas y bibliografía por documento (español o inglés), notas **al final del documento** en vez de al pie, **Ibid.** automático en Chicago notas, ordenar o no las obras de una misma cita y **rehacer solo al pulsar ↻ Actualizar** para documentos largos.
+- **ibid** en el buscador o `@ibi` en el texto: lo último que citaste.
+
+## v40.28: sugerencias al escribir en Word (gris con Tab, ventana, símbolo y atajos a elegir)
+- **Sugerencia en gris**: al escribir `@gar`, detrás del cursor sale en gris lo que falta de la clave y la cita a la que lleva. **Tab** la acepta; si sigues escribiendo, cambia o se va.
+- **La clave que escribes, en color** (rosa fuerte) mientras buscas; si la dejas, vuelve a su color.
+- **Ventana de búsqueda automática** (a elegir): al escribir el símbolo se abre sola y lo elegido sustituye al símbolo.
+- **Ajustes → Citar escribiendo en el texto**: el símbolo (`@`, `@@`, `#`, `+` o `\`), el modo (gris, ventana o solo el panel), el color y convertir sola la clave entera.
+- **Ajustes → Atajos de teclado**: cambiar «aceptar la sugerencia» (y 2…5 siguen al 1), la ventana de búsqueda y el PDF, por ejemplo `Alt+1`. Necesita Microsoft 365.
+
+## v40.27: panel de Word rediseñado y bibliografía automática
+- **Barra fija arriba** en todas las pestañas: proyecto (punto verde si está conectado), **estilo del documento** (se cambia con un clic) y **↻ Actualizar**. Pestañas nuevas con icono: Citar, Lecturas, Documento, **Exportar** y Ajustes.
+- **Citar**: la forma de cita en tres botones, la línea **«Se insertará: (García, 2021, p. 45)»**, los filtros recogidos y cada paper con etiquetas (cuántas veces lo citas, tipo, lectura, PDF y subrayados, retractado).
+- **Bibliografía automática** (activada por defecto, en Ajustes): cada obra que citas, desde el panel o con **@**, entra sola en la bibliografía con el estilo del documento. Si aún no hay, se crea al final. **📍 La bibliografía va aquí** (Documento) la pone o la mueve donde está el cursor.
+- **@clave escrita entera** seguida de un espacio o un signo (`@garcia2021memoria,`) se convierte sola en cita, sin pulsar nada.
+- **Deshacer** en el aviso tras citar, convertir claves o poner una obra solo en la bibliografía.
+- **Documento**: acciones en tarjetas, cifras grandes, **avisos de Revisar con botón** (Ir, Insertar, Arreglar, Convertir), papers citados plegables y herramientas aparte.
+- **Exportar**: **Copia para entregar** (un .docx con citas y bibliografía como texto normal, sin tocar el original), Typst, LaTeX y **solo la bibliografía** (texto con el estilo, BibTeX o copiar con formato).
+- **Lecturas**: buscar en todos los subrayados y notas a la vez y filtrar por color.
+- **Primera vez guiada** (conectar, proyecto y estilo, primera cita), **? Ayuda** con los atajos y las @claves, y **modo oscuro** automático según Word (o a elegir).
+- **Pestaña GPapers en la cinta de Word** (Microsoft 365): Citar, Buscar y citar, Actualizar todo, Bibliografía, Convertir claves, Revisar, Abrir PDF, Subrayados, Exportar y el menú Estilo. Manifiesto 1.2: hay que volver a ejecutar `instalar.cmd`.
+
+## v40.26: exportar a LaTeX y avisos de citas en VS Code
+- **Word, «⬇ Exportar a LaTeX»**: un .zip con `main.tex` completo (clase report para tesis o article para artículos), `refs.bib` y las imágenes, listo para subir a Overleaf. Usa el mismo lector que Typst: títulos, listas, tablas, notas al pie, figuras con su pie, enlaces y citas de GPapers como `\parencite`, `\textcite` o `\citeyear` de biblatex, con la página. Estilos: APA → `apa`, IEEE → `ieee`, MLA → `mla`, Chicago autor-fecha → `authoryear`, Chicago notas → `verbose-note`, Vancouver → `numeric-comp`, UNE/ISO 690 → `iso-authoryear` / `iso-numeric`. Con «Igual que en Word», las citas y la bibliografía se copian como texto.
+- **VS Code**: aviso amarillo en las citas `@clave` cuya clave no está en ningún `.bib` (ni es una etiqueta del documento). Extensión 0.1.1.
+
+## v40.25: GPapers para Typst (paquete y extensión de VS Code)
+- **Paquete de Typst `gpapers`** (`typst/gpapers`): lee tu `.docx` directamente con el mismo lector en Rust del complemento de Word. Guardas en Word y la vista previa de Typst se rehace sola, con la plantilla de tesis o de artículo, las citas con el estilo del documento y la bibliografía. Sin `refs.bib`, las citas salen tal como están en Word.
+  `#import "@local/gpapers:0.1.0": *` · `#show: tesis.with(..metadatos(doc))` · `#docx(doc, bib: read("refs.bib"))`.
+- **Extensión de VS Code «GPapers para Typst»**: sugerencias al escribir `@` con autor, año y título; buscador (Ctrl+Alt+Mayús+C) que pregunta la página y admite varias a la vez; la referencia al pasar el ratón; y «GPapers: nuevo main.typ desde un documento de Word».
+- **⬇️ Instalar → «Descargar para Typst (.zip)»**: el paquete, la extensión (.vsix, montada en el momento con lo publicado en GitHub), `instalar.cmd` (paquete en tu usuario y extensiones de VS Code, con Tinymist para la vista previa), `desinstalar.cmd` y `LEEME.txt` (también typst.app, Mac y Linux).
+- **Word, «🔗 En vivo con Typst»**: guarda las claves en el documento y, tras cada cambio, pone al día el `.bib` en tu Drive privado sin exportar. GPapers escribe `refs.bib` junto al `.docx` si eliges su carpeta.
+- La plantilla y el conversor pasan a `typst/gpapers/` (un solo sitio para Word y para el paquete).
+
+## v40.24: el .bib de Typst en Drive y en los dos editores
+- Al **exportar a Typst** desde Word, el `.bib` del documento (con sus claves de cita) se guarda también en la **carpeta privada de tu Drive**, la misma de la sincronización: nadie más lo ve.
+- GPapers lo recoge al sincronizar y lo **rehace con tus datos al día** (mismas claves). En **Configuración → Notas y citas → Typst (desde Word)**:
+  - **typst.app**: «⬇ refs.bib» baja el archivo para subirlo al proyecto.
+  - **VS Code**: «📁 Carpeta para VS Code» elige la carpeta donde descomprimes los zip; GPapers escribe `<documento>/refs.bib` solo en cada sincronización (Chrome o Edge, mejor con GPapers instalado). La carpeta se recuerda en ese ordenador.
+- El zip lleva un `LEEME.txt` con los pasos para typst.app y para VS Code. Al volver a exportar se mantienen las claves de la vez anterior.
+
+## v40.23: de Word a Typst
+- **⬇ Exportar a Typst** (complemento de Word, pestaña Documento): baja un `.zip` con `main.typ` (el texto con títulos, negritas y cursivas, listas, citas en bloque, tablas, notas al pie, figuras con su pie e imágenes), `plantilla.typ`, `refs.bib` y las imágenes. Se abre en typst.app o en VS Code y da un PDF maquetado.
+- Las **citas de GPapers pasan a citas de Typst** (`@clave[p. 45]`, narrativas y solo año) con el estilo equivalente (APA, IEEE, Chicago, MLA, Vancouver, UNE/ISO 690). Con «Texto fijo» se copian tal como salen en Word, útil para estilos sin equivalente.
+- **Dos plantillas** (`typst/plantillas/plantilla.typ`): **tesis** (portada, índice, capítulos en página nueva, números romanos y luego arábigos) y **artículo** (título, resumen, palabras clave).
+- **Claves compartidas**: las claves BibTeX se guardan en el documento (`gpk`), así el texto y el `.bib` siempre coinciden. El código de claves, BibTeX y zip pasa a `js/bib.js`, común a la app y al complemento.
+- El lector del `.docx` está escrito en **Rust** (`typst/conversor`) y compilado a WebAssembly (`word/conversor.wasm`). Más adelante Typst podrá usar el mismo archivo para leer el `.docx` directamente.
+
+## v40.22: instalar la app y el complemento de Word desde un botón
+- **⬇️ Instalar** (antes «Añadir app»): una ventana con las dos instalaciones. La aplicación (PWA) y **GPapers para Word**: «Descargar el complemento (.zip)» baja `GPapersWord.zip` con todo lo publicado en GitHub. Se descomprime y **doble clic en `instalar.cmd`**: registra el complemento en Word para tu usuario, sin carpeta compartida ni permisos de administrador. `desinstalar.cmd` lo quita.
+- El botón se puede ocultar en **Configuración → Apariencia**; el ajuste (`hideInstall`) se guarda en el JSON del proyecto.
+- Sale el archivo `.reg` (necesitaba una carpeta fija); `word/LEEME.md` explica la instalación nueva.
+
+## v40.21: Word, más productivo
+- **📄 Ir al PDF**: en Documento, junto a cada página citada, y con **📄 PDF de la cita del cursor** (Ctrl+Alt+Mayús+P), se abre GPapers con ese PDF en esa página.
+- **✔ Revisar**: citas literales (entre comillas) sin página, papers sin año o sin autor, artículos sin DOI, retractados, borrados, posibles duplicados, falta de bibliografía o bibliografía sin actualizar y @claves sin convertir.
+- **Notas en los dos sentidos**: la pestaña «Subrayados y notas» inserta tus notas de un paper como párrafo de borrador con su cita; **➕ Mandar lo seleccionado** lleva un texto de Word a las notas del paper en GPapers (entra al sincronizar, una sola vez).
+- **▦ Tabla de síntesis**: los papers de una sección, una etiqueta o la lista de Citar, con columnas a elegir (revista, tipo, etiquetas, notas) y la cita viva en la primera.
+- **Notas al pie**: con Chicago notas (o si lo marcas en ⚙ con otro estilo), cada cita va como nota al pie de Word: completa la primera vez y abreviada después. Necesita Word 2019 o posterior.
+- **▤ Títulos desde mis secciones** y, en Documento, **por capítulo**: palabras y los papers de su sección que faltan por citar.
+- **Progreso**: palabras del documento y de hoy, con un objetivo diario (⚙).
+
+## v40.20: sugerencias al escribir @ en Word
+- **Escribe @ en el documento** y el principio del autor o de la clave (`@gar`, `@garcia2021`): el panel muestra arriba hasta 5 papers posibles, que se afinan según escribes. Clic en uno, o **Ctrl+Alt+Mayús+1…5** sin salir del texto, y lo escrito se cambia por la cita (con la forma y la página del panel; `[-@…` = solo el año). Word no deja poner la lista junto al cursor, por eso sale en el panel.
+- **🔎 Ventana de búsqueda** (o **Ctrl+Alt+Mayús+C**): una ventanita aparte; escribes (`wolf, 12` = con página), ↑↓, **Enter** inserta, **Mayús+Enter** añade al grupo, **Tab** cambia la forma, **Esc** cierra.
+- **Ctrl+Alt+Mayús+G** abre el panel, y hay un botón **GPapers** en la pestaña Inicio.
+- Los atajos necesitan Word 2408 o posterior y el nuevo `manifest.xml` (v1.1). Si tu Word no lo carga, `manifest-basico.xml` es el de antes.
+
+## v40.19: citar más rápido en Word
+- **Enter** en el buscador inserta el primer resultado (Mayús+Enter, al grupo); con las flechas te mueves por la lista.
+- **@claves en el texto**: escribe `@clave` (Autor (año)), `[@clave, p. 45; @otra]` ((Autor, año, p. 45; …)) o `[-@clave]` ((año)) y pulsa «@ Convertir claves» o «Actualizar todo». Vale el principio de la clave si solo hay un paper (`@garcia2021`). Avisa de las que no encuentra.
+- **⤵ Buscar lo seleccionado**: con el cursor en una entrada de la bibliografía (o un trozo seleccionado), el panel muestra su paper para citarlo donde quieras. **Solo los de este documento** filtra la lista a lo ya citado.
+- **📚 Solo en la bibliografía**: una obra que va en la bibliografía sin citarla en el texto. Se ve y se quita en Documento.
+- **Aviso de obras sin cita**: en Documento, las obras de la bibliografía que no se citan en el texto (la de GPapers sin actualizar o una escrita a mano bajo «Referencias»), con clic para citarlas, y las referencias escritas a mano que no están en GPapers.
+
+## v40.18: guía del complemento de Word
+- Nueva guía `word/LEEME.md`: qué hace cada pestaña, cómo instalarlo (carpeta compartida o archivo `.reg`), cómo pasar de la versión de prueba y el primer uso.
+- La ayuda de la app explica «❝ Como cita», los filtros de citados y GPapers para Word.
+
+## v40.17: «Citado en Word» dentro de GPapers
+- Al sincronizar, GPapers lee lo que el complemento de Word guarda en Drive (solo los documentos de este proyecto, y solo si cambiaron) sin tocar tus datos.
+- **Ficha → Citar → 📄 Citado en Word**: en qué documento, cuántas veces, en qué capítulo › apartado y qué páginas se citan.
+- Los papers citados en Word se marcan solos como **❝ Citados**, y la marca de la tarjeta lleva las veces (❝ 4).
+
+## v40.16: complemento de Word, subrayados y documento
+- **🖍 Subrayados**: eliges un paper (solo salen los que tienen subrayados) y ves sus subrayados con sus colores, en orden de página. Clic = el texto entre comillas y detrás su cita con la página: «La atención cae a los veinte minutos» (Lozano, 2019, p. 5). Con APA y Derecho, 40 palabras o más van en un párrafo con sangría. Los ya usados en el documento quedan marcados.
+- **📄 Documento**: cuántos papers y citas hay, cada paper con cuántas veces y dónde (capítulo › apartado, según los títulos de Word, y la página citada); clic para ir a la cita. Avisos de papers que ya no están en GPapers y de retractados. «Papers de una sección aún sin citar».
+- **Lo citado, a Drive**: el panel guarda en la carpeta oculta un archivo por documento (`gpapers-word-<id>.json`; en los demás proyectos, `gpapers-p-<proyecto>-word-<id>.json`) con qué papers se citan, cuántas veces y dónde. No toca tus datos: GPapers lo lee aparte (v40.17). Solo se sube si cambió.
+
+## v40.15: complemento de Word (primera versión: citar)
+- **GPapers para Word** (`word/`): un panel a la derecha de Word que lee tu biblioteca desde Google Drive (la misma cuenta, el mismo permiso que la app, sin tocar Google Cloud) y usa los mismos archivos de citas de la app, así que las citas salen idénticas, estilos propios incluidos.
+- **❝ Citar**: buscador (autor, año, título, etiqueta o clave), filtros por sección y etiqueta, campo **Página** y tres formas: (Autor, año), Autor (año) y (año). Clic = insertar; **＋** o Mayús+clic = añadir a un grupo, que se inserta en orden alfabético: (García y López, 2021; López, 2019).
+- **Citas vivas**: cada cita es un control de contenido de Word; lo que cita (papers, páginas, forma) va dentro del propio .docx. **↻ Actualizar todo** rehace citas y bibliografía con lo último de GPapers: autores corregidos, letras 2021a/2021b (APA: por el título), números por orden de primera cita en IEEE y Vancouver.
+- **Bibliografía** (pestaña Documento): solo con lo citado, en el estilo del documento, con sangría francesa (y los anexos en Derecho).
+- **⚙ Ajustes** guardados en el documento: proyecto de GPapers, estilo de cita, «Actualizar al abrir». **Quitar el complemento del documento** deja citas y bibliografía como texto normal para entregarlo.
+- Sin conexión usa la última copia de la biblioteca guardada en el panel.
+- Prueba nueva con un Word falso: `python3 pruebas/prueba_word.py .` (`pruebas/word_falso.js`).
+
+## v40.14: tus referencias (.bib) siempre al día en Drive
+- **Configuración → Citas → «Mantener mis referencias (.bib) en mi Drive»**: un archivo `<proyecto>.bib` en la carpeta «GPapers» de tu Drive normal (la misma de los PDF), que se rehace solo en cada sincronización si cambió algo. Con Google Drive para ordenador aparece en tu PC (p. ej. `G:\Mi unidad\GPapers\Tesis.bib`) y Overleaf, Typst o TeXstudio tienen toda tu biblioteca para citar.
+- Antes de crearlo se fijan las claves de cita que falten, así `\cite{clave}` no cambia aunque edites el paper.
+- Usa el permiso `drive.file` (la app solo ve lo que crea), el mismo de «Guardar también los PDF en mi Drive normal»; si no lo tenía, lo pide al activarlo. Si borras el archivo en Drive, se crea otro.
+
+## v40.13: borrador en Word con tus subrayados
+- **Exportar → «🖍 Resumen de anotaciones y borrador…» → «⬇ Borrador en Word»**: un .docx para empezar a escribir encima. Un apartado por paper (título con la forma narrativa de la cita, p. ej. «García y López (2021) · título»), cada subrayado entre comillas con su cita en el texto del estilo principal y la página (en un EPUB, el capítulo), tus comentarios y las notas del paper debajo, y la bibliografía al final en una página aparte.
+- Con APA y Derecho, los subrayados de 40 palabras o más van en bloque, con sangría y sin comillas.
+- Los papers salen del alcance de Exportar: seleccionados, visibles, todos o «❝ Solo los citados».
+- El Word lleva ahora también el estilo «Título 2» (para el índice de Word).
+
+## v40.12: papers citados y bibliografía de lo citado
+- **Marca «❝ citado»** en cada paper, con la fecha de la primera vez. Se pone sola al usar **❝ Como cita** (v40.11) y a mano desde la selección (☑ → «❝ Citado en tu trabajo»: Sí / No). La tarjeta y la tabla muestran ❝ delante del título.
+- **Filtros «❝ Citados» y «Sin citar»** junto a los de lectura, con cuántos hay. Solo salen cuando hay algún paper citado.
+- **Exportar → Papers → «❝ Solo los citados»**: la bibliografía (Word, texto, BibTeX…) solo con lo que has citado, en el estilo elegido. También en el resumen de anotaciones.
+- En el JSON es el campo `cited` del paper (aaaa-mm-dd), solo en los citados; se sincroniza con Drive como cualquier otro campo.
+- Pruebas: `python3 pruebas/prueba_citar.py .` (ahora también los citados).
+
+## v40.11: copiar un subrayado o una nota como cita
+- **❝ Como cita** en la ventanita de cada subrayado del visor de PDF y del lector de EPUB, y **❝ Copiar como cita** en el menú ⋯ de cada nota de la ficha. Copia el texto entre comillas con la cita en el texto del **estilo principal** y la página (en un EPUB, el capítulo): «La memoria de trabajo limita el aprendizaje» (García y López, 2021, p. 45).
+- Formato en Configuración → Citas → «Formato de ❝ Como cita»: **Word o Google Docs** (con formato: cursivas reales al pegar), **LaTeX** (`«…» \cite[p.~45]{clave}`), **Typst** (`«…» @clave[p. 45]`) o **Markdown/Pandoc** (`«…» [@clave, p. 45]`). En los tres últimos la clave de cita se fija al copiar, como en «Cita».
+- En Word, con APA y Derecho, una cita de 40 palabras o más va en bloque, con sangría y sin comillas, y la cita detrás del punto (APA 7). Con Chicago notas y bibliografía, el texto y debajo la nota para el pie.
+- Una nota que empieza por «texto» (p. N), la que deja «📝 A las notas» del visor, se copia como cita textual con esa página; cualquier otra nota, como paráfrasis: el texto sin comillas y la cita detrás.
+- El código va en `js/citar.js`, que no se carga al abrir la app: se descarga la primera vez que se usa (el service worker lo guarda para usarlo sin conexión). Ajuste nuevo en el JSON: `settings.citeFmt`.
+- Prueba nueva: `python3 pruebas/prueba_citar.py .` (`SHOTS=carpeta` guarda capturas).
+
 ## v40.10: visor de PDF y EPUB sencillo o completo, con las funciones a elegir
 - **Visor Sencillo o Completo**, en ⋯ → ⚙ Ajustes del visor (arriba) y en Configuración → Apariencia → «Visor de PDF y EPUB». El **Sencillo** deja lo básico: subrayar y comentar, notas sueltas, 📝 notas del paper, índice y miniaturas, buscar, doble página, página a página, desplazamiento automático, pantalla completa, modo noche y sepia, 🔒 candado del tamaño y ✂ recorte de márgenes. El **Completo**, todo lo de antes.
 - **Funciones a elegir, una a una** (39): en Configuración, una fila por función con dos casillas, **Sencillo** y **Completo**, independientes: quitar algo del sencillo no lo quita del completo, y al revés. Cada columna tiene «↺ de serie». En el visor, **☑ Elegir funciones** cambia las del modo que se está usando.
