@@ -7,8 +7,7 @@ Saca, en la carpeta de salida:
   gpapers-chrome.zip    Chrome, Chromium, Edge, Brave, Opera: «Cargar descomprimida» (o subir a la Chrome Web Store)
   gpapers-chrome.crx    lo mismo, firmado con la clave (solo si se da --clave); Chrome solo lo instala con una política de empresa
   gpapers-chrome-crx.zip  el .crx dentro de un .zip (es el que se descarga desde Instalar)
-  gpapers-firefox.xpi   Firefox (hay que firmarlo en addons.mozilla.org para instalarlo de forma permanente)
-  gpapers-firefox.zip   el mismo contenido, para subirlo a addons.mozilla.org
+  gpapers-firefox.xpi   Firefox (se sube tal cual a addons.mozilla.org para firmarlo e instalarlo de forma permanente)
 La clave privada no va en el repositorio: con la misma clave el identificador de la extensión no cambia (ver LEEME.md).
 """
 import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
@@ -98,7 +97,7 @@ def main():
         clave_publica = base64.b64encode(der).decode()
     ch = zipea('chrome', clave_publica); ff = zipea('firefox', '')
     (sal / 'gpapers-chrome.zip').write_bytes(ch)
-    (sal / 'gpapers-firefox.xpi').write_bytes(ff); (sal / 'gpapers-firefox.zip').write_bytes(ff)
+    (sal / 'gpapers-firefox.xpi').write_bytes(ff)
     if pem:
         crx = crx3(ch, pem); (sal / 'gpapers-chrome.crx').write_bytes(crx)
         b = io.BytesIO()   # el .crx dentro de un .zip: los navegadores bloquean a veces la descarga directa de un .crx

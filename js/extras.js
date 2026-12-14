@@ -23,8 +23,7 @@ function appInstall() {
     <div class="row"><label>Navegador y archivo <select id="extSel" aria-label="Qué archivo de la extensión descargar">
       <option value="chrome.zip">Chrome, Edge, Brave u Opera (.zip, para «Cargar descomprimida»)</option>
       <option value="chrome-crx.zip">Chrome firmado (.crx dentro de un .zip, solo con política de empresa)</option>
-      <option value="firefox.xpi">Firefox (.xpi)</option>
-      <option value="firefox.zip">Firefox, para firmarlo en addons.mozilla.org (.zip)</option></select></label>
+      <option value="firefox.xpi">Firefox (.xpi; también para firmarlo en addons.mozilla.org)</option></select></label>
       <button class="pri" data-onclick="extBaja()">⬇️ Descargar</button></div>
     <p>📒 <b>Registro de consultas</b>: la extensión apunta, con fecha y hora, lo que guardas, lo que buscas y las páginas que marcas con «Solo apuntar». <button data-onclick="regBaja()">⬇️ Descargar el registro (.txt)</button><br><small>Si copias los PDF a tu Drive normal, también está en la carpeta «GPapers» como «Registro de consultas web.txt».</small></p>
     <p><small>Más detalles en <a href="https://github.com/rmalump/gpapers/blob/main/navegador/LEEME.md" target="_blank" rel="noopener">navegador/LEEME.md</a>.</small></p>
@@ -35,7 +34,7 @@ function appInstall() {
 }
 function extBaja() {   // v40.30: la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)
   const k = $('#extSel')?.value || 'chrome.zip', f = 'gpapers-' + k, a = document.createElement('a'); a.href = 'navegador/dist/' + f; a.download = f; a.click();
-  toast({'chrome.zip': 'Descargado ' + f + ': descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', 'chrome-crx.zip': 'Descargado ' + f + ': dentro está gpapers-chrome.crx.', 'firefox.xpi': 'Descargado ' + f + ': cárgalo en about:debugging → Este Firefox (o, firmado, arrástralo a Firefox).', 'firefox.zip': 'Descargado ' + f + ': súbelo en addons.mozilla.org para que lo firmen.'}[k], [], 7000);
+  toast({'chrome.zip': 'Descargado ' + f + ': descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', 'chrome-crx.zip': 'Descargado ' + f + ': dentro está gpapers-chrome.crx.', 'firefox.xpi': 'Descargado ' + f + ': cárgalo en about:debugging → Este Firefox, o súbelo a addons.mozilla.org para que lo firmen y arrástralo firmado a Firefox.'}[k], [], 7000);
 }
 async function wordZip() {   // v40.22: el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
   try {
