@@ -352,7 +352,7 @@ const vwSideList = () => { const f = VW.filt, k = VW.kind; const T = new Map(); 
 function vwSideDraw() {
   const s = $('#vwSide'), t = VW.tab || 'ann';
   const tabs = (VW.find.hits.length || t === 'find' ? [...VW_TABS, ['find', `🔍 ${VW.find.hits.length || ''}`]] : VW_TABS).filter(([k]) => vfOn({toc: 'toc', th: 'toc', fig: 'fig', find: 'findL', refs: 'refs'}[k] || 'x'));   // v39.50: los resultados de la búsqueda, solo si hay
-  const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="vwTab('${k}')" title="${esc(n)}" aria-label="${esc(n)}">${t === k || tabs.length < 4 || k === 'find' ? n : n.split(' ')[0]}</button>`).join('')}</div>${vwMv() ? '' : '<button class="vwib vwspb" data-onclick="vwSidePosMenu(event)" title="Cambiar de lado el panel (derecha, izquierda, abajo o arriba)" aria-label="Cambiar de lado el panel">⇄</button>'}<button class="vwib" data-onclick="vwSide(false)" aria-label="Cerrar el panel">✕</button></div>`;
+  const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="vwTab('${k}')" title="${esc(n)}" aria-label="${esc(n)}">${t === k || tabs.length < 4 || k === 'find' ? n : n.split(' ')[0]}</button>`).join('')}</div><button class="vwib" data-onclick="vwSide(false)" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'toc') return vwTocDraw(s, head);
   if (t === 'th') return vwThDraw(s, head);
   if (t === 'find') return lnFindDraw(s, head);

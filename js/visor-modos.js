@@ -78,7 +78,7 @@ const VW_LITE_K = 'gp-vw-lite';
 const vwLitePref = () => { try { const v = localStorage.getItem(VW_LITE_K); return v === 'on' || v === 'off' ? v : 'auto'; } catch (e) { return 'auto'; } };
 function vwLiteSet(v) { try { localStorage.setItem(VW_LITE_K, v); } catch (e) {} if (VW.open) { VW.lite = vwLiteWant(); $('#vw').classList.toggle('lite', VW.lite); } }
 function vwSidePref(on) { try { localStorage.setItem('gp-vw-side', on ? '1' : '0'); } catch (e) {} }
-/* v40.34: el lado del panel (Anotaciones, Índice, Páginas…): a la derecha (como siempre), a la izquierda, abajo o arriba, y su tamaño se arrastra
+/* v40.34: el lado del panel (Anotaciones, Índice, Páginas…): a la derecha (como siempre), a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su tamaño se arrastra
    por el borde. Ordenador y tablet; en el móvil sigue siendo la hoja que sube desde abajo. Se recuerda en el dispositivo. */
 const VW_SP = [['r', '◨ A la derecha'], ['l', '◧ A la izquierda'], ['b', '⬓ Abajo'], ['t', '⬒ Arriba']];
 const vwSidePos = () => { try { const v = localStorage.getItem('gp-vw-sidepos'); return v === 'l' || v === 'b' || v === 't' ? v : 'r'; } catch (e) { return 'r'; } };
@@ -91,12 +91,6 @@ function vwSidePosApply() {
   const g = d.querySelector('.vwsgrip'); if (g) g.setAttribute('aria-orientation', vwSideHz() ? 'vertical' : 'horizontal');
 }
 function vwSidePosSet(v) { try { localStorage.setItem('gp-vw-sidepos', v); } catch (e) {} vwSidePosApply(); if (VW.open && VW.side) vwSideDraw(); }
-function vwSidePosMenu(e) {   // ⇄ en la cabecera del panel
-  e?.stopPropagation(); const r = (e?.target?.closest('button') || $('#vwSide')).getBoundingClientRect(), p = vwSidePos();
-  vwMenu(r, `<div class="ctxh">Poner el panel</div>${VW_SP.map(([v, t]) => `<button data-onclick="vwSidePosSet('${v}')">${tick(p === v)}${t}</button>`).join('')}`);
-  const m = $('#vwMenu'), h = m.offsetHeight;   // abajo no cabe (panel abajo): se abre hacia arriba
-  if (r.bottom + 4 + h > innerHeight - 8) { m.style.top = Math.max(8, r.top - 4 - h) + 'px'; m.style.maxHeight = `calc(100dvh - 16px)`; }
-}
 function vwSideSzSet(v, save) {
   const hz = vwSideHz(), w = vw$('.vwwrap')?.getBoundingClientRect(); if (!w) return;
   v = Math.round(Math.max(hz ? 220 : 120, Math.min(v, hz ? Math.max(220, w.width * .6) : Math.max(120, w.height * .7))));
