@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.34: título de la bibliografía y varias bibliografías en Word
+- **El título sale en español** («Referencias») aunque GPapers exporte en inglés. Solo sale «References» si el documento está en inglés (Ajustes → Idioma de citas y bibliografía).
+- **Título propio o sin título**: en Documento → **📚 Bibliografías y sus obras**, escribe el título que quieras («Bibliografía», «Obras citadas»…) o déjalo vacío para que no lleve ninguno.
+- **📍 La bibliografía va aquí** sobre tu propio título (o en el párrafo vacío de debajo): usa ese título y **no pone otro**.
+- **Varias bibliografías con nombres distintos** («Fuentes primarias», «Bibliografía secundaria», una por capítulo…): cursor donde va, título y **＋ Añadir aquí**. Cada una lleva: todas las obras, las citadas en su parte del documento, solo las que le asignes, las que no van en ninguna otra, o las de una sección, etiqueta o tipo. Un desplegable junto a cada obra la pone solo en la lista que elijas. Si una obra no sale en ninguna, el panel y la revisión lo avisan.
+- En los estilos numéricos, cada entrada lleva el mismo número que su cita en el texto.
+
 ## v40.31: tres botones nuevos en la cinta de Word
 - **Editar cita**: abre en el panel la cita donde está el cursor.
 - **Añadir a bibliografía**: si tienes seleccionado en Word el título de un paper, lo pone en la bibliografía sin citarlo; si no, abre la ventana de búsqueda en modo «añadir a la bibliografía». Si la obra ya está, lo dice; si la habías quitado, vuelve.

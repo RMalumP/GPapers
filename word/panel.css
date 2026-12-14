@@ -131,3 +131,6 @@ code{font-size:11px;background:var(--chip);padding:0 3px;border-radius:3px}
 #locT{width:100px;flex:none}
 .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 button.danger{color:#b3261e}
+/* v40.34: varias bibliografías */
+.bbl{margin:6px 0;padding:6px 0;border-bottom:1px solid var(--line)}.bbl input,.bbl select{width:100%}.bbl small a{color:var(--b)}
+.bbo{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.bbo .chk{flex:1 1 60%}.bbm{max-width:100%;font-size:11px}
