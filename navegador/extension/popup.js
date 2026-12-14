@@ -25,6 +25,11 @@ function pjDibuja() {
   $('pj').innerHTML = L.map(p => `<option value="${esc(p.id)}"${p.id === AJ.pj ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
 }
 $('pj').onchange = () => { AJ.pj = $('pj').value; B.storage.local.set({pj: AJ.pj}); S.lib = null; libDibuja(); if (S.con) libCarga(); };
+/* v1.3: el proyecto va en el bloque «Dónde» de la pestaña Guardar; en las de búsqueda, arriba (los ☆ guardan en él) */
+function pjSitio(enGuardar) { const l = document.querySelector('label.pj'); if (enGuardar) $('dondePj').appendChild(l); else document.querySelector('header .ico').before(l); }
+pjSitio(true);
+const qgAct = () => { $('qgNada').hidden = !($('fPdfF').hidden && $('fCapF').hidden && $('fEnlF').hidden); };
+$('bTitEd').onclick = () => { const t = $('fTit'); if (t.contentEditable === 'false') return; t.focus(); const r = document.createRange(); r.selectNodeContents(t); getSelection().removeAllRanges(); getSelection().addRange(r); };
 async function libCarga() {
   try { S.lib = await pide({tipo: 'biblioteca', pj: AJ.pj}); } catch (e) { S.lib = null; }
   libDibuja();
@@ -41,7 +46,7 @@ function libDibuja() {
 const enLib = (doi, tit) => { const L = S.lib?.papers; if (!L) return null; const d = normDoi(doi), t = normTit(tit); return L.find(p => (d && p.doi === d) || (t && t.length > 12 && normTit(p.title) === t)) || null; };
 function yaDibuja() {
   const p = S.csl && enLib(S.csl.DOI, S.csl.title); S.ya = !!p; $('fYa').hidden = !p;
-  if (p) $('fYa').textContent = p.pdf || !S.pag?.pdf ? '✓ Ya está en tu biblioteca' : '✓ Ya está (sin PDF: se le añadirá)';
+  if (p) $('fYa').textContent = p.pdf || !S.pag?.pdf ? '✓ Ya está en tu biblioteca. Si guardas, te preguntará antes de repetirlo.' : '✓ Ya está en tu biblioteca, sin PDF: al guardar se le añadirá.';
 }
 
 /* ---- Conexión con Google ---- */
@@ -90,7 +95,7 @@ async function completar() {   // con DOI o PMID, los datos buenos vienen de doi
   S.retractado = !!oa.retractado; $('fRet').hidden = !S.retractado;
 }
 function fichaDibuja() {
-  const c = S.csl; $('ficha').hidden = false; $('nada').hidden = true;
+  const c = S.csl; $('ficha').hidden = false; $('nada').hidden = true; $('qgNada').textContent = 'Solo los datos de la referencia.';
   $('fTipo').textContent = fmtTipo(c); $('fTit').textContent = (c.title || '').replace(/<[^>]+>/g, '');
   const au = cslAutores(c), y = cslAnio(c); $('fAut').textContent = [au, y && `(${y})`].filter(Boolean).join(' ');
   $('fRev').textContent = [c['container-title'], c.volume && `vol. ${c.volume}`, c.issue && `n.º ${c.issue}`, c.page && `pp. ${c.page}`].filter(Boolean).join(', ');
@@ -114,7 +119,7 @@ $('bApunta').onclick = async () => { const b = $('bApunta'); b.disabled = true; 
 const apunta = L => AJ.registro && pide({tipo: 'registra', lineas: L}).catch(() => {});
 $('bProxy').onclick = () => { B.tabs.update(S.tab.id, {url: conProxy(AJ.proxy, S.pag.url)}); window.close(); };
 function pdfDibuja() {
-  const u = S.pag?.pdf; $('fPdfF').hidden = !u; if (!u) return;
+  const u = S.pag?.pdf; $('fPdfF').hidden = !u; qgAct(); if (!u) return;
   $('fPdf').checked = AJ.aPdf; let n = ''; try { const x = new URL(u); n = (S.pag.pdfOa ? 'gratuito · ' : '') + x.hostname.replace(/^www\./, '') + (S.pag.esPdf ? ' · esta pestaña' : ''); } catch (e) {}
   $('fPdfN').textContent = n; $('fPdfN').title = u;
 }
@@ -124,6 +129,7 @@ function fichaPdf() {   // un PDF sin datos: va a la bandeja «PDF por citar» d
   $('fTit').textContent = S.pag.titulo && !/^https?:/.test(S.pag.titulo) ? S.pag.titulo : n || 'Documento PDF'; $('fTit').contentEditable = 'false';
   $('fAut').textContent = 'No he encontrado el DOI en la página.'; $('fRev').textContent = 'Se guardará en la bandeja «PDF por citar» de GPapers, que busca el DOI dentro del PDF.';
   $('fDoi').textContent = ''; $('fPdfF').hidden = true; $('fSec').parentElement.parentElement.hidden = true;
+  $('fCapF').hidden = $('fModo').hidden = $('fEnlF').hidden = true; $('qgNada').textContent = '📄 El PDF de esta pestaña.'; $('qgNada').hidden = false;
 }
 function nadaDibuja() {
   $('ficha').hidden = true; $('nada').hidden = false;
@@ -161,8 +167,12 @@ async function mandar(items, boton) {
 }
 /* ---- v1.3: la captura, como archivo aparte (no cuenta como PDF); se puede enlazar a un paper que ya está en GPapers ---- */
 function enlDibuja() {
-  const L = S.lib?.papers?.filter(p => p.title) || [], ver = !!S.esWeb && $('fCap').checked && L.length > 0;
-  $('fEnlF').hidden = !ver; if (!ver) { S.enlace = null; $('fEnl').value = ''; }
+  const L = S.lib?.papers?.filter(p => p.title) || [], puede = !!S.esWeb && L.length > 0, cap = puede && $('mCaptura').checked;
+  $('fModo').hidden = !puede; if (!puede) $('mNueva').checked = true;
+  $('fCapF').hidden = !S.esWeb || cap; if (cap) $('fCap').checked = true;
+  $('fEnlF').hidden = !cap; if (!cap) { S.enlace = null; }
+  $('fNotaD').hidden = cap; $('fSec').closest('.dos').classList.toggle('apagado', cap);
+  qgAct();
   $('fEnlL').innerHTML = L.slice(0, 3000).map(p => `<option value="${esc(p.title.slice(0, 200))}"></option>`).join('');
   enlElige();
 }
@@ -170,13 +180,14 @@ function enlElige() {
   const t = normTit($('fEnl').value), p = t ? (S.lib?.papers || []).find(x => x.title && normTit(x.title.slice(0, 200)) === t) : null;
   S.enlace = p ? {id: p.id, title: p.title} : null;
   $('fEnlN').textContent = p ? '✓ La captura irá a este paper; la página no se guarda como referencia.' : $('fEnl').value.trim() ? 'Elige un título de la lista.' : '';
-  $('bGuardar').textContent = p ? '📸 Enlazar la captura al paper' : 'Guardar en GPapers';
-  for (const id of ['fSec', 'fTag']) $(id).disabled = !!p;
+  const cap = !$('fEnlF').hidden; if (cap) $('fYa').hidden = true; else $('fYa').hidden = !S.ya;
+  $('bGuardar').textContent = cap ? '📸 Enlazar la captura al paper' : 'Guardar en GPapers'; $('bGuardar').disabled = cap && !p;
+  for (const id of ['fSec', 'fTag']) $(id).disabled = cap;
 }
 $('fEnl').oninput = enlElige;
-$('fCap').onchange = enlDibuja;
+$('fCap').onchange = enlDibuja; $('mNueva').onchange = $('mCaptura').onchange = () => { enlDibuja(); if ($('mCaptura').checked) $('fEnl').focus(); };
 $('bGuardar').onclick = () => {
-  if (S.esWeb && $('fCap').checked && S.enlace) return mandar([{tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim() || S.pag.titulo, captura: true, enlace: S.enlace, nota: $('fNota').value.trim()}], $('bGuardar'));
+  if (!$('fEnlF').hidden && S.enlace) return mandar([{tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim() || S.pag.titulo, captura: true, enlace: S.enlace, nota: $('fNota').value.trim()}], $('bGuardar'));
   const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.url)};
   if (S.csl) it.ref = {csl: {...S.csl, title: $('fTit').textContent.trim() || S.csl.title}};
   if (S.esWeb && $('fCap').checked) it.captura = true;
@@ -221,7 +232,7 @@ const fuenteActual = () => S.modo === 'scholar' ? 'scholar' : $('gsF').value;
 function tab(n) {
   const busca = n === 'Scholar' || n === 'Otros', modo = n === 'Otros' ? 'otros' : 'scholar';
   for (const k of ['Guardar', 'Scholar', 'Otros']) $('t' + k).setAttribute('aria-selected', String(k === n));
-  $('pGuardar').hidden = n !== 'Guardar'; $('pScholar').hidden = !busca; $('pAjustes').hidden = true;
+  $('pGuardar').hidden = n !== 'Guardar'; $('pScholar').hidden = !busca; $('pAjustes').hidden = true; pjSitio(n === 'Guardar');
   if (busca && modo !== S.modo) {   // cambia de buscador: guarda lo de este y recupera lo del otro
     S.mem[S.modo] = {q: $('iGs').value, start: S.gs.start, url: S.gs.url, titulo: S.gs.titulo, hecho: !!S.gs.q || !!S.gs.url};
     S.modo = modo; const m = S.mem[modo]; $('iGs').value = m.q ?? $('iGs').value; S.gs = {q: '', start: 0, url: '', extra: {}, titulo: m.titulo || ''};
@@ -233,7 +244,7 @@ function tab(n) {
   if (busca) { gsPlace(); $('iGs').focus(); if ($('iGs').value && !S.gs.q && !S.gs.url) gsBuscar(); }
 }
 $('tGuardar').onclick = () => tab('Guardar'); $('tScholar').onclick = () => tab('Scholar'); $('tOtros').onclick = () => tab('Otros');
-function ajustesAbre() { $('pGuardar').hidden = $('pScholar').hidden = true; $('gsBarra').hidden = true; $('pAjustes').hidden = false; }
+function ajustesAbre() { pjSitio(false); $('pGuardar').hidden = $('pScholar').hidden = true; $('gsBarra').hidden = true; $('pAjustes').hidden = false; }
 $('bAjustes').onclick = () => $('pAjustes').hidden ? ajustesAbre() : tab('Guardar');
 $('bVolver').onclick = () => tab('Guardar');
 

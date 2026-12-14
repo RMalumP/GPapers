@@ -18,23 +18,31 @@
   <div id="cargando" class="cargando" hidden><span class="spin"></span>Leyendo la página…</div>
   <div id="leerB" class="leerB" hidden><p id="leerTxt">Pulsa el botón para buscar en esta página los datos del paper, su DOI y su PDF.</p><button id="bLeer" type="button" class="pri">📄 Leer esta página</button></div>
   <div id="ficha" hidden>
+    <h3 class="blk">Qué es</h3>
     <div class="card">
-      <div class="meta"><span id="fTipo" class="chip"></span><span id="fYa" class="chip ok" hidden>✓ Ya está en tu biblioteca</span><span id="fRet" class="chip mal" hidden title="Según OpenAlex, este paper se ha retractado">⚠ Retractado</span></div>
-      <div id="fTit" class="tit" contenteditable="plaintext-only" spellcheck="false" title="Puedes corregir el título antes de guardar"></div>
+      <div class="meta"><span id="fTipo" class="chip"></span><span id="fRet" class="chip mal" hidden title="Según OpenAlex, este paper se ha retractado">⚠ Retractado</span></div>
+      <div class="titFila"><div id="fTit" class="tit" contenteditable="plaintext-only" spellcheck="false" title="Puedes corregir el título antes de guardar"></div><button id="bTitEd" class="lapiz" type="button" title="Corregir el título" aria-label="Corregir el título">✎</button></div>
       <div id="fAut" class="sub"></div>
       <div id="fRev" class="sub"></div>
       <div id="fDoi" class="sub doi"></div>
-      <div class="citaFila"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button><button id="bApunta" type="button" title="Apuntar esta página en el registro de consultas de tu Google Drive, sin guardarla en la biblioteca">📒 Solo apuntar</button></div>
     </div>
+    <div class="acc"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button" title="Copiar la cita en el estilo elegido">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button><button id="bApunta" type="button" title="Apuntar esta página en el registro de consultas de tu Google Drive, sin guardarla en la biblioteca">📒 Solo apuntar</button></div>
+    <div id="fModo" class="modo" role="radiogroup" aria-label="Qué hacer con esta web" hidden>
+      <label><input type="radio" name="modo" id="mNueva" checked><span><b>＋ Nueva referencia</b><small>La web entra en tu biblioteca</small></span></label>
+      <label><input type="radio" name="modo" id="mCaptura"><span><b>📸 Solo la captura</b><small>Para un paper que ya tienes</small></span></label>
+    </div>
+    <h3 class="blk" id="qgT">Qué guardar</h3>
+    <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> 📄 El PDF <small id="fPdfN"></small></label>
     <label id="fCapF" class="fila" hidden><input type="checkbox" id="fCap" checked> 📸 Guardar también una captura de la página (PDF y PNG)</label>
-    <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 O enlaza solo la captura a un paper de GPapers</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
-    <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> Guardar también el PDF <small id="fPdfN"></small></label>
+    <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 ¿A qué paper de GPapers va la captura?</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
+    <p id="qgNada" class="nota">Solo los datos de la referencia.</p>
+    <h3 class="blk" id="dondeT">Dónde</h3>
+    <div id="dondePj"></div>
     <div class="dos">
       <label>Sección<select id="fSec"><option value="">Sin sección</option></select></label>
       <label>Etiqueta<select id="fTag"><option value="">Sin etiqueta</option></select></label>
     </div>
     <details id="fNotaD"><summary>Añadir una nota</summary><textarea id="fNota" rows="3" placeholder="Por qué te interesa, dónde lo viste…"></textarea></details>
-    <button id="bGuardar" class="pri" type="button">Guardar en GPapers</button>
   </div>
   <div id="nada" hidden>
     <p id="nadaTxt">No encuentro los datos de un paper en esta página.</p>
@@ -43,11 +51,12 @@
     <button id="bWeb" type="button" class="sec">Guardar como página web</button>
     <button id="bFich" type="button" class="pri" hidden></button>
   </div>
-  <div id="estado" class="estado" role="status" aria-live="polite"></div>
   <details id="otros" hidden><summary id="otrosT"></summary>
     <div class="otrosBar"><label><input type="checkbox" id="oTodos"> Todos</label><button id="bOtros" type="button" class="pri peq" disabled>Guardar los marcados</button></div>
     <ul id="otrosL"></ul>
   </details>
+  <div class="pie"><div id="fYa" class="ya" hidden>✓ Ya está en tu biblioteca</div><button id="bGuardar" class="pri" type="button">Guardar en GPapers</button>
+  <div id="estado" class="estado" role="status" aria-live="polite"></div></div>
 </section>
 
 <section id="pScholar" role="tabpanel" aria-labelledby="tScholar" hidden>

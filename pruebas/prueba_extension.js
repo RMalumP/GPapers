@@ -194,8 +194,10 @@ async function rutas(ctx) {
   if (CAP) fs.writeFileSync(path.join(CAP, '9_captura_web.png'), pngW);
   // la captura sola, enlazada a un paper que ya está en GPapers
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabBl}`); await pop.waitForSelector('#ficha:not([hidden])', {timeout: 5000}).catch(() => {});
-  await pop.waitForFunction(() => !document.getElementById('fEnlF').hidden, null, {timeout: 5000}).catch(() => {});
-  eq('casilla de captura marcada: se puede enlazar a un paper de GPapers (lista con los títulos)', await pop.evaluate(() => [!$('fEnlF').hidden, [...$('fEnlL').options].some(o => o.value === 'Memory consolidation during sleep')]), [true, true]);
+  await pop.waitForFunction(() => !document.getElementById('fModo').hidden, null, {timeout: 5000}).catch(() => {});
+  eq('en una web: elegir entre nueva referencia o solo la captura (de entrada, nueva)', await pop.evaluate(() => [$('mNueva').checked, $('fEnlF').hidden, $('bGuardar').textContent]), [true, true, 'Guardar en GPapers']);
+  await pop.click('#mCaptura');
+  eq('«Solo la captura»: se elige el paper de GPapers (lista con los títulos)', await pop.evaluate(() => [!$('fEnlF').hidden, [...$('fEnlL').options].some(o => o.value === 'Memory consolidation during sleep')]), [true, true]);
   await pop.fill('#fEnl', 'Memory consolidation during sleep');
   eq('al elegirlo, el botón enlaza la captura', await pop.evaluate(() => [$('bGuardar').textContent, $('fEnlN').textContent.startsWith('✓')]), ['📸 Enlazar la captura al paper', true]);
   if (CAP) await pop.screenshot({path: path.join(CAP, '11_enlazar_captura.png')});
