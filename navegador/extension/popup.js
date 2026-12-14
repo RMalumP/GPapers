@@ -1,7 +1,7 @@
 /* GPapers para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
-const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, autoLeer: false, aCap: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
+const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, apAuto: true, autoLeer: false, aCap: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
 const S = {tab: null, pag: null, csl: null, lib: null, con: false, gs: {q: '', start: 0, url: '', extra: {}}, ya: false};
 const estado = (t, c = '') => { const e = $('estado'); e.className = 'estado ' + c; e.innerHTML = t; };
 const fmtTipo = c => TIPOS[c?.type] || 'Documento';
@@ -210,6 +210,13 @@ async function otrosTitulos(L) {   // el título, el autor y el año de cada DOI
 
 /* ---- Pestañas: Guardar, Google Scholar y Otros buscadores (las dos últimas comparten la lista; cada una recuerda su búsqueda) ---- */
 S.modo = 'scholar'; S.mem = {scholar: {}, otros: {}};
+/* v1.3: lo que abres desde los resultados (Scholar y los otros buscadores) se apunta solo en el registro de consultas (⚙, activado de entrada) */
+const apAbre = e => {
+  const a = e.target.closest?.('a[href^="http"]'); if (!a || (e.type === 'auxclick' && e.button !== 1) || !AJ.apAuto) return;
+  const li = a.closest('li'), t = (li?.querySelector('.gsT')?.textContent || a.textContent || '').replace(/\s+/g, ' ').trim(), f = S.modo === 'scholar' ? 'Google Scholar' : ($('gsF').selectedOptions[0]?.textContent || 'un buscador').replace(/ *\(.*$|\s*↗/g, '');
+  apunta([[`Consultada (desde ${f}, en la extensión)`, t || a.href, a.href]]);
+};
+$('gsL').addEventListener('click', apAbre); $('gsL').addEventListener('auxclick', apAbre);
 const fuenteActual = () => S.modo === 'scholar' ? 'scholar' : $('gsF').value;
 function tab(n) {
   const busca = n === 'Scholar' || n === 'Otros', modo = n === 'Otros' ? 'otros' : 'scholar';
@@ -322,7 +329,7 @@ function gsActiva(li, it) {
 function ajustesDibuja() {
   $('aEst').value = AJ.estilo; $('aProxy').value = AJ.proxy;
   $('aHl').value = AJ.gsHl; $('aNum').value = String(AJ.gsNum); $('aImp').value = AJ.gsImp;
-  $('aAuto').checked = AJ.autoLeer; $('aCap').checked = AJ.aCap; $('aReg').checked = AJ.registro; $('aWebBtn').checked = AJ.webBtn; $('aWebs').checked = AJ.showWebs; $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
+  $('aAuto').checked = AJ.autoLeer; $('aCap').checked = AJ.aCap; $('aReg').checked = AJ.registro; $('aApAuto').checked = AJ.apAuto; $('aWebBtn').checked = AJ.webBtn; $('aWebs').checked = AJ.showWebs; $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
   $('aHechos').innerHTML = (AJ.hechos || []).slice(0, 8).map(h => `<li>${esc(h.t.slice(0, 90))} <small>· ${new Date(h.at).toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></li>`).join('') || '<li>Nada todavía.</li>';
   try { $('aRedir').textContent = B.identity?.getRedirectURL?.() || '—'; } catch (e) { $('aRedir').textContent = '—'; }
   B.commands?.getAll?.().then(L => { const c = L.find(x => x.name === '_execute_action' || x.name === '_execute_browser_action'); if (c?.shortcut) $('aAtajo').textContent = c.shortcut; }).catch(() => {});
@@ -342,6 +349,7 @@ $('aWebBtn').onchange = $('aWebs').onchange = async () => {
 $('aCap').onchange = () => { AJ.aCap = $('aCap').checked; B.storage.local.set({aCap: AJ.aCap}); };
 $('aAuto').onchange = () => { AJ.autoLeer = $('aAuto').checked; B.storage.local.set({autoLeer: AJ.autoLeer}); };
 $('aReg').onchange = () => { AJ.registro = $('aReg').checked; B.storage.local.set({registro: AJ.registro}); };
+$('aApAuto').onchange = () => { AJ.apAuto = $('aApAuto').checked; B.storage.local.set({apAuto: AJ.apAuto}); };
 $('aRegB').onclick = async () => { const b = $('aRegB'); b.disabled = true;
   try { const {texto} = await pide({tipo: 'registro'}); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + texto], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; document.body.appendChild(a); a.click(); a.remove(); }
   catch (e) { estado('⚠ No se pudo leer el registro: ' + esc(e.message), 'mal'); } b.disabled = false; };

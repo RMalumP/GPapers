@@ -4,8 +4,10 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 
 ## v40.41: captura de la página entera desde la extensión (extensión 1.3.0)
 - **📸 Captura al guardar una web**: la extensión hace una captura de la página entera (simplificada de la de OneTab Drive: baja trozo a trozo, esconde las barras fijas y une las fotos) y la guarda en Google Drive como **PDF** y **PNG**.
-- **En GPapers**: el PDF entra como PDF del paper (se lee y se subraya en el visor), el botón **🖼 Captura** abre el PNG y una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PNG se copia también a la carpeta «GPapers».
-- **Se puede quitar**: casilla «📸 Guardar una captura» en la ventana de la extensión y ajuste en ⚙.
+- **Archivo aparte**: la captura no ocupa los dos PDF del paper. En la ficha, el botón **🖼 Captura** abre un menú con cada captura: ver la imagen, ver el PDF, abrir la web o quitarla del paper. Una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PDF y el PNG se copian también a la carpeta «GPapers».
+- **Enlazar la captura a un paper que ya tienes**: en la extensión, «🔗 O enlaza solo la captura a un paper de GPapers» (eliges el título de la lista). Entonces la web no se guarda como referencia: solo va la captura a ese paper.
+- **Se puede quitar**: casilla «📸 Guardar también una captura» en la ventana de la extensión y ajuste en ⚙.
+- **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
 
 ## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.

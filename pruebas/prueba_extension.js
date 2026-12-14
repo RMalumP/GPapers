@@ -210,6 +210,7 @@ async function rutas(ctx) {
   eq('Scholar: resultados con título, autores, acciones y enlaces (PDF y biblioteca)', await pop.evaluate(() => [...document.querySelectorAll('#gsL li')].map(li => [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, li.querySelector('.gsAcc').textContent.replace(/\s+/g, ' ').trim(), [...li.querySelectorAll('.gsDocs a')].map(a => a.textContent)])),
     [['Neural replay in hippocampus', 'K Lee, J Park - Neuron, 2019', '★ ❝ Citar Citado por 250 Artículos relacionados Las 4 versiones', ['[PDF] ejemplo.org', 'Find it@Mi Universidad']], ['[LIBRO]El libro de los sueños', 'M Pérez - Editorial Ejemplo, 2010', '☆ ❝ Citar', []]]);
   eq('barra de abajo como la oficial: ‹ › ⛶ ★ ⚙ (‹ apagado en la primera página)', await pop.evaluate(() => [!$('gsBarra').hidden, [...$('gsBarra').children].map(b => b.textContent), $('gsAnt').disabled, $('gsSig').disabled, $('gsMsg').textContent]), [true, ['‹', '›', '⛶', '★', '⚙'], true, false, 'Aproximadamente 2 resultados (0,05 s)']);
+  await pop.click('#gsL li:first-child .gsT', {button: 'middle'}); await pop.waitForTimeout(300);   // se apunta sola en el registro
   await pop.click('#gsSig'); await pop.waitForSelector('#gsL li');
   eq('› pasa de página y ‹ se enciende', await pop.evaluate(() => [$('gsMsg').textContent, $('gsAnt').disabled]), ['Página 2', false]);
   await pop.click('#gsAnt'); await pop.waitForSelector('#gsL li');
@@ -236,6 +237,7 @@ async function rutas(ctx) {
   eq('OpenAlex: resultados con autores, citas, PDF y DOI', await pop.evaluate(() => { const li = $('gsL').firstElementChild; return [li.querySelector('.gsT').textContent, li.querySelector('.gsA').textContent, li.querySelector('.gsAcc').textContent.replace(/\s+/g, ' ').trim(), [...li.querySelectorAll('.gsDocs a')].map(a => a.textContent), $('gsMsg').textContent]; }),
     ['Sleep-dependent memory consolidation', 'Robert Stickgold - Nature, 2005', '☆ Citado por 3000', ['[PDF] repo.ejemplo.org', 'DOI'], '1 resultados en OpenAlex']);
   if (CAP) await pop.screenshot({path: path.join(CAP, '6_otros_buscadores.png')});
+  await pop.click('#gsL li:first-child .gsT', {button: 'middle'}); await pop.waitForTimeout(300);
   const w0 = nombres('gpapers-web-').length; await pop.click('#gsL li [data-a="g"]'); await pop.waitForSelector('#gsL li .gsAcc .ok', {timeout: 6000}).catch(() => {});
   eq('☆ lo guarda por su DOI, con el PDF de acceso abierto', [nombres('gpapers-web-').length - w0, JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('Sleep-dependent'))).pdf?.name], [1, 'Stickgold 2005 - Sleep-dependent memory consolidation.pdf']);
   await pop.selectOption('#gsF', 'pubmed'); await pop.waitForFunction(() => /Sleep and memory/.test(document.getElementById('gsL').textContent));
@@ -282,6 +284,7 @@ async function rutas(ctx) {
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabGs}`); await pop.waitForSelector('#leerB:not([hidden])', {timeout: 4000}).catch(() => {});
   eq('en Google Scholar no lee la página: explica que se guarda con «＋ GPapers»', await pop.evaluate(() => [!$('leerB').hidden, $('cargando').hidden, $('leerTxt').textContent.startsWith('Estás en Google Scholar')]), [true, true, true]);
   if (CAP) { await gsp.setViewportSize({width: 900, height: 420}); await gsp.screenshot({path: path.join(CAP, '5_scholar_pagina.png')}); }
+  await gsp.click('#CID1', {button: 'middle'}); await gsp.waitForTimeout(400);   // abrir un resultado en la web de Scholar: se apunta solo
 
   // ---- 5. Un PDF suelto (sin datos): va a la bandeja
   const pdfTab = await ctx.newPage(); await pdfTab.goto('https://repo.ejemplo.org/suelto.pdf').catch(() => {}); await pdfTab.waitForTimeout(800);
@@ -297,7 +300,7 @@ async function rutas(ctx) {
   eq('un solo archivo de registro en Drive, con cabecera', [regF.length, REGT.split('\n')[0]], [1, 'Registro de consultas de GPapers (lo apunta la extensión del navegador)']);
   eq('cada línea empieza con la fecha y la hora', /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} \| /.test(REGT.split('\n')[2]), true);
   const tiene = x => RL.includes(x);
-  eq('apunta lo guardado, lo buscado y lo marcado con «Solo apuntar»', ['Guardado (Artículo, con PDF) | Memory consolidation during sleep', 'Guardado (Página web, con captura) | Cómo dormir mejor', 'Captura enlazada a «Memory consolidation during sleep» | Cómo dormir mejor', 'Consultada | Cómo dormir mejor', 'Búsqueda en Google Scholar (Aproximadamente 2 resultados) | «memory sleep»', 'Búsqueda en OpenAlex (1 resultados) | «sleep memory»', 'Búsqueda en Dialnet (en su web) | «sleep memory»', 'Búsqueda en PubMed | «sleep»', 'Consultada | Una página leída'].filter(x => !tiene(x)), []);
+  eq('apunta lo guardado, lo buscado y lo marcado con «Solo apuntar»', ['Guardado (Artículo, con PDF) | Memory consolidation during sleep', 'Guardado (Página web, con captura) | Cómo dormir mejor', 'Captura enlazada a «Memory consolidation during sleep» | Cómo dormir mejor', 'Consultada (desde Google Scholar, en la extensión) | Neural replay in hippocampus', 'Consultada (desde OpenAlex, en la extensión) | Sleep-dependent memory consolidation', 'Consultada (desde la web de Google Scholar) | Neural replay in hippocampus', 'Consultada | Cómo dormir mejor', 'Búsqueda en Google Scholar (Aproximadamente 2 resultados) | «memory sleep»', 'Búsqueda en OpenAlex (1 resultados) | «sleep memory»', 'Búsqueda en Dialnet (en su web) | «sleep memory»', 'Búsqueda en PubMed | «sleep»', 'Consultada | Una página leída'].filter(x => !tiene(x)), []);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.click('#bAjustes');
   const [dlR] = await Promise.all([pop.waitForEvent('download'), pop.click('#aRegB')]);
   const regBajado = fs.readFileSync(await dlR.path()).toString();
