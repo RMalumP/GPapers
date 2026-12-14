@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.34: el panel del visor de PDF, en el lado que quieras
+- El panel de **Anotaciones, Índice, Páginas, Figuras y Referencias** puede ir **a la derecha** (como hasta ahora), **a la izquierda**, **abajo** o **arriba**. Se elige con el botón **⇄** de la cabecera del panel o en ⋯ → ⚙ Ajustes del visor, y se recuerda en el dispositivo.
+- Su **tamaño se arrastra** por el borde (ancho a los lados, alto arriba y abajo; cada uno se guarda aparte). Doble clic en el borde: el tamaño de siempre. También con las flechas del teclado.
+- Abajo o arriba, las anotaciones van en columnas y los filtros y botones en una fila cada uno, para que quepan más.
+- Con las notas del paper al lado del PDF, el panel abajo o arriba ocupa todo el ancho, debajo o encima de los dos.
+- En el ordenador y la tablet. En el móvil sigue siendo la hoja que sube desde abajo.
+- Arreglado de paso: el panel heredaba el alto de pantalla de la barra lateral de la lista y su parte de abajo (⬇ PDF anotado, Anki) podía quedar fuera de la vista.
+
 ## v40.31: tres botones nuevos en la cinta de Word
 - **Editar cita**: abre en el panel la cita donde está el cursor.
 - **Añadir a bibliografía**: si tienes seleccionado en Word el título de un paper, lo pone en la bibliografía sin citarlo; si no, abre la ventana de búsqueda en modo «añadir a la bibliografía». Si la obra ya está, lo dice; si la habías quitado, vuelve.

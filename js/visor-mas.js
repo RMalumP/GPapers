@@ -26,7 +26,7 @@ function vwNotes() {
   const d = $('#dlg');
   if (vwDocked()) { if (d.classList.contains('vwhide')) { d.classList.remove('vwhide'); return d.querySelector('.ned')?.focus(); } return vwSplitOk() ? vwNotesClose() : vwNotesHide(); }
   const p = vwPaper(); if (!p || d.open) return; if (P2.doc) p2Close(true);
-  VW.dlgNext = d.nextSibling; d.classList.add('vwdock'); vw$('.vwbody').insertBefore(d, $('#vwSide'));
+  VW.dlgNext = d.nextSibling; d.classList.add('vwdock'); vw$('.vwbody').append(d);
   vw$('.vwbody').insertBefore(vwSplitEl(), d); vwSplitSet(vwSplitGet()); $('#vw').classList.add('vwdk'); vwSplitMode();
   if (VW.side && (vwMv() || innerWidth < 1500)) { VW.side = false; vwSideShow(); }   // sin el panel de anotaciones: el PDF necesita su mitad
   vw$('.vwnb').classList.add('on'); openPaper(p.id, true);
