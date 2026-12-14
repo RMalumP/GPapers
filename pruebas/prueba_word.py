@@ -328,6 +328,19 @@ with sync_playwright() as pw:
         eq('«Volver a la de GPapers» la rehace', A.evaluate(cc), ['García y López (2021); Lozano (2019, p. 12)'])
         A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); $('#q').value = ''; drawCite()")
 
+        # ---- v40.39: la bibliografía no pisa texto que no escribió GPapers
+        BT = "(DOC.find(x => x.tag === 'gp:bib')?.text || '')"
+        A.evaluate("updateAll(true, 'end')"); A.wait_for_timeout(500)
+        A.evaluate("const B = DOC.find(x => x.tag === 'gp:bib'); B.html += '<p>Mi párrafo escrito a mano</p>'; updateAll(true)"); A.wait_for_timeout(500)
+        eq('bibliografía tocada a mano: no se pisa y sale el aviso', [A.evaluate(BT + ".includes('Mi párrafo escrito a mano')"), A.evaluate("!$('#modb').hidden && !!$('#modb [data-mod=bibredo]')")], [True, True])
+        A.click('#modb [data-mod=bibredo]'); A.wait_for_timeout(600)
+        eq('«Rehacer la bibliografía» la rehace y quita el aviso', [A.evaluate(BT + ".includes('Mi párrafo escrito a mano')"), A.evaluate(BT + ".includes('Lozano')"), A.evaluate("$('#modb').hidden")], [False, True, True])
+        A.evaluate("db.papers.find(p => p.id === 'p2').title += ' (2.ª ed.)'; GPW.lib = new Map(db.papers.map(p => [p.id, p])); updateAll(true)"); A.wait_for_timeout(500)
+        eq('sin tocarla a mano, Actualizar la sigue rehaciendo', [A.evaluate(BT + ".includes('(2.ª ed.)')"), A.evaluate("$('#modb').hidden")], [True, True])
+        A.evaluate("Word.run(async ctx => { const c = ctx.document.getSelection().insertContentControl(); c.tag = 'gp:bib:zz'; c.insertText('Un capítulo entero de otra persona', 'Replace'); }).then(() => updateAll(true))"); A.wait_for_timeout(600)
+        eq('un control «gp:bib» que llega con otro texto dentro no se pisa', [A.evaluate("DOC.find(x => x.tag === 'gp:bib:zz').text"), A.evaluate("!$('#modb').hidden")], ['Un capítulo entero de otra persona', True])
+        A.evaluate("DOC.splice(DOC.findIndex(x => x.tag === 'gp:bib:zz'), 1); GPW.bibMods = []; drawMods()")
+
         # ---- v40.29 fase 2: idioma, ibid, notas al final, editar la bibliografía, orden y actualizar solo al pulsar
         A.evaluate("DOCSET.gp_style = 'apa'; DOCSET.gp_autob = true; DOC.length = 0; DOCSET.gpc = {}; DOCSET.gpn = []; DOCSET.gpx = []; drawCfg()")
         A.click('.tabs button[data-tab=cfg]'); A.select_option('#cLang', 'en'); A.wait_for_timeout(300)

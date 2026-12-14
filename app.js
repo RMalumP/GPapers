@@ -80,8 +80,13 @@ async function forgetAppData() {
   const n = PJ.list.filter(p => !p.remote).length;
   if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} (copias de trabajo) y el estado de la interfaz. Tus archivos JSON y tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`)) return;
   BOOTED = false; clearTimeout(tSes); clearTimeout(tUi);
-  const ks = await idb('readonly', st => st.getAllKeys()).catch(() => []);
-  await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); }).catch(() => {});
+  try {   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
+    const ks = await idb('readonly', st => st.getAllKeys());
+    await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); });
+  } catch (e) {
+    console.warn('forgetAppData', e); BOOTED = true; sessionSoon(); uiSoon();
+    return toast(`No se pudieron borrar los datos de este navegador (${e?.name || e?.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000);
+  }
   try { localStorage.removeItem('gp-kept'); } catch (e) {}
   toast('Datos de este navegador borrados. La próxima vez la aplicación arrancará limpia.');   // en esta pestaña ya no se guarda nada más
 }

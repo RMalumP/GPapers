@@ -68,10 +68,10 @@ const WD = {
     return Word.run(async ctx => {
       const C = ctx.document.contentControls; C.load('items/tag'); await ctx.sync(); let cc = C.items.find(c => c.tag === tag);
       if (!cc) { if (!insert) return false; const p = insert === 'end' ? ctx.document.body.insertParagraph('', 'End') : ctx.document.getSelection().insertParagraph('', 'After'); cc = p.getRange('Whole').insertContentControl(); cc.tag = tag; cc.title = 'Bibliografía de GPapers'; cc.appearance = 'BoundingBox'; }
-      cc.insertHtml(html, 'Replace'); await ctx.sync(); return true; });
+      cc.insertHtml(html, 'Replace'); cc.load('text'); await ctx.sync(); bibMark(tag, cc.text); await DS.save(); return true; });   // v40.39: se apunta lo escrito (ver bibMine)
   },
   async dropBib(tag = 'gp:bib') {   // v40.27: quita la bibliografía de GPapers (para ponerla en otro sitio)
-    return Word.run(async ctx => { const C = ctx.document.contentControls.getByTag(tag); C.load('items'); await ctx.sync(); C.items.forEach(c => c.delete(false)); await ctx.sync(); return C.items.length; });
+    return Word.run(async ctx => { const C = ctx.document.contentControls.getByTag(tag); C.load('items'); await ctx.sync(); C.items.forEach(c => c.delete(false)); await ctx.sync(); bibMark(tag, null); return C.items.length; });
   },
   async removeCc(tag) {   // v40.27: Deshacer una cita recién puesta
     return Word.run(async ctx => { const C = ctx.document.contentControls.getByTag(tag); C.load('items'); await ctx.sync(); C.items.forEach(c => c.delete(false)); await ctx.sync(); });
@@ -374,6 +374,12 @@ function bibSplit(X, L) {   // v40.34: qué obras van en cada bibliografía del 
   out.lost = lost; out.slots = slots; return out;
 }
 
+/* v40.39: GPapers solo rehace una bibliografía si su texto es el que escribió la última vez (o ya es el nuevo). Si dentro hay texto que no puso GPapers
+   (lo escribiste tú, o el documento llegó con un control «gp:bib» alrededor de otro texto), no se pisa: avisa y tú decides. */
+const bibSig = t => { const d = document.createElement('textarea'); d.innerHTML = String(t || ''); return syHash(d.value.replace(/\s+/g, '')); };
+function bibMark(tag, text) { const m = {...(DS.get('gpbt') || {})}; if (text == null) delete m[tag]; else m[tag] = bibSig(text); DS.set('gpbt')(m); }
+const bibMine = (tag, cur, html) => { const c = String(cur || '').replace(/\s+/g, ''), s = bibSig(cur); return !c || s === (DS.get('gpbt') || {})[tag] || s === bibSig(html.replace(/<[^>]+>/g, '')); };
+
 /* ---- Insertar y actualizar ---- */
 const manualUpd = () => !!DS.get('gp_man');
 const autoBib = () => DS.get('gp_autob') !== false;   // v40.27: cada obra citada entra sola en la bibliografía (por defecto, sí)
@@ -406,19 +412,25 @@ async function updateAll(quiet, create, force) {   // v40.29: no pisa las citas 
     if (c.tx !== nt || (force && c.keep)) { c.tx = nt; delete c.keep; dirty = true; } }
   if (M.size) await WD.setCites(M);
   if (dirty) { DS.set('gpc')(C); await DS.save(); }
-  GPW.mods = mods; drawMods();
-  const BT = L.filter(x => isBibTag(x.tag)).map(x => x.tag); let bib = false;   // v40.34: cada bibliografía con sus obras y su título
-  if (BT.length) { const SP = bibSplit(X, L); for (const t of BT) await WD.setBib(bibHtml(X, t, SP), false, t); bib = true; }
+  const BT = L.filter(x => isBibTag(x.tag)).map(x => x.tag); let bib = false, bm = [];   // v40.34: cada bibliografía con sus obras y su título
+  if (BT.length) { const SP = bibSplit(X, L), F = GPW.bibForce || new Set(); GPW.bibForce = null;
+    for (const t of BT) { const h = bibHtml(X, t, SP); if (force || F.has(t) || bibMine(t, L.find(x => x.tag === t)?.text, h)) { await WD.setBib(h, false, t); bib = true; } else bm.push(t); } }   // v40.39: no pisa texto ajeno
   else if (X.L.length && create) bib = await WD.setBib(bibHtml(X), create);
-  if (!quiet) toast(`${on.length - mods.length} ${on.length - mods.length === 1 ? 'cita actualizada' : 'citas actualizadas'}${bib ? ' y la bibliografía' : ''}.` + (mods.length ? ` ${mods.length} cambiada${mods.length === 1 ? '' : 's'} a mano: mira el aviso de arriba.` : ''), mods.length ? 5000 : 2500);
+  GPW.mods = mods; GPW.bibMods = bm; drawMods();
+  if (bm.length && quiet) toast(`${bm.length === 1 ? 'Una bibliografía tiene' : `${bm.length} bibliografías tienen`} texto que no escribió GPapers: no se ha tocado. Mira el aviso de arriba.`, 5000);
+  if (!quiet) toast(`${on.length - mods.length} ${on.length - mods.length === 1 ? 'cita actualizada' : 'citas actualizadas'}${bib ? ' y la bibliografía' : ''}.` + (mods.length ? ` ${mods.length} cambiada${mods.length === 1 ? '' : 's'} a mano: mira el aviso de arriba.` : '') + (bm.length ? ' Una bibliografía tiene texto que no escribió GPapers: no se ha tocado.' : ''), mods.length || bm.length ? 5000 : 2500);
   afterChange(); return bib;
 }
 function drawMods() {   // v40.29: aviso de citas cambiadas a mano: ir, mantener tu texto o volver a la de GPapers
-  const b = $('#modb'), M = GPW.mods || []; b.hidden = !M.length; if (!M.length) return;
-  b.innerHTML = `<b>✎ ${M.length === 1 ? 'Has cambiado a mano una cita' : `Has cambiado a mano ${M.length} citas`}</b><br><small>${M.slice(0, 2).map(m => `«${esc(m.cur)}» (GPapers: «${esc(m.nt)}»)`).join('<br>')}${M.length > 2 ? '…' : ''}</small>
-    <div class="acts2"><button class="mini" data-mod="go">Ir</button><button class="mini" data-mod="keep" title="Actualizar no las tocará más">Mantener mi texto</button><button class="mini" data-mod="redo">Volver a la de GPapers</button></div>`;
+  const b = $('#modb'), M = GPW.mods || [], B = GPW.bibMods || []; b.hidden = !M.length && !B.length; if (b.hidden) return;
+  const bb = !B.length ? '' : `<b>✎ ${B.length === 1 ? 'La bibliografía tiene' : `${B.length} bibliografías tienen`} texto que no escribió GPapers</b><br><small>${B.map(t => esc(bibLbl(t))).join(', ')}: «Actualizar» no la toca, para no borrar ese texto. Si lo quieres, cópialo fuera antes de rehacerla.</small>
+    <div class="acts2"><button class="mini" data-mod="bibgo">Ir</button><button class="mini" data-mod="bibredo" title="Borra lo que haya dentro y pone la lista de GPapers">Rehacer la bibliografía</button></div>`;   // v40.39: bibliografías con texto ajeno
+  b.innerHTML = (!M.length ? '' : `<b>✎ ${M.length === 1 ? 'Has cambiado a mano una cita' : `Has cambiado a mano ${M.length} citas`}</b><br><small>${M.slice(0, 2).map(m => `«${esc(m.cur)}» (GPapers: «${esc(m.nt)}»)`).join('<br>')}${M.length > 2 ? '…' : ''}</small>
+    <div class="acts2"><button class="mini" data-mod="go">Ir</button><button class="mini" data-mod="keep" title="Actualizar no las tocará más">Mantener mi texto</button><button class="mini" data-mod="redo">Volver a la de GPapers</button></div>`) + (M.length && bb ? '<hr>' : '') + bb;
 }
 async function modDo(a) {
+  if (a === 'bibgo' && GPW.bibMods?.length) return WD.goTo(GPW.bibMods[0], 0);
+  if (a === 'bibredo' && GPW.bibMods?.length) { GPW.bibForce = new Set(GPW.bibMods); GPW.bibMods = []; await updateAll(true); return toast('Bibliografía rehecha. Si borró algo tuyo, Ctrl+Z en Word lo devuelve.', 5000); }
   const M = GPW.mods || []; if (!M.length) return;
   if (a === 'go') return WD.goTo(M[0].tag, 0);
   if (a === 'keep') { const C = docCites(); for (const m of M) if (C[m.tag.slice(3)]) C[m.tag.slice(3)].keep = true; DS.set('gpc')(C); await DS.save(); GPW.mods = []; drawMods(); return toast('Tu texto se queda. Para que GPapers la vuelva a hacer, edita la cita (cursor en ella).', 5000); }

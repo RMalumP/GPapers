@@ -5,7 +5,7 @@
    beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */
 let INST = null, INSTALLED = false;   // instalación ofrecida por el navegador · instalada en esta sesión
 const isInstalled = () => ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
-const instShow = () => { const b = $('#instBtn'); if (b) b.hidden = !location.protocol.startsWith('http') || !!db?.settings?.hideInstall; };
+function instShow() { const b = $('#instBtn'); if (b) b.hidden = !location.protocol.startsWith('http') || !!db?.settings?.hideInstall; }   // función normal: la llama un data-on (Configuración)
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); INST = e; instShow(); });
 addEventListener('appinstalled', () => { INST = null; INSTALLED = true; instShow(); toast('Aplicación instalada: ábrela desde tu escritorio o tu pantalla de inicio.', [], 6000); });
 ['standalone', 'window-controls-overlay'].forEach(m => matchMedia(`(display-mode: ${m})`).addEventListener('change', instShow));
