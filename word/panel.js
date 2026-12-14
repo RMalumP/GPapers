@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.35', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.36', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -312,7 +312,7 @@ function bibHtml(X, tag = 'gp:bib', SP = null) {   // v40.34: tag = qué bibliog
   const entry = (p, i) => `<p style="${F};margin:0 0 6pt 36pt;text-indent:-36pt">${num ? esc(numLbl(X.num.get(p.id) || i + 1, o)) : ''}${citeHtml(p.cites?.[st] ?? S.fn(p, X.sx.get(p.id) ? {...o, ys: X.sx.get(p.id)} : o))}</p>`;
   const head = h => `<p style="${F};font-weight:bold;font-size:14pt;margin:12pt 0 6pt 0">${esc(h)}</p>`;
   const own = bibCfg()[tag]?.h, H = bibHead(tag), sub = h => `<p style="${F};font-weight:bold;margin:10pt 0 6pt 0">${esc(h)}</p>`;
-  const kids = SP ? bibKids(tag).map(k => { const K = srt(keep(SP.get(k) || [])), h = bibHead(k); return (h ? sub(h) : '') + K.map(entry).join(''); }).join('') : '';   // v40.35: los apartados, dentro
+  const kids = SP ? bibKids(tag).map(k => { const K = srt(keep(SP.get(k) || [])), h = bibHead(k); return (h ? sub(h) : '') + K.map(entry).join(''); }).join('') : '';   // v40.36: los apartados, dentro
   if (kids) return (H ? head(H) : '') + L.map(entry).join('') + kids;
   if (S.sections) return (own ? head(own) : '') + S.sections(L, o).map(s => head(s.h) + (s.lines ? s.lines.map(l => `<p style="${F}">${citeHtml(l)}</p>`).join('') : s.L.map(entry).join(''))).join('');
   return (H ? head(H) : '') + (L.length ? L.map(entry).join('') : H ? '' : `<p style="${F};color:#888888">[Bibliografía de GPapers: aún sin obras]</p>`);
@@ -320,19 +320,19 @@ function bibHtml(X, tag = 'gp:bib', SP = null) {   // v40.34: tag = qué bibliog
 const BIB_F = () => [['all', 'Todas las obras del documento'], ['none', 'Ninguna (solo el título y sus apartados)'], ['part', 'Las citadas en su parte (desde la bibliografía anterior)'], ['man', 'Solo las que le asignes (sus citas u obras elegidas)'], ['rest', 'Las que no van en ninguna otra'],
   ...db.sections.map(s => ['s:' + s.id, 'Sección: ' + s.name]), ...db.tags.map(t => ['t:' + t.id, 'Etiqueta: ' + t.name]),
   ...[...new Set(db.papers.map(p => p.type).filter(Boolean))].map(t => ['y:' + t, 'Tipo: ' + (TYPES[t] || t)])];
-const bibKids = tag => Object.keys(bibCfg()).filter(k => bibCfg()[k]?.p === tag);   // v40.35: los apartados de una bibliografía (gp:bib#<id>), en el orden en que los creaste
-function bibSlots(L) {   // v40.35: cada bibliografía del documento y, detrás, sus apartados
+const bibKids = tag => Object.keys(bibCfg()).filter(k => bibCfg()[k]?.p === tag);   // v40.36: los apartados de una bibliografía (gp:bib#<id>), en el orden en que los creaste
+function bibSlots(L) {   // v40.36: cada bibliografía del documento y, detrás, sus apartados
   const tags = L.filter(x => isBibTag(x.tag)).map(x => x.tag); if (!tags.length) tags.push('gp:bib');
   return tags.flatMap(t => [t, ...bibKids(t)]);
 }
 const bibLbl = k => { const c = bibCfg()[k], n = bibHead(k) || (c?.ha ? 'tu título de encima' : 'sin título'); return c?.p ? (bibHead(c.p) || 'Bibliografía') + ' › ' + n : n; };
-function bibSplit(X, L) {   // v40.34: qué obras van en cada bibliografía del documento (L = los controles en orden: citas y bibliografías); v40.35: y en cada apartado
+function bibSplit(X, L) {   // v40.34: qué obras van en cada bibliografía del documento (L = los controles en orden: citas y bibliografías); v40.36: y en cada apartado
   const C = docCites(), tags = L.filter(x => isBibTag(x.tag)).map(x => x.tag), cfg = bibCfg(), M = DS.get('gpbm') || {};
   if (!tags.length) tags.push('gp:bib');
   const slots = bibSlots(L), has = new Set(slots), top = k => cfg[k]?.p || k;
   const part = new Map(tags.map(t => [t, new Set()])), tg = new Map(); let k = 0;   // las citas de cada parte: hasta su bibliografía (las de después de la última, a la última)
   for (const x of L) { if (isBibTag(x.tag)) { k++; continue; } const c = C[x.tag.slice(3)]; if (!c) continue;
-    for (const id of c.ids) { part.get(tags[Math.min(k, tags.length - 1)]).add(id); if (c.bl && has.has(c.bl)) { if (!tg.has(id)) tg.set(id, new Set()); tg.get(id).add(c.bl); } } }   // v40.35: la cita dice a qué lista va
+    for (const id of c.ids) { part.get(tags[Math.min(k, tags.length - 1)]).add(id); if (c.bl && has.has(c.bl)) { if (!tg.has(id)) tg.set(id, new Set()); tg.get(id).add(c.bl); } } }   // v40.36: la cita dice a qué lista va
   const fit = (f, p, t) => !f || f === 'all' || (f === 'part' ? part.get(top(t))?.has(p.id) : f.startsWith('s:') ? (p.sectionIds || []).includes(f.slice(2)) : f.startsWith('t:') ? (p.tagIds || []).includes(f.slice(2)) : f.startsWith('y:') ? p.type === f.slice(2) : false);
   const out = new Map(slots.map(t => [t, []])), placed = new Set(), rest = slots.filter(t => cfg[t]?.f === 'rest');
   for (const p of X.L) { const m = M[p.id]; if (m && out.has(m)) { out.get(m).push(p); placed.add(p.id); continue; }
@@ -417,20 +417,20 @@ async function bibSet(tag, k, v) {   // v40.34: el título (h) o qué obras (f) 
 async function bibAssign(id, tag) {   // v40.34: una obra va solo en esa bibliografía ('' = según lo que lleve cada una)
   const M = DS.get('gpbm') || {}; if (tag) M[id] = tag; else delete M[id]; DS.put('gpbm', M); await DS.save(); await updateAll(true); drawDoc();
 }
-async function bibDrop(tag) {   // v40.34: quitar una bibliografía (no la principal si es la única); v40.35: o un apartado
+async function bibDrop(tag) {   // v40.34: quitar una bibliografía (no la principal si es la única); v40.36: o un apartado
   const cfg = bibCfg(), sub = !!cfg[tag]?.p, gone = [tag, ...(sub ? [] : bibKids(tag))];
   if (!sub) await WD.dropBib(tag);
   for (const k of gone) delete cfg[k]; DS.put('gpb', cfg); const M = DS.get('gpbm') || {}; for (const k of Object.keys(M)) if (gone.includes(M[k])) delete M[k]; DS.put('gpbm', M);
   if (gone.includes(DS.get('gp_bl'))) DS.put('gp_bl', ''); await DS.save();
   await updateAll(true); toast((sub ? 'Apartado quitado.' : 'Bibliografía quitada.') + ' Sus obras siguen en las demás si les toca.', 4000); drawDoc(); drawCite();
 }
-async function bibSub(tag, name) {   // v40.35: un apartado dentro de una bibliografía (p. ej. «Fuentes primarias» dentro de «Bibliografía»)
+async function bibSub(tag, name) {   // v40.36: un apartado dentro de una bibliografía (p. ej. «Fuentes primarias» dentro de «Bibliografía»)
   if (!name) return toast('Escribe el título del apartado.', 3000);
   const cfg = bibCfg(), k = tag + '#' + uid(); if (!bibKids(tag).length && (!cfg[tag]?.f || cfg[tag].f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};   // lo que no va en un apartado, directamente bajo el título
   cfg[k] = {h: name, f: 'man', p: tag}; DS.put('gpb', cfg); await DS.save(); await updateAll(true);
   toast(`Apartado «${name}» creado. Elige qué obras lleva, o haz que las citas nuevas vayan a él.`, 5000); GPW.bbOpen = true; drawDoc(); drawCite();
 }
-const blNow = () => { const b = DS.get('gp_bl'); return b && (b === 'gp:bib' || bibCfg()[b]) ? b : ''; };   // v40.35: a qué lista van las citas nuevas ('' = según cada lista)
+const blNow = () => { const b = DS.get('gp_bl'); return b && (b === 'gp:bib' || bibCfg()[b]) ? b : ''; };   // v40.36: a qué lista van las citas nuevas ('' = según cada lista)
 const blMark = c => { const b = blNow(); if (b) c.bl = b; return c; };
 async function blSet(v) { DS.put('gp_bl', v); await DS.save(); toast(v ? `Las citas nuevas irán a «${bibLbl(v)}» hasta que lo cambies.` : 'Las citas nuevas van según lo que lleve cada lista.', 4000); drawCite(); drawDoc(); }
 async function docIdsLoad() {   // papers que ya están en el documento (citados o solo en la bibliografía), para «Solo los del documento», la vista previa y cuántas veces
@@ -698,7 +698,7 @@ async function drawDoc() {   // v40.27: revisión con botones, cifras, avisos, l
     return `<div class="dl"><b>${esc(x.h)}</b> · ${x.n.toLocaleString('es-ES')} palabras${s ? ` · <small>sección «${esc(s.name)}»: ${M.length ? 'faltan por citar ' + M.slice(0, 8).map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ') + (M.length > 8 ? '…' : '') : 'todos citados ✔'}</small>` : ''}</div>`; }).join('');
   { const EX = new Set(DS.get('gpx') || []), NCb = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));   // v40.29: editar qué obras salen en la bibliografía
     const LL = await WD.list().catch(() => []), BT = LL.filter(x => isBibTag(x.tag)).map(x => x.tag), cfg = bibCfg(), XL = citeCtx(LL.filter(x => docCites()[x.tag.slice(3)]).map(x => docCites()[x.tag.slice(3)])), SP = bibSplit(XL, LL), BM = DS.get('gpbm') || {};
-    if (!BT.length) BT.push('gp:bib');   // v40.34: las bibliografías del documento: título y qué obras lleva cada una; v40.35: y sus apartados
+    if (!BT.length) BT.push('gp:bib');   // v40.34: las bibliografías del documento: título y qué obras lleva cada una; v40.36: y sus apartados
     const SL = SP.slots, many = SL.length > 1, FO = BIB_F(), nO = n => n === 1 ? '1 obra' : n + ' obras', cnt = t => nO(SP.get(t).filter(p => !EX.has(p.id)).length), bl = blNow();
     const asg = p => many ? ` <select class="bbm" data-bm="${esc(p.id)}" title="En qué lista va"><option value="">${BM[p.id] && SL.includes(BM[p.id]) ? 'Según su cita o cada lista' : 'Va en: ' + esc(SL.filter(t => SP.get(t).includes(p)).map(bibLbl).join(', ') || 'ninguna')}</option>${SL.map(t => `<option value="${esc(t)}"${BM[p.id] === t ? ' selected' : ''}>Solo en: ${esc(bibLbl(t))}</option>`).join('')}</select>` : '';
     const lleva = t => `<label>Lleva <select data-bf="${esc(t)}">${FO.map(([v, l]) => `<option value="${esc(v)}"${(cfg[t]?.f || 'all') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
@@ -1039,7 +1039,7 @@ function matches(p, q) {
 }
 function drawCite() {
   if (!GPW.lib) return;
-  { const b = blNow(), el = $('#blInfo'); if (el) { el.hidden = !b; if (b) el.innerHTML = `Las citas nuevas van a <b>${esc(bibLbl(b))}</b> <button class="lnk" id="blOff" title="Volver a que cada obra vaya según lo que lleve cada lista">✕ quitar</button>`; } }   // v40.35
+  { const b = blNow(), el = $('#blInfo'); if (el) { el.hidden = !b; if (b) el.innerHTML = `Las citas nuevas van a <b>${esc(bibLbl(b))}</b> <button class="lnk" id="blOff" title="Volver a que cada obra vaya según lo que lleve cada lista">✕ quitar</button>`; } }   // v40.36
   const q = $('#q').value.trim(), s = $('#fSec').value, t = $('#fTag').value, X = citeCtx([]);
   const only = GPW.only, N = new Set(docNoCite()), nf = (s ? 1 : 0) + (t ? 1 : 0) + (only === 'doc' ? 1 : 0);
   $('#bFlt').textContent = '⚲ Filtros' + (nf ? ` (${nf})` : '') + ($('#flt').hidden ? ' ▾' : ' ▴');
@@ -1096,7 +1096,7 @@ async function edCheck() {   // el cursor está dentro de una cita de GPapers: e
   if (!c || !/^gp:/.test(tag) || isBibTag(tag)) { if (GPW.ed && !GPW.edDirty) { GPW.ed = null; drawEd(); } return; }
   if (GPW.ed?.tag === tag) return;
   if (GPW.ed && GPW.edDirty) return;   // estás cambiando otra: no la pisa
-  GPW.bibL = (await WD.list().catch(() => [])).filter(x => isBibTag(x.tag));   // v40.35: las bibliografías, para «Va en la bibliografía»
+  GPW.bibL = (await WD.list().catch(() => [])).filter(x => isBibTag(x.tag));   // v40.36: las bibliografías, para «Va en la bibliografía»
   GPW.ed = {tag, c: JSON.parse(JSON.stringify(c))}; GPW.edDirty = false; drawEd();
 }
 async function edOpen(tag) { const c = docCites()[tag.slice(3)]; if (!c) return; GPW.bibL = (await WD.list().catch(() => [])).filter(x => isBibTag(x.tag)); GPW.ed = {tag, c: JSON.parse(JSON.stringify(c))}; GPW.edDirty = false; tabGo('cite'); drawEd(); }
@@ -1109,7 +1109,7 @@ function drawEd() {
       <div class="row"><select data-edf="lt" data-i="${i}" aria-label="Tipo">${locOpts(t)}</select><input data-edf="loc" data-i="${i}" value="${esc(v)}" placeholder="45" size="6" aria-label="Número"></div>
       <div class="row"><input data-edf="pre" data-i="${i}" value="${esc(c.pre?.[i] || '')}" placeholder="Prefijo (véase…)"><input data-edf="suf" data-i="${i}" value="${esc(c.suf?.[i] || '')}" placeholder="Sufijo (cursiva añadida…)"></div></div>`; }).join('')
     + (c.fn ? '<p class="small">Va como nota al pie.</p>' : `<div class="seg">${[['p', '(Autor, año)'], ['n', 'Autor (año)'], ['y', '(año)']].map(([k, n]) => `<label><input type="radio" name="edm" value="${k}"${c.m === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>`)
-    + (() => { const SL = bibSlots(GPW.bibL || []); return SL.length > 1 ? `<label class="bbt">Va en la bibliografía <select data-edf="bl"><option value="">Según lo que lleve cada lista</option>${SL.map(t => `<option value="${esc(t)}"${c.bl === t ? ' selected' : ''}>${esc(bibLbl(t))}</option>`).join('')}</select></label>` : ''; })()   // v40.35: mover esta cita a otra lista
+    + (() => { const SL = bibSlots(GPW.bibL || []); return SL.length > 1 ? `<label class="bbt">Va en la bibliografía <select data-edf="bl"><option value="">Según lo que lleve cada lista</option>${SL.map(t => `<option value="${esc(t)}"${c.bl === t ? ' selected' : ''}>${esc(bibLbl(t))}</option>`).join('')}</select></label>` : ''; })()   // v40.36: mover esta cita a otra lista
     + `<p>${GPW.edAdd ? '<b>Haz clic en el paper que quieres añadir (abajo).</b> <button class="lnk" data-ed="addno">Cancelar</button>' : '<button class="lnk" data-ed="add">＋ Añadir otra obra a esta cita</button>'}</p>`
     + `<div class="acts2"><button class="pri" data-ed="ok">Guardar</button><button data-ed="close">Cancelar</button><button class="danger" data-ed="del">Quitar la cita</button></div>`;
 }

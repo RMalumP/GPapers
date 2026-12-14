@@ -579,7 +579,7 @@ async function p2Open() {
   Object.assign(P2, {doc, n, z: 1, name: pf.name, pgs: []});
   const pane = document.createElement('div'); pane.id = 'lnP2'; pane.className = 'lnp2'; pane.setAttribute('role', 'region'); pane.setAttribute('aria-label', 'PDF ' + n);
   pane.innerHTML = `<div class="lnp2h"><b>📄 PDF ${n}</b><span class="lnp2n" title="${esc(pf.name)}">${esc(pf.name)}</span><small id="lnP2pg"></small><button data-vf="diff" data-onclick="vxDiff()" title="Marcar las frases que cambian entre los dos PDF" aria-label="Diferencias">≠</button><button data-onclick="p2Zoom(-1)" title="Alejar" aria-label="Alejar">−</button><button data-onclick="p2Zoom(1)" title="Acercar" aria-label="Acercar">＋</button><button data-onclick="p2Close()" title="Cerrar el PDF ${n}" aria-label="Cerrar">✕</button></div><div class="lnp2s" id="lnP2s"></div>`;
-  const body = vw$('.vwbody'); body.insertBefore(pane, $('#vwSide')); body.insertBefore(vwSplitEl(), pane); vwSplitSet(vwSplitGet()); $('#vw').classList.add('lnp2on'); vwSplitMode();
+  const body = vw$('.vwbody'); body.append(pane); body.insertBefore(vwSplitEl(), pane); vwSplitSet(vwSplitGet()); $('#vw').classList.add('lnp2on'); vwSplitMode();
   if (VW.side && (vwMv() || innerWidth < 1500)) { VW.side = false; vwSideShow(); }   // como con las notas: sin el panel de anotaciones, cada PDF tiene su mitad
   const p1 = await doc.getPage(1); if (g !== P2.gen) return; const v1 = p1.getViewport({scale: 1}), s = $('#lnP2s');
   P2.ar = v1.width / v1.height; P2.pgs = Array.from({length: doc.numPages}, (_, i) => { const d = document.createElement('div'); d.className = 'lnp2p'; d.dataset.i = i; d.style.aspectRatio = `${v1.width} / ${v1.height}`; s.append(d); return {i, el: d, rs: 0, proxy: i ? null : p1}; });

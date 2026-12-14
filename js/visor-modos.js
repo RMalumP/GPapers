@@ -78,6 +78,38 @@ const VW_LITE_K = 'gp-vw-lite';
 const vwLitePref = () => { try { const v = localStorage.getItem(VW_LITE_K); return v === 'on' || v === 'off' ? v : 'auto'; } catch (e) { return 'auto'; } };
 function vwLiteSet(v) { try { localStorage.setItem(VW_LITE_K, v); } catch (e) {} if (VW.open) { VW.lite = vwLiteWant(); $('#vw').classList.toggle('lite', VW.lite); } }
 function vwSidePref(on) { try { localStorage.setItem('gp-vw-side', on ? '1' : '0'); } catch (e) {} }
+/* v40.35: el lado del panel (Anotaciones, Índice, Páginas…): a la derecha (como siempre), a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su tamaño se arrastra
+   por el borde. Ordenador y tablet; en el móvil sigue siendo la hoja que sube desde abajo. Se recuerda en el dispositivo. */
+const VW_SP = [['r', '◨ A la derecha'], ['l', '◧ A la izquierda'], ['b', '⬓ Abajo'], ['t', '⬒ Arriba']];
+const vwSidePos = () => { try { const v = localStorage.getItem('gp-vw-sidepos'); return v === 'l' || v === 'b' || v === 't' ? v : 'r'; } catch (e) { return 'r'; } };
+const vwSideSz = () => { try { const o = JSON.parse(localStorage.getItem('gp-vw-sidesz') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+const vwSideHz = () => { const p = vwSidePos(); return p === 'l' || p === 'r'; };   // a un lado (ancho) o arriba/abajo (alto)
+function vwSidePosApply() {
+  const d = $('#vw'); if (!d) return; const p = vwSidePos(), z = vwSideSz();
+  for (const k of 'lbt') d.classList.toggle('sd' + k, p === k);
+  d.style.setProperty('--vwsw', (+z.w >= 200 ? +z.w : 320) + 'px'); d.style.setProperty('--vwsh', (+z.h >= 120 ? +z.h : 280) + 'px');
+  const g = d.querySelector('.vwsgrip'); if (g) g.setAttribute('aria-orientation', vwSideHz() ? 'vertical' : 'horizontal');
+}
+function vwSidePosSet(v) { try { localStorage.setItem('gp-vw-sidepos', v); } catch (e) {} vwSidePosApply(); if (VW.open && VW.side) vwSideDraw(); }
+function vwSideSzSet(v, save) {
+  const hz = vwSideHz(), w = vw$('.vwwrap')?.getBoundingClientRect(); if (!w) return;
+  v = Math.round(Math.max(hz ? 220 : 120, Math.min(v, hz ? Math.max(220, w.width * .6) : Math.max(120, w.height * .7))));
+  $('#vw').style.setProperty(hz ? '--vwsw' : '--vwsh', v + 'px');
+  if (save) { const z = vwSideSz(); z[hz ? 'w' : 'h'] = v; try { localStorage.setItem('gp-vw-sidesz', JSON.stringify(z)); } catch (e) {} }
+}
+const vwSideSzNow = () => { const s = $('#vwSide').getBoundingClientRect(); return vwSideHz() ? s.width : s.height; };
+function vwSideGrip(e, g) {   // el borde del panel se arrastra
+  if (e.button > 0) return; e.preventDefault(); g.setPointerCapture?.(e.pointerId); g.classList.add('on');
+  const p = vwSidePos(), w = vw$('.vwwrap').getBoundingClientRect();
+  const mv = ev => vwSideSzSet(p === 'r' ? w.right - ev.clientX : p === 'l' ? ev.clientX - w.left : p === 'b' ? w.bottom - ev.clientY : ev.clientY - w.top);
+  const up = () => { g.classList.remove('on'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); vwSideSzSet(vwSideSzNow(), true); };
+  g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+}
+function vwSideGripKey(e) {   // con el teclado: las flechas hacia el PDF lo agrandan
+  const p = vwSidePos(), k = {r: {ArrowLeft: 1, ArrowRight: -1}, l: {ArrowRight: 1, ArrowLeft: -1}, b: {ArrowUp: 1, ArrowDown: -1}, t: {ArrowDown: 1, ArrowUp: -1}}[p][e.key];
+  if (!k) return; e.preventDefault(); vwSideSzSet(vwSideSzNow() + k * 20, true);
+}
+function vwSideSzReset() { const z = vwSideSz(); delete z[vwSideHz() ? 'w' : 'h']; try { localStorage.setItem('gp-vw-sidesz', JSON.stringify(z)); } catch (e) {} vwSidePosApply(); }
 function vwCfgHtml(ep) {
   const back = ep ? 'epMoreBack()' : 'vwMoreBack()', me = ep ? 'epCfgMenu()' : 'vwCfgMenu()', b = (on, fn, t, ti) => `<button data-keep data-onclick="${fn};${me}"${ti ? ` title="${ti}"` : ''}>${tick(on)}${t}</button>`;
   const pf = !ep && vwHolders()[0], desk = !vwMv() && !matchMedia('(pointer: coarse)').matches;
@@ -90,6 +122,7 @@ function vwCfgHtml(ep) {
     ${rdCfgHtml(b, ep)}
     <hr><div class="ctxh">Aa Tamaño del texto de la interfaz</div><div class="epmrow">${UI_FZ.map(z => `<button data-keep class="${uiFz() === z ? 'on' : ''}" data-onclick="uiFzSet(${z});${me}">${Math.round(z * 100)} %</button>`).join('')}</div>
     <hr><div class="ctxh">📂 Al abrir</div>${desk ? `${b(db.settings.pdfTab !== 'app', "setCfg('pdfTab','tab')", 'Los PDF, en una pestaña nueva')}${b(db.settings.pdfTab === 'app', "setCfg('pdfTab','app')", 'Los PDF, dentro de la aplicación')}` : ''}${b(vwSideOn(), `vwSidePref(${vwSideOn() ? 0 : 1})`, 'Con el panel de anotaciones abierto (pantallas anchas)')}
+    ${ep || vwMv() ? '' : `<hr><div class="ctxh">▥ Panel de anotaciones, índice y páginas</div>${VW_SP.map(([v, t]) => b(vwSidePos() === v, `vwSidePosSet('${v}')`, t)).join('')}`}
     ${pf ? b(pdfVisOf(pf), 'vwVis()', '☁ Guardar este PDF también en mi Drive normal (con los subrayados)') : ''}
     <hr><div class="ctxh">⚡ Rendimiento: modo ligero</div>${[['auto', 'Automático (móviles con poca memoria)'], ['on', 'Siempre'], ['off', 'Nunca']].map(([v, t]) => b(vwLitePref() === v, `vwLiteSet('${v}')`, t, 'Menos resolución y menos páginas en memoria: más fluido en móviles de gama baja')).join('')}
     ${desk ? `<hr><button data-keep data-onclick="${ep ? 'epKeysHelp()' : 'vwKeysHelp()'}">⌨ Atajos de teclado <small class="vwsub">? ›</small></button>` : ''}`;
