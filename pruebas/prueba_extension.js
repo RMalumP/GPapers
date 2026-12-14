@@ -99,7 +99,7 @@ async function rutas(ctx) {
   const art = await ctx.newPage(); await art.goto('https://revista.ejemplo.org/articulo/77'); await art.waitForTimeout(600);
   const tabId = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/*'}))[0].id);
   eq('de entrada no lee la página sola (el icono no cambia)', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId), '');
-  const pop = await ctx.newPage(); await pop.setViewportSize({width: 400, height: 600});
+  let pop = await ctx.newPage(); await pop.setViewportSize({width: 400, height: 600});
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#leerB:not([hidden])');
   eq('… y la ventana ofrece «📄 Leer esta página»', await pop.evaluate(() => [$('cargando').hidden, $('ficha').hidden, $('bLeer').textContent, $('aAuto').checked]), [true, true, '📄 Leer esta página', false]);
   await pop.click('#bLeer'); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(500);
@@ -116,17 +116,34 @@ async function rutas(ctx) {
   await pop.selectOption('#fEst', 'apa');
   if (CAP) await pop.screenshot({path: path.join(CAP, '1_guardar_paper.png')});
   await pop.click('#fNotaD summary'); await pop.fill('#fNota', 'Para el capítulo 2');
-  const [ven] = await Promise.all([ctx.waitForEvent('page'), pop.click('#bGuardar')]);
+  const nPag = ctx.pages().length; await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test($('estado').textContent), null, {timeout: 15000});
+  eq('sin Drive, guarda en este navegador (sin abrir ninguna ventana)', [(await pop.textContent('#estado')).includes('Guardado «Memory consolidation during sleep». Guardado en este navegador (sin Google Drive): GPapers lo recoge al abrirlo aquí.'), nombres('gpapers-web-').length, ctx.pages().length - nPag],
+    [true, 0, 0]);
+  eq('… y lo deja esperando en la extensión, con su PDF', await sw.evaluate(async () => (await colaDe('main')).map(x => [x.drive, x.j.csl.title, x.files.pdf.size > 0])), [[false, 'Memory consolidation during sleep', true]]);
+  if (CAP) await pop.screenshot({path: path.join(CAP, '2_guardado_en_local.png')});
+  const appL = await ctx.newPage(); appL.on('dialog', d => d.accept()); await appL.goto('https://rmalump.github.io/GPapers/index.html');
+  await appL.waitForFunction(() => typeof db !== 'undefined' && db.papers.some(p => p.title === 'Memory consolidation during sleep'), null, {timeout: 15000}).catch(() => {});
+  eq('GPapers abierto en este navegador lo recoge solo, con el PDF en su copia local', await appL.evaluate(async () => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); if (!p) return null; await new Promise(r => setTimeout(r, 300)); const f = await pdfKept(pdfKey(p.id, 1), p.pdf?.name); return [p.doi, p.pdf?.name, !!p.pdf?.from, f?.size, p.notes.map(n => n.content)]; }),
+    ['10.1234/jsr.2021.77', 'García 2021 - Memory consolidation during sleep.pdf', false, PDF.length, ['Para el capítulo 2']]);
+  eq('… y la extensión lo da por entregado', await sw.evaluate(async () => (await colaDe('main')).length), 0);
+  eq('con GPapers abierto, la ventana de la extensión ve sus proyectos aunque no haya Drive', await sw.evaluate(() => deApp({tipo: 'appResumen'}).then(r => r && [r.pj, r.proyectos.length > 0])), ['main', true]);
+  await appL.close();
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])');
+  const [ven] = await Promise.all([ctx.waitForEvent('page'), pop.click('#bCon')]);
   await ven.waitForLoadState(); await ven.waitForSelector('#entrar', {state: 'visible'});
-  eq('sin acceso, se abre la ventanita de GPapers para entrar con Google', [new URL(ven.url()).pathname, await ven.textContent('#entrar')], ['/GPapers/navegador/conectar.html', 'Entrar con Google']);
-  eq('y la ventana de la extensión lo explica', await pop.textContent('#estado'), 'Se ha abierto una ventana para entrar con Google. En cuanto entres, se guarda solo.');
+  eq('«Conectar» abre la ventanita de GPapers para entrar con Google', [new URL(ven.url()).pathname, await ven.textContent('#entrar')], ['/GPapers/navegador/conectar.html', 'Entrar con Google']);
   if (CAP) { await ven.setViewportSize({width: 440, height: 520}); await ven.screenshot({path: path.join(CAP, '2_entrar_con_google.png')}); }
   await ven.click('#entrar');
-  await ven.waitForFunction(() => /Guardado/.test(document.getElementById('est').textContent), null, {timeout: 8000}).catch(() => {});
-  eq('al entrar, guarda lo pendiente y lo dice en la ventanita', (await ven.textContent('#est').catch(() => '')).replace(/\s+/g, ' '), '✓ Guardado «Memory consolidation during sleep». GPapers lo añade al sincronizar.');
-  if (CAP) await ven.screenshot({path: path.join(CAP, '3_guardado.png')}).catch(() => {});
-  await new Promise(r => setTimeout(r, 3000));
-  eq('y la ventanita se cierra sola', ven.isClosed(), true);
+  await ven.waitForFunction(() => /Listo/.test(document.getElementById('est').textContent), null, {timeout: 8000}).catch(() => {});
+  eq('al entrar, la extensión queda conectada', (await ven.textContent('#est').catch(() => '')).replace(/\s+/g, ' '), '✓ Listo. La extensión ya está conectada; puedes cerrar esta ventana.');
+  await ven.close().catch(() => {});
+  const pop2 = await ctx.newPage(); await pop2.setViewportSize({width: 400, height: 600});
+  await pop2.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop2.waitForSelector('#ficha:not([hidden])'); await pop2.waitForTimeout(500);
+  await pop2.click('#fNotaD summary'); await pop2.fill('#fNota', 'Para el capítulo 2');
+  await pop2.click('#bGuardar'); await pop2.waitForFunction(() => /Guardado/.test($('estado').textContent), null, {timeout: 15000});
+  eq('conectado, lo guarda en Drive (como siempre)', (await pop2.textContent('#estado')).includes('GPapers lo añade al sincronizar'), true);
+  if (CAP) await pop2.screenshot({path: path.join(CAP, '3_guardado.png')});
+  await pop.close().catch(() => {}); pop = pop2;
   const web = nombres('gpapers-web-'), pdfs = nombres('gpapers-pdf-w-');
   eq('en Drive: un archivo con el paper y el PDF aparte', [web.length, pdfs.length], [1, 1]);
   const J = JSON.parse([...STORE.values()].find(f => f.name === web[0]).body);
@@ -328,6 +345,7 @@ async function rutas(ctx) {
   eq('⚙ «En GPapers»: botón 🌐 Webs y mostrar las webs, apagados de entrada', await pop.evaluate(() => [$('aWebBtn').checked, $('aWebs').checked]), [false, false]);
   // ---- 6. GPapers recoge todo al sincronizar
   const app = await ctx.newPage(); app.on('dialog', d => d.accept()); await app.goto('https://rmalump.github.io/GPapers/index.html'); await app.waitForTimeout(1500);
+  for (let i = 0; i < 40 && (await sw.evaluate(async () => (await colaDe('main')).length)); i++) await app.waitForTimeout(250);   // lo que la extensión le entrega directamente (aquí se prueba lo de Drive)
   await app.evaluate(() => { db.papers = [NEWF({id: 'x1', rating: 0, title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.tags = [{id: 't1', name: 'sueño', color: '#2457c5', tagIds: []}]; db.inbox = []; });
   const nWeb = nombres('gpapers-web-').length;
   await app.evaluate(() => webLoad('tok', 'main'));
@@ -340,6 +358,8 @@ async function rutas(ctx) {
   eq('… con su captura aparte, la miniatura y el botón 🖼 Captura; la versión para leer, como su documento', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.pdf?.name, p.shots?.length, p.shots?.[0].url, p.image?.kind, pdfBtns(p, true).includes('shotMenu(')]; }),
     ['Sanz - Cómo dormir mejor (web para leer).epub', 1, 'https://revista.ejemplo.org/blog/dormir', 'data', true]);
   eq('el lector de EPUB de GPapers abre la versión para leer', await app.evaluate(async () => { localStorage.setItem('gp-sync', JSON.stringify({on: true})); localStorage.setItem('gp-sync-token', JSON.stringify({t: 'tok', exp: Date.now() + 3e6, c: SY_CFG.clientId})); const p = db.papers.find(x => x.title === 'Cómo dormir mejor'), f = await pdfFile(pdfKey(p.id, 1), p.pdf), bk = await epBook(f); const t = await bk.z.text(bk.spine[0].path); return [bk.meta.title, bk.spine.length, t.includes('ritmos circadianos')]; }), ['Cómo dormir mejor', 1, true]);
+  eq('guardar dos veces el mismo PDF no lo repite como 2.º PDF', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); return [!!p.pdf, p.pdf2 || null]; }), [true, null]);
+  eq('lo que ya llegó directamente a este navegador no se duplica al venir por Drive', await app.evaluate(async () => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'), n = db.papers.length; const ok = await extLocal([{id: 'q1', pj: PJ.cur, j: {kind: 'web', id: p.id, csl: {title: 'Otra cosa', type: 'webpage'}}, files: {drive: true}}]); return [ok, db.papers.length - n]; }), [['q1'], 0]);
   eq('las etiquetas de la extensión: la tuya y la nueva, creada en GPapers', await app.evaluate(() => db.papers.find(x => x.title === 'Cómo dormir mejor').tagIds.map(t => db.tags.find(x => x.id === t)?.name)), ['sueño', 'divulgación']);
   eq('la captura enlazada va al paper que ya tenías, junto a su PDF', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); return [!!p.pdf, p.shots?.length, /^Captura .* - Cómo dormir mejor$/.test(p.shots?.[0]?.name || '')]; }), [true, 1, true]);
   await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); shotMenu(new MouseEvent('click', {clientX: 50, clientY: 50}), p.id); });
@@ -360,7 +380,7 @@ async function rutas(ctx) {
   eq('📄 y 🖼 de la tarjeta: discretos arriba, en el lateral, en los dos sitios u ocultos (solo si los tiene)', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'), q = db.papers.find(x => x.title === 'Ritmos circadianos'), sel = id => `.card[data-id="${id}"]`, n = (id, s) => document.querySelectorAll(sel(id) + ' ' + s + ' button').length, r = [];
     for (const v of ['top', 'side', 'both', 'none']) { db.settings.docBtns = v; render(); r.push([v, n(p.id, '.docb'), n(p.id, '.docl'), n(q.id, '.docb') + n(q.id, '.docl')]); } db.settings.docBtns = 'top'; render();
     return [r, document.querySelector(sel(p.id) + ' .docb button')?.textContent]; }),
-    [[['top', 3, 0, 0], ['side', 0, 3, 0], ['both', 3, 3, 0], ['none', 0, 0, 0]], '📄3']);
+    [[['top', 2, 0, 0], ['side', 0, 2, 0], ['both', 2, 2, 0], ['none', 0, 0, 0]], '📄3']);
   if (CAP) { const pid = await app.evaluate(() => db.papers.find(x => x.title === 'Memory consolidation during sleep').id);
     for (const v of ['top', 'side']) { await app.evaluate(v => { db.settings.docBtns = v; render(); }, v); await app.locator(`.card[data-id="${pid}"]`).screenshot({path: path.join(CAP, `14_botones_${v}.png`)}); }
     await app.evaluate(() => { db.settings.docBtns = 'top'; render(); }); }

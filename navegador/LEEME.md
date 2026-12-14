@@ -36,6 +36,8 @@ Una extensión para Chrome, Chromium, Edge, Brave y Firefox que hace lo del cone
 ## Cómo llega a GPapers
 Como el complemento de Word: la extensión escribe en la **carpeta privada de la app en tu Google Drive** (la misma cuenta, el mismo permiso `drive.appdata`; no ve el resto de tu Drive). Deja un archivo por paper (`gpapers-web-<id>.json`, o `gpapers-p-<proyecto>-web-<id>.json` en los demás proyectos) con los datos en CSL-JSON (o el BibTeX de Scholar), y el PDF aparte (`gpapers-pdf-w-<id>`). **GPapers lo añade a la biblioteca al sincronizar** ese proyecto y borra el archivo (`webLoad` en `js/bandeja.js`). El PDF se queda en Drive y se abre desde ahí en cualquier dispositivo. Por eso hace falta tener activada la sincronización con Google Drive en GPapers.
 
+**También en este navegador, sin esperar a Drive** (1.3.0): si GPapers está abierto en este navegador, la extensión se lo entrega al momento (`app-puente.js` habla con la página; `extLocal` en `js/bandeja.js`), con el PDF, la captura y la versión para leer guardados en la copia local de GPapers. Si no has conectado Drive, lo guardado espera en la extensión (IndexedDB `gpapers-cola`) hasta que abres GPapers aquí; con Drive, la copia de Drive sigue siendo la que llega a tus otros dispositivos, y GPapers no la duplica.
+
 ## Entrar con Google
 Google solo da acceso a las direcciones autorizadas del proyecto «Gestor de papers», así que la extensión abre una ventanita de la web de GPapers (`navegador/conectar.html`) que consigue el acceso y se lo pasa (por `puente.js`). Si GPapers ya está abierto y conectado en ese navegador, usa su acceso sin preguntar; si no, pide **Entrar con Google** (un clic). El acceso dura una hora.
 
@@ -46,7 +48,7 @@ Google solo da acceso a las direcciones autorizadas del proyecto «Gestor de pap
 - **Firefox**: Firefox solo instala de forma permanente extensiones firmadas por Mozilla. La firma es gratis y no hace falta publicarla: en <https://addons.mozilla.org/developers/> → «Enviar un complemento» → «En tu propio sitio» → sube `gpapers-firefox.zip`; en unos minutos devuelve el `.xpi` firmado, que se instala arrastrándolo a Firefox. Sin firmar, se puede probar en `about:debugging` → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).
 
 ## Archivos
-- `extension/`: el código. `leer.js` (lee la página), `fondo.js` (acceso a Google, Drive, PDF, icono y menú), `popup.*` (la ventana), `scholar.js` y `scholar-pagina.js` (Google Scholar), `puente.js` (con `conectar.html`), `comun.js` (lo compartido).
+- `extension/`: el código. `leer.js` (lee la página), `fondo.js` (acceso a Google, Drive, PDF, icono y menú), `popup.*` (la ventana), `scholar.js` y `scholar-pagina.js` (Google Scholar), `puente.js` (con `conectar.html`), `app-puente.js` (con GPapers abierto en este navegador), `comun.js` (lo compartido).
 - `conectar.html` y `conectar.js`: la ventanita para entrar con Google (se publica con la web en GitHub Pages).
 - `empaquetar.py`: hace `dist/gpapers-chrome.zip`, `dist/gpapers-firefox.xpi` y `dist/gpapers-firefox.zip` (y, con `--clave`, `gpapers-chrome.crx` y el mismo dentro de `gpapers-chrome-crx.zip`). En GPapers, Instalar deja elegir cuál de los cuatro descargar. El manifiesto se genera aquí, uno para cada navegador. Sube `VERSION` en cada versión nueva.
 - `clave-publica.txt`: fija el identificador de la extensión en Chrome. La clave privada (`gpapers-extension.pem`) **no** va en el repositorio; está guardada aparte y se usa para firmar el .crx.

@@ -73,7 +73,7 @@ function yaDibuja() {
 /* ---- Conexión con Google ---- */
 function conDibuja() {
   const a = $('aviso');
-  a.hidden = S.con; if (!S.con) a.innerHTML = '<span>Para guardar, conecta la extensión con tu Google Drive (la misma cuenta que en GPapers).</span><button type="button" id="bCon" class="pri peq">Conectar</button>';
+  a.hidden = S.con; if (!S.con) a.innerHTML = '<span>Sin Google Drive: lo que guardes irá a GPapers en este navegador (lo recoge al abrirlo aquí). Conecta Drive para tenerlo en todos tus dispositivos.</span><button type="button" id="bCon" class="pri peq">Conectar</button>';
   if (!S.con) $('bCon').onclick = () => pide({tipo: 'conectar'}).then(() => window.close());
   $('cuenta').innerHTML = S.con ? '<span>✓ Conectado con tu Google Drive</span><button type="button" id="bDes">Desconectar</button>' : '<span>Sin conectar con Google Drive</span><button type="button" id="bCon2" class="pri peq">Conectar</button>';
   if (S.con) $('bDes').onclick = async () => { await pide({tipo: 'desconectar'}); S.con = false; AJ.proyectos = []; S.lib = null; pjDibuja(); libDibuja(); conDibuja(); };

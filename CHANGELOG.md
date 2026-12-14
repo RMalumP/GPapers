@@ -17,6 +17,8 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Botones 📄 y 🖼 de las tarjetas más discretos**: solo el icono, y solo si el paper tiene PDF, EPUB o captura. En Configuración → Apariencia se elige dónde van: arriba, en una columna al lado de la tarjeta, en los dos sitios u ocultos.
 - **Ficha**: ▲▼ en cada apartado para ordenarlos a tu gusto, y **📌 Arriba** para ver la cita al principio de la ficha.
 - **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
+- **La extensión también guarda en GPapers de este navegador**: además de subirlo a Drive como siempre, si GPapers está abierto en este navegador se lo entrega al momento (con el PDF, la captura y la versión para leer en la copia local). Sin Drive conectado, se guarda solo aquí: espera en la extensión hasta que abres GPapers en este navegador (lo de otro proyecto, hasta que abras ese proyecto). Lo que ya llegó así no se duplica al venir después por Drive. Con GPapers abierto, la ventana de la extensión ve tus proyectos, secciones y etiquetas aunque no haya Drive.
+- Guardar dos veces el mismo PDF ya no lo repite como 2.º PDF del paper.
 
 ## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
