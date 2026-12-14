@@ -386,7 +386,7 @@ html.mv #vwSel{max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none
 .lcnote{margin:2px 4px 8px;font-size:calc(12px * var(--fz,1));opacity:.65}
 .lcref{flex-direction:row;align-items:flex-start;gap:6px;padding:4px 6px;margin-bottom:6px}.lcref .lcrt{flex:1;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;padding:2px;font:inherit;color:inherit;cursor:pointer;min-width:0}
 .lcref .lcrt .vwit{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.lcref .lcra{flex:none;font-size:calc(12px * var(--fz,1));padding:3px 7px}.lcref .lcra.ok{color:#2f9e44}
-/* ---- v40.34: el panel (Anotaciones, Índice, Páginas…) a la derecha, a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su borde se arrastra.
+/* ---- v40.35: el panel (Anotaciones, Índice, Páginas…) a la derecha, a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su borde se arrastra.
    .vwwrap lleva el PDF (.vwbody, con las notas o el segundo PDF dentro) y el panel; en el móvil el panel sigue siendo la hoja de abajo. ---- */
 .vwwrap{flex:1;display:flex;min-height:0;min-width:0;position:relative}.vwwrap>.vwbody{min-width:0}
 #vwSide{width:var(--vwsw,320px);height:auto;align-self:stretch;transition:none}   /* es un <aside>: sin lo de la barra lateral de la lista (alto de pantalla, pegajoso, animación del ancho) */

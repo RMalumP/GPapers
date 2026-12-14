@@ -78,7 +78,7 @@ const VW_LITE_K = 'gp-vw-lite';
 const vwLitePref = () => { try { const v = localStorage.getItem(VW_LITE_K); return v === 'on' || v === 'off' ? v : 'auto'; } catch (e) { return 'auto'; } };
 function vwLiteSet(v) { try { localStorage.setItem(VW_LITE_K, v); } catch (e) {} if (VW.open) { VW.lite = vwLiteWant(); $('#vw').classList.toggle('lite', VW.lite); } }
 function vwSidePref(on) { try { localStorage.setItem('gp-vw-side', on ? '1' : '0'); } catch (e) {} }
-/* v40.34: el lado del panel (Anotaciones, Índice, Páginas…): a la derecha (como siempre), a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su tamaño se arrastra
+/* v40.35: el lado del panel (Anotaciones, Índice, Páginas…): a la derecha (como siempre), a la izquierda, abajo o arriba (⋯ → ⚙ Ajustes del visor), y su tamaño se arrastra
    por el borde. Ordenador y tablet; en el móvil sigue siendo la hoja que sube desde abajo. Se recuerda en el dispositivo. */
 const VW_SP = [['r', '◨ A la derecha'], ['l', '◧ A la izquierda'], ['b', '⬓ Abajo'], ['t', '⬒ Arriba']];
 const vwSidePos = () => { try { const v = localStorage.getItem('gp-vw-sidepos'); return v === 'l' || v === 'b' || v === 't' ? v : 'r'; } catch (e) { return 'r'; } };

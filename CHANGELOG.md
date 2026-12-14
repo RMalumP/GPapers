@@ -2,13 +2,20 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v40.34: el panel del visor de PDF, en el lado que quieras
+## v40.35: el panel del visor de PDF, en el lado que quieras
 - El panel de **Anotaciones, Índice, Páginas, Figuras y Referencias** puede ir **a la derecha** (como hasta ahora), **a la izquierda**, **abajo** o **arriba**. Se elige en ⋯ → ⚙ Ajustes del visor, y se recuerda en el dispositivo.
 - Su **tamaño se arrastra** por el borde (ancho a los lados, alto arriba y abajo; cada uno se guarda aparte). Doble clic en el borde: el tamaño de siempre. También con las flechas del teclado.
 - Abajo o arriba, las anotaciones van en columnas y los filtros y botones en una fila cada uno, para que quepan más.
 - Con las notas del paper al lado del PDF, el panel abajo o arriba ocupa todo el ancho, debajo o encima de los dos.
 - En el ordenador y la tablet. En el móvil sigue siendo la hoja que sube desde abajo.
 - Arreglado de paso: el panel heredaba el alto de pantalla de la barra lateral de la lista y su parte de abajo (⬇ PDF anotado, Anki) podía quedar fuera de la vista.
+
+## v40.34: título de la bibliografía y varias bibliografías en Word
+- **El título sale en español** («Referencias») aunque GPapers exporte en inglés. Solo sale «References» si el documento está en inglés (Ajustes → Idioma de citas y bibliografía).
+- **Título propio o sin título**: en Documento → **📚 Bibliografías y sus obras**, escribe el título que quieras («Bibliografía», «Obras citadas»…) o déjalo vacío para que no lleve ninguno.
+- **📍 La bibliografía va aquí** sobre tu propio título (o en el párrafo vacío de debajo): usa ese título y **no pone otro**.
+- **Varias bibliografías con nombres distintos** («Fuentes primarias», «Bibliografía secundaria», una por capítulo…): cursor donde va, título y **＋ Añadir aquí**. Cada una lleva: todas las obras, las citadas en su parte del documento, solo las que le asignes, las que no van en ninguna otra, o las de una sección, etiqueta o tipo. Un desplegable junto a cada obra la pone solo en la lista que elijas. Si una obra no sale en ninguna, el panel y la revisión lo avisan.
+- En los estilos numéricos, cada entrada lleva el mismo número que su cita en el texto.
 
 ## v40.31: tres botones nuevos en la cinta de Word
 - **Editar cita**: abre en el panel la cita donde está el cursor.

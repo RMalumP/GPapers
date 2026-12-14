@@ -1,4 +1,4 @@
-# Pruebas (v40.34): el panel del visor de PDF (Anotaciones, Índice, Páginas…) a la derecha, a la izquierda, abajo o arriba, y su tamaño se arrastra.
+# Pruebas (v40.35): el panel del visor de PDF (Anotaciones, Índice, Páginas…) a la derecha, a la izquierda, abajo o arriba, y su tamaño se arrastra.
 # Ordenador, ventana estrecha y tablet; en el móvil sigue siendo la hoja de abajo y no se ofrece. Uso: python3 pruebas/prueba_visor_panel_lado.py .  (PANEL_SHOTS=carpeta)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright

@@ -26,7 +26,7 @@
   }
   function paras() {   // trozos seguidos de texto y citas = un párrafo; títulos, párrafos, tablas y la bibliografía, aparte
     const out = []; let cur = null;
-    for (const x of DOC) { const inl = x.kind === 'text' || (x.kind === 'cc' && x.tag !== 'gp:bib' && !x.fnote);
+    for (const x of DOC) { const inl = x.kind === 'text' || (x.kind === 'cc' && !/^gp:bib(:|$)/.test(x.tag) && !x.fnote);
       if (inl) { if (!cur) { cur = {text: '', styleBuiltIn: 'Normal', contentControls: {load() {}, items: []}}; out.push(cur); } cur.text += x.kind === 'cc' ? x.text : x.text || ''; if (x.kind === 'cc') cur.contentControls.items.push(x); continue; }
       cur = null; if (x.kind === 'table') continue;
       out.push({text: x.kind === 'cc' ? x.text : x.text || '', styleBuiltIn: x.kind === 'h' ? 'Heading' + x.lv : 'Normal', contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}}); }
@@ -35,7 +35,8 @@
   const ctx = {document: {
     getSelection: () => ({select() {}, insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {},
       getRange: () => ({insertText: t => ({font: {}, insertContentControl() { const i = window.CUR && DOC.includes(window.CUR) ? DOC.indexOf(window.CUR) + 1 : DOC.length; const cc = mkCC(i); cc.insertText(t); return cc; }})}),
-      paragraphs: {getFirst: () => ({text: window.SELPARA || '', load() {}, getRange: () => ({expandTo: () => curRange()})})},
+      paragraphs: {getFirst: () => ({text: window.SELPARA || '', styleBuiltIn: window.SELPARALV ? 'Heading' + window.SELPARALV : 'Normal', load() {}, getRange: () => ({expandTo: () => curRange()}),
+        getPreviousOrNullObject: () => ({text: window.PREVPARA || '', styleBuiltIn: window.PREVPARALV ? 'Heading' + window.PREVPARALV : 'Normal', isNullObject: window.PREVPARA == null, load() {}})})},
       insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
       insertParagraph: t => mkPara(t, null, !t),
       insertFootnote: () => ({body: {search: () => ({load() {}, items: [{insertContentControl: () => { const cc = mkCC(); cc.fnote = true; return cc; }}]})}}),
