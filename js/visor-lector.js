@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF como lector de papers (v40.33; solo en el visor completo, de serie apagadas en el sencillo) =====
+/* ===== Visor de PDF como lector de papers (solo en el visor completo, de serie apagadas en el sencillo) =====
    1 · 🪪 Tarjeta de la referencia al pasar el ratón por una cita: «[12]», «[3, 5]» o un enlace a la bibliografía. Enseña la referencia y, si
        OpenAlex la reconoce (por su DOI o porque su título está en la referencia), el título, los autores, el año, la revista, las veces que se ha
        citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPapers»; «➜ Ir» lleva a la bibliografía.
@@ -63,7 +63,7 @@ async function lcMeta(s) {
       let ab = ''; const ii = w.abstract_inverted_index;
       if (ii && typeof ii === 'object') { const A = []; for (const [word, pos] of Object.entries(ii)) for (const p of pos || []) if (p < 120) A[p] = word; ab = A.filter(Boolean).join(' '); }
       return {t: String(w.display_name || w.title), au: (w.authorships || []).map(a => a.author?.display_name).filter(Boolean), y: w.publication_year || '', v: w.primary_location?.source?.display_name || '',
-        c: +w.cited_by_count || 0, oa: !!w.open_access?.is_oa, doi: normDoi(String(w.doi || '').replace(/^https?:\/\/doi\.org\//i, '')), ab};
+        c: +w.cited_by_count || 0, oa: !!w.open_access?.is_oa, doi: normDoi(w.doi), ab};
     } catch (e) { return null; }
   })();
   LC.meta.set(k, P); return P;

@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Copiar como cita (v40.11) =====
+/* ===== Copiar como cita =====
    Un subrayado del visor (PDF o EPUB) o una nota del paper se copian listos para pegar en el texto: entre comillas, con la cita en el texto
    del estilo principal y la página (o el capítulo, en un EPUB). Formato en Configuración → Citas (settings.citeFmt):
    · word: con formato (cursivas reales al pegar en Word o Google Docs) y texto sin marcas como respaldo. Con estilos de la familia APA,
@@ -32,7 +32,7 @@ function citarCopy(src, i) {
     .catch(() => toast('No se pudo copiar.', [], 2500));
 }
 
-function citarMark(p) {   // v40.12: el paper pasa a «citado» (fecha de la primera vez); en la ficha abierta, también en el borrador para que no se pierda al guardar
+function citarMark(p) {   // el paper pasa a «citado» (fecha de la primera vez); en la ficha abierta, también en el borrador para que no se pierda al guardar
   const sat = typeof TAB !== 'undefined' && TAB.sat, P = db.papers.find(x => x.id === p.id); if (sat || !P || P.cited) return false;
   P.cited = new Date().toISOString().slice(0, 10); if (D && D.id === P.id) D.cited = P.cited;
   logChange(P, 'Marcado como citado'); markDirty(); if (typeof renderPaper === 'function') renderPaper(P.id); return true;

@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Más cómodo para leer (v39.50, PDF y EPUB) =====
+/* ===== Visor de PDF y EPUB: más cómodo para leer (el mapa de los archivos del visor está en js/visor.js) =====
    · Enlaces del PDF: tocar «[12]», «Fig. 3» o «Sección 2» salta a su sitio (antes no hacían nada: el visor no leía los enlaces del PDF).
      Por defecto sale antes una vista previa del destino (la referencia de la bibliografía, la figura…) sin moverse de donde lees, con
      «➜ Ir allí». Los enlaces a internet piden confirmación. ⚙ Ajustes del visor → 🔗: vista previa o ir directamente.
@@ -114,7 +114,7 @@ async function lnPrev(t, R) {   // la vista previa del destino: el trozo de la p
     await p.proxy.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp, pageColors: vwPC()}).promise;
     if (gen !== VW.gen || LN.t !== t) return; box.replaceChildren(cv); lnPlace(pp, R, $('#vw'));
   } catch (e) { if (LN.t === t) pp.querySelector('.lncv').innerHTML = '<p class="empty">No se pudo pintar la vista previa.</p>'; }
-  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // v40.8: «➕ Añadir a GPapers» o «✓ Ya en tu biblioteca»
+  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // «➕ Añadir a GPapers» o «✓ Ya en tu biblioteca»
 }
 async function lnCol(p, t) {   // qué trozo enseñar: desde el destino hacia abajo y, en un PDF a dos columnas, solo su columna (si no, la letra sale diminuta)
   const v = vwVp(p), c = vwCropOn(), L = c ? c.l : 0, Rr = p.w - (c ? c.r : 0), y0 = Math.max(0, t.y - 6);
@@ -130,7 +130,7 @@ async function lnCol(p, t) {   // qué trozo enseñar: desde el destino hacia ab
   return {x: x0, y: y0, w: Math.max(40, x1 - x0), h: Math.min(Math.max(60, p.h - y0), 170)};
 }
 function lnGoPrev() { const t = LN.t; lnClose(); if (t) lnGo(t); }
-function lnPush() {   // v40.8: un salto nuevo borra «adelante» (como en el navegador); el mismo sitio dos veces no se repite
+function lnPush() {   // un salto nuevo borra «adelante» (como en el navegador); el mismo sitio dos veces no se repite
   const a = vwAnchor(); if (!a) return; const l = LN.back.at(-1); LN.fwd = [];
   if (!(l && l.i === VW.cur && Math.abs(l.a.f - a.f) < .05)) { LN.back.push({i: VW.cur, a, sl: $('#vwScroll').scrollLeft}); if (LN.back.length > 40) LN.back.shift(); }
   lnBackShow();
@@ -229,7 +229,7 @@ function lnEpFindPick(j) {
 }
 function lnEpFindUi() { const b = $('#epQL'); if (b) b.hidden = !EP.find.hits.length; if (EP.side && EP.tab === 'find') epSideDraw(); }
 
-/* ===== Colores con significado, más opciones con la selección, sepia y tiempo que falta (v39.51, PDF y EPUB) =====
+/* ===== Colores con significado, más opciones con la selección, sepia y tiempo que falta (PDF y EPUB) =====
    · Significado de los colores (⚙ Ajustes del visor → 🏷): un nombre para cada color («Idea clave», «Crítica»…). Va en los ajustes comunes
      (db.settings.annLbl = {'#ffd400': 'Idea clave', …}: se sincroniza) y sale en los colores, en los filtros del panel, en la ventanita de cada
      anotación y al copiar o llevar las anotaciones a las notas, que se agrupan por significado.
@@ -320,7 +320,7 @@ function lnPaceTick() {   // cada 5 s: cuánto tiempo pasas en cada página (o c
   lnLeftShow();
 }
 setInterval(lnPaceTick, 5000);
-/* ---- Estadísticas de lectura (v40, F10): tiempo leyendo, páginas y papers de cada día, en el proyecto (db.readLog: día → dispositivo → {s, p, d})
+/* ---- Estadísticas de lectura (F10): tiempo leyendo, páginas y papers de cada día, en el proyecto (db.readLog: día → dispositivo → {s, p, d})
    para que se sumen los de todos tus dispositivos con Google Drive. Solo cuenta mientras lees de verdad (la misma regla que el ritmo de lectura).
    Se guarda cada 5 minutos, al cerrar el visor y al salir, sin crear pasos de deshacer. En el EPUB, una página son ~2000 letras. */
 const RL = {s: 0, p: 0, ids: new Set(), at: Date.now()}, RL_CH = 2000;
@@ -343,7 +343,7 @@ function rlFlush() {
 }
 addEventListener('pagehide', () => { try { rlFlush(); } catch (e) {} });
 
-/* ===== Subrayado con línea y tachado, recorte a mano y girar páginas (v39.52) =====
+/* ===== Subrayado con línea y tachado, recorte a mano y girar páginas =====
    · Estilo de un subrayado (campo «s» de la anotación: 'u' línea debajo, 'x' tachado; sin él, resaltado como siempre). Se cambia en la
      ventanita de cada subrayado (🖍 U̲ S̶) o se elige al crear desde ⋯ de la barra de la selección. En el PDF anotado salen como
      Underline y StrikeOut (Acrobat, Foxit), y los que traía el PDF se traen con su estilo. También en el EPUB.
@@ -351,9 +351,8 @@ addEventListener('pagehide', () => { try { rlFlush(); } catch (e) {} });
      corregir el automático. Se guarda por PDF en este dispositivo (gp-vw-crop); «↺ Automático» lo quita.
    · ↻ Girar (⋯ → 📖 Modo de lectura): esta página o todas, de 90 en 90 grados (tablas apaisadas, escaneos de lado). Se guarda por PDF
      en este dispositivo (gp-vw-rot); los subrayados siguen en su sitio (van en coordenadas del PDF). */
-const LN_STY = {u: 'U̲ Línea debajo', x: 'S̶ Tachado'};
-function vwPopStyle(s) { const id = VW.pop; if (!id) return; vwMut(l => { const a = l.find(x => x.id === id); if (!a) return; if (s) a.s = s; else delete a.s; a.up = vwNow(); }); vwPopOpen(id); }
-function epPopStyle(s) { const id = EP.pop; if (!id) return; epMut(l => { const a = l.find(x => x.id === id); if (!a) return; if (s) a.s = s; else delete a.s; a.up = vwNow(); }); epPopOpen(id); }
+function vwPopStyle(s) { const id = rdPopStyle(VW, vwMut, s); if (id) vwPopOpen(id); }
+function epPopStyle(s) { const id = rdPopStyle(EP, epMut, s); if (id) epPopOpen(id); }
 const lnStyRow = (a, fn) => !vfOn('ustyle') && !a.s ? '' : `<span class="lnsty" role="group" aria-label="Estilo">${[['', '🖍', 'Resaltado'], ['u', 'U̲', 'Línea debajo'], ['x', 'S̶', 'Tachado']].map(([s, i, t]) => `<button class="${(a.s || '') === s ? 'on' : ''}" title="${t}" aria-label="${t}" data-onclick="${fn}('${s}')">${i}</button>`).join('')}</span>`;
 function lnSelStyle(s) { const x = LN.sel; if (!x) return; if (x.ep) epFromSel(EP.color, false, s); else vwFromSel(VW.color, false, s); }
 
@@ -400,7 +399,7 @@ function lnRotPage(p) {
   vwAnnPage(p); if (VW.find.q) vwFindMark(p); if (p.vis) VW.queue.add(p.i); if (VX.ocr.has(p.i)) { VX.lines.delete(p.i); VX.cols.delete(p.i); vxOcrLayer(p); }
 }
 
-/* ===== Leer en voz alta, lápiz a mano y los dos PDF a la vez (v39.53) =====
+/* ===== Leer en voz alta, lápiz a mano y los dos PDF a la vez =====
    · 🔊 Leer en voz alta (⋯ → 📖 Modo de lectura, o ⋯ de la barra de la selección: «desde aquí»), PDF y EPUB, con la voz del sistema
      (speechSynthesis: nada sale a internet). Marca la frase que lee, pasa sola de página o de capítulo y la sigue en la pantalla. Una
      barrita abajo (⏮ ⏸ ⏭, velocidad, ✕) mientras lee; Esc o cerrar el visor la paran. Velocidad en el dispositivo (gp-vw-say).
@@ -610,7 +609,7 @@ function p2Close(keep) {
   if (!keep) setTimeout(() => { if (VW.open && VW.fit) vwFitW(true); }, 60);
 }
 window.addEventListener('resize', () => { if (P2.doc) { vwSplitMode(); clearTimeout(P2.rt); P2.rt = setTimeout(() => P2.pgs.forEach(p => { if (p.vis) p2Render(p); }), 200); } });
-/* ===== Buscar órdenes dentro del visor y del lector de EPUB (v40): Ctrl+K =====
+/* ===== Buscar órdenes dentro del visor y del lector de EPUB: Ctrl+K =====
    Las órdenes salen de los propios menús (⋯ y sus submenús, que se recorren sin mostrarlos) y de los botones visibles de la barra:
    así cualquier opción nueva de un menú aparece sola en la paleta. */
 function rdCmds() {
@@ -642,7 +641,7 @@ function rdCmdRun(on) {   // ejecuta una orden como si se pulsara su botón (el 
   const host = VW.open ? $('#vw') : $('#ep'), b = document.createElement('button'); b.hidden = true; b.setAttribute('data-onclick', on); host.append(b); b.click(); b.remove();
 }
 
-/* ===== Zonas para pasar de página (v40.3, PDF y EPUB, en página a página) =====
+/* ===== Zonas para pasar de página (PDF y EPUB, en página a página) =====
    La página se parte en 3 × 3 casillas (columnas y filas de 30 % · 40 % · 30 %). Cada casilla pasa a la página anterior, a la siguiente o no
    hace nada (y entonces sigue como siempre: subrayar, ventanitas, pantalla completa). Cuatro formas hechas (izquierda y derecha, como antes;
    arriba y abajo; al revés; casi todo adelante) y hasta tres personalizadas, que se editan tocando cada casilla.

@@ -1,0 +1,306 @@
+'use strict';
+/* Notas del paper: formato (Markdown limitado), plantillas, enlaces entre notas ([[p:id]]) y la vista de notas por sección.
+   Se carga justo después de js/edicion.js. */
+/* ===== Notas: formato (Markdown limitado) y plantillas ===== */
+/* Marcas de las notas: **negrita**, *cursiva*, ~~tachado~~, __subrayado__ (anidables); \* \_ \~ \\ \[ son literales.
+   La nota se guarda como texto con marcas; el editor (contenteditable) las muestra ya aplicadas y las vuelve a escribir al guardar. */
+const MK = {'**': 'strong', '__': 'u', '~~': 's', '*': 'em'}, MK_ORDER = ['**', '__', '~~', '*'];
+function mdParse(s, i = 0, stop = '', memo = new Map()) {   // → [nodos, posición]; null si falta el cierre de `stop`
+  // memo: lo que da cada (posición, marca) se calcula una sola vez; sin esto, una línea con muchas marcas sin cerrar («* * * …» pegado de otro sitio) tardaba el doble por cada una
+  const mk = i + stop; if (memo.has(mk)) return memo.get(mk);
+  const r = mdParse1(s, i, stop, memo); memo.set(mk, r); return r;
+}
+function mdParse1(s, i, stop, memo) {
+  const out = [], st = i; let txt = '';
+  const flush = () => { if (txt) { out.push({t: 'x', v: txt}); txt = ''; } };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '\\' && /[*_~\\[]/.test(s[i + 1] || '')) { txt += s[i + 1]; i += 2; continue; }
+    if (c === '\u200b') { i++; continue; }
+    if (stop && s.startsWith(stop, i) && i > st && !/\s/.test(s[i - 1])) { flush(); return [out, i + stop.length]; }
+    if (c === '[') { const m = /^\[\[([pn]):([\w-]+)\]\]/.exec(s.slice(i, i + 80)); if (m) { flush(); out.push({t: 'l', k: m[1], id: m[2]}); i += m[0].length; continue; } }
+    let hit = false;
+    for (const d of MK_ORDER) {
+      const nx = s[i + d.length];
+      if (!s.startsWith(d, i) || !nx || /\s/.test(nx) || (d === '*' && nx === '*') || (d !== '~~' && /\w/.test(s[i - 1] || ' '))) continue;
+      const r = mdParse(s, i + d.length, d, memo);
+      if (r) { flush(); out.push({t: MK[d], c: r[0]}); i = r[1]; hit = true; break; }
+    }
+    if (hit) continue;
+    txt += c; i++;
+  }
+  if (stop) return null;
+  flush(); return [out, i];
+}
+const mdNodes = t => mdParse(String(t ?? ''))[0];
+const nodesHtml = (ns, edit) => ns.map(n => n.t === 'x' ? esc(n.v) : n.t === 'l' ? (h => edit ? h.replace(/^<(a|span) /, '<$1 contenteditable="false" ') : h)(linkHTML(n.k, n.id)) : `<${n.t}>${nodesHtml(n.c, edit)}</${n.t}>`).join('');
+const mdInline = (t, edit) => nodesHtml(mdNodes(t), edit);
+const nodesPlain = ns => ns.map(n => n.t === 'x' ? n.v : n.t === 'l' ? '[' + (linkInfo(n.k, n.id)?.label || '⚠ enlace roto') + ']' : nodesPlain(n.c)).join('');
+const mdPlain = t => String(t ?? '').split('\n').map(l => nodesPlain(mdNodes(l))).join('\n');   // sin marcas (exportar a texto)
+const noteRuns = (s, sz) => {   // marcas de nota → runs de Word (orden del esquema: b, i, strike, sz, u)
+  const run = (ns, f) => ns.map(n => n.t === 'x' || n.t === 'l' ? (t => `<w:r><w:rPr>${f.b ? '<w:b/>' : ''}${f.i ? '<w:i/>' : ''}${f.s ? '<w:strike/>' : ''}${sz ? `<w:sz w:val="${sz}"/>` : ''}${f.u ? '<w:u w:val="single"/>' : ''}</w:rPr><w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`)(n.t === 'x' ? n.v : nodesPlain([n]))
+    : run(n.c, {...f, [{strong: 'b', em: 'i', s: 's', u: 'u'}[n.t]]: 1})).join('');
+  return run(mdNodes(s), {});
+};
+function md(text) {   // se escapa todo el HTML antes de aplicar el formato; la nota se guarda siempre como texto plano
+  const out = []; let list = null, para = [];
+  const fl = () => { if (list) { out.push(`<${list.tag}>${list.items.map(i => `<li>${i}</li>`).join('')}</${list.tag}>`); list = null; } };
+  const fp = () => { if (para.length) { out.push(`<p>${para.join('<br>')}</p>`); para = []; } };
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const b = /^\s*[-•]\s+(.*)$/.exec(line), n = /^\s*\d+\.\s+(.*)$/.exec(line);
+    if (b || n) { fp(); const tag = b ? 'ul' : 'ol'; if (list && list.tag !== tag) fl(); (list ??= {tag, items: []}).items.push(mdInline((b || n)[1])); }
+    else if (!line.trim()) { fl(); fp(); }
+    else { fl(); para.push(mdInline(line)); }
+  }
+  fl(); fp();
+  return out.join('');
+}
+/* ---- Editor de notas (contenteditable): texto con marcas ⇄ DOM ---- */
+function mdEdit(text) {   // una línea del texto = un <div> (o un <li>), para que ida y vuelta no cambie nada
+  const out = []; let list = null;
+  const fl = () => { if (list) { out.push(`<${list.tag}>${list.items.map(i => `<li>${i}</li>`).join('')}</${list.tag}>`); list = null; } };
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const b = /^\s*[-•]\s+(.*)$/.exec(line), n = /^\s*\d+\.\s+(.*)$/.exec(line);
+    if (b || n) { const tag = b ? 'ul' : 'ol'; if (list && list.tag !== tag) fl(); (list ??= {tag, items: []}).items.push(mdInline((b || n)[1], 1) || '<br>'); }
+    else { fl(); out.push(`<div>${mdInline(line, 1) || '<br>'}</div>`); }
+  }
+  fl(); return out.join('') || '<div><br></div>';
+}
+const escMd = t => t.replace(/\u200b/g, '').replace(/\u00a0/g, ' ').replace(/\\(?=[*_~\\[])/g, '\\\\').replace(/\*/g, '\\*').replace(/__/g, '\\_\\_').replace(/~~/g, '\\~\\~').replace(/\[\[/g, '\\[[');
+function serInline(el) {
+  let o = '';
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3) { o += escMd(n.data); continue; }
+    if (n.nodeType !== 1) continue;
+    const tg = n.tagName;
+    if (tg === 'BR') { if (n.nextSibling) o += '\n'; continue; }
+    if (n.dataset?.t && n.dataset?.id && /^(A|SPAN)$/.test(tg)) { o += `[[${n.dataset.t}:${n.dataset.id}]]`; continue; }
+    const inner = serInline(n), css = n.style || {};
+    const mk = /^(STRONG|B)$/.test(tg) || /^(bold|[6-9]00)$/.test(css.fontWeight) ? '**' : /^(EM|I)$/.test(tg) || css.fontStyle === 'italic' ? '*'
+      : /^(S|STRIKE|DEL)$/.test(tg) || /line-through/.test(css.textDecoration || css.textDecorationLine) ? '~~' : tg === 'U' || /underline/.test(css.textDecoration || css.textDecorationLine) ? '__' : '';
+    if (!mk) { o += inner; continue; }
+    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(inner); o += m[2] ? m[1] + mk + m[2] + mk + m[3] : inner;   // los espacios de los bordes quedan fuera de la marca
+  }
+  return o;
+}
+function serEd(root) {   // DOM del editor → texto con marcas
+  const out = [], BLK = /^(DIV|P|UL|OL|LI|H[1-6]|BLOCKQUOTE|PRE)$/, lines = el => serInline(el).split('\n');
+  const walk = par => {
+    let run = []; const flush = () => { if (run.length) { const d = document.createElement('div'); run.forEach(x => d.appendChild(x.cloneNode(true))); out.push(...lines(d)); run = []; } };
+    for (const n of par.childNodes) {
+      if (n.nodeType === 1 && BLK.test(n.tagName)) { flush();
+        if (/^(UL|OL)$/.test(n.tagName)) [...n.children].forEach((li, k) => out.push(...lines(li).map((l, j) => j ? l : (n.tagName === 'UL' ? '- ' : (k + 1) + '. ') + l)));
+        else if (n.querySelector('div,ul,ol,p')) walk(n); else out.push(...lines(n)); }
+      else run.push(n);
+    }
+    flush();
+  };
+  walk(root); while (out.length && !out[out.length - 1].trim()) out.pop();
+  return out.join('\n');
+}
+const setNoteVal = (key, v) => { if (key === 'gen') D.general = v; else { const n = D.notes.find(x => x.id === key); if (n) n.content = v; } };
+const edEl = key => document.getElementById('ed_' + key);
+const ED_RANGE = {};   // última selección de cada editor (para insertar plantillas y enlaces tras abrir un menú o ventana)
+document.addEventListener('selectionchange', () => { const s = getSelection(); if (!s.rangeCount) return;
+  const el = (s.anchorNode?.nodeType === 3 ? s.anchorNode.parentElement : s.anchorNode)?.closest?.('.ned'); if (el) ED_RANGE[el.dataset.key] = s.getRangeAt(0).cloneRange(); });
+function edFocus(key) {
+  const el = edEl(key); if (!el) return null; const r = ED_RANGE[key], s = getSelection();
+  if (!(s.rangeCount && el.contains(s.anchorNode))) { el.focus(); if (r && el.contains(r.startContainer)) { s.removeAllRanges(); s.addRange(r); } }
+  return el;
+}
+function edSync(el) { setNoteVal(el.dataset.key, serEd(el)); }
+function edCmd(key, cmd) { const el = edFocus(key); if (!el) return; document.execCommand('styleWithCSS', false, false); document.execCommand(cmd); edSync(el); }
+function edInsert(key, text, link) { const el = edFocus(key); if (!el) return; document.execCommand('insertHTML', false, link ? mdInline(text, 1) + '\u200b' : mdEdit(text)); edSync(el); }
+const MK_RX = {'**': /(^|[^\w\\*])\*\*([^\s*](?:[^*]*?[^\s*])?)\*\*$/, '__': /(^|[^\w\\_])__([^\s_](?:[^_]*?[^\s_])?)__$/, '~~': /(^|[^\\~])~~([^\s~](?:[^~]*?[^\s~])?)~~$/, '*': /(^|[^\w\\*])\*([^\s*](?:[^*]*?[^\s*])?)\*$/};
+function edAuto(ch) {   // como en WhatsApp: al cerrar una marca el texto toma el formato; «- » o «1. » al empezar línea crea una lista
+  const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return; const nd = s.anchorNode; if (nd.nodeType !== 3 || nd.parentElement.closest('a.nl')) return;
+  const off = s.anchorOffset, txt = nd.data.slice(0, off);
+  if (ch === ' ') {
+    const blk = nd.parentElement.closest('div,li'); if (!blk || blk.tagName === 'LI' || blk.classList.contains('ned')) return;
+    const r = document.createRange(); r.setStart(blk, 0); r.setEnd(nd, off); const pre = r.toString().replace(/\u00a0/g, ' ');
+    if (/^(?:[-•]|\d+\.) $/.test(pre)) { r.deleteContents(); document.execCommand(/^\d/.test(pre) ? 'insertOrderedList' : 'insertUnorderedList'); }
+    return;
+  }
+  for (const d of MK_ORDER) {
+    const m = MK_RX[d].exec(txt); if (!m) continue;
+    const start = m.index + m[1].length, r = document.createRange(); r.setStart(nd, start); r.setEnd(nd, off); r.deleteContents();
+    const el = document.createElement(MK[d]); el.textContent = m[2]; r.insertNode(el);
+    const z = document.createTextNode('\u200b'); el.after(z);
+    const c = document.createRange(); c.setStart(z, 1); c.collapse(true); s.removeAllRanges(); s.addRange(c); return;
+  }
+}
+$('#dlg').addEventListener('input', e => { const el = e.target.closest?.('.ned'); if (!el) return;
+  if (e.inputType === 'insertText' && e.data && '*_~ '.includes(e.data)) edAuto(e.data); edSync(el); });
+$('#dlg').addEventListener('paste', e => { const el = e.target.closest?.('.ned'); if (!el) return; e.preventDefault();
+  const t = e.clipboardData.getData('text/plain'); document.execCommand('insertHTML', false, /\n/.test(t) ? mdEdit(t) : mdInline(t, 1)); edSync(el); });
+['copy', 'cut'].forEach(ev => $('#dlg').addEventListener(ev, e => {   // al copiar, el texto lleva las marcas; el HTML, el formato
+  const el = e.target.closest?.('.ned'), s = getSelection(); if (!el || !s.rangeCount || s.isCollapsed) return;
+  const w = document.createElement('div'); w.appendChild(s.getRangeAt(0).cloneContents());
+  e.clipboardData.setData('text/plain', serEd(w)); e.clipboardData.setData('text/html', w.innerHTML); e.preventDefault();
+  if (ev === 'cut') { document.execCommand('delete'); edSync(el); } }));
+const edBox = (key, text) => `<div class="nbox" data-key="${key}">
+  <div class="fmtw ${fmtPinned || FMT_OPEN.has(key) ? 'open' : ''}" data-id="${key}" data-onmousedown="event.preventDefault()"><button class="fmth" title="Mostrar u ocultar la barra de formato" data-onclick="toggleFmt('${key}')">Aa</button><div class="fmtc"><div class="fmt">
+    <button title="Negrita (${db.settings.shortcuts.bold})" data-onclick="edCmd('${key}','bold')"><b>N</b></button><button title="Cursiva (${db.settings.shortcuts.italic})" data-onclick="edCmd('${key}','italic')"><i>K</i></button><button title="Tachado" data-onclick="edCmd('${key}','strikeThrough')"><s>T</s></button><button title="Subrayado" data-onclick="edCmd('${key}','underline')"><u>S</u></button>
+    <button title="Lista con viñetas" data-onclick="edCmd('${key}','insertUnorderedList')">•</button><button title="Lista numerada" data-onclick="edCmd('${key}','insertOrderedList')">1.</button><button data-onclick="tplMenu(event,'${key}')">Plantilla ▾</button><button title="Insertar enlace a un paper o a una nota" data-onclick="lkOpen('${key}')">🔗</button>
+    <button class="pin ${fmtPinned ? 'on' : ''}" title="Chincheta: mantiene la barra desplegada en todas las notas" data-onclick="togglePin()">📌</button></div></div></div><div class="ned md" id="ed_${key}" data-key="${key}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${key === 'gen' ? 'Notas generales' : 'Texto de la nota'}">${mdEdit(text)}</div></div>`;
+
+let fmtPinned = false;   // chincheta: barras desplegadas en TODAS las notas (valor inicial: Configuración)
+const FMT_OPEN = new Set();   // notas cuya barra se desplegó una a una, sin chincheta
+function paintFmt() {   // cambia solo las clases, sin redibujar la ventana, para que la animación se vea
+  document.querySelectorAll('#dlg .fmtw').forEach(el => el.classList.toggle('open', fmtPinned || FMT_OPEN.has(el.dataset.id)));
+  document.querySelectorAll('#dlg .pin').forEach(b => b.classList.toggle('on', fmtPinned));
+}
+function toggleFmt(id) { if (fmtPinned) return; FMT_OPEN.has(id) ? FMT_OPEN.delete(id) : FMT_OPEN.add(id); paintFmt(); }
+function togglePin() { fmtPinned = !fmtPinned; paintFmt(); }
+function setFmtDefault(v) { setCfg('fmtOpen', v); fmtPinned = v; paintFmt(); }
+const ALL_FOLD = new Set();   // bloques plegados en «Ver todo»
+let CITE_SEL = '';   // estilo de cita mostrado en «Ver todo»
+const mainSty = () => STYLES[db.settings.mainStyle] ? db.settings.mainStyle : 'apa';   // estilo de cita principal (Configuración); si se borró un estilo propio, APA
+const citeSel = () => STYLES[CITE_SEL] ? CITE_SEL : mainSty();
+const ALWAYS_F = ['url', 'venue', 'doi', 'accessed'];   // campos de «Datos» que salen en todos los tipos (los demás, según shows)
+const PROBE_V = {url: 'https://ejemplo.org/a', doi: '10.1234/abc', accessed: '2024-05-06', pubDate: '2020-03-04', editors: ['Gómez, Luis'], thesisType: THESIS[0], pages: '11-22', volume: '7', issue: '3', edition: '2.ª', place: 'Madrid', conferenceDates: '1-3 de junio'};
+function relFields(p, st = mainSty()) {   // campos que el estilo usa para el tipo de p: se prueba la cita vaciando cada uno en un paper completo y rellenándolo en uno mínimo
+  const S = STYLES[st], F = [...ALWAYS_F, ...STR_F, 'editors'].filter(k => k !== 'origYear' && (ALWAYS_F.includes(k) || shows(k, p.type)));   // el año original sale en todos los estilos: se queda en «Mostrar todos los campos» salvo que tenga datos
+  const val = k => PROBE_V[k] ?? 'Zq' + k, nil = k => k === 'editors' ? [] : '';
+  const cite = x => { try { return (S.fn(x, ex()) || '') + JSON.stringify(S.inText?.(x, ex(), '') || []); } catch { return ''; } };   // también la cita en el texto (abreviaturas)
+  const min = {...p, cites: {}, linkMode: 'auto', hideAccessed: false, authorType: 'auto', title: 'Título de prueba', authors: ['Pérez, Ana'], year: 2020, ...Object.fromEntries(F.map(k => [k, nil(k)]))};
+  const full = {...min, ...Object.fromEntries(F.map(k => [k, val(k)]))}, c0 = cite(min), c1 = cite(full);
+  const R = new Set(F.filter(k => cite({...full, [k]: nil(k)}) !== c1 || cite({...min, [k]: val(k)}) !== c0));
+  return R.size ? R : new Set(F);   // si el estilo no da cita para este tipo, se ve todo
+}
+const CITE_OPEN = new Set();   // secciones de estilos abiertas en la pestaña Cita
+let CITE_ALL = false, DATA_ALL = false;   // «Ver todos los estilos» puntual (con «solo el principal») y Datos desplegado (se recuerda en la sesión)
+let CITE_TA = '';   // última cita con el foco: la barra de formato de la pestaña Cita actúa sobre ella
+/* Cada cita se edita ya con su formato (cursiva y negrita reales) y se guarda con las marcas de siempre: *cursiva*, **negrita**, \* literal. */
+const ceHtml = t => citeHtml(t).replace(/\n/g, '<br>');
+function ceVal(el) {   // DOM del cuadro de cita → texto con marcas
+  const run = (n, f) => [...n.childNodes].map(c => { if (c.nodeType === 3) return c.data.replace(/\u00a0/g, ' ').replace(/\*/g, '\\*'); if (c.nodeType !== 1) return '';
+    if (c.tagName === 'BR') return c.nextSibling ? '\n' : ''; const st = c.style || {}, blk = /^(DIV|P)$/.test(c.tagName) && c.previousSibling ? '\n' : '';
+    const b = /^(B|STRONG)$/.test(c.tagName) || /^(bold|[6-9]00)$/.test(st.fontWeight), i = /^(I|EM)$/.test(c.tagName) || st.fontStyle === 'italic';
+    const nf = {b: f.b || b, i: f.i || i}, inner = run(c, nf), mk = (b && !f.b ? '**' : '') + (i && !f.i ? '*' : ''), m = /^(\s*)([\s\S]*?)(\s*)$/.exec(inner);
+    return blk + (mk && m[2] ? m[1] + mk + m[2] + [...mk].reverse().join('') + m[3] : inner); }).join('');   // los espacios de los bordes quedan fuera de la marca
+  return run(el, {});
+}
+const citeRaw = k => { const e = document.getElementById('c_' + k); return e ? ceVal(e) : D.cites[k] ?? STYLES[k].fn(D); };
+const citeBar = () => { const o = ex(), sel = (k, opts, tt) => `<select title="${tt}" data-onchange="citeOpt('${k}',this.value)">${Object.entries(opts).map(([v, t]) => `<option value="${v}" ${v === o[k] ? 'selected' : ''}>${t}</option>`).join('')}</select>`;   // una línea; idioma y fecha, plegados
+  const LG = {es: 'Español', en: 'English'}, DF = dfOpts();
+  return `<div class="cbar" data-onmousedown="noBtnFocus(event)"><div class="cbg"><button data-onclick="citeCmd('italic')" title="Cursiva en lo seleccionado de la cita (${esc(db.settings.shortcuts.italic)})" ><i>K</i> Cursiva</button><button data-onclick="citeCmd('bold')" title="Negrita en lo seleccionado de la cita"><b>N</b> Negrita</button></div>
+    <details class="cbopt" ${CFG_OPEN.has('citeopt') ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'citeopt',this.open)"><summary>Opciones <span class="cbsum">${LG[o.lang] || ''} · fecha ${DF_NAME[o.dateFmt] || ''}</span></summary><div class="cbg"><span class="cbt">Idioma</span>${sel('lang', {es: 'Español (y, En, consultado)', en: 'English (&, In, cited)'}, 'Idioma de los conectores de la cita')}<span class="cbt">Fecha de consulta</span>${sel('dateFmt', DF, 'Cómo se escribe la fecha de consulta (el «[consultado el …]» de las páginas web)')}</div></details>
+    </div>`; };
+document.addEventListener('focusin', e => { if (e.target.classList?.contains('ced')) CITE_TA = e.target.id; });
+document.addEventListener('paste', e => { const el = e.target.closest?.('.ced'); if (!el) return;   // se pega como texto, sin el formato de otra página
+  e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, ' ')); });
+function citeCmd(cmd) {   // Cursiva o negrita en la cita con el foco (o en la primera)
+  const el = document.getElementById(CITE_TA) || $('#dlg .ced'); if (!el) return;
+  if (!el.contains(getSelection().anchorNode)) el.focus();
+  document.execCommand('styleWithCSS', false, false); document.execCommand(cmd); el.dispatchEvent(new Event('input'));
+}
+function citeOpt(k, v) { CFG_OPEN.add('citeopt'); ex()[k] = v; foldSnap(); dirty = true; touch(); drawD(); }   // mismo ajuste que en Exportar (sin pasos de deshacer)
+const tplText = t => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString('es-ES')).replace(/\{paper\}/g, D?.title || '');
+function tplMenu(e, key) {
+  ctxShow(e, '<div class="ctxh">Insertar plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="tplInsert('${key}','${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
+}
+function tplInsert(key, id) { const t = db.settings.templates.find(x => x.id === id); ctxClose(); if (t) edInsert(key, tplText(t)); }
+function addNote(tid, sid) { const t = tid && db.settings.templates.find(x => x.id === tid); D.notes.push({id: uid(), sectionId: sid || sec1() || db.sections[0].id, content: t ? tplText(t) : ''}); drawD(); }
+const NOTE_FOLD = new Set();   // notas plegadas en la ficha (se recuerdan)
+function addNotePick(e) {   // «+ Añadir nota» pregunta la sección (si hay más de una)
+  if (db.sections.length < 2) return addNote();
+  ctxShow(e, '<div class="ctxh">¿En qué sección?</div>' + db.sections.map(s => `<button data-onclick="ctxClose();addNote('','${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join(''));
+}
+function noteMenu(e, i) {
+  const n = D.notes[i]; if (!n) return;
+  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + db.sections.map(s => `<button class="${s.id === n.sectionId ? 'on' : ''}" data-onclick="ctxClose();noteSec(${i},'${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join('') + `<hr><button data-onclick="ctxClose();copyAsCite('note',${i})" title="Con la cita del paper en el formato de Configuración → Citas">❝ Copiar como cita</button><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
+}
+function noteDelU(i) { const n = D.notes[i]; if (!n) return; D.notes.splice(i, 1); drawD(); toast('Nota quitada (se borra al guardar el paper).', [{t: 'Deshacer', fn: () => { D.notes.splice(Math.min(i, D.notes.length), 0, n); drawD(); }}], 6000); }
+function addNoteMenu(e) {
+  ctxShow(e, '<div class="ctxh">Nueva nota con plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="ctxClose();addNote('${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
+}
+const tplUI = () => `<div class="sct"><small>({fecha} y {paper} se sustituyen al insertar)</small>${db.settings.templates.map(t => `<div class="tplr"><div class="row" style="flex-wrap:nowrap"><input style="flex:1;min-width:0" value="${esc(t.name)}" data-oninput="setTpl('${t.id}','name',this.value)"><button title="Borrar" data-onclick="delTpl('${t.id}')">✕</button></div><textarea rows="3" data-oninput="setTpl('${t.id}','text',this.value)">${esc(t.text)}</textarea></div>`).join('')}<div class="row"><button data-onclick="addTpl()">+ Nueva plantilla</button><button data-onclick="resetTpl()">Restablecer las de serie</button></div></div>`;
+function setTpl(id, k, v) { const t = db.settings.templates.find(x => x.id === id); if (t) { t[k] = v; markDirty(); } }
+function addTpl() { db.settings.templates.push({id: uid(), name: 'Nueva plantilla', text: ''}); markDirty(); drawCfg(); }
+async function delTpl(id) { if (!await askOk('¿Borrar esta plantilla?', {ok: 'Borrar', danger: 1})) return; db.settings.templates = db.settings.templates.filter(x => x.id !== id); markDirty(); drawCfg(); }
+async function resetTpl() { if (!await askOk('Se restablecerán las plantillas de serie y se perderán las que hayas creado o modificado. ¿Continuar?')) return; db.settings.templates = TPL_DEF.map(t => ({...t})); markDirty(); drawCfg(); }
+
+/* ===== Enlaces entre notas ([[p:id]] = paper, [[n:id]] = nota) ===== */
+const LINK_RX = /\[\[([pn]):([\w-]+)\]\]/g;
+function linkInfo(t, id) {   // destino del enlace; null si ya no existe
+  if (t === 'p') { const p = db.papers.find(x => x.id === id); return p && {label: shortTxt(p.alias || p.title), pid: p.id}; }
+  for (const p of db.papers) { const n = p.notes.find(x => x.id === id); if (n) return {label: `${secName(n.sectionId)} · ${shortTxt(n.content.replace(/\[\[[^\]]*\]\]|[*]/g, '').trim()).slice(0, 30)}`, pid: p.id}; }
+  return null;
+}
+const linkHTML = (t, id) => { const i = linkInfo(t, id); return i ? `<a class="nl" data-t="${t}" data-id="${id}" data-p="${i.pid}">${esc(i.label)}</a>` : `<span class="nl broken" data-t="${t}" data-id="${id}">⚠ enlace roto</span>`; };
+const plainLinks = s => s.replace(LINK_RX, (_, t, id) => '[' + (linkInfo(t, id)?.label || '⚠ enlace roto') + ']');
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a.nl[data-id]'); if (!a) return;
+  e.preventDefault(); if (a.closest('#dlg')) return;   // en la edición no se navega: así no se pierde el borrador
+  ['nv', 'sv', 'rv'].forEach(d => { const el = $('#' + d); if (el.open) el.close(); });
+  if (a.dataset.t === 'p') openPaper(a.dataset.id); else showNotes(a.dataset.p, a.dataset.id);
+});
+function showNotes(id, hl) {   // visor de notas de un paper (clic derecho en «Notas» o enlace a una nota)
+  const p = db.papers.find(x => x.id === id); if (!p) return;
+  $('#nv').innerHTML = `<h2>${esc(p.alias || p.title)}</h2>${notesHTML(p, hl)}<div class="row" style="margin-top:12px"><button data-onclick="$('#nv').close()">Cerrar</button></div>`;
+  if (!$('#nv').open) $('#nv').showModal();
+  $('#nv .hl')?.scrollIntoView({block: 'center'});
+}
+function viewNotes(e, id) { e.preventDefault(); showNotes(id); }
+let LK = {key: '', pid: ''};
+function lkOpen(key) { LK = {key, pid: ''}; lkDraw(); $('#lk').showModal(); $('#lkQ')?.focus(); }
+function lkDraw() {
+  const p = LK.pid && db.papers.find(x => x.id === LK.pid);
+  if (!p) { $('#lk').innerHTML = `<h2>Insertar enlace</h2><input id="lkQ" placeholder="Buscar un paper por título, autor o año…" data-oninput="lkSearch()" style="width:100%"><div id="lkR"></div><div class="row" style="margin-top:12px"><button data-onclick="$('#lk').close()">Cancelar</button></div>`; lkSearch(); return; }
+  $('#lk').innerHTML = `<h2>${esc(shortTxt(p.alias || p.title))}</h2><button class="pri lkr" data-onclick="lkInsert('[[p:${p.id}]]')">🔗 Enlazar al paper</button><div class="ctxh">…o a una de sus notas:</div>${p.notes.filter(n => n.content.trim()).map(n => `<button class="lkr" data-onclick="lkInsert('[[n:${n.id}]]')"><b>${esc(secName(n.sectionId))}</b> · ${esc(shortTxt(n.content.replace(LINK_RX, '')).slice(0, 60))}</button>`).join('') || '<small>Este paper no tiene notas.</small>'}<div class="row" style="margin-top:12px"><button data-onclick="put(LK,'pid','',lkDraw)">← Volver</button><button data-onclick="$('#lk').close()">Cancelar</button></div>`;
+}
+function lkSearch() {
+  const q = norm($('#lkQ').value), L = db.papers.filter(p => p.id !== D.id && (!q || norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q))).slice(0, 10);
+  $('#lkR').innerHTML = L.map(p => `<button class="lkr" data-onclick="put(LK,'pid','${p.id}',lkDraw)">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
+}
+function lkInsert(code) { $('#lk').close(); edInsert(LK.key, code, true); }
+/* ===== Vista de notas por sección ===== */
+let SV = {sec: '', q: '', order: 'list'};
+function orderBy(L, ord) {
+  const key = p => sortKeyOf(p, ex().particles), cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
+  return ord === 'alpha' ? [...L].sort((a, b) => cmp(a, b) || yr(a) - yr(b)) : ord === 'year' ? [...L].sort((a, b) => yr(a) - yr(b) || cmp(a, b)) : sortList(L);
+}
+function svData() {   // papers con notas (de la sección elegida, o de todas más la general) que cumplen el filtro
+  const q = norm(SV.q), rows = [];
+  for (const p of orderBy(db.papers, SV.order)) {
+    const ns = pNotes(p).filter(n => (SV.sec ? n.sectionId === SV.sec : true) && (!q || norm([n.content, p.title, p.alias, ...p.authors].join(' ')).includes(q)));
+    if (ns.length) rows.push({p, ns});
+  }
+  return rows;
+}
+const svTitle = () => 'Notas' + (SV.sec ? ' – ' + secName(SV.sec) : ' por sección');
+const svAuth = p => p.authors.join('; ') + (p.year ? ' (' + p.year + ')' : '');
+function svOpen(sec, e) { if (e) e.preventDefault(); SV.sec = sec || ''; svDraw(); if (!$('#sv').open) $('#sv').showModal(); }
+function svDraw() {
+  const opt = (k, v, cur) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`;
+  $('#sv').innerHTML = `<h2>${esc(svTitle())}</h2><div class="grid">
+    <label>Sección<select data-onchange="put(SV,'sec',this.value,svDraw)">${opt('', 'Todas', SV.sec)}${db.sections.map(s => opt(s.id, s.name, SV.sec)).join('')}</select></label>
+    <label>Orden de los papers<select data-onchange="put(SV,'order',this.value,svDraw)">${opt('list', 'Como en la lista', SV.order)}${opt('alpha', 'Alfabético', SV.order)}${opt('year', 'Por año', SV.order)}</select></label>
+    <label class="w">Filtrar<input id="svQ" value="${esc(SV.q)}" placeholder="Texto en las notas, título o autor" data-oninput="put(SV,'q',this.value,svBody)"></label></div>
+    <div id="svB"></div><div class="row" style="margin-top:12px"><button class="pri" data-onclick="svCopy()">Copiar (Markdown)</button><button data-onclick="svCopyRich()">Copiar con formato</button><button data-onclick="svSave()">Guardar .md</button><small id="svMsg"></small><button style="margin-left:auto" data-onclick="$('#sv').close()">Cerrar</button></div>`;
+  svBody();
+}
+function svBody() {
+  const rows = svData();
+  $('#svB').innerHTML = rows.map(({p, ns}) => `<div class="svp"><h3><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> <small>${esc(svAuth(p))}</small></h3>${ns.map(n => `<div class="nt">${SV.sec ? '' : chip(n.gen ? GEN_N : db.sections.find(s => s.id === n.sectionId) || {name: 'Sin sección', color: '#888888'}, 1)}<div class="ntx md">${md(n.content)}</div></div>`).join('')}</div>`).join('') || '<p class="empty">No hay notas que coincidan.</p>';
+  $('#svMsg').textContent = `${rows.length} papers · ${rows.reduce((a, r) => a + r.ns.length, 0)} notas`;
+}
+const svMarkdown = () => `# ${svTitle()}\n\n` + svData().map(({p, ns}) => `## ${p.alias || p.title}\n*${svAuth(p)}*\n\n` + ns.map(n => (SV.sec ? '' : `**[${noteLabel(n)}]** `) + plainLinks(n.content.trim())).join('\n\n')).join('\n\n');
+const svHtml = () => `<div style="font-family:'Times New Roman',serif;font-size:12pt"><h1 style="font-size:16pt">${esc(svTitle())}</h1>${svData().map(({p, ns}) => `<h2 style="font-size:13pt;margin-bottom:0">${esc(p.alias || p.title)}</h2><p style="margin-top:0"><i>${esc(svAuth(p))}</i></p>${ns.map(n => `<div>${SV.sec ? '' : `<b>[${esc(noteLabel(n))}]</b>`}${md(n.content)}</div>`).join('')}`).join('')}</div>`;
+async function copyText(text, host) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:-9999px'; (host || document.body).appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+}
+async function copyRich(html, text, host) {   // HTML + texto: al pegar en Word o Docs conserva el formato
+  try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'})})]); return true; } catch {}
+  const d = document.createElement('div'); d.contentEditable = true; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; host.appendChild(d);
+  const r = document.createRange(); r.selectNodeContents(d); const g = getSelection(); g.removeAllRanges(); g.addRange(r); const ok = document.execCommand('copy'); g.removeAllRanges(); d.remove(); return ok;
+}
+async function saveText(text, name, mime, ext, label) {
+  try { if (FSA) { const h = await showSaveFilePicker({suggestedName: name, types: [{description: label, accept: {[mime]: ['.' + ext]}}]}); await writeTo(h, text); } else download(text, name, mime); }
+  catch (e) { if (e.name !== 'AbortError') say('Error al guardar: ' + e.message); }
+}
+async function svCopy() { $('#svMsg').textContent = (await copyText(svMarkdown(), $('#sv'))) ? 'Copiado ✓' : 'No se pudo copiar'; }
+async function svCopyRich() { $('#svMsg').textContent = (await copyRich(svHtml(), svMarkdown(), $('#sv'))) ? 'Copiado con formato ✓' : 'No se pudo copiar'; }
+const svSave = () => saveText(svMarkdown(), 'notas.md', 'text/markdown', 'md', 'Markdown');

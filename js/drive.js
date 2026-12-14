@@ -46,8 +46,8 @@ function syNormS(d, s = syS(d)) {
   else { SY_NM.delete(k); SY_NM.set(k, o); }   // el más usado, al final (se borran primero los más antiguos)
   return o;
 }
-const syNorm = d => JSON.parse(syNormS(d));
-/* ---- Trabajo pesado en segundo plano (v40): normalizar, fusionar y leer BibTeX grandes en un Web Worker (js/trabajo.js) para que la app no se congele.
+const syNorm = d => JSON.parse(syNormS(d));   // como objeto (lo usan las pruebas)
+/* ---- Trabajo pesado en segundo plano: normalizar, fusionar y leer BibTeX grandes en un Web Worker (js/trabajo.js) para que la app no se congele.
    Si no hay worker (file://, un navegador sin él) o falla, se hace aquí, como antes: el resultado es el mismo. ---- */
 const WK = {w: null, n: 0, cb: new Map(), off: typeof importScripts === 'function'};   // dentro del propio worker, nunca
 function wkGet() {
@@ -102,7 +102,7 @@ const syAnn = syLst((a, b, c) => syObj(a, b, c, (a.up || '') >= (b.up || ''))); 
 const syPdf = mine => (x, y, z, h) => x && y && typeof x === 'object' && typeof y === 'object' && x.name === y.name ? syObj(x, y, h && z && z.name === x.name ? z : null, mine, {ann: syAnn}) : syVal(x, y, z, h, mine);   // el mismo PDF: campo a campo
 function syPaper(a, b, c) { const mine = syWhen(a) >= syWhen(b); return syObj(a, b, c, mine, {notes: syLst((p, q, r) => syObj(p, q, r, mine)), pdf: syPdf(mine), pdf2: syPdf(mine)}); }
 const syMap = f => (x, y, z, h) => { if (!syIsObj(x || {}) || !syIsObj(y || {})) return syVal(x, y, z, h, true); const r = syObj(x, y, h ? (syIsObj(z) ? z : {}) : null, true, f); return Object.keys(r).length ? r : undefined; };
-const syReadLog = syMap(syMap((x, y, z, h) => syVal(x, y, z, h, true)));   // estadísticas de lectura (v40): día → dispositivo → {s, p, d}; cada dispositivo solo escribe lo suyo, así que no chocan
+const syReadLog = syMap(syMap((x, y, z, h) => syVal(x, y, z, h, true)));   // estadísticas de lectura: día → dispositivo → {s, p, d}; cada dispositivo solo escribe lo suyo, así que no chocan
 const syInbox = (a, b, c) => syObj(a, b, c, (a.up || '') >= (b.up || ''), {ann: syAnn});
 function sySettings(x, y, z) {
   const o = syObj(x, y, z, true, {customTypes: syLst(syGen), customStyles: syLst(syGen), templates: syLst(syGen),
@@ -120,7 +120,7 @@ function syMerge(L, R, B) {   // L = este dispositivo, R = Google Drive, B = úl
   const T = new Set(o.tags.map(t => t.id)), S = new Set(o.sections.map(s => s.id));   // sin referencias a etiquetas o secciones borradas en el otro lado
   o.papers.forEach(p => { p.tagIds = (p.tagIds || []).filter(i => T.has(i)); p.sectionIds = (p.sectionIds || []).filter(i => S.has(i)); p.notes = (p.notes || []).filter(n => !n.sectionId || S.has(n.sectionId)); });
   o.sections.forEach(s => s.tagIds = (s.tagIds || []).filter(i => T.has(i)));
-  const BS = new Set((o.bibSecs || []).map(x => x.id));   // v40.40: secciones de bibliografía borradas en el otro lado
+  const BS = new Set((o.bibSecs || []).map(x => x.id));   // secciones de bibliografía borradas en el otro lado
   o.papers.forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(i => BS.has(i)).slice(0, 1); if (!p.bibIds.length) delete p.bibIds; } });
   if (o.bibRules) { o.bibRules = o.bibRules.filter(r => BS.has(r.sec)); if (!o.bibRules.length) delete o.bibRules; }
   return o;
@@ -194,9 +194,9 @@ async function syPdfs(tok, files, m, N, pj = PJ.cur) {
 const pdfSlots = (m, trash) => [...(trash ? syPapersOf(m) : m.papers || []).flatMap(p => pdfsOf(p).map(n => ({key: pdfKey(p.id, n), pf: p[pdfF(n)], p, n}))),
   ...(m.inbox || []).map(it => ({key: inKey(it.id), pf: it, it}))];   // todos los PDF del proyecto: de los papers (y de la papelera) y de la bandeja
 async function pdfFromDrive(id, name, quiet, ui) {   // id: clave del hueco (pdfKey). El PDF subido por otro dispositivo (solo con acceso vigente: no se abre ninguna ventana de Google)
-  const tok = syOn() && syTokGet(); if (!tok) return null;   // ui (v40.2): la ventana de descarga, con su progreso y Cancelar
+  const tok = syOn() && syTokGet(); if (!tok) return null;   // ui: la ventana de descarga, con su progreso y Cancelar
   try { const nm = syNames(PJ.cur).pdf + id; ui?.show(name);
-    for (const known of [true, false]) {   // v40.2: con el número del archivo ya visto en Drive no hace falta buscarlo antes (si ya no está, se busca)
+    for (const known of [true, false]) {   // con el número del archivo ya visto en Drive no hace falta buscarlo antes (si ya no está, se busca)
       const f = known ? SY_FID.get(nm) : (await syLs(tok, `name = '${nm}'`, ui?.signal)).find(x => x.name === nm); if (!f) continue;
       if (!quiet && !ui) toast('Descargando el PDF de tu Google Drive…', [], 3000);
       try { return new File([await syBlob(tok, f, ui)], name, {type: docMime(name)}); } catch (e) { if (!known || e.estado !== 404) throw e; SY_FID.delete(nm); }
@@ -204,7 +204,7 @@ async function pdfFromDrive(id, name, quiet, ui) {   // id: clave del hueco (pdf
     return null;
   } catch (e) { return null; }
 }
-async function syBlob(tok, f, ui) {   // v40.2: descarga contando lo que llega, para la barra de progreso
+async function syBlob(tok, f, ui) {   // descarga contando lo que llega, para la barra de progreso
   const r = await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`, {signal: ui?.signal}), tot = +f.size || +r.headers.get('content-length') || 0;
   if (!ui || !r.body?.getReader) return r.blob();
   const rd = r.body.getReader(), parts = []; let got = 0; ui.prog(0, tot);
@@ -256,12 +256,10 @@ const syAvail = () => !!SY_CFG.clientId && /^https?:$/.test(location.protocol); 
    provoca un clic o una tecla. Por eso (como en Supuestos C1): el acceso se comparte entre pestañas y al reabrir la aplicación
    (localStorage, hasta que caduca), al caducar se intenta renovar una vez sin ventana y, si no se puede, se renueva con el
    siguiente clic o tecla en cualquier parte. Mientras tanto los cambios esperan en el dispositivo. */
-const SY_TOK = 'gp-sync-token', SY_TRY = 'gp-sync-try';   // acceso temporal (1 hora) · cuándo se intentó renovar por última vez (entre pestañas)
+const SY_TOK = 'gp-sync-token';   // acceso temporal (1 hora)
 const syTokGet = () => { try { const t = JSON.parse(localStorage.getItem(SY_TOK)); if (t && t.t && t.exp > Date.now() && t.c === SY_CFG.clientId) return t.t; } catch (e) {} return null; };   // un acceso de otro ID de cliente no vale (abre otra carpeta oculta)
 const syTokPut = (t, s) => { const exp = Date.now() + Math.max(60, (s || 3600) - 60) * 1000; try { localStorage.setItem(SY_TOK, JSON.stringify({t, exp, c: SY_CFG.clientId})); } catch (e) {} syTokWatch(exp); };
 const syTokDel = () => { try { localStorage.removeItem(SY_TOK); } catch (e) {} };
-const syTried = () => { try { return +localStorage.getItem(SY_TRY) || 0; } catch (e) { return 0; } };
-const syTry = () => { try { localStorage.setItem(SY_TRY, String(Date.now())); } catch (e) {} };
 function syTokWatch(exp) {   // al caducar el acceso se intenta renovar enseguida, sin esperar al siguiente cambio
   clearTimeout(SY.exp); SY.exp = setTimeout(() => { if (syAuto() && !syTokGet()) syRun(false); }, Math.max(1000, exp - Date.now() + 500));
 }
@@ -298,7 +296,7 @@ async function syDrive(tok, ruta, o = {}) {
   if (!r.ok) { const e = Error('drive ' + r.status); e.estado = r.status; throw e; }
   return r;
 }
-const SY_FID = new Map();   // v40.2: nombre → archivo de Drive (id y tamaño) de los PDF vistos al listar: abrir uno no tiene que buscarlo antes
+const SY_FID = new Map();   // nombre → archivo de Drive (id y tamaño) de los PDF vistos al listar: abrir uno no tiene que buscarlo antes
 async function syLs(tok, q = "name contains 'gpapers-'", signal) {   // archivos de esta aplicación en la carpeta oculta (que comparte con otras webs del mismo proyecto de Google); q: solo esos
   const out = []; let pt = '';
   do {
@@ -313,7 +311,7 @@ const syLsFor = (tok, N) => syLs(tok, [SY_IDX, N.snap, N.legacy].filter(Boolean)
 const syGcDue = () => { try { return Date.now() - (+localStorage.getItem('gp-sy-gc') || 0) > 864e5; } catch (e) { return true; } };   // la limpieza de proyectos borrados, una vez al día
 const syGcDone = () => { try { localStorage.setItem('gp-sy-gc', String(Date.now())); } catch (e) {} };
 const syVer = f => f.md5Checksum || `${f.modifiedTime}:${f.size}`;
-/* Copia completa comprimida (v40, R6): «gpapers-snap.json» (y la de cada proyecto) se sube en gzip, de 5 a 10 veces más pequeña: menos datos móviles
+/* Copia completa comprimida (R6): «gpapers-snap.json» (y la de cada proyecto) se sube en gzip, de 5 a 10 veces más pequeña: menos datos móviles
    y vueltas más cortas. Se lee igual comprimida o no (los cambios sueltos y el índice siguen en JSON plano, son pequeños). */
 const SY_GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 const syGz = s => new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then(b => new Blob([b], {type: 'application/gzip'}));
@@ -344,28 +342,26 @@ const syForget = async () => { const ks = await idb('readonly', st => st.getAllK
 const syEmpty = () => ({version: 1, sections: [], tags: [], papers: [], trash: [], settings: {}});
 const syOk = j => j && j.app === 'gpapers';
 async function syRemote(tok, files, N) {   // el proyecto en Drive (con huellas en lugar de imágenes): copia completa + los cambios posteriores, por orden
-  const c = await syCache(N), sf = files.find(f => f.name === N.snap), lf = !sf && N.legacy && files.find(f => f.name === N.legacy) || null;
+  const c = await syCache(N), sf = files.find(f => f.name === N.snap);
+  if (!sf && N.legacy && files.some(f => f.name === N.legacy)) throw Error('formato');   // solo la copia de un archivo de las primeras versiones: no se lee (sin ella parecería que se ha borrado todo)
   let w = null, inc = [];
   if (sf) {
     if (!c.snap || c.snap.ver !== syVer(sf)) { const j = await syGet(tok, sf.id); if (!syOk(j) || !j.db) throw Error('formato'); c.snap = {ver: syVer(sf), inc: j.inc || [], db: j.db}; }
     w = structuredClone(c.snap.db); inc = c.snap.inc;
-  } else {
-    c.snap = null;
-    if (lf) { const j = await syGet(tok, lf.id); if (!syOk(j) || !j.db) throw Error('formato'); w = syWire(j.db)[0]; }   // copia de un solo archivo (versión anterior)
-  }
+  } else c.snap = null;
   const all = files.filter(f => f.name.startsWith(N.d)).sort((a, b) => a.name < b.name ? -1 : 1), ds = all.filter(f => !inc.includes(f.name));
   for (const k of Object.keys(c.deltas)) if (!all.some(f => f.name === k)) delete c.deltas[k];
   await syPool(ds.filter(f => !c.deltas[f.name]), async f => { const j = await syGet(tok, f.id); if (syOk(j) && j.patch) c.deltas[f.name] = j.patch; });   // se descargan a la vez (hasta 6)
   for (const f of ds) if (c.deltas[f.name]) w = syPatch(w || syEmpty(), c.deltas[f.name]);   // y se aplican en orden
   await syCacheSet(N, c);
-  return {w, c, sf, lf, all, files, n: ds.length, N};
+  return {w, c, sf, all, files, n: ds.length, N};
 }
-async function syCompact(tok, R, mw, refs) {   // reescribe la copia completa y borra lo que ya incluye: los cambios sueltos, la copia antigua y las imágenes que nadie usa
+async function syCompact(tok, R, mw, refs) {   // reescribe la copia completa y borra lo que ya incluye: los cambios sueltos y las imágenes que nadie usa
   const inc = R.all.map(f => f.name), js = JSON.stringify({app: 'gpapers', v: 2, at: new Date().toISOString(), inc, db: mw});
   const f = SY_GZ ? await syUpload(tok, R.sf && R.sf.id, R.N.snap, await syGz(js), 'application/gzip') : await syUpload(tok, R.sf && R.sf.id, R.N.snap, js, 'application/json');
   R.c.snap = {ver: syVer(f), inc, db: mw}; R.c.deltas = {}; await syCacheSet(R.N, R.c);
   const old = Date.now() - 864e5;   // una imagen que otro dispositivo acaba de subir aún no está en esta copia: solo se borran las de más de un día
-  await syPool([...R.all, ...(R.lf ? [R.lf] : []), ...R.files.filter(x => x.name.startsWith(R.N.img) && !refs.has(x.name.slice(R.N.img.length)) && Date.parse(x.modifiedTime) < old)], x => syDel(tok, x.id));
+  await syPool([...R.all, ...R.files.filter(x => x.name.startsWith(R.N.img) && !refs.has(x.name.slice(R.N.img.length)) && Date.parse(x.modifiedTime) < old)], x => syDel(tok, x.id));
 }
 const syDev = () => { let d = syP().dev; if (!d) { d = Math.random().toString(36).slice(2, 8); sySet({dev: d}); } return d; };
 const syWho = async tok => { try { return (await (await syDrive(tok, '/drive/v3/about?fields=user(emailAddress)')).json()).user?.emailAddress || ''; } catch (e) { return ''; } };
@@ -439,7 +435,7 @@ async function syOnce(inter) {
   await idb('readwrite', st => st.put(iF, 'syncIdxBase')).catch(() => {});
   const [mw, refs] = syWire(m), have = new Set(files.filter(f => f.name.startsWith(N.img)).map(f => f.name.slice(N.img.length)));
   await syPool([...refs].filter(h => !have.has(h)), h => syUpload(tok, null, N.img + h, SY.img.get(h), 'text/plain'));   // cada imagen se sube una sola vez (varias a la vez)
-  if (!R.sf || R.n >= SY_CFG.maxDeltas) await syCompact(tok, R, mw, refs);   // primera vez, copia de la versión anterior o muchos cambios sueltos: copia completa
+  if (!R.sf || R.n >= SY_CFG.maxDeltas) await syCompact(tok, R, mw, refs);   // primera vez o muchos cambios sueltos: copia completa
   else { const p = syDiff(R.w, mw); if (p) {   // autoguardado: se sube solo lo que cambió
     const name = `${N.d}${String(Date.now()).padStart(14, '0')}-${syDev()}.json`;
     await syUpload(tok, null, name, JSON.stringify({app: 'gpapers', v: 2, at: new Date().toISOString(), patch: p}), 'application/json');
@@ -480,11 +476,10 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   if (TAB.passive) return null;   // el proyecto se usa en otra pestaña
   if (!inter && !syOn()) return null;
   if (SY.busy) { SY.again = true; return null; }
-  if (!inter && !syTokGet()) {   // sin acceso: renovarlo sin ventana se intenta una sola vez (no a cada cambio ni desde cada pestaña); luego, con el siguiente clic
+  if (!inter && !syTokGet()) {   // sin acceso: se renueva con el siguiente clic o tecla (o con «Conectar»)
     // sin un clic o una tecla el navegador bloquea siempre la ventana de Google (en el ordenador, al abrir la app, fallaba siempre y acababa en «Conectar»):
     // no se intenta; se espera al siguiente clic o tecla en cualquier parte, que reconecta solo. consent: hace falta «Conectar»
     if (SY.consent || !gesture) { SY.st = 'reconnect'; if (!SY.consent) { syGesture(); syWarn(); } syIcon(); return null; }
-    syTry();
   }
   clearTimeout(SY.tm); SY.tm = 0; SY.busy = true; SY.wait = false; SY.st = 'busy'; syIcon(); const t0 = Date.now();
   if (gesture && !syTokGet()) syToken(false).catch(() => {});   // la ventana de Google se pide ya, dentro del clic; si se esperara a lo demás, el navegador la bloquearía

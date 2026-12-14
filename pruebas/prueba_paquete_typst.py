@@ -12,7 +12,7 @@ def eq(name, got, want):
 G = folder / 'typst' / 'gpapers'
 ver = re.search(r'version = "([^"]+)"', (G / 'typst.toml').read_text()).group(1)
 eq('la versión del paquete es la del instalador, la extensión y las instrucciones', [f'gpapers\\{ver}' in (folder / 'typst/instalar.cmd').read_text(), f'@local/gpapers:{ver}' in (folder / 'typst/vscode/extension.js').read_text(), f"gpapers/{ver}/" in (folder / 'js/extras.js').read_text()], [True, True, True])
-eq('el conversor del paquete es el que usa Word', '../typst/gpapers/conversor.wasm' in (folder / 'word/panel.js').read_text(), True)
+eq('el conversor del paquete es el que usa Word', '../typst/gpapers/conversor.wasm' in (folder / 'word/panel-documento.js').read_text(), True)
 TY = os.environ.get('TYPST') or shutil.which('typst') or next((p for p in ['/tmp/typst/typst-x86_64-unknown-linux-musl/typst'] if os.path.exists(p)), None)
 if TY:
     with tempfile.TemporaryDirectory() as td:

@@ -11,7 +11,7 @@ const idbOpen = () => IDB_CONN ??= new Promise((res, rej) => {
   r.onerror = () => { IDB_CONN = null; rej(r.error); };
   r.onsuccess = () => { const c = r.result; c.onversionchange = c.onclose = () => { c.close(); IDB_CONN = null; }; res(c); }; });
 const idb = (mode, fn, again) => idbOpen().then(c => new Promise((res, rej) => {   // IndexedDB: recuerda el último archivo entre sesiones
-  // v40.2: si la conexión se cerró (Android la cierra a veces al dejar la app en segundo plano), se abre otra y se repite enseguida.
+  // si la conexión se cerró (Android la cierra a veces al dejar la app en segundo plano), se abre otra y se repite enseguida.
   // Antes fallaba esa lectura: la copia del PDF parecía no estar y se volvía a descargar de Google Drive.
   const retry = e => { IDB_CONN = null; if (again) rej(e); else res(idb(mode, fn, true)); };
   let t; try { t = c.transaction('k', mode); } catch (e) { return retry(e); }
@@ -63,10 +63,9 @@ async function pdfGc() {
     const used = new Set(), pids = new Set(), byPj = new Map();
     const take = (d, pj) => { if (!d || typeof d !== 'object') throw Error('copia ilegible'); const S = byPj.get(pj) || byPj.set(pj, new Set()).get(pj);
       pdfSlots(d, true).forEach(({key, pf}) => { for (const k of pf.from ? [key, pf.from] : [key]) { used.add(k); S.add(k); } }); syPapersOf(d).forEach(p => pids.add(String(p.id))); };
-    for (const k of keys.filter(k => /^(proj:|bkd:|bk:|session$)/.test(k))) {
+    for (const k of keys.filter(k => /^(proj:|bkd:)/.test(k))) {
       const r = await idb('readonly', st => st.get(k)), pj = k.split(':')[1] || '';
-      if (k.startsWith('bk:')) { for (const c of Array.isArray(r) ? r : []) if (typeof c.json === 'string') take(JSON.parse(c.json), pj); }   // copias de seguridad antiguas, con el JSON en el índice
-      else if (r != null) take(JSON.parse(r.json), pj);
+      if (r != null) take(JSON.parse(r.json), pj);
     }
     take(db, PJ.cur); if (D && D.id) PDF_N.forEach(n => used.add(pdfKey(D.id, n)));   // el proyecto abierto, aunque aún no se haya guardado, y la ficha abierta
     const pjs = new Set(PJ.list.map(p => p.id));
@@ -83,7 +82,15 @@ async function gcDaily() {   // una vez al día (antes, la limpieza de imágenes
   if (!gcDue() || TAB.passive) return; try { localStorage.setItem('gp-gc', String(Date.now())); } catch (e) {}
   await imgGc(); await pdfGc();
 }
-const rememberHandle = () => idb('readwrite', st => { st.put(handle, 'h:' + PJ.cur); return st.put(handle, 'last'); }).catch(() => {});   // el archivo de cada proyecto
+const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur)).catch(() => {});   // el archivo de cada proyecto
+/* Ajustes sencillos de settings (y de settings.export) al leer un archivo: 'b' sí/no (de serie no), 't' sí/no (de serie sí),
+   o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
+const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
+  ['showWebs', 'b'], ['hideInstall', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
+  ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'],
+  ['inboxPos', ['bottom', 'top']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['view', ['cards', 'table']]];
+const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['vanAll', 'b'], ['ppChap', 'b'], ['disamb', 'b'], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']]];
+function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
 function validate(d) {
   if (!d || typeof d !== 'object' || !['papers', 'tags', 'sections'].every(k => Array.isArray(d[k])))
     throw Error('faltan las listas "papers", "tags" o "sections"');
@@ -101,7 +108,7 @@ function validate(d) {
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
   [...d.tags, ...d.sections].forEach((x, i) => { if (!x.id || typeof x.name !== 'string') throw Error(`etiqueta/sección n.º ${i + 1} sin id o nombre`); });
   d.sections.forEach(s => s.tagIds ??= []);  // compatibilidad con archivos antiguos
-  { const seen = new Set(); d.bibSecs = (Array.isArray(d.bibSecs) ? d.bibSecs : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string').map(x => ({id: idFix(x.id) || uid(), name: x.name})).filter(x => !seen.has(x.id) && seen.add(x.id));   // v40.40: secciones de bibliografía
+  { const seen = new Set(); d.bibSecs = (Array.isArray(d.bibSecs) ? d.bibSecs : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string').map(x => ({id: idFix(x.id) || uid(), name: x.name})).filter(x => !seen.has(x.id) && seen.add(x.id));   // secciones de bibliografía
     const ok = new Set(d.bibSecs.map(x => x.id)), fix = p => { if (!p || typeof p !== 'object') return; const L = Array.isArray(p.bibIds) ? [...new Set(p.bibIds)].filter(i => ok.has(i)).slice(0, 1) : []; if (L.length) p.bibIds = L; else delete p.bibIds; };
     d.papers.forEach(fix); d.trash.forEach(t => fix(t.paper)); if (!d.bibSecs.length) delete d.bibSecs;
     d.bibRules = (Array.isArray(d.bibRules) ? d.bibRules : []).filter(r => r && ['y', 't'].includes(r.k) && typeof r.v === 'string' && r.v && ok.has(r.sec)).map(r => ({id: idFix(r.id) || uid(), k: r.k, v: r.v, sec: r.sec})); if (!d.bibRules.length) delete d.bibRules; }   // reglas automáticas (tipo o etiqueta → sección)
@@ -110,7 +117,7 @@ function validate(d) {
   const manOk = m => m && typeof m === 'object' && !Array.isArray(m) ? Object.fromEntries(Object.entries(m).filter(([k, v]) => k && Array.isArray(v)).map(([k, v]) => [k === '_' || k === '*' ? k : idFix(k), [...new Set(v.filter(i => typeof i === 'string' && i).map(idFix))]])) : {};   // orden manual: {sección: [ids]}
   d.manual = manOk(d.manual); if (!Object.keys(d.manual).length) delete d.manual;
   d.posSaves = (Array.isArray(d.posSaves) ? d.posSaves : []).filter(x => x && typeof x.id === 'string' && x.id && typeof x.name === 'string').map(x => ({id: idFix(x.id), name: x.name, manual: manOk(x.manual)})); if (!d.posSaves.length) delete d.posSaves;
-  { const L = d.readLog, o = {}, num = (v, hi) => Math.min(hi, Math.max(0, Math.round(+v) || 0));   // v40: estadísticas de lectura, día → dispositivo → {s: segundos, p: páginas, d: papers}; los últimos 400 días
+  { const L = d.readLog, o = {}, num = (v, hi) => Math.min(hi, Math.max(0, Math.round(+v) || 0));   // estadísticas de lectura, día → dispositivo → {s: segundos, p: páginas, d: papers}; los últimos 400 días
     if (L && typeof L === 'object' && !Array.isArray(L)) for (const day of Object.keys(L).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-400)) {
       const v = L[day], e = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
       for (const [dv, x] of Object.entries(v)) { if (!/^[a-z0-9]{1,12}$/.test(dv) || !x || typeof x !== 'object') continue;
@@ -122,13 +129,16 @@ function validate(d) {
   const sIn = d.settings && typeof d.settings === 'object' ? d.settings : {};
   d.settings = {...defSettings(), ...sIn, shortcuts: {...SC_DEF}};
   d.settings.export = {...defSettings().export, ...(sIn.export && typeof sIn.export === 'object' ? sIn.export : {})};
-  const xo = d.settings.export; if (!['es', 'en'].includes(xo.lang)) xo.lang = 'es'; if (!['long', 'dmy', 'iso'].includes(xo.dateFmt)) xo.dateFmt = 'long'; xo.vanAll = !!xo.vanAll; xo.ppChap = !!xo.ppChap; xo.disamb = !!xo.disamb; xo.abbrList = xo.abbrList !== false; if (!['auto', 'dot', 'br', 'par'].includes(xo.numFmt)) xo.numFmt = 'auto';
-  d.settings.uiMode = d.settings.uiMode === 'simple' ? 'simple' : 'full'; vfNorm(d.settings); d.settings.showProgress = !!d.settings.showProgress; d.settings.webBtn = !!d.settings.webBtn; d.settings.citeTop = !!d.settings.citeTop; d.settings.docBtns = ['side', 'both', 'none'].includes(d.settings.docBtns) ? d.settings.docBtns : 'top'; d.settings.dgOrder = Array.isArray(d.settings.dgOrder) ? d.settings.dgOrder.filter(x => typeof x === 'string').slice(0, 10) : []; d.settings.showWebs = !!d.settings.showWebs; d.settings.hideInstall = !!d.settings.hideInstall; d.settings.showRev = !!d.settings.showRev; d.settings.showStats = !!d.settings.showStats; d.settings.citeOnlyMain = !!d.settings.citeOnlyMain; d.settings.aliasInMore = !!d.settings.aliasInMore; if (typeof d.settings.mainStyle !== 'string') d.settings.mainStyle = 'apa'; d.settings.pdfDrive = !!d.settings.pdfDrive; d.settings.pdfVis = !!d.settings.pdfVis; d.settings.showInbox = d.settings.showInbox !== false; d.settings.pdfTab = d.settings.pdfTab === 'app' ? 'app' : 'tab'; d.settings.annAuto = !!d.settings.annAuto; d.settings.annFmt = ['md', 'cite'].includes(d.settings.annFmt) ? d.settings.annFmt : 'txt'; d.settings.bibDrive = !!d.settings.bibDrive; d.settings.citeFmt = CITE_FMTS.some(f => f[0] === d.settings.citeFmt) ? d.settings.citeFmt : 'word';
-  { const o = sIn.annLbl, ok = o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).filter(([c, v]) => /^#[0-9a-f]{6}$/.test(c) && typeof v === 'string' && v.trim()).slice(0, 10).map(([c, v]) => [c, v.replace(/\s+/g, ' ').trim().slice(0, 40)]) : [];   // v39.51: significado de los colores
-    delete d.settings.annLbl; if (ok.length) d.settings.annLbl = Object.fromEntries(ok); } d.settings.inboxPos = d.settings.inboxPos === 'top' ? 'top' : 'bottom'; d.settings.inboxBtn = !!d.settings.inboxBtn; d.settings.fmtOpen = !!d.settings.fmtOpen; d.settings.view = d.settings.view === 'table' ? 'table' : 'cards';
+  setFix(d.settings.export, EX_SPEC);
+  setFix(d.settings, SET_SPEC); vfNorm(d.settings);
+  d.settings.dgOrder = Array.isArray(d.settings.dgOrder) ? d.settings.dgOrder.filter(x => typeof x === 'string').slice(0, 10) : [];
+  if (typeof d.settings.mainStyle !== 'string') d.settings.mainStyle = 'apa';
+  d.settings.citeFmt = CITE_FMTS.some(f => f[0] === d.settings.citeFmt) ? d.settings.citeFmt : 'word';
+  { const o = sIn.annLbl, ok = o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).filter(([c, v]) => /^#[0-9a-f]{6}$/.test(c) && typeof v === 'string' && v.trim()).slice(0, 10).map(([c, v]) => [c, v.replace(/\s+/g, ' ').trim().slice(0, 40)]) : [];   // significado de los colores
+    delete d.settings.annLbl; if (ok.length) d.settings.annLbl = Object.fromEntries(ok); }
   { const c = sIn.tblCols, ok = a => Array.isArray(a) ? [...new Set(a.filter(k => typeof k === 'string' && /^[a-z]+$/.test(k)))] : [];   // columnas de la tabla: orden y ocultas
     delete d.settings.tblCols; if (c && typeof c === 'object') { const o = ok(c.order), h = ok(c.hidden); if (o.length || h.length) d.settings.tblCols = {...(o.length ? {order: o} : {}), ...(h.length ? {hidden: h} : {})}; } }
-  if (d.settings.jsonPretty !== true) delete d.settings.jsonPretty;   // v40: JSON con sangría (opcional)
+  if (d.settings.jsonPretty !== true) delete d.settings.jsonPretty;   // JSON con sangría (opcional)
   if (!Array.isArray(d.settings.templates)) d.settings.templates = defSettings().templates;
   d.settings.templates = d.settings.templates.filter(t => t && typeof t.name === 'string' && typeof t.text === 'string').map(t => ({id: idFix(t.id) || uid(), name: t.name, text: t.text}));
   d.settings.customTypes = [...new Map((Array.isArray(sIn.customTypes) ? sIn.customTypes : []).map(ctClean).filter(Boolean).map(c => [c.id, c])).values()];
@@ -209,6 +219,7 @@ function record() {   // antes de cada cambio guarda el estado anterior; los cam
   lastRecAt = Date.now(); REDO.length = 0; lastSnap = cur;
 }
 function touch() { DB_REV++; SNAP_SES = null; CITED = null; if (TAB.passive) return; hdr(); sessionSoon(); clearTimeout(timer); if (auto && handle) timer = setTimeout(() => save(false), 1000); if (!SY.applying && syAuto()) sySoon(); }   // con Google Drive conectado, el cambio se sube a los 3 s
+let TYPING = false;   // dentro de un data-oninput (se está escribiendo): la copia para deshacer se hace al parar, no en cada tecla (ver markDirty)
 /* Mientras se escribe en un campo (TYPING), la copia para deshacer no se hace en cada tecla (recorre toda la biblioteca: 20 ms con 2000 papers, 86 ms con 5000):
    se hace 0,4 s después de la última. Lo demás (aviso de cambios, copia de trabajo, Drive) sigue igual. Deshacer, o cualquier otro cambio, la hace antes de seguir. */
 let tRec = 0, tFold = 0, DB_REV = 0;   // DB_REV: sube con cada cambio (save() sabe así si hubo cambios mientras escribía el archivo)
@@ -217,7 +228,7 @@ function foldSnap() {   // un cambio que no crea paso de deshacer (opciones de e
   recFlush(); clearTimeout(tFold); tFold = 0;
   if (TYPING) tFold = setTimeout(() => { tFold = 0; if (!tRec) lastSnap = snapDb(); }, 400); else lastSnap = snapDb();
 }
-/* Fuera de los campos de texto, la copia también se hace un momento después (v40): recorrer la biblioteca (~100 ms con 2000 papers en un móvil medio)
+/* Fuera de los campos de texto, la copia también se hace un momento después: recorrer la biblioteca (~100 ms con 2000 papers en un móvil medio)
    justo tras el clic retrasaba que se viera el cambio. Se hace cuando el navegador está libre, como mucho a los 250 ms (antes de la copia de trabajo,
    que sale a los 0,7 s y la reutiliza). Deshacer, rehacer o cualquier otro paso que la necesite la hacen antes (recFlush). */
 const recLater = f => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, {timeout: 250}) : setTimeout(f, 60);

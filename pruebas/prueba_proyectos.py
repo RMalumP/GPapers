@@ -77,13 +77,12 @@ with sync_playwright() as pw:
     eq('y su copia de trabajo desaparece del navegador', A.evaluate("(async () => (await idb('readonly', st => st.getAllKeys())).filter(k => String(k).startsWith('proj:')).length)()"), 2)
     cA.close()
 
-    # ---- Paso desde la versión de una sola biblioteca: su copia de sesión pasa a ser el primer proyecto
+    # ---- Copia de trabajo de un proyecto que viene de un archivo (al volver a abrir la aplicación)
     cM, M = device()
     old = json.dumps({'version': 1, 'sections': [], 'tags': [], 'trash': [], 'papers': [{'id': 'm1', 'title': 'Mi paper de antes', 'authors': []}], 'settings': {'appName': 'Antes'}})
-    M.evaluate(f"(async () => {{ BOOTED = false; await idb('readwrite', st => {{ st.delete('projects'); st.delete('proj:main'); return st.put({{v: 1, path: 'mis-papers.json', dirty: true, json: {json.dumps(old)}}}, 'session'); }}); }})()")
+    M.evaluate(f"(async () => {{ BOOTED = false; await idb('readwrite', st => {{ st.put({{v: 1, cur: 'main', list: [{{id: 'main', name: 'mis-papers'}}], gone: []}}, 'projects'); return st.put({{v: 1, path: 'mis-papers.json', dirty: true, json: {json.dumps(old)}}}, 'proj:main'); }}); }})()")
     M.reload(); M.wait_for_timeout(1300)
-    eq('la biblioteca de antes es el primer proyecto, con el nombre de su archivo', M.evaluate("[PJ.list.map(p => [p.id, p.name]), db.papers[0].title, dirty, db.settings.appName]"), [[['main', 'mis-papers']], 'Mi paper de antes', True, 'Antes'])
-    eq('y queda guardada como proyecto', M.evaluate("(async () => [!!(await idb('readonly', st => st.get('proj:main'))), await idb('readonly', st => st.get('session'))])()"), [True, None])
+    eq('se abre el proyecto con su nombre, sus datos y los cambios sin guardar', M.evaluate("[PJ.list.map(p => [p.id, p.name]), db.papers[0].title, dirty, db.settings.appName]"), [[['main', 'mis-papers']], 'Mi paper de antes', True, 'Antes'])
     M.evaluate("save(false)")
     eq('sin archivo propio, Guardar descarga o propone «<proyecto>.json»', M.evaluate("path"), 'mis-papers.json')
     cM.close()

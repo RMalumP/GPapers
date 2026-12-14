@@ -1,6 +1,18 @@
 'use strict';
-/* ===== Visor de PDF con subrayados, notas y comentarios (v39) — 1 de 4: abrir y cerrar, posición, caché, páginas y zoom =====
-   (v40: el visor está repartido en js/visor.js, js/visor-anotar.js, js/visor-mas.js y js/visor-modos.js, que se cargan seguidos)
+/* ===== Visor de PDF con subrayados, notas y comentarios: abrir y cerrar, posición, caché, páginas y zoom =====
+   Mapa del visor (archivos en el orden en que se cargan; todos comparten las variables globales):
+     js/visor-funciones.js   modo Sencillo o Completo y qué funciones se ven (el catálogo VF está en js/modelo.js)
+     js/visor-comun.js       lo común al visor de PDF (VW) y al lector de EPUB (EP): guardar cambios, marcadores, desplazamiento automático
+     js/visor.js             este: abrir y cerrar, posición, caché, páginas y zoom, teclas
+     js/visor-anotar.js      anotaciones, selección (también la táctil del EPUB), ventanita, panel lateral, índice, miniaturas y buscar
+     js/visor-menu.js        menú ⋯, notas del paper al lado, PDF anotado, el visor en otra pestaña, botón «atrás» del móvil y pantalla completa
+     js/visor-modos.js       modos de lectura (doble página, página a página, automático), lado del panel, recorte, marcadores y gestos de zoom
+     js/epub.js              el lector de EPUB (EP), con sus propias funciones epX
+     js/visor-lectura.js     comodidad para leer, en PDF y EPUB: enlaces y vista previa, colores con significado, estilos de subrayado, giro,
+                             voz, lápiz, los dos PDF a la vez, estadísticas, Ctrl+K y zonas para pasar de página
+     js/visor-herramientas.js  herramientas del visor completo: añadir desde una cita, columnas, zona a imagen, atrás y adelante, marcas,
+                             figuras, siglas, regla, texto adaptado, OCR, Anki y diferencias entre dos PDF
+     js/visor-lector.js      el visor como lector de papers: tarjeta de cita, índice sacado del texto y pestaña Referencias
    Se abre dentro de la aplicación (una ventana a pantalla completa) con los botones 📄 de las tarjetas, la tabla, la ficha del paper y la bandeja
    «PDF por citar». PDF.js (lib/pdfjs, de Mozilla) solo se descarga la primera vez que se abre un PDF y queda en la caché del service worker:
    la lista de papers no carga nada más. Solo se pintan las páginas que se ven (y las de al lado) y se liberan las que quedan lejos.
@@ -9,7 +21,7 @@
    como anotaciones estándar (resaltado con su color y su comentario, nota adhesiva), que se ven en Acrobat, Foxit y cualquier lector (js/visor.js, vwPdfOut).
    Desde file:// el navegador no deja cargar PDF.js (módulos): se abre el visor del navegador, como antes. */
 const VW_COLORS = [['#ffd400', 'Amarillo'], ['#5fd068', 'Verde'], ['#4dabf7', 'Azul'], ['#ff6b6b', 'Rojo'], ['#b197fc', 'Morado']];
-/* v40.7: en el móvil, la paleta de la barra de herramientas se pliega en el color elegido (si no, los nombres de los botones no caben y se montan):
+/* en el móvil, la paleta de la barra de herramientas se pliega en el color elegido (si no, los nombres de los botones no caben y se montan):
    al tocarlo se abren los cinco; al elegir uno, o al tocar fuera, se vuelve a plegar. En el ordenador no cambia nada. */
 const vwSwBar = fn => VW_COLORS.map(([c, t], i) => `<button class="vwc" data-c="${i}" style="--c:${c}" title="${t}" aria-label="Color ${t}" data-onclick="vwSw(event,${i},'${fn}')"></button>`).join('');
 function vwSw(e, i, fn) {
@@ -51,8 +63,7 @@ function vwTitle() {
 }
 function vwMut(fn, quiet) {   // cambia las anotaciones (en todos sus sitios), lo apunta para deshacer y sincronizar, y repinta
   const hs = vwHolders(); if (!hs.length) return;
-  for (const h of hs) { if (!Array.isArray(h.ann)) h.ann = []; fn(h.ann); if (VW.src.kind === 'inbox') h.up = vwNow(); }
-  const P = VW.src.kind === 'paper' && db.papers.find(p => p.id === VW.src.id); if (P && hs.includes(P[pdfF(VW.src.n)])) P.modified = vwNow();
+  rdStore(VW, hs, rdAnnPut(fn));
   annAutoSync(VW.src); VW.dirty = true; markDirty(); if (!quiet) vwDrawAnn(); vwSatPush();
 }
 const vwAdd = a => vwMut(l => l.push(structuredClone(a)));
@@ -125,7 +136,7 @@ async function vwOpen(src, file) {
     if (kept) VW.find.txt = kept.txt;
     VW.doc = doc; VW.rot = vwRotMap(); const p1 = await doc.getPage(1), v1 = p1.getViewport({scale: 1, rotation: ((p1.rotate || 0) + vwRot(0)) % 360}), szc = Object.keys(VW.rot).length ? null : vwSzGet(src, file, doc.numPages);
     VW.pages = Array.from({length: doc.numPages}, (_, i) => { const c = szc?.[i]; return {i, w: c ? c[0] : v1.width, h: c ? c[1] : v1.height, vp1: i ? null : v1, proxy: i ? null : p1, el: null, cv: null, rs: 0, tl: null, sized: !i}; });
-    VW.szOk = !!szc; txAfterOpen(src, doc);   // el texto, para buscar desde la lista (v40)
+    VW.szOk = !!szc; txAfterOpen(src, doc);   // el texto, para buscar desde la lista
     $('#vwLoad').hidden = true; $('#vwPn').textContent = '/ ' + doc.numPages; $('#vwPg').max = doc.numPages;
     $('#vwPages').innerHTML = VW.pages.map(p => `<div class="vwp" data-i="${p.i}"><div class="vwa"></div></div>`).join('');
     VW.pages.forEach(p => { p.el = $('#vwPages').children[p.i]; vwSize(p); });
@@ -133,9 +144,9 @@ async function vwOpen(src, file) {
     const pf = vwHolders()[0], forced = VW.goPage || 0, start = Math.min(doc.numPages, Math.max(1, forced || pdfPage(pf?.page) || 1)) - 1; VW.startPage = start; VW.goPage = 0;
     if (start) vwGo(start, true); if (!forced) vwPosRestore(start); vwObserve(); vwDrawAnn(); vwBmDraw(); vwOnScroll();
     if (forced) toast(`Página ${start + 1}, la citada en Word.`, [], 3000); else if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
-    if (!VW.szOk) vwSizes(gen); vwIdle(() => vwForeign(gen));   // v39.45: las anotaciones de otros programas, cuando el visor está quieto
-    vxOnOpen(gen);   // v40.8: columna a columna, marcas, regla y texto reconocido (OCR)
-    if (VW.crop) vwCropCalc(gen);   // v39.52: el recorte, también al volver a abrir (se había quedado dentro del comentario de arriba)
+    if (!VW.szOk) vwSizes(gen); vwIdle(() => vwForeign(gen));   // las anotaciones de otros programas, cuando el visor está quieto
+    vxOnOpen(gen);   // columna a columna, marcas, regla y texto reconocido (OCR)
+    if (VW.crop) vwCropCalc(gen);   // el recorte, también al volver a abrir (se había quedado dentro del comentario de arriba)
   } catch (e) {
     if (gen !== VW.gen) return; console.error(e);
     $('#vwLoad').innerHTML = `${e.name === 'PasswordException' ? 'El PDF está protegido con contraseña.' : 'No se pudo abrir el PDF' + (e.message ? ': ' + esc(e.message) : '.')} <button data-onclick="vwNative()">Abrir con el visor del navegador</button>`;
@@ -174,7 +185,7 @@ async function vwClose(fromPop, keepHist) {
   if (syAuto()) sySoon(1500);
 }
 /* ---- Recordar dónde ibas: la página va con el PDF del paper (campo «page», se sincroniza); la posición exacta dentro de la página, en este dispositivo.
-   Se guarda al cerrar el visor y también al salir de la aplicación o cambiar de app con el visor abierto (v39.41): antes solo al cerrarlo. */
+   Se guarda al cerrar el visor y también al salir de la aplicación o cambiar de app con el visor abierto: antes solo al cerrarlo. */
 const VW_POS_K = 'gp-vw-pos';
 function vwPageSave(closing) {
   if (!VW.open || !VW.src || !VW.pages.length) return; const page = VW.cur + 1, pf = vwHolders()[0];
@@ -192,7 +203,7 @@ function vwPosRestore(start) {   // vuelve al mismo punto de la página (si la p
 document.addEventListener('visibilitychange', () => { if (document.hidden && VW.open) vwPageSave(); });   // antes que la copia de trabajo (app.js), que la guarda
 addEventListener('pagehide', () => { if (VW.open) vwPageSave(); });
 
-/* ---- Caché para papers largos (v39.41) ----
+/* ---- Caché para papers largos ----
    · Tamaños de las páginas, por PDF y en este dispositivo: al volver a abrirlo cada página sale ya con su tamaño (no hay que medirlas todas ni se mueve
      lo que lees). Solo se guardan los cambios de tamaño (tramos), así que ocupa poco aunque el PDF tenga cientos de páginas.
    · El último PDF cerrado se queda leído un rato (3 min; 1 min en el móvil): si lo vuelves a abrir, sale al instante, con la búsqueda ya preparada. */
@@ -244,7 +255,7 @@ function vwEsc() {
   const m = $('#vwMenu'); if (m && !m.hidden) { m.hidden = true; return $('#vwMoreB').focus(); }   // un menú abierto: Esc lo cierra (no el visor)
   if (lnShown()) return lnClose();
   if (!$('#vxAcrPop')?.hidden && $('#vxAcrPop')) return vxPopClose('vxAcrPop');
-  if (vxFlowShown()) return vxFlowClose();   // v40.8: del texto adaptado, al PDF
+  if (vxFlowShown()) return vxFlowClose();   // del texto adaptado, al PDF
   if (SAY.on && !SAY.ep) return sayStop();
   if (!$('#vwCol').hidden) return vwColClose();
   if (VW.fs) return vwFs(false);
@@ -264,13 +275,13 @@ function vwKey(e) {
   if (inText) return;
   if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); vwSaveComment(); return e.shiftKey ? redo() : undo(); }
   if (mod && (k === 'y')) { e.preventDefault(); return redo(); }
-  if (e.altKey && k === 'ArrowLeft' && LN.back.length) { e.preventDefault(); return lnBack(); }   // v39.50: volver después de un enlace
-  if (e.altKey && k === 'ArrowRight' && LN.fwd.length && vfOn('fwd')) { e.preventDefault(); return lnFwd(); }   // v40.8: y adelante
+  if (e.altKey && k === 'ArrowLeft' && LN.back.length) { e.preventDefault(); return lnBack(); }   // volver después de un enlace
+  if (e.altKey && k === 'ArrowRight' && LN.fwd.length && vfOn('fwd')) { e.preventDefault(); return lnFwd(); }   // y adelante
   if (mod || e.altKey) return;
   if (vxFlowShown() && k !== 't' && k !== 'T') return;   // en el texto adaptado, las teclas mueven el texto (no el PDF de debajo)
   const sc = $('#vwScroll');
   if (k === ' ' && VW.auto) { e.preventDefault(); vwAutoPause(); }   // desplazamiento automático: la barra espaciadora pausa
-  else if ((VW.zLock || VW.col) && /^(PageDown|PageUp|ArrowDown|ArrowUp|ArrowRight|ArrowLeft| )$/.test(k)) { e.preventDefault(); vwStep(k === 'PageUp' || k === 'ArrowUp' || k === 'ArrowLeft' || k === ' ' && e.shiftKey ? -1 : 1); }   // candado (v39.46): la hoja no se mueve, las teclas solo pasan de página
+  else if ((VW.zLock || VW.col) && /^(PageDown|PageUp|ArrowDown|ArrowUp|ArrowRight|ArrowLeft| )$/.test(k)) { e.preventDefault(); vwStep(k === 'PageUp' || k === 'ArrowUp' || k === 'ArrowLeft' || k === ' ' && e.shiftKey ? -1 : 1); }   // candado: la hoja no se mueve, las teclas solo pasan de página
   else if (k === 'PageDown' || k === ' ' && !e.shiftKey) { e.preventDefault(); if (VW.flip && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) vwStep(1); else sc.scrollBy(0, sc.clientHeight * .9); }
   else if (k === 'PageUp' || k === ' ' && e.shiftKey) { e.preventDefault(); if (VW.flip && sc.scrollTop <= 0) vwStep(-1); else sc.scrollBy(0, -sc.clientHeight * .9); }
   else if (k === 'ArrowRight' && sc.scrollWidth <= sc.clientWidth) { e.preventDefault(); vwStep(1); }
@@ -282,7 +293,7 @@ function vwKey(e) {
   else if ((k === 'ArrowUp' || k === 'ArrowDown') && VW.auto) { e.preventDefault(); vwAutoSpeed(k === 'ArrowUp' ? 1 : -1); }   // desplazamiento automático: ↑ ↓ cambian la velocidad
   else { const kk = k.length === 1 ? k.toLowerCase() : k, f = VW_KEYS[kk]; if (f && vfKey(kk)) { e.preventDefault(); f[1](); } }
 }
-/* Más atajos del visor (v39.41). ? (o ⋯ → ⌨ Atajos de teclado) muestra todos. */
+/* Más atajos del visor. ? (o ⋯ → ⌨ Atajos de teclado) muestra todos. */
 const VW_KEYS = {
   s: ['Herramienta Seleccionar', () => vwMode('sel')], h: ['Herramienta Subrayar', () => vwMode('hl')], r: ['Herramienta Zona (recuadro)', () => vwMode('area')], n: ['Herramienta Nota', () => vwMode('note')],
   1: ['Color 1 (amarillo)', () => vwColor(0)], 2: ['Color 2', () => vwColor(1)], 3: ['Color 3', () => vwColor(2)], 4: ['Color 4', () => vwColor(3)], 5: ['Color 5', () => vwColor(4)],
@@ -358,12 +369,12 @@ async function vwPump() {   // pinta de una en una, primero la más cercana a la
   } finally { VW.busy = false; }
 }
 const vwMaxPx = () => VW.lite ? 3e6 : document.documentElement.classList.contains('mv') || /iPhone|iPad|Android/.test(navigator.userAgent) ? 5e6 : 16e6;
-/* Modo ligero (v39.45): táctil con poca memoria o pocos núcleos (móviles Android de gama baja). Lienzos con menos píxeles (y como mucho
+/* Modo ligero: táctil con poca memoria o pocos núcleos (móviles Android de gama baja). Lienzos con menos píxeles (y como mucho
    el doble de la pantalla), menos páginas pintadas en memoria y la capa de texto solo cerca de la que lees. */
 const vwLiteWant = () => { const p = vwLitePref(); return p === 'on' || p === 'auto' && tsWant() && ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || !!window.VW_LITE); };   // los móviles cierran la pestaña con lienzos enormes
 async function vwRender(p, gen) {
   try {
-    p.proxy ||= await VW.doc.getPage(p.i + 1); if (gen !== VW.gen) return; lnLoad(p);   // v39.50: los enlaces de la página
+    p.proxy ||= await VW.doc.getPage(p.i + 1); if (gen !== VW.gen) return; lnLoad(p);   // los enlaces de la página
     if (!p.sized) { p.vp1 = vwGV(p, {scale: 1}); p.sized = true; if (Math.abs(p.vp1.width - p.w) > .5 || Math.abs(p.vp1.height - p.h) > .5) { p.w = p.vp1.width; p.h = p.vp1.height; vwSize(p); } }
     if (p.annWait) vwAnnPage(p);
     const s = VW.scale, vp = vwGV(p, {scale: s}), max = vwMaxPx();
@@ -402,7 +413,7 @@ function vwOnScroll() {
   if (VW.pop) { vwPopPlace(); vwHandles(); }
   vxMapCur(); if ($('#vxRl') && !$('#vxRl').hidden) vxRlPlace();
 }
-function vwGoN(v) { vxGoH(+v - 1); }   // v40.8: con «atrás»
+function vwGoN(v) { vxGoH(+v - 1); }   // con «atrás»
 function vwGo(i, instant) {
   if (!VW.pages.length || !Number.isFinite(i)) return; i = Math.max(0, Math.min(VW.pages.length - 1, i | 0));
   if (VW.two) i = vwSpread(i);

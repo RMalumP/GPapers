@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF (2 de 4): anotaciones, selección (también la táctil, que usa el EPUB), herramientas, ventanita, panel lateral, índice y miniaturas,
+/* ===== Visor de PDF: anotaciones, selección (también la táctil, que usa el EPUB), herramientas, ventanita, panel lateral, índice y miniaturas,
    modo noche, anotaciones que ya traía el PDF y buscar en el PDF. Va justo después de js/visor.js (comparten las variables globales). ===== */
 /* ---- Anotaciones: de la pantalla al PDF y del PDF a la pantalla ---- */
 const vwPageOf = el => el?.closest?.('.vwp') ? VW.pages[+el.closest('.vwp').dataset.i] : null;
@@ -16,7 +16,7 @@ function vwBoxes(p, q, near) {   // rectángulos del PDF → cajas en puntos de 
   return out;
 }
 const vwPx = n => `calc(var(--scale-factor) * ${n.toFixed(2)}px)`;
-/* Subrayados de cada página (v39.44). Antes, cada página con subrayados cuya geometría no estaba leída se pedía a PDF.js y, al llegar,
+/* Subrayados de cada página. Antes, cada página con subrayados cuya geometría no estaba leída se pedía a PDF.js y, al llegar,
    se volvían a pintar TODAS (y la lista del panel), que a su vez volvían a pedir las que faltaban: con muchos subrayados en muchas
    páginas eran miles de repintados y la app se quedaba colgada al abrir. Ahora cada página se pinta sola, y las que aún no se han leído
    esperan a acercarse a la vista (vwObserve) o a pintarse (vwRender); cada una se pide una sola vez. */
@@ -32,7 +32,7 @@ function vwAnnPage(p) {
   if (!L.length) { p.annWait = false; p.annSig = ''; if (layer.childElementCount) layer.innerHTML = ''; return; }
   if (!vwVp(p)) { p.annWait = true; if (p.vis) vwAnnFetch(p); return; }
   p.annWait = false;
-  const sig = JSON.stringify(L.map(a => [a.id, a.k, a.c, a.s || '', a.m || '', a.q, a.g?.length || 0, VW.pop === a.id]));   // v39.45: si no cambió nada en esta página, no se repinta (crear o cambiar uno repinta solo su página)
+  const sig = JSON.stringify(L.map(a => [a.id, a.k, a.c, a.s || '', a.m || '', a.q, a.g?.length || 0, VW.pop === a.id]));   // si no cambió nada en esta página, no se repinta (crear o cambiar uno repinta solo su página)
   if (sig === p.annSig && layer.childElementCount) return; p.annSig = sig;
   layer.innerHTML = L.map(a => { const B = vwBoxes(p, a.q); return a.k === 'note' ? B.slice(0, 1).map(b => `<button class="vwnote" data-a="${a.id}" style="left:${vwPx(b.x)};top:${vwPx(b.y)};--c:${a.c}" title="${esc(a.m || 'Nota')}" aria-label="Nota">🗒</button>`).join('')
     : (a.k === 'ink' ? lnInkSvg(p, a) : '') + B.map(b => `<i class="vwhl${a.k === 'ink' ? ' ink' : a.k === 'area' ? ' area' : a.s === 'u' ? ' u' : a.s === 'x' ? ' x' : ''}${a.m ? ' cm' : ''}${VW.pop === a.id ? ' on' : ''}" data-a="${a.id}" style="left:${vwPx(b.x)};top:${vwPx(b.y)};width:${vwPx(b.w)};height:${vwPx(b.h)};--c:${a.c}"></i>`).join('')
@@ -91,7 +91,7 @@ function vwSelColor(i) { VW.color = i; vwColorShow(); vwFromSel(i); }
 function vwSelNote() { vwFromSel(VW.color, true); }
 async function vwSelCopy() { const r = vwSelRange(); if (!r) return; await clipText(vwClean(r.toString()), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; toast('Texto copiado.', [], 1500); }
 
-/* ===== Selección propia en táctil (v39.45, PDF y EPUB) =====
+/* ===== Selección propia en táctil (PDF y EPUB) =====
    En Android, la pulsación larga abría el menú de Chrome (Volver, Descargar, Imprimir, Compartir, QR…) y, sobre el texto, su barra
    Copiar/Compartir/Seleccionar todo, que no se pueden quitar mientras se use la selección del navegador. En táctil el texto no se
    selecciona con el sistema (user-select:none, clase tsel) y la pulsación larga la hace GPapers: selecciona la palabra, al arrastrar sin
@@ -171,7 +171,7 @@ function tsClear() { getSelection().removeAllRanges(); }
 /* ---- Herramientas: seleccionar, subrayar arrastrando, zona y nota ---- */
 function vwMode(m) { VW.mode = VW.mode === m && m !== 'sel' ? 'sel' : m; vwModeShow(); getSelection().removeAllRanges(); $('#vwSel').hidden = true; }
 function vwModeShow() { document.querySelectorAll('#vw .vwm[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === VW.mode)); $('#vw').dataset.mode = VW.mode; lnInkShow(); }
-/* Al cambiar el color de un subrayado (v39.45, ⋯ → 📖 Modo de lectura, PDF y EPUB): «ese y los siguientes» (como siempre: también pasa a ser
+/* Al cambiar el color de un subrayado (⋯ → 📖 Modo de lectura, PDF y EPUB): «ese y los siguientes» (como siempre: también pasa a ser
    el color para subrayar) o «solo ese» (el color para subrayar no cambia). Se recuerda en el dispositivo (gp-ann-col). */
 const ANN_COL_K = 'gp-ann-col';
 const annColOnly = () => { try { return localStorage.getItem(ANN_COL_K) === 'one'; } catch (e) { return false; } };
@@ -351,7 +351,7 @@ const vwKindOf = a => a.k === 'note' ? 'note' : 'hl';   // las notas 🗒, apart
 const vwSideList = () => { const f = VW.filt, k = VW.kind; const T = new Map(); return vwAnns().filter(a => (!f || (f === 'cm' ? a.m : a.c === f)) && (!k || vwKindOf(a) === k)).map(a => (T.set(a, vwTop(a)), a)).sort((a, b) => a.p - b.p || T.get(a) - T.get(b)); };   // la altura, una vez por anotación
 function vwSideDraw() {
   const s = $('#vwSide'), t = VW.tab || 'ann';
-  const tabs = (VW.find.hits.length || t === 'find' ? [...VW_TABS, ['find', `🔍 ${VW.find.hits.length || ''}`]] : VW_TABS).filter(([k]) => vfOn({toc: 'toc', th: 'toc', fig: 'fig', find: 'findL', refs: 'refs'}[k] || 'x'));   // v39.50: los resultados de la búsqueda, solo si hay
+  const tabs = (VW.find.hits.length || t === 'find' ? [...VW_TABS, ['find', `🔍 ${VW.find.hits.length || ''}`]] : VW_TABS).filter(([k]) => vfOn({toc: 'toc', th: 'toc', fig: 'fig', find: 'findL', refs: 'refs'}[k] || 'x'));   // los resultados de la búsqueda, solo si hay
   const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="vwTab('${k}')" title="${esc(n)}" aria-label="${esc(n)}">${t === k || tabs.length < 4 || k === 'find' ? n : n.split(' ')[0]}</button>`).join('')}</div><button class="vwib" data-onclick="vwSide(false)" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'toc') return vwTocDraw(s, head);
   if (t === 'th') return vwThDraw(s, head);
@@ -403,7 +403,7 @@ async function vwTocDraw(s, head) {
   s.innerHTML = `${head}<div class="vwsl vwtoc"><p class="empty">${VW.doc ? 'Leyendo el índice…' : 'Abriendo el PDF…'}</p></div>`;
   const L = await vwTocGet(); if (!VW.side || VW.tab !== 'toc' || !s.querySelector('.vwtoc')) return;
   const tree = (L, d) => `<ul>${L.map(x => `<li><button class="vwtl${x.pg == null ? ' no' : ''}" style="--d:${d}" ${x.pg == null ? 'disabled' : `data-onclick="vwGoSide(${x.pg})"`}><span>${esc(x.t)}</span>${x.pg != null ? `<small>${x.pg + 1}</small>` : ''}</button>${x.items.length ? tree(x.items, d + 1) : ''}</li>`).join('')}</ul>`;
-  if (!(L && L.length) && vfOn('tocgen')) return lcTocDraw(s.querySelector('.vwtoc'));   // v40.33: sin índice en el PDF, el sacado de los títulos
+  if (!(L && L.length) && vfOn('tocgen')) return lcTocDraw(s.querySelector('.vwtoc'));   // sin índice en el PDF, el sacado de los títulos
   s.querySelector('.vwtoc').innerHTML = L && L.length ? tree(L, 0) : `<p class="empty">Este PDF no trae índice. <button data-onclick="vwTab('th')">▦ Ver las páginas</button></p>`;
 }
 function vwThDraw(s, head) {
@@ -429,7 +429,7 @@ function vwThCur() { const b = document.querySelector('#vwSide .vwth'); if (!b) 
 /* ---- Modo noche: fondo oscuro y letra clara; las imágenes del PDF no se tocan ---- */
 const vwNightPref = () => { if (!vfOn('night')) return 'off'; try { return localStorage.getItem('gp-vw-night') || 'off'; } catch (e) { return 'off'; } };
 const vwNightOn = () => { const p = vwNightPref(); return p === 'on' || p === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches; };
-const vwPC = () => VW.night ? {background: '#1c1e23', foreground: '#dcdde1'} : VW.theme === 'sepia' ? {background: '#f4ecd8', foreground: '#433422'} : null;   // v39.51: también sepia
+const vwPC = () => VW.night ? {background: '#1c1e23', foreground: '#dcdde1'} : VW.theme === 'sepia' ? {background: '#f4ecd8', foreground: '#433422'} : null;   // también sepia
 function vwNight(v) { try { localStorage.setItem('gp-vw-night', v); } catch (e) {} vwNightApply(); }
 function vwNightApply() {
   const th = vwTheme(); if (!VW.open || VW.theme === th) return; VW.theme = th; VW.night = th === 'night'; $('#vw').classList.toggle('night', VW.night); $('#vw').classList.toggle('sepia', th === 'sepia');
@@ -438,7 +438,7 @@ function vwNightApply() {
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => vwNightApply()); } catch (e) {}
 function vwJump(id) {
   const a = vwAnns().find(x => x.id === id); if (!a) return; const p = VW.pages[a.p]; if (!p) return;
-  const b = vwBoxes(p, a.q, true)[0]; lnPush(); vwShowAt(p, b ? b.y : 0);   // v40.8: con «atrás»
+  const b = vwBoxes(p, a.q, true)[0]; lnPush(); vwShowAt(p, b ? b.y : 0);   // con «atrás»
   if (document.documentElement.classList.contains('mv')) vwSide(false);
   setTimeout(() => { vwFlash(id); vwPopOpen(id); }, 120);
 }
@@ -502,7 +502,7 @@ async function vwFindKey(e) { if (e.key === 'Enter') { e.preventDefault(); await
 async function vwPageText(p) {   // texto de una página y, para cada letra, el trozo de texto de donde viene
   if (VW.find.txt.has(p.i)) return VW.find.txt.get(p.i);
   p.proxy ||= await VW.doc.getPage(p.i + 1); const tc = await p.proxy.getTextContent(); let items = tc.items.filter(x => typeof x.str === 'string');
-  if (!items.some(x => x.str.trim()) && VX.ocr.has(p.i)) { vwVp(p); items = vxOcrItems(p) || []; }   // v40.8: un escaneado con el texto reconocido
+  if (!items.some(x => x.str.trim()) && VX.ocr.has(p.i)) { vwVp(p); items = vxOcrItems(p) || []; }   // un escaneado con el texto reconocido
   let s = ''; const map = []; for (const it of items) { const n = norm(it.str); for (let k = 0; k < n.length; k++) map.push([it, k / Math.max(1, n.length), (k + 1) / Math.max(1, n.length)]); s += n; if (it.hasEOL) { s += ' '; map.push(null); } }
   const r = {s, map}; VW.find.txt.set(p.i, r); return r;
 }
@@ -517,7 +517,7 @@ async function vwFind(dir) {
   const H = VW.find.hits; if (!H.length) { $('#vwQn').textContent = 'Sin resultados'; return; }
   let j; if (VW.find.i < 0) { j = H.findIndex(h => h.p >= VW.cur); j = dir > 0 ? (j < 0 ? 0 : j) : (j <= 0 ? H.length - 1 : j - 1); }
   else j = (VW.find.i + dir + H.length) % H.length;
-  if (LN.findQ !== VW.find.q) { lnPush(); LN.findQ = VW.find.q; }   // v40.8: «atrás» vuelve a donde estabas antes de buscar
+  if (LN.findQ !== VW.find.q) { lnPush(); LN.findQ = VW.find.q; }   // «atrás» vuelve a donde estabas antes de buscar
   vwFindGo(j); if (VW.side && VW.tab === 'find') lnFindCur();
 }
 function vwFindGo(j) {   // a un resultado (también desde la lista del panel, v39.50)

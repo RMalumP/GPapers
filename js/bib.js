@@ -1,9 +1,9 @@
 'use strict';
-/* ===== Claves de cita, BibTeX y .zip (v40.23) =====
+/* ===== Claves de cita, BibTeX y .zip =====
    Compartido por la aplicación y el complemento de Word (word/panel.html): así la clave de un paper es la misma en el .bib de Drive,
    en «Copiar como cita» y en lo que exporta Word a Typst. Necesita js/modelo.js y js/citas.js (effP, parse, isOrg, okDate, shows). */
 const normDoi = s => String(s || '').trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').trim().toLowerCase();
-const ascii = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const ascii = s => norm(s).replace(/[^a-z0-9]/g, '');
 const BIBK = {articulo: 'article', libro: 'book', capitulo: 'incollection', congreso: 'inproceedings', tesis: 'phdthesis', web: 'misc', prensa: 'article', blog: 'online', informe: 'techreport', norma: 'standard', patente: 'patent', dataset: 'dataset', software: 'software', audiovisual: 'video', audio: 'audio', legislacion: 'legislation', jurisprudencia: 'jurisdiction', mapa: 'misc', basedatos: 'misc', redsocial: 'misc', ia: 'misc', diccionario: 'misc', presentacion: 'misc', personal: 'misc'};
 const BIBV = {informe: 'institution', norma: 'organization', patente: 'organization', mapa: 'organization', dataset: 'organization', software: 'organization', basedatos: 'organization', audiovisual: 'organization', audio: 'organization', redsocial: 'organization', ia: 'organization', diccionario: 'organization', presentacion: 'organization', personal: 'organization', legislacion: 'organization', jurisprudencia: 'institution', prensa: 'journal', blog: 'journal', articulo: 'journal', capitulo: 'booktitle', congreso: 'booktitle', tesis: 'school', libro: 'publisher'};
 const STOPW = new Set(['the', 'and', 'for', 'del', 'los', 'las', 'una', 'con', 'por', 'que']);
@@ -12,7 +12,7 @@ const texBal = s => { let d = 0; for (const c of s) { if (c === '{') d++; else i
 const texEsc = s => { s = String(s); return s.replace(texBal(s) ? /[\\~^&%$#_]/g : /[\\~^&%$#_{}]/g, c => TEX_C[c] || '\\' + c); };   // una llave suelta o una barra invertida rompían el archivo .bib
 const bibSuf = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(97 + (n - 1) % 26) + s; return s; };   // a…z, aa, ab… (antes, la 27.ª clave repetida salía con «{»)
 const bibName = (p, x) => { x = x.trim(); return p.authorType === 'entidad' || (p.authorType !== 'persona' && isOrg(x)) ? `{${texEsc(x)}}` : texEsc(x); };   // entidades entre llaves
-/* ---- Clave de cita fija (v40): ver js/lista.js (keyFix, keysFix) ---- */
+/* ---- Clave de cita fija: ver js/lista.js (keyFix, keysFix) ---- */
 const bibBase = p => { const au = p.authorType === 'sin_autor' ? [] : p.authors;
   return (ascii(au.length ? parse(au.slice(0, 1))[0]?.l : 'anon') + (p.year || '') + (p.title.split(/\s+/).map(ascii).find(w => w.length > 3 && !STOPW.has(w)) || '')) || 'ref'; };
 const keysUsed = (skip) => new Set(db.papers.filter(p => p.key && p.id !== skip).map(p => p.key.toLowerCase()));

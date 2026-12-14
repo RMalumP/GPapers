@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Buscar dentro del texto de los PDF y EPUB (v40) =====
+/* ===== Buscar dentro del texto de los PDF y EPUB =====
    El texto de cada documento se saca una vez y se guarda en este navegador (IndexedDB «pdftx:<clave>» = {name, pages: [texto de cada página o capítulo]}):
    al abrirlo en el visor, o con «Preparar la búsqueda en los PDF» (Configuración → Datos), que lo hace con las copias que este navegador ya tiene.
    No se sincroniza ni va en el JSON: cada dispositivo lo prepara con sus copias.
@@ -66,7 +66,6 @@ async function txFromEpub(file) {   // los capítulos de un EPUB, sin abrir el l
   for (const s of bk.spine) { const raw = await bk.z.text(s.path) || ''; pages.push(new DOMParser().parseFromString(raw, 'text/html').body?.textContent || ''); }
   return pages;
 }
-const txKnown = async key => !!(await idb('readonly', st => st.get('pdftx:' + key)).catch(() => null));
 function txAfterOpen(src, doc) {   // el visor acaba de abrir un PDF: si su texto no está guardado, se saca cuando el navegador esté libre
   if (src?.kind !== 'paper') return; const key = pdfKey(src.id, src.n), name = vwHolders()[0]?.name; if (!name) return;
   const go = async () => { const r = await idb('readonly', st => st.get('pdftx:' + key)).catch(() => null); if (r?.name === name) return;
@@ -100,8 +99,8 @@ async function txBuild() {   // Configuración → Datos: prepara el texto de to
   if ($('#cfg').open && typeof drawCfg === 'function') drawCfg();
 }
 
-/* ===== Espacio usado en este navegador (v40): Configuración → Datos ===== */
-const STO_K = [['pdfb', 'Copias de los PDF y EPUB'], ['pdftx', 'Texto para buscar en los PDF y EPUB'], ['pdft', 'Portadas y miniaturas'], ['bkd', 'Copias de seguridad'], ['bk', 'Copias de seguridad (formato antiguo)'], ['proj', 'Proyectos (copia de trabajo)'], ['imgd', 'Imágenes de los papers']];
+/* ===== Espacio usado en este navegador: Configuración → Datos ===== */
+const STO_K = [['pdfb', 'Copias de los PDF y EPUB'], ['pdftx', 'Texto para buscar en los PDF y EPUB'], ['pdft', 'Portadas y miniaturas'], ['bkd', 'Copias de seguridad'], ['bk', 'Índice de las copias de seguridad'], ['proj', 'Proyectos (copia de trabajo)'], ['imgd', 'Imágenes de los papers']];
 const stoFmt = x => x < 1024 ? x + ' B' : x < 1048576 ? Math.round(x / 1024) + ' KB' : x < 1073741824 ? (x / 1048576).toFixed(1) + ' MB' : (x / 1073741824).toFixed(2) + ' GB';
 const stoSz = v => v instanceof Blob ? v.size : typeof v === 'string' ? v.length * 2 : v == null ? 0 : (JSON.stringify(v)?.length || 0) * 2;   // aproximado: en memoria, las letras ocupan 2 bytes
 const stoRange = pre => IDBKeyRange.bound(pre + ':', pre + ':￿');

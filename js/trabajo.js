@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Trabajo pesado fuera de la interfaz (v40): un Web Worker =====
+/* ===== Trabajo pesado fuera de la interfaz: un Web Worker =====
    Normalizar y fusionar en cada vuelta de Google Drive (clonar + validate + JSON: ~300 ms con 2000 papers en un móvil) y leer un BibTeX o RIS grande
    se hacían en el mismo hilo que la interfaz, que se quedaba quieta mientras tanto. Aquí se cargan los mismos archivos de la app (el mismo código,
    sin copias que se desincronicen) con lo mínimo de «document» y «localStorage» para que carguen fuera de una página.

@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF (3 de 4): menú ⋯, notas del paper al lado del PDF, el PDF anotado, el visor en otra pestaña, zoom nítido en el móvil,
+/* ===== Visor de PDF: menú ⋯, notas del paper al lado del PDF, el PDF anotado, el visor en otra pestaña, zoom nítido en el móvil,
    botón «atrás» del móvil y pantalla completa. ===== */
 /* ---- Más: descargar, ficha del paper, abrir con el navegador, dónde se guarda ---- */
 function vwMore(e) {
@@ -14,7 +14,7 @@ function vwMore(e) {
 const menuAnchor = sel => { const r = $(sel)?.getBoundingClientRect(); return r && r.width ? {right: r.right, bottom: r.bottom} : {right: innerWidth - 8, bottom: 52}; };   // dónde sale un menú del visor si no hay botón que lo abra
 function vwMenu(r, html) {   // menú desplegable dentro del visor (el de la aplicación queda debajo del visor)
   let m = $('#vwMenu'); if (!m) { m = document.createElement('div'); m.id = 'vwMenu'; m.className = 'vwfloat vwmenu'; $('#vw').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); }   // data-keep: abre un submenú
-  r ||= VW.menuR = menuAnchor('#vwMoreB');   // v40.7: abierto desde Ctrl+K (sin pasar por ⋯), debajo de ⋯ y no en la esquina
+  r ||= VW.menuR = menuAnchor('#vwMoreB');   // abierto desde Ctrl+K (sin pasar por ⋯), debajo de ⋯ y no en la esquina
   m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';   // los menús largos (⚙ Ajustes) se desplazan
   setTimeout(() => document.addEventListener('pointerdown', ev => { if (!m.contains(ev.target)) m.hidden = true; }, {once: true, capture: true}));
@@ -107,7 +107,7 @@ async function vwPdfOut(file, anns) {
       const [x, y] = a.q; rect = [x, y - 20, x + 20, y];
       const ap = ctx.register(ctx.stream(`${C.map(f3).join(' ')} rg 0.35 0.3 0.1 RG 0.8 w 1 1 18 18 re B 1 w 4.5 14 m 15.5 14 l 4.5 10 m 15.5 10 l 4.5 6 m 12 6 l S`, {Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 20, 20]}));
       dict = {...base, Subtype: 'Text', Rect: rect, Name: 'Comment', Open: false, F: 28, Subj: T('Nota'), Contents: T(a.m || ''), AP: {N: ap}};
-    } else if (a.k === 'ink') {   // v39.53: trazos a mano
+    } else if (a.k === 'ink') {   // trazos a mano
       const [l, b, r, t] = a.q, wd = LN_INK_W; rect = [l - wd, b - wd, r + wd, t + wd];
       const ap = ctx.register(ctx.stream([`${C.map(f3).join(' ')} RG ${f3(wd)} w 1 J 1 j`, ...a.g.map(s => s.map((v, j) => j % 2 ? `${f3(v)} ${j === 1 ? 'm' : 'l'}` : f3(v)).join(' ') + ' S')].join('\n'), {Type: 'XObject', Subtype: 'Form', BBox: rect}));
       dict = {...base, Subtype: 'Ink', Rect: rect, InkList: a.g, BS: {W: wd, S: N('S')}, Subj: T('Trazo a mano'), AP: {N: ap}, ...(a.m ? {Contents: T(a.m)} : {})};
@@ -115,7 +115,7 @@ async function vwPdfOut(file, anns) {
       const q = [], ops = ['/GS0 gs', `${C.map(f3).join(' ')} rg`]; let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
       for (let k = 0; k + 3 < a.q.length; k += 4) { const [l, b, r, t] = a.q.slice(k, k + 4); q.push(l, t, r, t, l, b, r, b); ops.push(`${f3(l)} ${f3(b)} ${f3(r - l)} ${f3(t - b)} re f`); x1 = Math.min(x1, l); y1 = Math.min(y1, b); x2 = Math.max(x2, r); y2 = Math.max(y2, t); }
       rect = [x1, y1, x2, y2];
-      if (a.k === 'hl' && (a.s === 'u' || a.s === 'x')) {   // v39.52: línea debajo o tachado
+      if (a.k === 'hl' && (a.s === 'u' || a.s === 'x')) {   // línea debajo o tachado
         const ln = [`${C.map(f3).join(' ')} RG`]; for (let k = 0; k + 3 < a.q.length; k += 4) { const [l, b, r, t] = a.q.slice(k, k + 4), h = t - b, y = a.s === 'u' ? b + h * .08 : b + h * .45; ln.push(`${f3(Math.max(.6, h * .07))} w ${f3(l)} ${f3(y)} m ${f3(r)} ${f3(y)} l S`); }
         const ap = ctx.register(ctx.stream(ln.join('\n'), {Type: 'XObject', Subtype: 'Form', BBox: rect}));
         dict = {...base, Subtype: a.s === 'u' ? 'Underline' : 'StrikeOut', Rect: rect, QuadPoints: q, Subj: T(a.s === 'u' ? 'Subrayado' : 'Tachado'), AP: {N: ap}, ...(a.m ? {Contents: T(a.m)} : {})};
@@ -193,7 +193,7 @@ async function vwSatBoot() {   // arranque de la pestaña del visor
   let file = main ? await new Promise(ok => { VWB.wait.set('f', ok); vwBc({t: 'need', pj: PJ.cur, src}); setTimeout(() => ok(null), 4000); }) : null; VWB.wait.delete('f');
   if (!file) file = await pdfFile(vwSrcKey(src), pf, false).catch(() => null);
   if (!file) return toast(`Elige el archivo «${pf.name}» para abrirlo.`, [{t: 'Elegir el PDF…', fn: async () => { const f = await pdfFile(vwSrcKey(src), pf).catch(() => null); if (f) vwOpen(src, f); }}], 0);
-  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; vwOpen(src, file);   // v40.21: pg = la página citada en Word
+  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; vwOpen(src, file);   // pg = la página citada en Word
 }
 function vwSatClose() {   // al cerrar el visor de la pestaña aparte: se cierra la pestaña
   vwSatPush(); vwBc({t: 'gone'});
@@ -262,7 +262,7 @@ addEventListener('popstate', e => {
   setTimeout(() => { if (bkTop() || bkMenus()) bkGuard(); }, 0);   // queda otra ventana abierta (o la ficha pidió confirmar): otra guarda
 });
 
-/* ===== Pantalla completa (v39.38): sin la barra del título; la de herramientas se puede ocultar (pestaña ▾ para sacarla).
+/* ===== Pantalla completa: sin la barra del título; la de herramientas se puede ocultar (pestaña ▾ para sacarla).
    Doble toque en una zona vacía: colores para subrayar. Pulsación larga o tres toques rápidos: las dos barras durante 3 s (para salir).
    «Atrás» (móvil y tablet) o Esc salen de la pantalla completa. Al cambiar de página, «Página X de N» arriba durante 3 s. */
 function vwFs(on) {
@@ -278,7 +278,7 @@ function vwFs(on) {
   }
   if (VW.fit) setTimeout(() => vwFitW(true), 60);
 }
-/* v39.44: la barra que se saca con la pestaña ▾ (o con las dos barras de 3 s) flota encima de la página en vez de quitarle sitio:
+/* la barra que se saca con la pestaña ▾ (o con las dos barras de 3 s) flota encima de la página en vez de quitarle sitio:
    así la hoja no se mueve ni cambia de tamaño (con «ajustar», antes se reajustaba a la altura nueva). Al entrar en pantalla completa
    la barra sigue ocupando su sitio, como siempre; desde que se oculta, flota (clase tbx) hasta salir. */
 function vwTbHide(h) { const d = $('#vw'); VW.tbHide = h; d.classList.toggle('tbh', h); if (h) d.classList.add('tbx'); }

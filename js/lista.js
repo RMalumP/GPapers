@@ -7,7 +7,6 @@ const tagById = i => byId(db.tags).get(i), secById = i => byId(db.sections).get(
 const secsSel = () => db.sections.filter(s => F.secs.has(s.id)).map(s => s.id);   // secciones elegidas en los filtros, en el orden de la lista
 const sec1 = () => secsSel()[0] || '';
 const secsLoad = f => new Set((Array.isArray(f.secs) ? f.secs : [f.sec]).filter(id => typeof id === 'string' && db.sections.some(s => s.id === id)));   // filtros guardados: varias secciones (o una, de versiones anteriores)
-const secChips = id => (secById(id)?.tagIds || []).map(tagById).filter(Boolean).map(t => chip(t, 1)).join('');
 const hdr = () => { syIcon(); fitBars(); sbFit(); };   // syIcon también redibuja el estado de guardado
 // En escritorio, la cabecera y la fila de «Nuevo paper» ocupan siempre una línea: si no caben, se acortan los textos de
 // algunos botones (clase «cmp»); lo que aún sobre se comprime (título con «…», búsqueda más corta). Si las secciones o etiquetas de la fila
@@ -84,14 +83,14 @@ function searchTxt(p) {
     ...(F.inNotes ? [p.general, ...p.notes.map(n => n.content), ...Object.values(p.cites), ...pdfsOf(p).flatMap(n => (p[pdfF(n)].ann || []).flatMap(a => [a.t, a.m]))] : [])].join(' ');   // con «Incluir notas», también los subrayados y comentarios de sus PDF
   if (!c || c.raw !== raw) SEARCH.set(p, c = {raw, n: norm(raw)}); c.rev = DB_REV; c.gen = SRCH_GEN; c.inN = F.inNotes; c.t = p.title; return c.n;
 }
-const QP = {autor: 'au', autores: 'au', author: 'au', au: 'au', ano: 'yr', year: 'yr', revista: 've', venue: 've', editorial: 've', doi: 'doi', etiqueta: 'tag', tag: 'tag', seccion: 'sec', section: 'sec', texto: 'tx', text: 'tx'};   // texto: dentro de los PDF y EPUB (v40)
+const QP = {autor: 'au', autores: 'au', author: 'au', au: 'au', ano: 'yr', year: 'yr', revista: 've', venue: 've', editorial: 've', doi: 'doi', etiqueta: 'tag', tag: 'tag', seccion: 'sec', section: 'sec', texto: 'tx', text: 'tx'};   // texto: dentro de los PDF y EPUB
 let QC = {raw: null, T: []};
 function qParse(raw) {   // el texto de la caja → [{k: '' | 'au' | 'yr' | 've' | 'doi' | 'tag' | 'sec', v (normalizado), neg, a, b (años)}]
   if (QC.raw === raw) return QC.T;
   const T = [], re = /(-?)(?:([\p{L}]+):)?(?:"([^"]*)"?|(\S+))/gu; let m;
   while ((m = re.exec(raw || ''))) {
     const [, neg, pre, ph, w] = m; let v = ph ?? w ?? '', k = '';
-    if (!pre && ph == null && (/^[-#]+$/.test(v) || /^\p{L}+:$/u.test(v) && QP[norm(v.slice(0, -1))])) continue;   // v40.7: «autor:», «#» o «-» a medio escribir no vacían la lista
+    if (!pre && ph == null && (/^[-#]+$/.test(v) || /^\p{L}+:$/u.test(v) && QP[norm(v.slice(0, -1))])) continue;   // «autor:», «#» o «-» a medio escribir no vacían la lista
     if (pre) { k = QP[norm(pre)] || ''; if (!k) v = pre + ':' + v; }   // «http://…» o un prefijo desconocido: se busca tal cual
     if (!k && !ph && v.length > 1 && v[0] === '#') { k = 'tag'; v = v.slice(1); }
     v = norm(v).trim(); if (!v) continue;
@@ -126,7 +125,7 @@ function hl(s, terms) {
 }
 function visible() {
   const T = qParse(F.q); hlSet(T);
-  const webOff = !db.settings.showWebs;   // v40.32: las webs guardadas con la extensión, solo con «🌐 Webs» activado
+  const webOff = !db.settings.showWebs;   // las webs guardadas con la extensión, solo con «🌐 Webs» activado
   return sortList(db.papers.filter(p => (!webOff || !p.webExt) && (!T.length || qTest(p, T))
     && (!F.secs.size || p.sectionIds.some(s => F.secs.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!bibOn() || ((!F.bibs.size || F.bibs.has(bibOf(p)?.id)) && (!F.noBib || !bibOf(p)))) && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
@@ -228,7 +227,7 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
     + db.tags.map(t => chip(t, F.exTags.has(t.id) ? 'ex' : F.tags.has(t.id), `toggleF('${t.id}')`, 1, `tagFMenu(event,'${t.id}')`, side ? cT.get(t.id) || 0 : null)).join('')
     + (side ? chip({name: 'Sin etiquetas', color: '#888888'}, F.noTag, 'noTagF()', 0, '', nT) : '') : '<small>Aún no hay etiquetas.</small>';   // en la fila de arriba, sin contadores ni «Sin …», para que quepa
   $('#secF').innerHTML = secC(1); $('#secF2').innerHTML = secC(0);
-  { const on = bibOn() && bibL().length > 0; let fb = $('#fs-bib');   // v40.40: secciones de bibliografía, en gris; «Sin apartado» para dejarla lista (el bloque solo existe con la función encendida)
+  { const on = bibOn() && bibL().length > 0; let fb = $('#fs-bib');   // secciones de bibliografía, en gris; «Sin apartado» para dejarla lista (el bloque solo existe con la función encendida)
     if (on && !fb) { $('#fs-sec').insertAdjacentHTML('afterend', BIB_FS); fb = $('#fs-bib'); } else if (!on && fb) fb.remove();
     if (on) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });
       $('#bibF').innerHTML = chip({name: 'Todas', color: BIB_GRAY}, !F.bibs.size && !F.noBib, 'bibFSet(\'\')', 0, '', N) + bibL().map(s => `<span class="cw" data-bib="${s.id}">${chip({name: s.name, color: BIB_GRAY}, F.bibs.has(s.id), `bibFSet('${s.id}')`, 0, '', cB.get(s.id) || 0)}</span>`).join('') + chip({name: 'Sin apartado', color: BIB_GRAY}, F.noBib, 'bibNoF()', 0, '', nB); }
@@ -238,7 +237,7 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   const nCi = db.papers.filter(p => p.cited).length; if (!nCi) F.cited = '';
   $('#readF').innerHTML = [['', 'Todos'], ...Object.entries(READ)].map(([k, v]) => chip({name: v, color: k ? READ_C[k] : '#888888'}, F.read === k, `setRead('${k}')`, 0, '', k ? cR[k] : N)).join('')
     + (nRe ? chip({name: '⚠ Retractados', color: '#b3261e'}, !!F.retr, 'put(F,\'retr\',!F.retr,render)', 0, '', nRe) : '')
-    + (nCi ? chip({name: '❝ Citados', color: '#6a4fb3'}, F.cited === 'si', 'citedF(\'si\')', 0, '', nCi) + chip({name: 'Sin citar', color: '#888888'}, F.cited === 'no', 'citedF(\'no\')', 0, '', db.papers.length - nCi) : '');   // v40.12: solo si hay alguno citado   // v40: solo si hay alguno
+    + (nCi ? chip({name: '❝ Citados', color: '#6a4fb3'}, F.cited === 'si', 'citedF(\'si\')', 0, '', nCi) + chip({name: 'Sin citar', color: '#888888'}, F.cited === 'no', 'citedF(\'no\')', 0, '', db.papers.length - nCi) : '');   // solo si hay alguno citado   // solo si hay alguno
   const rp = $('#readP'); rp.hidden = !N; rp.innerHTML = N ? ['leido', 'leyendo'].map(k => `<i style="width:${cR[k] / N * 100}%;background:${READ_C[k]}"></i>`).join('') : '';
   rp.title = `Progreso de lectura: ${cR.leido} leídos, ${cR.leyendo} leyendo y ${cR.por_leer} por leer, de ${N}`;
   $('#minR').textContent = (F.minRating ? '★ ≥ ' + F.minRating : 'Cualquiera') + ' ▾'; $('#minR').classList.toggle('on', !!F.minRating); $('#yFrom').value = F.yFrom || ''; $('#yTo').value = F.yTo || '';
@@ -252,7 +251,7 @@ const noteLabel = n => n.gen ? GEN_N.name : secName(n.sectionId);
 const notesHTML = (p, hl) => `<div class="nts">${pNotes(p).map(n => { const s = n.gen ? GEN_N : secById(n.sectionId);
   return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}<div class="ntx md">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
 function toggleNotes(id) { EXP.has(id) ? EXP.delete(id) : EXP.add(id); renderPaper(id); }
-/* v40.41: los subrayados y comentarios de los PDF/EPUB de un paper, desplegados en la lista (como en Zotero); clic: abre el documento en esa página */
+/* los subrayados y comentarios de los PDF/EPUB de un paper, desplegados en la lista (como en Zotero); clic: abre el documento en esa página */
 const EXA = new Set();
 const annsOf = p => pdfsOf(p).flatMap(n => (p[pdfF(n)].ann || []).filter(a => (a.t || a.m) && typeof a.p === 'number').map(a => ({a, n, ep: isEpub(p[pdfF(n)].name)})))
   .sort((x, y) => x.n - y.n || x.a.p - y.a.p || (x.a.q?.[1] ?? 0) - (y.a.q?.[1] ?? 0));
@@ -334,10 +333,10 @@ const starsHTML = p => `<span class="stv${p.rating ? '' : ' none'}" data-onconte
 const rdHTML = p => `<span class="rd"><button class="rst" style="--c:${READ_C[p.reading]}" title="Clic: cambiar el estado de lectura" data-onclick="cycleRead('${p.id}')">${READ[p.reading]}</button>${starsHTML(p)}</span>`;
 function starMenu(e, id) { ctxShow(e, '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => `<button data-onclick="setRating('${id}',${n})">${n ? '★'.repeat(n) + '☆'.repeat(5 - n) : 'Sin valorar'}</button>`).join('')); }
 function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; markDirty(); renderPaper(id); }
-const citB = p => { if (!p.cited) return ''; const W = wcOf(p.id), n = W.reduce((s, x) => s + x.n, 0);   // v40.12; v40.17: con las veces que lo citas en Word
+const citB = p => { if (!p.cited) return ''; const W = wcOf(p.id), n = W.reduce((s, x) => s + x.n, 0);   // v40.12; con las veces que lo citas en Word
   return `<span class="citd" title="Citado en tu trabajo (desde el ${esc(p.cited)})${W.length ? ' · ' + esc(W.map(x => `${x.doc}: ${x.n} ${x.n === 1 ? 'vez' : 'veces'}`).join(' · ')) : ''}">❝${n ? ' ' + n : ''}</span> `; };
 const retrB = p => citB(p) + (p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '');   // v40
-const docPos = () => db.settings.docBtns || 'top';   // v40.41: dónde van 📄 y 🖼 en la tarjeta (Configuración → Apariencia)
+const docPos = () => db.settings.docBtns || 'top';   // dónde van 📄 y 🖼 en la tarjeta (Configuración → Apariencia)
 const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? ' cside' : ''}" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><div class="ct"><label class="sel"><input type="checkbox" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"> Seleccionar</label><button class="sm" data-onclick="openPaper('${p.id}')">Editar</button><button class="sm cpb" data-onclick="copyCardCite('${p.id}',this)" title="Copiar la cita (estilo elegido en Exportar), con cursiva al pegar en Word">📋</button>${docPos() === 'top' || docPos() === 'both' ? `<span class="docb">${pdfBtns(p, false)}</span>` : ''}${p.tagIds.length ? `<span class="tl">${tagsOf(p)}</span>` : ''}${bibTag(p)}${rdHTML(p)}<button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></div><div class="th">${thumbHTML(p, 'sm')}<h3>${retrB(p)}<a class="ctl" data-onclick="openPaper('${p.id}')" title="Abrir para editar">${hl(p.alias || p.title, HL.t)}</a></h3></div>${p.alias ? `<div class="sub">${hl(p.title, HL.t)}</div>` : ''}
     <div class="au"><span>${hl(p.authors.join('; '), HL.a)} ${p.year ? '(' + esc(p.year) + ')' : ''}</span></div>
     ${/^https?:/i.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a>` : ''}
@@ -349,7 +348,7 @@ const COLS = {title: 'Título', author: 'Autores', year: 'Año', venue: 'Revista
 const COL_SORT = {title: 1, author: 1, year: 1, venue: 1, reading: 1, rating: 1, sections: 1, tags: 1, bib: 1};
 const COL_PX = {author: 120, year: 50, venue: 100, reading: 86, rating: 100, sections: 80, tags: 90, bib: 100, notes: 132};   // lo que deja de ocupar la tabla al ocultarla
 const COL_NAME = {rating: 'Valoración (★)'};
-const colKeys = () => Object.keys(COLS).filter(k => k !== 'bib' || bibVis());   // v40.40: la columna 📚 solo existe con el botón 📚 pulsado
+const colKeys = () => Object.keys(COLS).filter(k => k !== 'bib' || bibVis());   // la columna 📚 solo existe con el botón 📚 pulsado
 function tblCols() {   // orden de las columnas visibles y conjunto de las ocultas
   const c = db.settings.tblCols || {}, ks = colKeys(), o = (Array.isArray(c.order) ? c.order : []).filter((k, i, a) => ks.includes(k) && a.indexOf(k) === i);
   ks.forEach(k => { if (!o.includes(k)) o.splice(ks.indexOf(k) <= o.length ? ks.indexOf(k) : o.length, 0, k); });   // las que falten, en su sitio de siempre
@@ -520,7 +519,7 @@ function emptyHTML() {
    (chips con sus contadores, Ordenar, Selección) costaba dos tercios de cada tecla (con 2000 papers, ~90 ms en un móvil medio, ~30 de ellos el filtro). */
 function renderQ() {
   if (RENDER_HOLD || VW.open) return render();
-  CITED = null; $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf));   // v40.6: las casillas «Incluir…» salen al escribir (o si están marcadas)
+  CITED = null; $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf));   // las casillas «Incluir…» salen al escribir (o si están marcadas)
   actDraw(); favDraw(); listDraw(); fitBars();
 }
 const LIST = {L: [], n: 0, shown: 0, get step() { return document.documentElement.classList.contains('mv') ? 40 : 150; }};   // lo que se ve en la lista y cuántos papers lleva pintados (en el móvil caben pocas tarjetas: se pintan de 40 en 40)
@@ -634,13 +633,13 @@ function setRead(k) { F.read = k; render(); }
 function citedF(v) { F.cited = F.cited === v ? '' : v; render(); }
 function svOpenF() { svOpen(F.secs.size === 1 ? sec1() : ''); }   // «📄 Notas» de Filtros: las de la sección elegida (con varias o ninguna, todas)
 const BIB_FS = `<div class="fs" id="fs-bib"><div class="fh2"><button class="fhb" data-onclick="fsToggle('bib')" aria-expanded="true" title="Plegar o desplegar"><span class="car">▾</span><b>📚 Bibliografía</b></button><button class="mgb" data-onclick="openMg('bibSecs')" title="Gestionar secciones de bibliografía" aria-label="Gestionar secciones de bibliografía">✎<span class="mgl"> Gestionar</span></button></div><div class="fsb"><div id="bibF"></div></div></div>`;
-function bibFSet(id) { if (!id) F.bibs.clear(); else if (!F.bibs.delete(id)) F.bibs.add(id); F.noBib = false; render(); }   // v40.40: como las secciones, se suman
+function bibFSet(id) { if (!id) F.bibs.clear(); else if (!F.bibs.delete(id)) F.bibs.add(id); F.noBib = false; render(); }   // como las secciones, se suman
 function bibNoF() { F.noBib = !F.noBib; F.bibs.clear(); render(); }
 function bibBtnDraw() { const b = $('#bibBtn'); if (!b) return; const n = db.papers.filter(bibOf).length, on = bibOn() && (bibL().length > 0 || n > 0);   // el botón sale cuando hay secciones de bibliografía o papers en alguna; las etiquetas, solo al pulsarlo
   b.hidden = !on; b.querySelector('b').textContent = on && n ? n : ''; b.setAttribute('aria-pressed', String(bibVis())); b.classList.toggle('on', bibVis()); }
 function bibShowToggle() { db.settings.bibShow = !db.settings.bibShow; foldSnap(); dirty = true; touch(); render(); toast(db.settings.bibShow ? 'Se ve la sección de bibliografía de cada paper.' : 'Etiquetas de bibliografía ocultas.', [], 2500); }   // como la vista: sin pasos de deshacer
 const bibTag = p => { const s = bibVis() && bibOf(p); return s ? `<span class="tl bibt">${chip({name: '📚 ' + s.name, color: BIB_GRAY}, 1, `bibMenu(event,'${p.id}')`, 0, `bibMenu(event,'${p.id}')`)}</span>` : ''; };
-function bibMenu(e, id) {   // v40.40: cambiar la sección de bibliografía desde la lista
+function bibMenu(e, id) {   // cambiar la sección de bibliografía desde la lista
   e.preventDefault?.(); e.stopPropagation?.(); const p = db.papers.find(x => x.id === id); if (!p) return; const cur = bibOf(p)?.id || '';
   ctxShow(e, '<div class="ctxh">Sección de bibliografía</div>' + [{id: '', name: 'Ninguna'}, ...bibL()].map(s => `<button data-onclick="ctxClose();bibSetP('${id}','${s.id}')">${tick(s.id === cur)}${esc(s.name)}</button>`).join('') + `<hr><button data-onclick="ctxClose();openMg('bibSecs')">✎ Gestionar</button>`);
 }
@@ -690,23 +689,10 @@ function bulkDo(fn, msg, keep) {   // keep: desde el panel de ☑, que se queda 
   if (n) { markDirty(); render(); }
   toast(n ? msg(n) : 'No había nada que cambiar.', n ? [{t: 'Deshacer', fn: undo}] : [], 5000); if (keep) selRedraw();
 }
-function bulkMenu(e, k) {
-  const b = (on, t) => `<button data-onclick="${on}">${t}</button>`, S = selPapers();
-  let h = '';
-  if (k === 'read') h = '<div class="ctxh">Estado de lectura</div>' + Object.entries(READ).map(([v, t]) => b(`bulkRead('${v}')`, t)).join('');
-  else if (k === 'rate') h = '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => b(`bulkRate(${n})`, n ? '★'.repeat(n) : 'Sin valorar')).join('');
-  else {
-    const L = k === 'tag' ? db.tags : db.sections, f = k === 'tag' ? 'tagIds' : 'sectionIds', fn = k === 'tag' ? 'bulkTag' : 'bulkSec', on = L.filter(x => S.some(p => p[f].includes(x.id)));
-    if (!L.length) h = `<div class="ctxh">No hay ${k === 'tag' ? 'etiquetas' : 'secciones'}</div>`;
-    else h = `<div class="ctxh">Añadir ${k === 'tag' ? 'etiqueta' : 'sección'}</div>` + L.map(x => b(`${fn}('${x.id}',1)`, '＋ ' + esc(x.name))).join('')
-      + (on.length ? `<div class="ctxh">Quitar</div>` + on.map(x => b(`${fn}('${x.id}',0)`, '− ' + esc(x.name))).join('') : '');
-  }
-  ctxShow(e, h);
-}
 function bulkRead(v, keep) { bulkDo(p => { if (p.reading === v) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[v]}`); p.reading = v; return true; }, n => `${nPap(n)}: «${READ[v]}».`, keep); }
 function bulkRate(v, keep) { bulkDo(p => { if (p.rating === v) return false; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }, n => `Valoración cambiada en ${nPap(n)}.`, keep); }
 function bulkCited(on, keep) { const d = new Date().toISOString().slice(0, 10); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
-function bulkBib(sid, ids, keep) {   // v40.40: a una sección de bibliografía (o a ninguna) los elegidos, o los ids que se arrastran a la barra
+function bulkBib(sid, ids, keep) {   // a una sección de bibliografía (o a ninguna) los elegidos, o los ids que se arrastran a la barra
   const s = bibL().find(x => x.id === sid), name = s?.name || 'ninguna';
   if (ids) { let n = 0; ids.forEach(id => { if (bibSetP(id, sid, true)) n++; }); if (n) { markDirty(); render(); } return toast(n ? `${nPap(n)} en «${name}».` : 'Ya estaban ahí.', n ? [{t: 'Deshacer', fn: undo}] : [], 4000); }
   bulkDo(p => bibSetP(p.id, sid, true), n => `${nPap(n)} en «${name}».`, keep);
@@ -750,7 +736,7 @@ function exList() {
 let EXOM = 0, EXTYPES = [];   // cuántos papers se omitieron en la última exportación · tipos presentes antes de omitir (para los avisos)
 const cite = (p, o, ys) => p.cites[o.style] ?? STYLES[o.style].fn(p, ys ? {...o, ys} : o);
 const exSecs = (L, o) => isTl(o.fmt) && STYLES[o.style]?.sections ? STYLES[o.style].sections(L, o) : isTl(o.fmt) && o.bibGroup && bibOn() && bibL().length ? exBibSecs(L, o) : [{h: o.title, L}];
-function exBibSecs(L, o) {   // v40.40: con «Separar por secciones de bibliografía»: el título y, debajo, un apartado por sección (lo que no va en ninguna, primero, bajo el título)
+function exBibSecs(L, o) {   // con «Separar por secciones de bibliografía»: el título y, debajo, un apartado por sección (lo que no va en ninguna, primero, bajo el título)
   const rest = L.filter(p => !bibOf(p)), G = bibL().map(s => ({h: s.name, L: L.filter(p => bibOf(p)?.id === s.id), sub: 1})).filter(g => g.L.length);
   return [...rest.length || !G.length ? [{h: o.title, L: rest}] : o.title ? [{h: o.title, L: []}] : [], ...G];
 }   // bloques con título: uno solo, salvo en los estilos con anexos (Derecho)
@@ -821,7 +807,7 @@ function cslItem(p) {
   return o;
 }
 const cslJSON = L => JSON.stringify(L.map(cslItem), null, 2);
-/* ---- Clave de cita fija (v40): «Garcia2020redes». Hasta ahora BibTeX la inventaba en cada exportación (podía cambiar y romper un documento LaTeX
+/* ---- Clave de cita fija: «Garcia2020redes». Hasta ahora BibTeX la inventaba en cada exportación (podía cambiar y romper un documento LaTeX
    o Pandoc). Se fija al importarla de un .bib, al escribirla en la ficha, al copiar \cite{…} o [@…] y al exportar a BibTeX; se guarda en «key». ---- */
 function keyFix(id) {   // la clave de un paper de la biblioteca, fijándola si aún no tenía
   const p = db.papers.find(x => x.id === id); if (!p) return ''; if (p.key) return p.key;
@@ -851,16 +837,16 @@ function openEx() {   // ventana emergente de exportación; se cierra con un cli
 function exSet(k, v, quiet) {   // las opciones se recuerdan en el JSON (sin crear pasos de deshacer)
   ex()[k] = v; foldSnap(); dirty = true; touch(); if (!quiet) exUI(); drawEx();
 }
-/* v40.6: Exportar en dos niveles. A la vista: qué papers, formato y estilo (lo que casi siempre se toca), la vista previa y los botones.
+/* Exportar en dos niveles. A la vista: qué papers, formato y estilo (lo que casi siempre se toca), la vista previa y los botones.
    «Más opciones» (plegado; se recuerda en el dispositivo): orden, idioma, fecha, numeración, título y casillas. Las casillas de un solo estilo salen solo con ese estilo, y las explicaciones van en ⓘ. */
-const dfOpts = () => { const t = new Date(), d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;   // v40.7: formatos de la fecha de consulta, con la fecha de hoy de ejemplo (antes, una fija que parecía la de verdad)
+const dfOpts = () => { const t = new Date(), d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;   // formatos de la fecha de consulta, con la fecha de hoy de ejemplo (antes, una fija que parecía la de verdad)
   return {long: `Larga (${fdate(d, {dateFmt: 'long', lang: 'es'})})`, dmy: `Corta (${fdate(d, {dateFmt: 'dmy'})})`, iso: `ISO (${d})`}; };
 const DF_NAME = {long: 'larga', dmy: 'corta', iso: 'ISO'};
 const exVan = s => /^vancouver/.test(s) || !!STYLES[s]?.custom, exApa = s => /^apa|^derecho$/.test(s) || !!STYLES[s]?.custom;
 function exUI() {
   const o = ex(), tl = isTl(o.fmt), St = STYLES[o.style] || {};
   const sel = (k, opts, cur) => `<select data-onchange="exSet('${k}',this.value)">${Object.entries(opts).map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  const chk = (k, t, help) => `<label class="row"><input type="checkbox" ${o[k] ? 'checked' : ''} data-onchange="exSet('${k}',this.checked)"><span class="ckt">${t}${help ? hlpB(help) : ''}</span>${help ? hlpT(help) : ''}</label>`;   // v40.7: el texto y su ⓘ en un bloque: en el móvil ya no se separan de la casilla
+  const chk = (k, t, help) => `<label class="row"><input type="checkbox" ${o[k] ? 'checked' : ''} data-onchange="exSet('${k}',this.checked)"><span class="ckt">${t}${help ? hlpB(help) : ''}</span>${help ? hlpT(help) : ''}</label>`;   // el texto y su ⓘ en un bloque: en el móvil ya no se separan de la casilla
   const DF = dfOpts(), LG = {es: 'Español (y, En, consultado)', en: 'English (&, In, cited)'};
   const warns = tl ? (exList(), EXTYPES).map(t => typeWarn(o.style, t)).filter(Boolean) : [];
   const sum = [EXO[o.order].split(' (')[0], tl && (St.fixedLang ? (St.fixedLang === 'en' ? 'English' : 'Español') : LG[o.lang].split(' (')[0]), tl && 'fecha de consulta ' + (DF_NAME[o.dateFmt] || ''), tl && (St.numbered || o.num) && 'numerado', tl && o.notes && 'con notas'].filter(Boolean).join(' · ');
@@ -893,7 +879,7 @@ async function clipText(t, host) {
   try { await navigator.clipboard.writeText(t); return; } catch {}
   const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; host.appendChild(a); a.select(); document.execCommand('copy'); a.remove();
 }
-/* ---- Copiar como cita (v40.11): el código vive en js/citar.js y se carga la primera vez que se usa ---- */
+/* ---- Copiar como cita: el código vive en js/citar.js y se carga la primera vez que se usa ---- */
 let CITAR_P = null;
 const citarJs = () => CITAR_P ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'js/citar.js'; s.onload = ok; s.onerror = () => { CITAR_P = null; s.remove(); ko(Error('No se pudo cargar «Copiar como cita» (¿sin conexión?).')); }; document.head.append(s); });
 function copyAsCite(src, i) { citarJs().then(() => citarCopy(src, i)).catch(e => toast(e.message, [], 4000)); }
@@ -957,7 +943,7 @@ const CMDS = () => [
   ['📖 Seguir leyendo', () => contRead()], ...db.settings.showRev ? [['🧠 Repaso de subrayados', () => revOpen()]] : [], ...db.settings.showStats ? [['📊 Estadísticas de lectura', () => rlOpen()]] : [], ['🔗 Buscar relaciones con OpenAlex', () => relFind()], ['⚠ Comprobar si algún paper está retractado', () => retrCheck()],
   ['🗂 Exportar a Markdown para Obsidian (.zip)', () => obsSave()]];
 let CMD = {q: '', i: 0, L: []};
-function cmdOpen(rd) { CMD = {q: '', i: 0, L: [], rd: rd ? rdCmds() : null}; const d = $('#cmdk');   // rd: dentro del visor o del lector de EPUB, sus órdenes (v40)
+function cmdOpen(rd) { CMD = {q: '', i: 0, L: [], rd: rd ? rdCmds() : null}; const d = $('#cmdk');   // rd: dentro del visor o del lector de EPUB, sus órdenes
   d.innerHTML = `<input id="cmdQ" type="search" placeholder="${rd ? 'Escribe una orden del visor (zoom, marcadores, lápiz, modo de lectura…)' : 'Escribe una acción o el título de un paper…'}" aria-label="Buscar acción o paper" autocomplete="off" data-oninput="cmdSet(this.value)" data-onkeydown="cmdKey(event)"><div id="cmdL" role="listbox"></div><small class="cmdh">↑/↓ para elegir · Intro para ejecutar · Esc para cerrar</small>`;
   cmdDraw(); d.showModal(); $('#cmdQ').focus(); }
 function cmdSet(v) { CMD.q = v; CMD.i = 0; cmdDraw(); }

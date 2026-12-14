@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Importar referencias (BibTeX, RIS y DOI vía CrossRef) ===== */
 const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(/<[^>]+>/g, ''); return t.value.replace(/\s+/g, ' ').trim(); };
-const normTitle = s => cleanText(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
 const ACC = {"'": '\u0301', '`': '\u0300', '"': '\u0308', '^': '\u0302', '~': '\u0303'};
 const untex = s => s.replace(/\\(['`"^~])\s*\{?\\?([a-zA-Z])\}?/g, (_, a, c) => (c + ACC[a]).normalize('NFC')).replace(/\\c\s*\{?([cC])\}?/g, (_, c) => (c + '\u0327').normalize('NFC'))
   .replace(/\\ss\b/g, 'ß').replace(/\\&/g, '&').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
@@ -16,7 +16,7 @@ const MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep
 const monNum = m => { m = String(m ?? '').trim().toLowerCase(); return /^\d{1,2}$/.test(m) ? (+m >= 1 && +m <= 12 ? +m : 0) : MON[m.slice(0, 3)] || 0; };
 const isoDate = (y, m, d) => { y = String(y ?? '').match(/\d{4}/)?.[0]; m = monNum(m); d = +(String(d ?? '').match(/\d{1,2}/)?.[0] || 0);   // solo si hay año, mes y día
   return y && m && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : ''; };
-const origOf = v => String(v ?? '').trim().match(/^(\d{1,4})(?!\d)/)?.[1] || '';   // v40.7: año de la publicación original (origdate de biblatex, original-date de CSL, OP de RIS)
+const origOf = v => String(v ?? '').trim().match(/^(\d{1,4})(?!\d)/)?.[1] || '';   // año de la publicación original (origdate de biblatex, original-date de CSL, OP de RIS)
 const normPages = s => String(s ?? '').replace(/\s*(--|–|—)\s*/g, '-').replace(/\s+/g, ' ').trim();
 const thesisFrom = (kind, bib) => { const k = String(kind ?? '').toLowerCase();   // texto libre → uno de THESIS
   if (/doctor|ph\.?d|dissert/.test(k)) return 'Tesis doctoral'; if (/grado|bachelor|undergrad|tfg/.test(k)) return 'Trabajo fin de grado';
@@ -100,7 +100,7 @@ function fromCrossref(m, doi) {   // mensaje de la API de CrossRef → referenci
       edition: cleanText(m['edition-number']), pubDate: dp.length === 3 ? isoDate(...dp) : '', isbn: cleanText(m.ISBN?.[0]), issn: cleanText(m.ISSN?.[0]), editors: (m.editor || []).map(nm).filter(Boolean),
       authorType: au.length && au.every(a => !a.family && a.name) ? 'entidad' : 'auto'})};
 }
-/* DOI de cualquier agencia, arXiv y PubMed (v40). CrossRef solo conoce sus DOI: los de DataCite (arXiv, Zenodo, Figshare…), mEDRA o JaLC daban 404.
+/* DOI de cualquier agencia, arXiv y PubMed. CrossRef solo conoce sus DOI: los de DataCite (arXiv, Zenodo, Figshare…), mEDRA o JaLC daban 404.
    Si CrossRef no lo tiene, se pide a doi.org en CSL-JSON (negociación de contenido; vale para todas las agencias). Un identificador de arXiv
    (2401.12345, arXiv:2401.12345v2, arxiv.org/abs/…) se convierte en su DOI (10.48550/arXiv.…); un PMID se pide a PubMed en CSL-JSON. */
 const arxivId = raw => { const s = String(raw || '').trim(), m = s.match(/^(?:arxiv:\s*|https?:\/\/(?:www\.|export\.)?arxiv\.org\/(?:abs|pdf)\/)?(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?(?:\.pdf)?\/?$/i);
@@ -285,7 +285,7 @@ const impParse = t => isCsl(t) ? parseCsl(t) : /^\s*TY\s{2}-/m.test(t) ? parseRi
 async function impText(t) {
   t = t.replace(/^\uFEFF/, '');
   if (/^\s*[[{]/.test(t) && !isCsl(t)) { try { if (Array.isArray(JSON.parse(t).papers)) return say('Este JSON es un proyecto de la aplicación: ábrelo con Archivo ▾ → «Abrir un archivo JSON…».'); } catch (e) {} }
-  let refs; if (t.length > 300000) { toast('Leyendo las referencias…', [], 30000); try { refs = await wk('parse', {t}); } catch (e) { refs = impParse(t); } toast('Listo.', [], 600); }   // v40: un archivo grande, en segundo plano
+  let refs; if (t.length > 300000) { toast('Leyendo las referencias…', [], 30000); try { refs = await wk('parse', {t}); } catch (e) { refs = impParse(t); } toast('Listo.', [], 600); }   // un archivo grande, en segundo plano
   else refs = impParse(t);
   if (!refs.length) return say('No se reconoce ninguna referencia. Usa BibTeX (.bib), RIS (.ris), CSL-JSON (.json), el texto (.txt) de ScienceDirect o citas copiadas de Google Scholar, una por línea.');
   IMP = {mode: 'prev', refs: impPrepare(refs)}; impDraw(); if (!$('#imp').open) $('#imp').showModal();
@@ -300,7 +300,7 @@ async function impDoi() {   // un DOI, un ISBN o un título (este da varios resu
     impDraw();
   } catch (e) { $('#iMsg').textContent = e.message; }
 }
-function impPick(i) { const r = IMP.refs[i]; if (!r) return; r.on = !r.bad; IMP = {mode: 'prev', refs: [r], from: IMP.from, intro: IMP.intro}; impDraw(); }   // from: desde una cita del visor (v40.8)
+function impPick(i) { const r = IMP.refs[i]; if (!r) return; r.on = !r.bad; IMP = {mode: 'prev', refs: [r], from: IMP.from, intro: IMP.intro}; impDraw(); }   // from: desde una cita del visor
 function impDraw() {
   const m = IMP.mode, close = `<button data-onclick="$('#imp').close()">Cancelar</button>`;
   let h = `<h2>${m === 'fill' ? 'Datos de CrossRef' : m === 'oa' ? 'Datos de OpenAlex' : 'Importar referencias'}</h2>`;
@@ -338,7 +338,7 @@ function impGo() {
   const used = keysUsed();
   const n0 = db.papers.length; L.forEach(r => db.papers.push(NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: rd, rating: 0, sectionIds: sec ? [sec] : [], authors: r.authors, year: r.year ? +r.year : '', url: r.url || '', type: r.type,
     venue: r.venue || '', doi: r.doi || '', ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Importado'}]})));
-  const rel = typeof vxRefLink === 'function' ? vxRefLink(db.papers.slice(n0).map(p => p.id)) : 0;   // v40.8: desde una cita del visor, queda en Relaciones
+  const rel = typeof vxRefLink === 'function' ? vxRefLink(db.papers.slice(n0).map(p => p.id)) : 0;   // desde una cita del visor, queda en Relaciones
   markDirty(); $('#imp').close(); if (VW.open) RENDER_VW = true; else render(); toast(`Se añadieron ${L.length === 1 ? "1 paper" : L.length + " papers"}.${rel ? ' En Relaciones, como citado por el que lees.' : ''}`, [{t: "Deshacer", fn: undo}], 6000);   // una sola operación: un único Ctrl+Z la deshace
 }
 async function doiFill() {   // botón «Buscar» junto al DOI en la ventana de editar
@@ -355,7 +355,7 @@ async function fetchOpenAlex(doi, title) {
   const pdf = w.best_oa_location?.pdf_url || w.open_access?.oa_url || '';
   return {title: cleanText(w.title), year: w.publication_year || '', cites: Number.isInteger(w.cited_by_count) ? w.cited_by_count : null, abstract: oaAbstract(w.abstract_inverted_index), pdf: /^https?:/i.test(pdf) ? pdf : '', byDoi: !!d && normDoi(w.doi) === d, retracted: w.is_retracted === true, related: Array.isArray(w.related_works) ? w.related_works : []};
 }
-/* ---- OpenAlex, más allá de un paper (v40): relaciones «cita a» entre tus papers, lo que te falta y papers parecidos (F3 y F9). Solo al pulsarlo. ---- */
+/* ---- OpenAlex, más allá de un paper: relaciones «cita a» entre tus papers, lo que te falta y papers parecidos (F3 y F9). Solo al pulsarlo. ---- */
 const oaWid = s => (String(s || '').match(/W\d+$/) || [''])[0];
 const OA_TY = {book: 'libro', 'book-chapter': 'capitulo', dissertation: 'tesis', 'proceedings-article': 'congreso', dataset: 'dataset', report: 'informe', standard: 'norma', preprint: 'articulo', article: 'articulo', review: 'articulo'};
 function fromOpenAlex(w) {   // obra de OpenAlex → referencia de la app (para importarla)
@@ -416,7 +416,7 @@ async function oaRelated() {   // ficha → «Parecidos»: los related_works de 
   let W; try { W = await oaByIds(o.related.slice(0, 15)); } catch (e) { return say(e.message); }
   oaSuggest(W, `Papers parecidos a «${shortTxt(D.alias || D.title)}» según OpenAlex${o.byDoi ? '' : ' (encontrado por el título: compruébalo)'}. Marca los que quieras importar.`);
 }
-/* Varios DOI a la vez en OpenAlex (v40): hasta 50 por petición con el filtro doi:a|b|c; devuelve un Map doi → obra (solo con los campos pedidos) */
+/* Varios DOI a la vez en OpenAlex: hasta 50 por petición con el filtro doi:a|b|c; devuelve un Map doi → obra (solo con los campos pedidos) */
 async function oaByDois(dois, fields, onStep) {
   const L = [...new Set(dois.map(normDoi).filter(d => /^10\.\d{4,9}\//.test(d)))], out = new Map(), parts = [];
   for (let i = 0; i < L.length; i += 50) parts.push(L.slice(i, i + 50));
@@ -427,7 +427,7 @@ async function oaByDois(dois, fields, onStep) {
   }, 2);
   return out;
 }
-/* ---- ¿Algún paper retractado? (v40, F4): OpenAlex marca las obras retiradas por la revista (is_retracted). Solo al pulsarlo: envía los DOI. ---- */
+/* ---- ¿Algún paper retractado? (F4): OpenAlex marca las obras retiradas por la revista (is_retracted). Solo al pulsarlo: envía los DOI. ---- */
 async function retrCheck(ids) {
   const P = (ids ? db.papers.filter(p => ids.includes(p.id)) : db.papers).filter(p => normDoi(p.doi));
   if (!P.length) return toast('Ningún paper tiene DOI: OpenAlex los busca por el DOI.', [], 4000);
@@ -477,7 +477,7 @@ function shareIn() {
   openImport('doi'); $('#iDoi').value = q; if (q) impDoi();
   return true;
 }
-/* PDF y EPUB compartidos desde otra app (v40): el service worker los deja en la caché «gp-share»; aquí pasan a la bandeja «PDF por citar» */
+/* PDF y EPUB compartidos desde otra app: el service worker los deja en la caché «gp-share»; aquí pasan a la bandeja «PDF por citar» */
 async function shareFiles() {
   try {
     const c = await caches.open('gp-share'), ks = await c.keys(), L = [];
@@ -487,14 +487,14 @@ async function shareFiles() {
     return L.length;
   } catch (e) { toast('No se pudo leer lo compartido: ' + e.message, [], 5000); return 0; }
 }
-/* Accesos directos del icono (v40, manifest.json → shortcuts): nuevo paper, buscar por DOI y seguir leyendo */
+/* Accesos directos del icono (manifest.json → shortcuts): nuevo paper, buscar por DOI y seguir leyendo */
 function appAction(a) {
   if (a === 'nuevo') { openPaper(); return true; }
   if (a === 'doi') { openImport('doi'); return true; }
   if (a === 'leer') { contRead(); return true; }
   return false;
 }
-/* Abrir con GPapers (v40, ordenador: manifest.json → file_handlers): PDF y EPUB a la bandeja, .bib y .ris a Importar, .json como proyecto */
+/* Abrir con GPapers (ordenador: manifest.json → file_handlers): PDF y EPUB a la bandeja, .bib y .ris a Importar, .json como proyecto */
 if ('launchQueue' in window) launchQueue.setConsumer(async lp => {
   if (!lp.files?.length) return;
   const docs = [], other = [];
@@ -504,7 +504,7 @@ if ('launchQueue' in window) launchQueue.setConsumer(async lp => {
 });
 /* ---- Soltar archivos en la ventana: .bib, .ris, .txt o CSL-JSON → Importar; un JSON de la aplicación → se abre como proyecto ---- */
 const fileDrag = e => [...(e.dataTransfer?.types || [])].includes('Files');
-/* PDF y EPUB (v39.42): soltados sobre una tarjeta o una fila de la tabla, se enlazan a ese paper; sobre la ficha abierta, a su borrador (en la fila del
+/* PDF y EPUB: soltados sobre una tarjeta o una fila de la tabla, se enlazan a ese paper; sobre la ficha abierta, a su borrador (en la fila del
    PDF 1 o 2 sobre la que caigan, o en el primer hueco libre); en cualquier otro sitio, a la bandeja «PDF por citar». */
 const docDrag = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && /^application\/(pdf|epub\+zip)$/.test(i.type));
 const docMaybe = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && !i.type);   // sin tipo (algunos navegadores con los EPUB): puede serlo

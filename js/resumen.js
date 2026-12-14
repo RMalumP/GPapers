@@ -1,4 +1,4 @@
-/* ---- Resumen de anotaciones (Exportar → «🖍 Resumen de anotaciones…») ----
+/* ===== Resumen de anotaciones (Exportar → «🖍 Resumen de anotaciones…») =====
    Para los papers del alcance de Exportar (seleccionados, los visibles con los filtros o todos), en su orden: la cita completa
    en el estilo elegido y debajo sus subrayados, zonas y notas, por página y de arriba abajo. Se descarga en Word (.docx), PDF o Markdown. */
 const SUM_KIND = a => a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado';
@@ -59,7 +59,7 @@ function sumDocx(D) {
   }
   return docxPack(body.join(''));
 }
-/* ---- Borrador para escribir (v40.13): los subrayados como citas textuales y las notas, para empezar a escribir encima en Word ---- */
+/* ---- Borrador para escribir: los subrayados como citas textuales y las notas, para empezar a escribir encima en Word ---- */
 function drData() {
   return exList().map(p => ({p, pdfs: PDF_N.map(n => p[pdfF(n)]).filter(pf => pf && Array.isArray(pf.ann) && pf.ann.some(a => a.t || a.m)).map(pf => ({name: pf.name || 'PDF', ep: isEpub(pf.name), L: annSorted(pf.ann).filter(a => a.t || a.m)})), notes: pNotes(p)}))
     .filter(x => x.pdfs.length || x.notes.length);
@@ -134,7 +134,7 @@ async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): 
   doc.setTitle('Resumen de anotaciones'); doc.setCreator('GPapers');
   return await doc.save();
 }
-/* ---- Repaso de subrayados (v40, F7): cada día unos pocos subrayados al azar, para no olvidar lo leído ----
+/* ---- Repaso de subrayados (F7): cada día unos pocos subrayados al azar, para no olvidar lo leído ----
    Salen primero los que hace más que no ves y, entre ellos, los de colores con significado (⚙ del visor → 🏷). «Ya lo sé» lo aparta 30 días.
    Lo visto se recuerda en este dispositivo (gp-rev:<proyecto>: {s: {id: día}, k: {id: día}}). «Ir a la página» abre el PDF o EPUB en ese subrayado. */
 const REV_N = 5, revDay = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
@@ -185,7 +185,7 @@ async function docAt(id, n, annId) {   // abrir el PDF o EPUB de un paper en una
     if (ep ? EP.open && EP.secs.length : VW.open && VW.pages.length) break; await new Promise(r => setTimeout(r, 100)); }
   if (ep) { const a = epAnns().find(q => q.id === annId); if (a) { epGoLoc({i: a.p, f: 0}); setTimeout(() => epPopOpen(annId), 300); } } else vwJump(annId);
 }
-/* ---- Exportar a Obsidian, Logseq o Notion (v40, F8): un .md por paper (metadatos en YAML, clave de cita, notas y subrayados por página) en un ZIP ---- */
+/* ---- Exportar a Obsidian, Logseq o Notion (F8): un .md por paper (metadatos en YAML, clave de cita, notas y subrayados por página) en un ZIP ---- */
 const obsName = p => (((p.authors[0] || '').split(',')[0].trim() + ' ' + (p.year || '')).trim() + ' - ' + (p.alias || p.title)).replace(/[\\/:*?"<>|#^[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'paper';
 const yq = v => JSON.stringify(String(v ?? ''));   // cadena YAML segura (JSON es YAML)
 function obsMd(p, o) {
@@ -211,7 +211,7 @@ function obsSave() {
   toast(`${L.length === 1 ? '1 paper exportado' : L.length + ' papers exportados'}: un .md por paper, listo para Obsidian, Logseq o Notion.`, [], 5000);
 }
 
-/* ---- Estadísticas de lectura (v40, F10): lo que guarda lectura.js en db.readLog, sumando todos los dispositivos ---- */
+/* ---- Estadísticas de lectura (F10): lo que guarda visor-lectura.js en db.readLog, sumando todos los dispositivos ---- */
 const rlFmt = s => { const m = Math.round(s / 60); return m < 1 ? (s > 0 ? '<1 min' : '0 min') : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`; };
 function rlAgg() {   // día → {s, p, d: Set}, con lo que aún no se ha guardado de esta sesión
   const A = new Map(), add = (day, s, p, ids) => { const e = A.get(day) || A.set(day, {s: 0, p: 0, d: new Set()}).get(day); e.s += s; e.p += p; ids.forEach(i => e.d.add(String(i))); };
