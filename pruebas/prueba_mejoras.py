@@ -105,7 +105,7 @@ with sync_playwright() as pw:
     eq('el segundo se guarda aparte, con su página, sin tocar el primero', A.evaluate("[D.pdf, D.pdf2]"), [{'name': 'articulo.pdf', 'page': 7}, {'name': 'suplemento.pdf', 'page': 3}])
     A.evaluate("commit()"); A.wait_for_timeout(300)
     eq('el JSON lleva los dos', A.evaluate("(p => [p.pdf.name, p.pdf2.name])(JSON.parse(dbJSON()).papers.find(p => p.id === 'd1'))"), ['articulo.pdf', 'suplemento.pdf'])
-    eq('la tarjeta y la tabla muestran un botón por PDF', A.evaluate("[[...document.querySelectorAll('.card[data-id=d1] button[data-onclick*=pdfOpen]')].map(b => b.textContent), pdfBtns(db.papers.find(p => p.id === 'd1')).match(/pdfOpen/g).length]"), [['📄 PDF', '📄 PDF 2'], 2])
+    eq('la tarjeta y la tabla muestran un botón por PDF', A.evaluate("[[...document.querySelectorAll('.card[data-id=d1] button[data-onclick*=pdfOpen]')].map(b => b.textContent), pdfBtns(db.papers.find(p => p.id === 'd1')).match(/pdfOpen/g).length]"), [['📄', '📄 2'], 2])
     A.evaluate("window.__open = []; pdfOpen('d1', 2)"); A.wait_for_timeout(400)
     eq('abrir el segundo abre su archivo en su página, sin volver a pedirlo', A.evaluate("[window.__open.length, window.__open[0].endsWith('#page=3')]"), [1, True])
     eq('cada uno tiene su propio enlace', A.evaluate("[PEND_PDF.get('d1').name, PEND_PDF.get('d1~2').name]"), ['articulo.pdf', 'suplemento.pdf'])

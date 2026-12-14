@@ -15,7 +15,7 @@ import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
 
 AQUI = pathlib.Path(__file__).resolve().parent
 EXT = AQUI / 'extension'
-VERSION = '1.2.1'
+VERSION = '1.3.0'
 SCHOLAR = ['com', 'es', 'co.uk', 'de', 'fr', 'it', 'pt', 'nl', 'be', 'ch', 'at', 'ca', 'com.mx', 'com.ar', 'cl', 'com.co', 'com.pe', 'com.br', 'com.au', 'co.in', 'co.jp']
 GECKO_ID = 'gpapers@rmalump.github.io'
 
@@ -34,9 +34,10 @@ def manifiesto(destino, clave_publica):
         'content_scripts': [
             {'matches': ['http://*/*', 'https://*/*'], 'js': ['leer.js'], 'run_at': 'document_idle'},
             {'matches': ['https://rmalump.github.io/GPapers/navegador/conectar.html*'], 'js': ['puente.js'], 'run_at': 'document_idle'},
+            {'matches': ['https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
             {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
         ],
-        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPapers'}},
+        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPapers'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPapers (sin abrir la ventana)'}},
         'homepage_url': 'https://github.com/rmalump/gpapers/tree/main/navegador',
     }
     if destino == 'chrome':
@@ -44,7 +45,7 @@ def manifiesto(destino, clave_publica):
         m['minimum_chrome_version'] = '116'
         if clave_publica: m['key'] = clave_publica   # identificador fijo (y la dirección para Google Cloud no cambia)
     else:
-        m['background'] = {'scripts': ['comun.js', 'fondo.js']}
+        m['background'] = {'scripts': ['comun.js', 'captura.js', 'fondo.js']}
         m['browser_specific_settings'] = {'gecko': {'id': GECKO_ID, 'strict_min_version': '121.0', 'data_collection_permissions': {'required': ['none']}}}
     return m
 

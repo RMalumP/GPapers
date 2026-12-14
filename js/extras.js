@@ -322,17 +322,19 @@ function pdfNative(file, page) {   // el visor del navegador, en otra pestaña (
   const url = URL.createObjectURL(file.type === 'application/pdf' ? file : new Blob([file], {type: 'application/pdf'})) + (pdfPage(page) ? '#page=' + pdfPage(page) : '');
   window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url.split('#')[0]), 120000);
 }
-async function pdfOpen(id, n = 1, ev) {
+async function pdfOpen(id, n = 1, ev, page) {
   const p = D && D.id === id && $('#dlg').open ? D : db.papers.find(x => x.id === id), pf = p && p[pdfF(n)], key = pdfKey(id, n); if (!pf) return;   // con el editor abierto, el borrador
   if (vwCan() && !isEpub(pf.name)) vwLib().catch(() => {});   // v40.2: PDF.js se va cargando mientras se busca o se descarga el archivo
   try {
     const file = await pdfFile(key, pf); if (!file) return;
-    vwOpenAny({kind: 'paper', id, n}, file, ev, pf.page); covFromOpen(id, n, file); contSet(id, n);
+    const pg = typeof page === 'number' ? page + 1 : 0; if (pg) VW.goPage = VW.pgNext = pg;   // v40.41: desde un subrayado de la lista, en su página
+    vwOpenAny({kind: 'paper', id, n}, file, ev, pg || pf.page); VW.pgNext = 0; covFromOpen(id, n, file); contSet(id, n);
   } catch (e) { if (e.name !== 'AbortError') say(`No se pudo abrir el ${docKind(pf.name)}: ` + e.message); }
 }
 const annN = pf => pf?.ann?.length || 0;
 const pdfBtns = (p, full) => pdfsOf(p).map(n => { const pf = p[pdfF(n)], a = annN(pf);
-  const ep = isEpub(pf.name); return `<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'}: ${esc(pf.name)}${a ? ` · ${a} ${a === 1 ? 'anotación' : 'anotaciones'} (subrayados y notas)` : ''}">${ep ? '📘' : '📄'}${full ? (ep ? ' EPUB' : ' PDF') : ''}${n === 2 ? ' 2' : ''}${a ? `<span class="annc">${a}</span>` : ''}</button>`; }).join('');   // botones de la tarjeta (full) y de la tabla, con cuántas anotaciones tiene
+  const ep = isEpub(pf.name); return `<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'}: ${esc(pf.name)}${a ? ` · ${a} ${a === 1 ? 'anotación' : 'anotaciones'} (subrayados y notas)` : ''}">${ep ? '📘' : '📄'}${full ? (ep ? ' EPUB' : ' PDF') : ''}${n === 2 ? ' 2' : ''}${a ? `<span class="annc">${a}</span>` : ''}</button>`; }).join('')
+  + (p.shots?.length ? `<button class="sm" data-onclick="shotMenu(event,'${p.id}')" title="Capturas de páginas web enlazadas (${p.shots.length}): verlas como imagen o PDF">🖼${full ? (p.shots.length > 1 ? ` ${p.shots.length} capturas` : ' Captura') : (p.shots.length > 1 ? ' ' + p.shots.length : '')}</button>` : '');   // botones de la tarjeta (full) y de la tabla, con cuántas anotaciones tiene
 
 /* ---- Insertar PDF y EPUB (v39.42) ----
    · Soltar un archivo sobre una tarjeta o una fila (docAttach) lo enlaza a ese paper; sobre la ficha abierta, o pegarlo con Ctrl+V (docDraft), al borrador.

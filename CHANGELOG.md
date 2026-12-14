@@ -2,6 +2,24 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.42: captura de la página entera desde la extensión (extensión 1.3.0)
+- **📸 Captura al guardar una web**: la extensión hace una captura de la página entera (simplificada de la de OneTab Drive: baja trozo a trozo, esconde las barras fijas y une las fotos) y la guarda en Google Drive como **PDF** y **PNG**.
+- **Archivo aparte**: la captura no ocupa los dos PDF del paper. En la ficha, el botón **🖼 Captura** abre un menú con cada captura: ver la imagen, ver el PDF, abrir la web o quitarla del paper. Una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PDF y el PNG se copian también a la carpeta «GPapers».
+- **Enlazar la captura a un paper que ya tienes**: en la extensión, «🔗 O enlaza solo la captura a un paper de GPapers» (eliges el título de la lista). Entonces la web no se guarda como referencia: solo va la captura a ese paper.
+- **Se puede quitar**: casilla «📸 Guardar también una captura» en la ventana de la extensión y ajuste en ⚙.
+- **Pestaña «Guardar» más clara** (extensión): tres bloques (Qué es, Qué guardar, Dónde); «Copiar cita», «Solo apuntar» y «Con la biblioteca» en una fila aparte; en una web, elegir entre **Nueva referencia** o **Solo la captura**; el proyecto pasa al bloque «Dónde»; el botón «Guardar» siempre a la vista; el aviso de «ya está en tu biblioteca» dice qué pasará; ✎ junto al título.
+- **Varias etiquetas al guardar** (extensión), con autocompletado de las tuyas y etiquetas nuevas, que GPapers crea al recogerlas.
+- **Subrayados en la lista**: botón **🖍 Subrayados (N)** en cada tarjeta, que despliega los subrayados y comentarios de sus PDF/EPUB; clic abre el documento en esa página.
+- **Versión para leer de una web** (extensión): el texto del artículo, sin menús ni anuncios, en un EPUB que GPapers abre en su lector para buscar, subrayar y comentar. Es el documento de la web en GPapers (se quita en la ventana o en ⚙).
+- **La captura se ve dentro de GPapers** (ajustada al ancho o a tamaño real, con «Descargar») y sale en la ficha, en «Enlaces y archivos».
+- **Atajo Alt+Mayús+S** para guardar la página sin abrir la ventana, y el icono dice el tipo (ART, LIB, CAP, TES…) con la lectura automática.
+- **Proxy de la biblioteca automático**: si entras a una revista por el proxy de tu universidad (EZproxy y parecidos, también con el nombre reescrito), la extensión lo reconoce y pregunta si usarlo.
+- **Botones 📄 y 🖼 de las tarjetas más discretos**: solo el icono, y solo si el paper tiene PDF, EPUB o captura. En Configuración → Apariencia se elige dónde van: arriba, en una columna al lado de la tarjeta, en los dos sitios u ocultos.
+- **Ficha**: ▲▼ en cada apartado para ordenarlos a tu gusto, y **📌 Arriba** para ver la cita al principio de la ficha.
+- **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
+- **La extensión también guarda en GPapers de este navegador**: además de subirlo a Drive como siempre, si GPapers está abierto en este navegador se lo entrega al momento (con el PDF, la captura y la versión para leer en la copia local). Sin Drive conectado, se guarda solo aquí: espera en la extensión hasta que abres GPapers en este navegador (lo de otro proyecto, hasta que abras ese proyecto). Lo que ya llegó así no se duplica al venir después por Drive. Con GPapers abierto, la ventana de la extensión ve tus proyectos, secciones y etiquetas aunque no haya Drive.
+- Guardar dos veces el mismo PDF ya no lo repite como 2.º PDF del paper.
+
 ## v40.41: Typst y VS Code al día con el complemento de Word
 - **Varias bibliografías y apartados en Typst**: lo que tienes en Word (cada bibliografía con su título o sin él, sus apartados y las obras de cada lista, también las secciones de bibliografía de GPapers) sale igual con el paquete `gpapers` y al exportar a Typst. Cada obra va en su lista, citada o no. Hace falta **Typst 0.15** o posterior.
 - **Orden, números y raya del autor repetido**: si en Word eliges otro orden, números o la raya, Typst copia la lista de Word tal cual; las citas del texto siguen siendo de Typst.

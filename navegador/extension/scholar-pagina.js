@@ -20,6 +20,14 @@
     };
     fl.appendChild(b);
   }
+  /* v1.3: lo que abres desde los resultados de Scholar se apunta solo en el registro de consultas (⚙ de la extensión, activado de entrada) */
+  const abre = async e => {
+    const a = e.target.closest?.('.gs_r .gs_rt a[href^="http"], .gs_r .gs_ggs a[href^="http"]'); if (!a || (e.type === 'auxclick' && e.button !== 1)) return;   // el título y el [PDF] del lado
+    const {registro = true, apAuto = true} = await B.storage.local.get(['registro', 'apAuto']); if (!registro || !apAuto) return;
+    const t = (a.closest('.gs_r')?.querySelector('.gs_rt')?.textContent || a.textContent || '').replace(/\[[A-ZÁÉÍÓÚ]+\]/g, '').replace(/\s+/g, ' ').trim();
+    GS.pide({tipo: 'registra', lineas: [['Consultada (desde la web de Google Scholar)', t || a.href, a.href]]}).catch(() => {});
+  };
+  document.addEventListener('click', abre, true); document.addEventListener('auxclick', abre, true);
   const todo = () => document.querySelectorAll('.gs_r[data-cid]').forEach(pon);
   todo(); new MutationObserver(todo).observe(document.body, {childList: true, subtree: true});
 })();
