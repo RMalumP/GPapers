@@ -657,11 +657,12 @@ $('#list').addEventListener('drop', e => {
   else if (pap && c) { e.preventDefault(); const d = JSON.parse(pap); if (c.dataset.id !== d.id) paperPlace(d.id, d.from, g ? g.dataset.sec : null, c.dataset.id, insAfter(e, c)); }
   else if (pap && g) { e.preventDefault(); const d = JSON.parse(pap); movePaper(d.id, d.from, g.dataset.sec); }
 });
-const sbDropT = e => [...e.dataTransfer.types].includes('application/x-paper') && e.target.closest?.('#secF .cw[data-sec], #tagF .chip[data-tag]');
+const sbDropT = e => [...e.dataTransfer.types].includes('application/x-paper') && e.target.closest?.('#secF .cw[data-sec], #tagF .chip[data-tag], #bibF .cw[data-bib]');
 $('#side').addEventListener('dragover', e => { const t = sbDropT(e); if (!t) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; clearOver(); t.classList.add('over'); });
 $('#side').addEventListener('drop', e => {   // paper -> sección o etiqueta de la barra: se la añade (a todos los seleccionados si el paper lo está)
   const t = sbDropT(e); clearOver(); if (!t) return; e.preventDefault();
   const {id} = JSON.parse(e.dataTransfer.getData('application/x-paper')), ids = SEL.has(id) ? [...SEL] : [id], sec = t.dataset.sec, tag = t.dataset.tag;
+  if (t.dataset.bib) return bulkBib(t.dataset.bib, ids);   // v40.40: a una sección de bibliografía (la cambia: va en una sola)
   const name = sec ? secName(sec) : db.tags.find(x => x.id === tag)?.name || '?'; let n = 0;
   ids.forEach(pid => { const p = db.papers.find(x => x.id === pid); if (!p) return;
     if (sec && !p.sectionIds.includes(sec)) { p.sectionIds.push(sec); logChange(p, 'Sección añadida: ' + name); n++; }
@@ -674,7 +675,12 @@ function bibBlk() {
   const L = bibL(), cur = D.bibIds?.[0] || '';
   if (!bibOn() || !L.length) return `<button class="bibnew" data-onclick="bibStart()">＋ Secciones de bibliografía</button>`;
   return `<div class="bibch" role="radiogroup" aria-label="Sección de bibliografía">${[{id: '', name: 'Ninguna'}, ...L].map(s => `<span role="radio" aria-checked="${s.id === cur}" tabindex="0" data-onkeydown="bibKey(event,this)">${chip({name: s.name, color: BIB_GRAY}, s.id === cur, `bibPick('${s.id}')`)}</span>`).join('')}</div>
-    <div class="row" style="margin-top:6px"><button class="sm" data-onclick="openMg('bibSecs')">✎ Gestionar</button></div>`;
+    <div class="row" style="margin-top:6px"><button class="sm" data-onclick="openMg('bibSecs')">✎ Gestionar</button></div>${uiSimple() ? '' : bibDocs()}`;
+}
+function bibDocs() {   // v40.40: en cada documento con varias listas, en cuál va el paper; se cambia solo para ese documento (modo Completo)
+  const W = wcOf(D.id).filter(w => w.slots?.length > 1); if (!W.length) return '';
+  return '<div class="bibdocs">' + W.map(w => { const pend = WMV.get(w.did + '|' + D.id), cur = pend ?? w.bm ?? '';
+    return `<label class="bibdoc">En <b>${esc(w.doc)}</b> va en <select data-onchange="wordMove('${esc(w.did)}','${D.id}',this.value)"><option value="">${esc(pend == null && w.bl?.length ? (w.bm ? 'Según su sección' : w.bl.map(k => w.slots.find(s => s.k === k)?.n || '').filter(Boolean).join(', ')) : 'Según su sección')}</option>${w.slots.map(s => `<option value="${esc(s.k)}"${cur === s.k ? ' selected' : ''}>Solo en: ${esc(s.n)}</option>`).join('')}</select>${pend != null ? ' <small>(pendiente de abrir el documento)</small>' : ''}</label>`; }).join('') + '</div>';
 }
 function bibKey(e, el) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.querySelector('.chip')?.click(); } }
 function bibPick(id) { if (id) D.bibIds = [id]; else delete D.bibIds; drawD(); }
@@ -719,6 +725,7 @@ function commit() {
     if (PEND_PDF.has(k)) idb('readwrite', st => st.put(PEND_PDF.get(k), 'pdf:' + k)).catch(() => {});
     if (!D[pdfF(n)]) pdfForget(k); else if (old && old[pdfF(n)]?.name !== D[pdfF(n)].name) covForget(k); }   // otro PDF: su portada se vuelve a sacar
   syncRelated(old ? old.related : [], D);
+  if (i < 0 && !D.bibIds) bibRulesApply([D]);   // v40.40: un paper nuevo sin sección de bibliografía, por las reglas
   i < 0 ? db.papers.push(D) : db.papers[i] = D;
   markDirty(); $('#dlg').close(); render();
 }
@@ -772,13 +779,13 @@ function drawMg() {   // v40.6: una fila por línea (color, nombre, descripción
   const B = MG === 'bibSecs', o = !B && !MGO_FORM && ordOf(MG).find(x => x.id === MGO), kv = x => x.rk?.[o.id] || '', T = MG === 'tags', w = T ? 'etiqueta' : B ? 'sección de bibliografía' : 'sección', fld = mgFld();   // v40.40: B = secciones de bibliografía (grises, sin descripción ni clasificaciones)
   const cnt = id => db.papers.reduce((n, p) => n + ((p[fld] || []).includes(id) ? 1 : 0), 0);
   const ordOpen = !!(MGO || MGO_FORM || CFG_OPEN.has('mgo') || ordOf(MG).length), ordOn = !B && (!uiSimple() || MGO || MGO_FORM);
-  $('#mg').innerHTML = `<div class="dh"><h2>${T ? 'Etiquetas' : B ? '📚 Secciones de bibliografía' : 'Secciones'}</h2><div class="dbtn"><button data-onclick="mgClose()">Cerrar ✕</button></div></div>` + (B && !db[MG].length ? '<p class="empty">Aún no hay ninguna. Crea la primera (p. ej. «Fuentes primarias»).</p>' : '') + db[MG].map(x => `<div class="mgr ${T || B ? 'mgt' : 'mgs'}${B ? ' mgbib' : ''}${o ? ' mgkon' : ''}">
+  $('#mg').innerHTML = `<div class="dh"><h2>${T ? 'Etiquetas' : B ? '📚 Secciones de bibliografía' : 'Secciones'}</h2><div class="dbtn"><button data-onclick="mgClose()">Cerrar ✕</button></div></div>` + (B && !db[MG].length ? '<p class="empty">Aún no hay ninguna. Crea la primera (p. ej. «Fuentes primarias»).</p>' : '') + db[MG].map(x => `<div class="mgr ${T || B ? 'mgt' : 'mgs'}${B ? ' mgbib' : ''}${o ? ' mgkon' : ''}"${B ? ` draggable="true" data-mgid="${x.id}" title="Arrastra para cambiar el orden"` : ''}>
     ${o ? `<input class="mgk${kv(x) && ordVal(o, kv(x)) == null ? ' bad' : ''}" value="${esc(kv(x))}" placeholder="${ORD_PH[o.fmt]}" aria-label="Valor en «${esc(o.name)}»" title="Valor en «${esc(o.name)}»" data-oninput="mgRk('${x.id}',this)">` : ''}
     ${B ? '<span class="mgc mgcb" aria-hidden="true"></span>' : `<input class="mgc" type="color" value="${esc(x.color || '#888888')}" aria-label="Color" data-oninput="upd('${x.id}','color',this.value)">`}<input class="mgn" value="${esc(x.name)}" aria-label="Nombre" data-oninput="upd('${x.id}','name',this.value)">
     ${T || B ? '' : `<input class="mgd" placeholder="Descripción (opcional)" aria-label="Descripción" value="${esc(x.description || '')}" data-oninput="upd('${x.id}','description',this.value)">`}
     <small class="mgn2" title="Papers con esta ${w}">${cnt(x.id)} ${cnt(x.id) === 1 ? 'paper' : 'papers'}</small>
     <span class="mgb"><button class="mgu" title="Subir" aria-label="Subir" data-onclick="moveM('${x.id}',-1)">↑</button><button class="mgw" title="Bajar" aria-label="Bajar" data-onclick="moveM('${x.id}',1)">↓</button>${db[MG].length > 1 ? `<button class="mgm" title="Fusionar con otra ${w}" aria-label="Fusionar con otra ${w}" data-onclick="mgMergeMenu(event,'${x.id}')">⤵</button>` : ''}<button class="danger mgx" title="Eliminar" aria-label="Eliminar" data-onclick="delM('${x.id}')">🗑</button></span></div>`).join('') +
-    `<div class="row mgadd"><button class="pri" data-onclick="mgAdd('${uid()}')">+ Añadir ${w}</button>${MG === 'sections' && bibOn() ? `<button data-onclick="openMg('bibSecs')">📚 Secciones de bibliografía…</button>` : B ? `<button data-onclick="openMg('sections')">Secciones de tema…</button>` : ''}</div>` +
+    (B ? bibMgExtra() : '') + `<div class="row mgadd"><button class="pri" data-onclick="mgAdd('${uid()}')">+ Añadir ${w}</button>${MG === 'sections' && bibOn() ? `<button data-onclick="openMg('bibSecs')">📚 Secciones de bibliografía…</button>` : B ? `<button data-onclick="openMg('sections')">Secciones de tema…</button>` : ''}</div>` +
     (ordOn ? `<details class="cs mgod" ${ordOpen ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'mgo',this.open)"><summary>Clasificaciones para ordenar <small class="dgn">(avanzado)</small></summary><div class="csb"><small class="mgoh">Para ordenar los papers por un valor de cada ${w} (p. ej. un número o un día de la semana).</small>${mgOrdHTML()}</div></details>` : '');
 }
 function mgMergeMenu(e, id) {   // v40.6: juntar dos etiquetas o secciones en una
@@ -799,6 +806,44 @@ async function mgMerge(from, to) {
   db[MG] = db[MG].filter(y => y.id !== from); markDirty(); drawMg(); render();
   toast(`«${a.name}» se ha juntado con «${b.name}» (${n === 1 ? '1 paper' : n + ' papers'}).`, [{t: 'Deshacer', fn: () => { undo(); if ($('#mg').open) drawMg(); }}], 6000);
 }
+/* ---- v40.40: plantillas, reglas automáticas y orden arrastrando de las secciones de bibliografía ---- */
+const BIB_TPL = [['Primarias / Secundarias', ['Fuentes primarias', 'Fuentes secundarias']], ['Legislación / Jurisprudencia / Doctrina', ['Legislación', 'Jurisprudencia', 'Doctrina']], ['Libros / Artículos / Webs', ['Libros', 'Artículos', 'Recursos web']], ['Por capítulo', ['Capítulo 1', 'Capítulo 2', 'Capítulo 3']]];
+const BIB_TPL_RULES = {Legislación: ['y', 'legislacion'], Jurisprudencia: ['y', 'jurisprudencia'], Libros: ['y', 'libro'], Artículos: ['y', 'articulo'], 'Recursos web': ['y', 'web']};   // plantillas que ya traen su regla por tipo
+function bibTpl(i) {
+  const [, names] = BIB_TPL[i] || [], L = bibL(), low = s => s.trim().toLowerCase(); if (!names) return; let n = 0;
+  for (const name of names) { let s = L.find(x => low(x.name) === low(name)); if (!s) { s = {id: uid(), name}; L.push(s); n++; }
+    const r = BIB_TPL_RULES[name]; if (r && !uiSimple() && !bibRules().some(x => x.k === r[0] && x.v === r[1])) bibRules().push({id: uid(), k: r[0], v: r[1], sec: s.id}); }
+  db.settings.bibSecs = true; const a = bibRulesApply(); markDirty(); drawMg(); render();
+  toast(`${n ? (n === 1 ? 'Una sección creada' : n + ' secciones creadas') : 'Ya las tenías'}${a ? `; ${nPap(a)} colocados por su tipo` : ''}.`, [{t: 'Deshacer', fn: () => { undo(); if ($('#mg').open) drawMg(); }}], 5000);
+}
+const bibRules = () => db.bibRules || (db.bibRules = []);
+const bibRuleFit = (r, p) => r.k === 'y' ? baseT(p.type) === r.v || p.type === r.v : r.k === 't' ? (p.tagIds || []).includes(r.v) : false;
+function bibRulesApply(L = db.papers) {   // a los papers sin sección de bibliografía, la de la primera regla que cumplan; devuelve cuántos
+  const R = bibRules().filter(r => bibL().some(s => s.id === r.sec)); if (!R.length || !bibOn()) return 0; let n = 0;
+  for (const p of L) { if (bibOf(p)) continue; const r = R.find(x => bibRuleFit(x, p)); if (!r) continue; p.bibIds = [r.sec]; if (db.papers.includes(p)) { logChange(p, 'Bibliografía (regla): ' + bibL().find(s => s.id === r.sec).name); p.modified = new Date().toISOString(); } n++; }
+  return n;
+}
+function bibMgExtra() {
+  const L = bibL(), tpl = `<div class="mgtpl"><small>Plantillas:</small> ${BIB_TPL.map(([t], i) => `<button class="sm" data-onclick="bibTpl(${i})">${esc(t)}</button>`).join('')}</div>`;
+  if (uiSimple() || !L.length) return tpl;
+  const R = bibRules(), TY = [...new Set(db.papers.map(p => p.type).filter(Boolean))].sort(), tyName = t => TYPES[t] || t;
+  const what = r => r.k === 'y' ? 'Tipo: ' + tyName(r.v) : 'Etiqueta: ' + (db.tags.find(t => t.id === r.v)?.name || '?');
+  const opts = `<optgroup label="Tipo">${[...new Set([...TY, 'articulo', 'libro', 'capitulo', 'web', 'legislacion', 'jurisprudencia'])].map(t => `<option value="y:${t}">${esc(tyName(t))}</option>`).join('')}</optgroup>${db.tags.length ? `<optgroup label="Etiqueta">${db.tags.map(t => `<option value="t:${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>` : ''}`;
+  return tpl + `<details class="cs mgrules" ${R.length || CFG_OPEN.has('bibr') ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'bibr',this.open)"><summary>Reglas automáticas <small class="dgn">(${R.length})</small></summary><div class="csb">
+    <small>Los papers sin sección de bibliografía van a la de la primera regla que cumplan. Se aplican al crearlas, al guardar un paper nuevo y con «Aplicar ahora»; lo que pongas a mano manda.</small>
+    ${R.map((r, i) => `<div class="row mgrule"><span>${esc(what(r))} → <b>${esc(L.find(s => s.id === r.sec)?.name || '—')}</b></span><button class="sm danger" title="Quitar la regla" aria-label="Quitar la regla" data-onclick="bibRuleDel(${i})">✕</button></div>`).join('')}
+    <div class="row mgrule"><select id="brW" aria-label="Si el paper es de">${opts}</select><span>→</span><select id="brS" aria-label="Va en">${L.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><button class="sm" data-onclick="bibRuleAdd()">＋ Regla</button></div>
+    ${R.length ? '<div class="row"><button class="sm" data-onclick="bibRulesNow()">Aplicar ahora</button></div>' : ''}</div></details>`;
+}
+function bibRuleAdd() { const w = $('#brW')?.value || '', s = $('#brS')?.value || ''; if (!w || !s) return; const [k, ...v] = w.split(':'); bibRules().push({id: uid(), k, v: v.join(':'), sec: s}); bibRulesNow(); }
+function bibRuleDel(i) { bibRules().splice(i, 1); if (!bibRules().length) delete db.bibRules; markDirty(); drawMg(); }
+function bibRulesNow() { const n = bibRulesApply(); markDirty(); drawMg(); render(); toast(n ? `${nPap(n)} colocados por las reglas.` : 'Ningún paper sin sección cumple las reglas.', n ? [{t: 'Deshacer', fn: () => { undo(); if ($('#mg').open) drawMg(); }}] : [], 4000); }
+let MG_DRAG = '';
+$('#mg').addEventListener('dragstart', e => { const r = e.target.closest?.('.mgr[data-mgid]'); if (!r || MG !== 'bibSecs') return; MG_DRAG = r.dataset.mgid; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', MG_DRAG); });
+$('#mg').addEventListener('dragover', e => { if (MG_DRAG && e.target.closest?.('.mgr[data-mgid]')) e.preventDefault(); });
+$('#mg').addEventListener('drop', e => { const r = e.target.closest?.('.mgr[data-mgid]'); if (!MG_DRAG || !r) return; e.preventDefault(); const L = bibL(), a = L.findIndex(x => x.id === MG_DRAG), b = L.findIndex(x => x.id === r.dataset.mgid); MG_DRAG = '';
+  if (a < 0 || b < 0 || a === b) return; L.splice(b, 0, L.splice(a, 1)[0]); markDirty(); drawMg(); render(); });
+$('#mg').addEventListener('dragend', () => { MG_DRAG = ''; });
 const mgFld = () => MG === 'tags' ? 'tagIds' : MG === 'bibSecs' ? 'bibIds' : 'sectionIds';   // v40.40: el campo del paper que lleva lo que se gestiona
 function upd(id, k, v) { db[MG].find(x => x.id === id)[k] = v; markDirty(); }
 function moveM(id, d) { const a = db[MG], i = a.findIndex(x => x.id === id), j = i + d;
@@ -810,7 +855,7 @@ async function delM(id) {
   if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.`)) return;
   db[MG] = db[MG].filter(y => y.id !== id);
   if (MG === 'tags') { db.papers.forEach(p => p.tagIds = p.tagIds.filter(t => t !== id)); F.tags.delete(id); F.exTags.delete(id); db.sections.forEach(s => s.tagIds = s.tagIds.filter(t => t !== id)); }
-  else if (MG === 'bibSecs') db.papers.concat(db.trash.map(t => t.paper)).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } });   // v40.40
+  else if (MG === 'bibSecs') { if (db.bibRules) { db.bibRules = db.bibRules.filter(r => r.sec !== id); if (!db.bibRules.length) delete db.bibRules; } db.papers.concat(db.trash.map(t => t.paper)).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } }); }   // v40.40
   else { db.papers.forEach(p => { p.notes = p.notes.filter(n => n.sectionId !== id); p.sectionIds = p.sectionIds.filter(x => x !== id); }); F.secs.delete(id); }
   markDirty(); drawMg();
 }

@@ -14,7 +14,7 @@
    índice y el proyecto abierto; los demás se descargan al abrirlos. */
 const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com',   // ID de cliente OAuth del proyecto «Gestor de papers» (público, no es un secreto); vacío = sin sincronización
   file: 'gpapers-snap.json', legacy: 'gpapers-sync.json', big: 4 * 1024 * 1024, maxDeltas: 25, pdfMax: 100 * 1048576};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
-const SY_LOCALSET = ['view', 'tblCols'];   // ajustes propios de cada dispositivo: no se sincronizan
+const SY_LOCALSET = ['view', 'tblCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
 const SY_IDX = 'gpapers-projects.json';   // índice: lista de proyectos y ajustes comunes
 const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy, d: 'gpapers-d-', img: 'gpapers-img-', pdf: 'gpapers-pdf-', key: ''}   // el primer proyecto conserva los nombres de antes (las versiones anteriores lo siguen viendo)
   : {snap: `gpapers-p-${id}-snap.json`, legacy: null, d: `gpapers-p-${id}-d-`, img: `gpapers-p-${id}-img-`, pdf: `gpapers-p-${id}-pdf-`, key: ':' + id};
@@ -111,7 +111,7 @@ function sySettings(x, y, z) {
   return o;
 }
 function syMerge(L, R, B) {   // L = este dispositivo, R = Google Drive, B = última versión sincronizada (null la primera vez: se unen)
-  const o = syObj(L, R, B, true, {sections: syLst(syTS), tags: syLst(syTS), bibSecs: syLst(syTS), orders: syLst(syGen), posSaves: syLst(syGen), papers: syLst(syPaper), trash: syLst(syGen, t => t.paper.id), inbox: syLst(syInbox), readLog: syReadLog,
+  const o = syObj(L, R, B, true, {sections: syLst(syTS), tags: syLst(syTS), bibSecs: syLst(syTS), bibRules: syLst(syGen), orders: syLst(syGen), posSaves: syLst(syGen), papers: syLst(syPaper), trash: syLst(syGen, t => t.paper.id), inbox: syLst(syInbox), readLog: syReadLog,
     settings: (x, y, z, h) => sySettings(x || {}, y || {}, h ? z || {} : null),
     manual: (x, y, z, h) => { if (!syIsObj(x || {}) || !syIsObj(y || {})) return syVal(x, y, z, h, true); const r = syObj(x, y, h ? (syIsObj(z) ? z : {}) : null, true); return Object.keys(r).length ? r : undefined; }});   // orden manual: sección a sección (antes, entero: ordenar dos secciones en dos dispositivos perdía una)
   o.papers ||= []; o.trash ||= []; o.inbox ||= []; o.tags ||= []; o.sections ||= [];
@@ -122,10 +122,11 @@ function syMerge(L, R, B) {   // L = este dispositivo, R = Google Drive, B = úl
   o.sections.forEach(s => s.tagIds = (s.tagIds || []).filter(i => T.has(i)));
   const BS = new Set((o.bibSecs || []).map(x => x.id));   // v40.40: secciones de bibliografía borradas en el otro lado
   o.papers.forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(i => BS.has(i)).slice(0, 1); if (!p.bibIds.length) delete p.bibIds; } });
+  if (o.bibRules) { o.bibRules = o.bibRules.filter(r => BS.has(r.sec)); if (!o.bibRules.length) delete o.bibRules; }
   return o;
 }
 /* ---- Solo lo que cambió: parches campo a campo ---- */
-const SY_KEY = {papers: e => e.id, ann: e => e.id, inbox: e => e.id, tags: e => e.id, sections: e => e.id, bibSecs: e => e.id, orders: e => e.id, posSaves: e => e.id, notes: e => e.id, customTypes: e => e.id, customStyles: e => e.id, templates: e => e.id, trash: t => t.paper && t.paper.id};   // listas que se comparan elemento a elemento
+const SY_KEY = {papers: e => e.id, ann: e => e.id, inbox: e => e.id, tags: e => e.id, sections: e => e.id, bibSecs: e => e.id, bibRules: e => e.id, orders: e => e.id, posSaves: e => e.id, notes: e => e.id, customTypes: e => e.id, customStyles: e => e.id, templates: e => e.id, trash: t => t.paper && t.paper.id};   // listas que se comparan elemento a elemento
 const syIsObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 function syDiff(a, b, f) {   // parche de a → b: {$: valor} sustituye · {o: {campo: parche}} objeto · {l: {id: parche}, ord: [ids]} lista por id · {x: 1} borra
   if (syS(a) === syS(b)) return undefined;

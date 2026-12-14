@@ -2,11 +2,20 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v40.40: secciones de bibliografía (1.ª parte: en la ficha)
+## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
-- **Apagadas de entrada** (Configuración → Apariencia → Qué se ve → «Secciones de bibliografía»), pero la ficha muestra siempre el bloque **📚 Bibliografía**, debajo de Relacionados, con el botón **＋ Secciones de bibliografía**. Al crear la primera, la función se enciende.
-- Encendidas, el bloque deja elegir la del paper (o «Ninguna») y **✎ Gestionar** abre su lista: renombrar, ordenar, juntar y borrar, como las secciones (sin color ni descripción).
-- Si se apagan, lo asignado se conserva. Van en el JSON (`bibSecs` y `bibIds` en cada paper) y se sincronizan con Google Drive.
+- **Apagadas de entrada** (Configuración → Apariencia → Qué se ve → «Secciones de bibliografía»). Aun así, la ficha muestra siempre el bloque **📚 Bibliografía**, debajo de Relacionados, con el botón **＋ Secciones de bibliografía**. Al crear la primera, la función se enciende.
+- **En la ficha** se elige la del paper (o «Ninguna»), y **✎ Gestionar** permite renombrar, ordenar (con ↑↓ o arrastrando), juntar y borrar.
+- **Etiqueta en la lista**: el botón **📚** de la cabecera aparece cuando hay secciones de bibliografía o papers en alguna. La etiqueta solo se ve al pulsarlo: un chip gris en las tarjetas y la columna «📚 Bibliografía» en la tabla, que se puede ordenar. Clic en la etiqueta: cambiarla. El botón es propio de cada dispositivo.
+- **Barra lateral y filtros**: un grupo 📚 Bibliografía con cada sección y **«Sin apartado»**, para dejar la bibliografía lista antes de entregar. Un paper se puede arrastrar a una sección. En el móvil, el grupo va en el menú de Secciones.
+- **Selección**: el panel de ☑ pone a todos los elegidos en una sección de bibliografía.
+- **Plantillas**: Primarias / Secundarias, Legislación / Jurisprudencia / Doctrina, Libros / Artículos / Webs y Por capítulo. Las que encajan traen su regla por tipo.
+- **Reglas automáticas** (modo Completo): «los de tipo Ley van a Legislación», «los de la etiqueta X van a Primarias». Se aplican a los papers sin sección al crear la regla, al guardar un paper nuevo y con «Aplicar ahora». Lo que se pone a mano manda.
+- **Exportar** con «Separar por secciones de bibliografía»: el título, debajo lo que no va en ninguna y luego cada sección con su subtítulo.
+- **Word**: en Documento → Bibliografías, **📚 Usar las secciones de GPapers** crea un apartado enlazado por sección. Esos apartados llevan sus papers y su nombre: lo que muevas en GPapers se mueve allí al actualizar. Cada lista puede llevar también «Sección de bibliografía: X».
+- **Word → GPapers**: «＋ Apartado» con **también en GPapers** crea la sección en GPapers (o se enlaza a una que ya se llame igual). Al mover una cita de lista (Editar cita), **También en GPapers** cambia su sección para todos los documentos. GPapers lo aplica al sincronizar.
+- **Mover solo en un documento** (modo Completo): la ficha dice en qué lista va el paper en cada documento con varias listas, y se puede cambiar solo para ese documento. Se aplica la próxima vez que se abre en Word.
+- Si una sección enlazada se borra en GPapers, el panel de Word lo avisa. Si se apaga la función, lo asignado se conserva. Todo va en el JSON (`bibSecs`, `bibRules` y `bibIds` en cada paper) y se sincroniza con Google Drive.
 
 ## v40.38: orden, números y autor repetido en la bibliografía de Word
 - **Orden**: como manda el estilo, autor A→Z o Z→A, por aparición en el texto, por año (antiguo → reciente o al revés) o por título.

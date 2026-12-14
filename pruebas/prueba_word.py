@@ -374,7 +374,7 @@ with sync_playwright() as pw:
         A.evaluate("DLG.h({message: JSON.stringify({ids: ['p2'], locs: [''], m: 'p'})})"); A.wait_for_timeout(700)
         eq('lo elegido en la ventana entra en la bibliografía sin cita', [A.evaluate("DOCSET.gpn"), A.evaluate("DOC.filter(x => x.kind === 'cc' && x.tag !== 'gp:bib').length")], [['p3', 'p2'], 1])
         A.evaluate("ACT.gpBibEdit({completed() {}})"); A.wait_for_timeout(700)
-        eq('cinta, Editar bibliografía: abre la lista en Documento', [A.evaluate("$('#t-doc').classList.contains('on')"), A.evaluate("$('#bibBox').open"), A.evaluate("document.querySelectorAll('#bibBox input[type=checkbox]').length")], [True, True, 3])
+        eq('cinta, Editar bibliografía: abre la lista en Documento', [A.evaluate("$('#t-doc').classList.contains('on')"), A.evaluate("$('#bibBox').open"), A.evaluate("document.querySelectorAll('#bibBox input[type=checkbox]:not([data-bsg])').length")], [True, True, 3])
         A.evaluate("DOCSET.gp_autob = false; DOCSET.gpn = []; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
 
         # ---- v40.34: título de la bibliografía (en español, quitarlo o cambiarlo) y varias bibliografías
@@ -438,6 +438,33 @@ with sync_playwright() as pw:
         A.evaluate(f"bibDrop('{sub}')"); A.wait_for_timeout(600)
         eq('quitar el apartado', [A.evaluate(mb).endswith('Fuentes primarias'), A.evaluate(f"'{sub}' in DOCSET.gpb")], [False, False])
         A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
+        # ---- v40.40: secciones de bibliografía de GPapers: usarlas como apartados, crearlas desde Word y mover una cita también allí
+        A.evaluate("db.bibSecs = [{id: 'bA', name: 'Primarias'}, {id: 'bB', name: 'Secundarias'}]; GPW.lib.get('p2').bibIds = ['bA']; DOCSET.gp_autob = true; insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(600)
+        A.evaluate("insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(600)
+        A.evaluate("bibUseSecs('gp:bib')"); A.wait_for_timeout(700)
+        t = A.evaluate(mb)
+        eq('«Usar las secciones de GPapers»: un apartado enlazado por cada una, con su nombre', [sorted(c.get('f') for k, c in A.evaluate("DOCSET.gpb").items() if '#' in k), A.evaluate("DOCSET.gpb['gp:bib'].f"), t.index('Memoria') < t.index('Primarias') < t.index('Atención') < t.index('Secundarias')], [['b:bA', 'b:bB'], 'rest', True])
+        A.evaluate("bibUseSecs('gp:bib')"); A.wait_for_timeout(300)
+        eq('otra vez: no los repite', A.evaluate("Object.keys(DOCSET.gpb).filter(k => k.includes('#')).length"), 2)
+        A.evaluate("GPW.lib.get('p2').bibIds = ['bB']; db.bibSecs[1].name = 'Fuentes secundarias'; updateAll(true)"); A.wait_for_timeout(600)
+        t = A.evaluate(mb)
+        eq('mover el paper de sección en GPapers lo mueve aquí, y el apartado sigue su nombre', [t.index('Fuentes secundarias') < t.index('Atención'), 'Primarias' in t], [True, True])
+        A.evaluate("window.SENT = []; window.syUpload = async (tok, id, name, body) => { SENT.push([name, JSON.parse(body)]); return {id: 'x'}; }; GPW.tok = 'tok'")
+        A.evaluate("bibSub('gp:bib', 'Doctrina', true)"); A.wait_for_timeout(600)
+        o = A.evaluate("SENT.at(-1)")
+        eq('apartado «también en GPapers»: manda la sección nueva y la enlaza', [o[0].startswith('gpapers-word-s-'), o[1]['kind'], o[1]['op'], o[1]['name'], A.evaluate("Object.values(DOCSET.gpb).some(c => c.sec === '%s' && c.f === 'b:%s')" % (o[1]['id'], o[1]['id'])), A.evaluate(mb).endswith('Doctrina')], [True, 'wordsec', 'new', 'Doctrina', True, True])
+        A.evaluate("bibSub('gp:bib', 'primarias', true)"); A.wait_for_timeout(500)
+        eq('con el nombre de una que ya existe: se enlaza a ella sin mandar otra', [A.evaluate("SENT.length"), A.evaluate("Object.values(DOCSET.gpb).filter(c => c.sec === 'bA').length")], [1, 2])
+        A.evaluate("window.CURCC = DOC.filter(x => x.kind === 'cc' && !/^gp:bib/.test(x.tag)).at(-1); edCheck()"); A.wait_for_timeout(400)
+        k = A.evaluate("Object.keys(DOCSET.gpb).find(k => DOCSET.gpb[k].sec === 'bA')")
+        A.select_option('#edit [data-edf=bl]', k); A.wait_for_timeout(200); A.check('#edit [data-edf=blg]'); A.click('#edit [data-ed=ok]'); A.wait_for_timeout(700)
+        o = A.evaluate("SENT.at(-1)")
+        eq('mover la cita con «También en GPapers»: manda el cambio de sección', [o[1]['op'], o[1]['pid'], o[1]['sec'], A.evaluate("GPW.lib.get('p2').bibIds[0]")], ['set', 'p2', 'bA', 'bA'])
+        A.evaluate("window.syLs = async () => [{id: 'm1', name: 'gpapers-word-m-' + docId() + '-z.json'}]; window.syGet = async () => ({app: 'gpapers', kind: 'wordmove', v: 1, pid: 'p1', slot: 'gp:bib', at: '2026-01-01'}); window.syDel = async () => {}; docMoves()"); A.wait_for_timeout(600)
+        eq('lo movido desde GPapers en este documento pasa a sus obras asignadas', A.evaluate("DOCSET.gpbm.p1"), 'gp:bib')
+        A.evaluate("db.bibSecs = []; GPW.ed = null; drawEd(); GPW.bbOpen = true; drawDoc()"); A.wait_for_timeout(500)
+        eq('sección borrada en GPapers: el panel avisa', A.evaluate("[...document.querySelectorAll('#bibBox .warn')].some(w => w.textContent.includes('ya no está en GPapers'))"), True)
+        A.evaluate("delete GPW.lib.get('p2').bibIds; GPW.tok = null; window.CURCC = null; DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
 
         # ---- v40.37: lo nuevo de la bibliografía y las herramientas, en la cinta
         done = "({completed() {}})"
