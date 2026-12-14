@@ -24,7 +24,8 @@ pub enum In {
 pub enum Bl {
     P { tipo: Tipo, lista: Option<(u8, bool)>, centro: Option<&'static str>, ins: Vec<In> },
     Tabla { filas: Vec<Vec<(usize, Vec<Bl>)>>, cabecera: bool },
-    Bib(Vec<Bl>),
+    /// una bibliografía de GPapers: su etiqueta («gp:bib» o «gp:bib:<id>», v40.41) y lo que hay dentro en Word
+    Bib(String, Vec<Bl>),
     Indice,
     SaltoPag,
 }
@@ -148,7 +149,7 @@ impl<'a> L<'a> {
                     let pr = e.hijo("sdtPr");
                     let tag = pr.and_then(|p| p.val("tag")).unwrap_or("");
                     let contenido = e.hijo("sdtContent");
-                    if tag == "gp:bib" { out.push(Bl::Bib(contenido.map(|c| self.bloques(c)).unwrap_or_default())); }
+                    if tag == "gp:bib" || tag.starts_with("gp:bib:") { out.push(Bl::Bib(tag.to_string(), contenido.map(|c| self.bloques(c)).unwrap_or_default())); }
                     else if pr.and_then(|p| p.busca("docPartGallery")).and_then(|g| g.a("val")).map(|v| v.contains("Contents")).unwrap_or(false) {
                         if !self.indice_dado { self.indice_dado = true; out.push(Bl::Indice); }
                     } else if let Some(c) = contenido { out.extend(self.bloques(c)); }
@@ -226,7 +227,7 @@ impl<'a> L<'a> {
                     let tag = e.hijo("sdtPr").and_then(|p| p.val("tag")).unwrap_or("").to_string();
                     let mut dentro = vec![];
                     if let Some(c) = e.hijo("sdtContent") { self.inlines(c, &mut dentro, f, extra); }
-                    if let Some(cid) = tag.strip_prefix("gp:").filter(|c| *c != "bib") { out.push(In::Cita { cid: cid.to_string(), texto: dentro }); }
+                    if let Some(cid) = tag.strip_prefix("gp:").filter(|c| *c != "bib" && !c.starts_with("bib:")) { out.push(In::Cita { cid: cid.to_string(), texto: dentro }); }
                     else { out.extend(dentro); }
                 }
                 "fldSimple" => {

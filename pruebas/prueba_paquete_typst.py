@@ -23,6 +23,7 @@ if TY:
             (w / (name + '.typ')).write_text(src, encoding='utf-8')
             r = subprocess.run([TY, 'compile', '--package-path', str(td / 'pk'), str(w / (name + '.typ'))], capture_output=True, text=True)
             t = subprocess.run(['pdftotext', str(w / (name + '.pdf')), '-'], capture_output=True, text=True).stdout if r.returncode == 0 and shutil.which('pdftotext') else ''
+            if os.environ.get('DBG'): print(name, r.stderr[:500], re.sub(r'\s+', ' ', t)[-900:])
             return r.returncode, r.stderr.strip()[:400], re.sub(r'\s+', ' ', t)
         H = f'#import "@local/gpapers:{ver}": *\n#let doc = read("Tesis.docx", encoding: none)\n'
         c, e, t = run(H + '#show: tesis.with(..metadatos(doc), universidad: [U])\n#docx(doc, bib: read("refs.bib"))\n', 'a')
@@ -31,6 +32,37 @@ if TY:
         c, e, t = run(H + '#show: articulo.with(..metadatos(doc))\n#docx(doc)\n', 'b')
         eq('artículo sin refs.bib: compila', [c, e], [0, ''])
         if t: eq('sin refs.bib: las citas y la bibliografía tal como están en Word', ['(García y López, 2021, p. 45)' in t, 'García, A., y López, L. (2021). Memoria. Rev.' in t], [True, True])
+        # v40.41: varias bibliografías y apartados, como los hace Word (ajuste gpbs): cada lista con sus obras; la segunda, sin título
+        import zipfile, io
+        def listas(gpbs, extra=''):
+            zi = zipfile.ZipFile(folder / 'pruebas' / 'prueba_typst.docx'); zo = io.BytesIO(); z = zipfile.ZipFile(zo, 'w')
+            P = lambda t: f'<w:p><w:r><w:t>{t}</w:t></w:r></w:p>'
+            for it in zi.infolist():
+                d = zi.read(it.filename)
+                if it.filename == 'word/document.xml':
+                    d = d.decode()
+                    a = d.index('<w:sdt><w:sdtPr><w:tag w:val="gp:bib"/>'); b = d.index('</w:sdt>', a) + 8
+                    d = (d[:a] + '<w:sdt><w:sdtPr><w:tag w:val="gp:bib"/></w:sdtPr><w:sdtContent>' + P('Bibliografía') + P('García, A., y López, L. (2021). Memoria. Rev.') + P('Fuentes primarias') + P('López, M. (2019). Atención. Cog.') + P('Wolf, M. (2018). Lectura. Deusto.') + '</w:sdtContent></w:sdt>'
+                         + P('Leyes y otras cosas') + '<w:sdt><w:sdtPr><w:tag w:val="gp:bib:x2"/></w:sdtPr><w:sdtContent>' + P('López, M. (2019). Atención. Cog.') + '</w:sdtContent></w:sdt>' + d[b:]).encode()
+                if it.filename == 'word/webextensions/webextension1.xml':
+                    v = json.dumps(json.dumps(gpbs, ensure_ascii=False), ensure_ascii=False)[1:-1].replace('\\"', '&quot;').replace('"', '&quot;')
+                    d = d.decode().replace('<we:property name="gpk" value="{', '<we:property name="gpbs" value="' + v + '"/><we:property name="gpk" value="{', 1).replace('&quot;p2&quot;: &quot;lopez2019&quot;', '&quot;p2&quot;: &quot;lopez2019&quot;, &quot;p3&quot;: &quot;wolf2018&quot;').encode()
+                z.writestr(it, d)
+            z.close(); (w / 'Listas.docx').write_bytes(zo.getvalue())
+        with open(w / 'refs.bib', 'a', encoding='utf-8') as f: f.write('@book{wolf2018,\n author={Wolf, Maryanne}, title={Lectura}, publisher={Deusto}, year={2018}}\n')
+        L = [{'t': 'gp:bib', 'h': 'Bibliografía', 'ids': ['p1']}, {'t': 'gp:bib#a', 'p': 'gp:bib', 'h': 'Fuentes primarias', 'ids': ['p2', 'p3']}, {'t': 'gp:bib:x2', 'h': '', 'ids': ['p2']}]
+        listas(L)
+        HL = H.replace('Tesis.docx', 'Listas.docx')
+        c, e, t = run(HL + '#show: articulo.with(..metadatos(doc))\n#docx(doc, bib: read("refs.bib"))\n', 'l1')
+        eq('varias bibliografías: compila (Typst 0.15)', [c, e], [0, ''])
+        if t: eq('varias bibliografías: cada lista con sus obras, el apartado con su título y la obra sin citar; la segunda, sin otro título', [t.count('Bibliografía') == 1, 'Fuentes primarias' in t, t.count('Wolf, M. (2018). Lectura. Deusto.') == 1, t.count('López, M. (2019). Atención. Cog.') == 2, t.count('García, A., & López, L. (2021). Memoria. Rev.') == 1, 'Leyes y otras cosas' in t, 'References' not in t and 'Referencias' not in t], [True] * 7)
+        L[1]['fx'] = 1; listas(L)
+        c, e, t = run(HL + '#docx(doc, bib: read("refs.bib"))\n', 'l2')
+        eq('con orden propio (fx): compila', [c, e], [0, ''])
+        if t: eq('con orden propio: la lista copiada de Word y las citas siguen siendo de Typst', ['Wolf, M. (2018). Lectura. Deusto.' in t, 'López, M. (2019). Atención. Cog.' in t, '(García & López, 2021, p. 45)' in t, t.count('Fuentes primarias') == 1], [True] * 4)
+        c, e, t = run(H + '#set bibliography(style: "apa")\n#referencias(read("refs.bib"), claves: ("wolf2018",), title: [Libros])\nTexto @garcia2021 y @wolf2018.\n#referencias(read("refs.bib"), title: [El resto])\n', 'l3')
+        eq('referencias() a mano: compila', [c, e], [0, ''])
+        if t: eq('referencias(): una lista con sus claves y otra con las citadas que no van en otra', [t.index('Libros') < t.index('Wolf, M.') < t.index('El resto') < t.index('García, A.'), t.count('Wolf, M.') == 1, 'López, M.' not in t], [True] * 3)
         c, e, t = run(H + '#avisos(doc).len()\n', 'c')
         eq('avisos(): una lista', c, 0)
 else:

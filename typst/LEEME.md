@@ -18,6 +18,26 @@
 - En Word, «🔗 En vivo con Typst» guarda las claves en el documento y mantiene el `.bib` en Drive; GPapers escribe `refs.bib` junto al `.docx` (Configuración → Notas y citas → Typst → carpeta).
 - La extensión de VS Code crea este `main.typ` con «GPapers: nuevo main.typ desde un documento de Word».
 
+## Varias bibliografías y apartados (v40.41)
+Hace falta **Typst 0.15** o posterior (varias bibliografías en un documento). El complemento de Word guarda en el documento (ajuste `gpbs`) cada lista tal como la hace: su etiqueta (`gp:bib`, `gp:bib:<id>` o un apartado `gp:bib#<id>` con su bibliografía en `p`), su título (`h`, `''` = sin título) y sus obras (`ids`). El conversor escribe una lista de Typst por cada una:
+```typst
+#gpbib(claves: ("garcia2021",), title: [Bibliografía], style: "apa")
+#heading(level: 2, numbering: none, outlined: false)[Fuentes primarias]
+#gpbib(claves: ("lopez2019", "wolf2018"), title: none, style: "apa")
+```
+- Cada lista lleva sus obras, citadas o no (`full: true` con el `.bib` recortado a esas claves); una obra puede ir en varias.
+- Con orden, números o raya propios (`fx`), o un estilo con secciones, se copia la lista de Word y una lista oculta resuelve las citas.
+- Las citas de obras que no están en ninguna lista (quitadas a mano) se resuelven con una lista oculta al final.
+- En LaTeX, una categoría de biblatex por lista (`\printbibliography[category=…]`; los apartados con `heading=subbibliography`).
+- Documentos sin `gpbs` (de antes): como siempre.
+
+Escribiendo directamente en Typst, `referencias` (en `plantilla.typ`, y en el paquete):
+```typst
+#referencias(read("refs.bib"), claves: ("ley1978",), title: [Legislación])   // estas obras
+#referencias(read("refs.bib"), title: [Bibliografía])                          // las citadas que no van en otra lista
+```
+La extensión de VS Code las crea y las llena: nueva bibliografía, añadir apartado, «las citas nuevas van a…» y mover una cita de lista.
+
 ## Exportar (zip)
 El botón **⬇ Exportar a Typst** del complemento baja `<documento>-typst.zip`. Para sacar el PDF:
 - **typst.app**: crea un proyecto vacío, sube los archivos del zip y abre `main.typ`.
@@ -57,7 +77,7 @@ Las citas usan el estilo de Typst equivalente al de GPapers:
 | Chicago autor-fecha | `chicago-author-date` |
 | Chicago notas | `chicago-notes` |
 | MLA | `mla` |
-| Vancouver | `vancouver` |
+| Vancouver | `nlm-citation-sequence` (antes `vancouver`, en desuso desde Typst 0.15) |
 | UNE/ISO 690 autor-fecha | `iso-690-author-date` |
 | UNE/ISO 690 numérico | `iso-690-numeric` |
 
