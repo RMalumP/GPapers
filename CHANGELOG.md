@@ -2,7 +2,7 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v40.41: captura de la página entera desde la extensión (extensión 1.3.0)
+## v40.42: captura de la página entera desde la extensión (extensión 1.3.0)
 - **📸 Captura al guardar una web**: la extensión hace una captura de la página entera (simplificada de la de OneTab Drive: baja trozo a trozo, esconde las barras fijas y une las fotos) y la guarda en Google Drive como **PDF** y **PNG**.
 - **Archivo aparte**: la captura no ocupa los dos PDF del paper. En la ficha, el botón **🖼 Captura** abre un menú con cada captura: ver la imagen, ver el PDF, abrir la web o quitarla del paper. Una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PDF y el PNG se copian también a la carpeta «GPapers».
 - **Enlazar la captura a un paper que ya tienes**: en la extensión, «🔗 O enlaza solo la captura a un paper de GPapers» (eliges el título de la lista). Entonces la web no se guarda como referencia: solo va la captura a ese paper.
@@ -19,6 +19,21 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
 - **La extensión también guarda en GPapers de este navegador**: además de subirlo a Drive como siempre, si GPapers está abierto en este navegador se lo entrega al momento (con el PDF, la captura y la versión para leer en la copia local). Sin Drive conectado, se guarda solo aquí: espera en la extensión hasta que abres GPapers en este navegador (lo de otro proyecto, hasta que abras ese proyecto). Lo que ya llegó así no se duplica al venir después por Drive. Con GPapers abierto, la ventana de la extensión ve tus proyectos, secciones y etiquetas aunque no haya Drive.
 - Guardar dos veces el mismo PDF ya no lo repite como 2.º PDF del paper.
+
+## v40.41: Typst y VS Code al día con el complemento de Word
+- **Varias bibliografías y apartados en Typst**: lo que tienes en Word (cada bibliografía con su título o sin él, sus apartados y las obras de cada lista, también las secciones de bibliografía de GPapers) sale igual con el paquete `gpapers` y al exportar a Typst. Cada obra va en su lista, citada o no. Hace falta **Typst 0.15** o posterior.
+- **Orden, números y raya del autor repetido**: si en Word eliges otro orden, números o la raya, Typst copia la lista de Word tal cual; las citas del texto siguen siendo de Typst.
+- **LaTeX**: una lista por bibliografía y apartado (categorías de biblatex).
+- **Extensión de VS Code 0.2.0**: «GPapers: nueva bibliografía» (título, sin título o el tuyo; la general, solo las asignadas o las que elijas), «añadir apartado», «las citas nuevas van a…» (también en la barra de abajo) y «mover la cita a otra lista» (clic derecho). Sugiere claves dentro de `claves: ("…")` y avisa de las que no están en los `.bib`.
+- El complemento de Word guarda las listas en el documento (`gpbs`) para Typst y LaTeX.
+- **Revisado de punta a punta** (nueva prueba `prueba_typst_completo.py`): los 11 estilos de GPapers, los 24 tipos de obra y todas las formas de cita, por el .zip y en vivo con el paquete, con una bibliografía o con varias. Arreglado:
+  - **Prefijo y sufijo** de una cita («véase», «cursiva añadida») ya no se pierden: el sufijo va con la página; un prefijo dentro del paréntesis copia el texto de Word. En LaTeX, `\parencite[véase][45]{…}`.
+  - **Notas al pie** (Chicago notas) con prefijo: siguen siendo nota.
+  - **Estilos numéricos** (IEEE, Vancouver, UNE numérico): «Autor (año)» y «(año)» salen como la cita normal, igual que en Word, sin perder la página.
+  - **MLA**: «Martín (45)» en vez de «Martín ()».
+  - **APA**: fuera la coma de «(2006,)» que pone Typst en webs, audios, leyes y otros tipos.
+  - **Vancouver** usa `nlm-citation-sequence` (Typst 0.15 avisaba de que `vancouver` está en desuso).
+  - Las obras citadas que el estilo deja fuera de la bibliografía (p. ej. comunicaciones personales en APA) se resuelven con el mismo estilo.
 
 ## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.

@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.40', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.41', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -349,6 +349,12 @@ function bibHtml(X, tag = 'gp:bib', SP = null) {   // v40.34: tag = qué bibliog
   if (S.sections) return (own ? head(own) : '') + S.sections(srt(L, tag), o).map(s => head(s.h) + (s.lines ? s.lines.map(l => `<p style="${F}">${citeHtml(l)}</p>`).join('') : list(s.L, tag))).join('');
   return (H ? head(H) : '') + (L.length ? list(L, tag) : H ? '' : `<p style="${F};color:#888888">[Bibliografía de GPapers: aún sin obras]</p>`);
 }
+function bibLay(X, SP) {   // v40.41: para Typst y LaTeX (el paquete y la extensión de VS Code): cada lista (bibliografía o apartado), su título y sus obras, como en Word
+  const o = X.o, S = STYLES[o.style], EX = new Set(DS.get('gpx') || []), stNum = isNum(o) || S.order === 'list';
+  return SP.slots.map(t => { const c = bibCfg()[t] || {}, ob = bibOpt(t, 'o'), nb = bibOpt(t, 'n'), d = bibOpt(t, 'd');
+    const fx = !!S.sections || !['style', stNum ? 'cite' : 'az'].includes(ob) || !['style', stNum ? 'yes' : 'no'].includes(nb) || (!!d && d !== 'off');   // orden, números o raya propios: Typst copia la lista de Word
+    return {t, ...(c.p ? {p: c.p} : {}), h: bibHead(t) || '', ids: (SP.get(t) || []).filter(p => !(S.omit && S.omit(p)) && !EX.has(p.id)).map(p => p.id), ...(fx ? {fx: 1} : {})}; });
+}
 const BIB_F = () => [['all', 'Todas las obras del documento'], ['none', 'Ninguna (solo el título y sus apartados)'], ['part', 'Las citadas en su parte (desde la bibliografía anterior)'], ['man', 'Solo las que le asignes (sus citas u obras elegidas)'], ['rest', 'Las que no van en ninguna otra'],
   ...bibL().map(s => ['b:' + s.id, 'Sección de bibliografía: ' + s.name]), ...db.sections.map(s => ['s:' + s.id, 'Sección: ' + s.name]), ...db.tags.map(t => ['t:' + t.id, 'Etiqueta: ' + t.name]),
   ...[...new Set(db.papers.map(p => p.type).filter(Boolean))].map(t => ['y:' + t, 'Tipo: ' + (TYPES[t] || t)])];
@@ -414,6 +420,7 @@ async function updateAll(quiet, create, force) {   // v40.29: no pisa las citas 
   if (dirty) { DS.set('gpc')(C); await DS.save(); }
   const BT = L.filter(x => isBibTag(x.tag)).map(x => x.tag); let bib = false, bm = [];   // v40.34: cada bibliografía con sus obras y su título
   if (BT.length) { const SP = bibSplit(X, L), F = GPW.bibForce || new Set(); GPW.bibForce = null;
+    const lay = bibLay(X, SP); if (JSON.stringify(lay) !== JSON.stringify(DS.get('gpbs') || null)) { DS.set('gpbs')(lay); await DS.save(); }   // v40.41: las listas, para Typst y LaTeX
     for (const t of BT) { const h = bibHtml(X, t, SP); if (force || F.has(t) || bibMine(t, L.find(x => x.tag === t)?.text, h)) { await WD.setBib(h, false, t); bib = true; } else bm.push(t); } }   // v40.39: no pisa texto ajeno
   else if (X.L.length && create) bib = await WD.setBib(bibHtml(X), create);
   GPW.mods = mods; GPW.bibMods = bm; drawMods();
@@ -572,7 +579,7 @@ async function exportTypst() {
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
   const st = $('#tyCit').value, pl = $('#tyPl').value, C = docCites(), {P, bib, gpk} = await tyKeys();
   const [docx, cv, plant] = await Promise.all([WD.docx(), conv(), fetch(new URL('../typst/gpapers/plantilla.typ', location.href)).then(r => { if (!r.ok) throw Error('plantilla'); return r.text(); })]);
-  const o = {gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
+  const o = {gpc: C, gpk, gpn: docNoCite(), gpbs: DS.get('gpbs'), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
   const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
   const nom = docName().replace(/\.docx?$/i, '') || 'documento', lang = o.en ? 'en' : 'es';
   const head = `// Exportado de Word con GPapers (${new Date().toLocaleDateString('es-ES')}). El diseño está en plantilla.typ.\n#import "plantilla.typ": ${pl}\n#show: ${pl}.with(\n  titulo: [${j.titulo || typEsc(nom)}],\n` + (j.subtitulo ? `  subtitulo: [${j.subtitulo}],\n` : '') + (j.autor ? `  autor: [${typEsc(j.autor)}],\n` : '') + (pl === 'tesis' ? `  indice: ${!j.typ.includes('#outline()')},\n` : '') + `  lang: "${lang}",\n)\n\n`;
@@ -595,7 +602,7 @@ async function exportLatex() {
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
   const st = $('#txCit').value, pl = $('#txPl').value, C = docCites(), {bib, gpk} = await tyKeys();
   const [docx, cv] = await Promise.all([WD.docx(), conv()]);
-  const o = {formato: 'latex', plantilla: pl, gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
+  const o = {formato: 'latex', plantilla: pl, gpc: C, gpk, gpn: docNoCite(), gpbs: DS.get('gpbs'), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
   const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
   const nom = docName().replace(/\.docx?$/i, '') || 'documento';
   const files = [[nom + '/main.tex', j.tex], [nom + '/LEEME.txt', TX_LEEME.replace(/\n/g, '\r\n')]];

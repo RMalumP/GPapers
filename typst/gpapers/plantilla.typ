@@ -1,6 +1,9 @@
 // Plantillas de GPapers para Typst: «tesis» y «articulo».
 // main.typ (el texto que viene de Word) solo las usa: retoca aquí márgenes, letra o portada y no se pierde al volver a exportar.
 
+// v40.41: el APA de Typst pone «(2006,)» en webs, audios, leyes… cuando solo hay año: fuera la coma
+#let _gp-arreglos(it) = { show regex("\(\d{4}[a-z]?,\)"): t => t.text.replace(",)", ")"); it }
+
 #let _fecha(f) = if type(f) == datetime { f.display("[day]/[month]/[year]") } else { f }
 
 /// Tesis o TFG: portada, índice, capítulos que empiezan en página nueva, numeración 1.1
@@ -27,6 +30,7 @@
   set figure(gap: 0.8em)
   show quote.where(block: true): set pad(x: 1.27cm)
   show quote.where(block: true): set par(first-line-indent: 0pt)
+  show bibliography: _gp-arreglos
 
   // portada
   page(numbering: none, align(center)[
@@ -68,6 +72,7 @@
   show heading.where(level: 1): set text(13pt)
   show figure.caption: set text(size: 9.5pt)
   show quote.where(block: true): set pad(x: 1cm)
+  show bibliography: _gp-arreglos
 
   align(center)[
     #text(17pt, weight: "bold", titulo)
@@ -87,4 +92,33 @@
   }
   v(1em)
   body
+}
+
+// ---- Bibliografías (v40.41): varias listas y apartados, como en el complemento de Word. Varias listas necesitan Typst 0.15 o posterior. ----
+#let _gp-listas = state("gpapers-listas", ())
+// las entradas de un .bib (texto) cuyas claves están (o, con fuera, no están) en ks
+#let _gp-sub(b, ks, fuera: false) = b.split(regex("(?m)^\s*@")).filter(e => {
+  let m = e.match(regex("^\s*(\w+)\s*\{\s*([^,\s]+)\s*,"))
+  m != none and lower(m.captures.at(0)) not in ("comment", "string", "preamble") and ((m.captures.at(1) in ks) != fuera)
+}).map(e => "@" + e).join("\n")
+
+/// Una bibliografía o un apartado con sus obras.
+/// - fuente: el .bib (`read("refs.bib")`).
+/// - claves: las obras que lleva, citadas o no (`("garcia2021", "wolf2018")`). Sin claves: las citadas que no van en otra lista.
+/// - oculta: no se ve, pero resuelve las citas (para listas copiadas de Word).
+/// - título y lo demás, como en `bibliography`: `title: [Fuentes primarias]`, `title: none`, `style: "apa"`, `group: none` (numera aparte).
+#let referencias(fuente, claves: none, oculta: false, ..args) = {
+  let t = if type(fuente) == bytes { str(fuente) } else { fuente }
+  let b = if claves == none {
+    context {
+      let s = _gp-sub(t, _gp-listas.final(), fuera: true)
+      if s.trim() != "" { bibliography(bytes(s), ..args) }
+    }
+  } else {
+    let ks = if type(claves) == str { (claves,) } else { claves }
+    _gp-listas.update(x => x + ks)
+    let s = _gp-sub(t, ks)
+    if s.trim() != "" { bibliography(bytes(s), full: true, ..args) }
+  }
+  if oculta { show bibliography: none; b } else { show bibliography: _gp-arreglos; b }
 }
