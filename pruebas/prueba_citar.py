@@ -116,7 +116,7 @@ with sync_playwright() as pw:
         # ---- v40.24: Typst. El complemento deja en Drive las claves y los papers de cada documento exportado; GPapers rehace refs.bib y lo escribe en la carpeta elegida
         r = A.evaluate("""(async () => { const F = [{id: 'y1', name: 'gpapers-typst-abc.json', md5Checksum: 't1'}, {id: 'y2', name: 'gpapers-p-otro-typst-q.json', md5Checksum: 't2'}];
           window.syLs = async () => F; let gets = 0; window.syGet = async (tok, id) => { gets++; return {app: 'gpapers', kind: 'typst', v: 1, doc: {id: 'abc', name: 'Tesis.docx', dir: 'Tesis'}, keys: {p1: 'clavefija2021', p2: 'otra2021'}, ids: ['p1', 'p2'], bib: '@misc{viejo}'}; };
-          const root = await navigator.storage.getDirectory(); await idb('readwrite', st => st.put(root, 'tyDir'));
+          const root = await navigator.storage.getDirectory(); window.tyDirH0 = tyDirH; window.tyDirH = async () => root;   // la carpeta, sin pasarla por IndexedDB: guardar ahí la de OPFS tira Chromium headless en GitHub
           await tyLoad('t'); await tyLoad('t');
           const rd = async () => (await (await (await root.getDirectoryHandle('Tesis')).getFileHandle('refs.bib')).getFile()).text();
           const b1 = await rd(); db.papers[0].authors = ['Gómez, Ana']; const n = await tyWrite(false); const b2 = await rd(); const n2 = await tyWrite(false); db.papers[0].authors = ['García, Ana', 'López, Luis'];
@@ -129,7 +129,7 @@ with sync_playwright() as pw:
         eq('Configuración → Citas → Typst: el documento, su botón refs.bib y la carpeta', A.evaluate("[$('#tyCfg').textContent.includes('Tesis.docx'), !!$('#tyCfg button[data-onclick^=tyGet]'), $('#tyCfg').textContent.includes('Cambiar carpeta')]"), [True, True, True])
         A.evaluate("window.DL0 = []; window.download = (d, n) => DL0.push([d, n]); 0"); A.click('#tyCfg button[data-onclick^=tyGet]'); A.wait_for_timeout(300)
         eq('⬇ refs.bib (para typst.app) lo baja al día', A.evaluate("[DL0[0]?.[1], /clavefija2021/.test(DL0[0]?.[0] || '')]"), ['refs.bib', True])
-        A.evaluate("$('#cfg').close(); idb('readwrite', st => st.delete('tyDir'))")
+        A.evaluate("$('#cfg').close(); window.tyDirH = tyDirH0")
         # ---- v40.13: borrador en Word
         A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
         eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])

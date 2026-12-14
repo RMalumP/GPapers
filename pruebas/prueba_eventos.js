@@ -31,5 +31,9 @@ eq('cada evento usado está en ON_EV', [...evs].filter(e => !ON_EV.includes(e)),
 eq('el minilenguaje lee llamadas, textos, listas y negaciones', onParse("a.b('x', \"y\", [1, -2], !c.d(), +this.value);e()").length, 2);
 let threw = 0; for (const s of ["alert(1)+1", "a=1", "x => x", "(() => 1)()", "a['b']"]) { try { onParse(s); } catch (e) { threw++; } }
 eq('y rechaza todo lo demás (asignaciones, funciones, operadores)', threw, 5);
+// Un data-on solo ve las funciones normales (están en window) y lo que da ON_VARS: una const/let de primer nivel que no esté en ON_VARS daría «no existe» al pulsar.
+const app = rd('app.js'), onVars = new Set([...app.slice(app.indexOf('const ON_VARS'), app.indexOf('};', app.indexOf('const ON_VARS'))).matchAll(/get ([\w$]+)\(\)/g)].map(m => m[1]));
+const lexical = new Set(); for (const f of files.filter(f => f.endsWith('.js'))) for (const m of rd(f).matchAll(/^(?:const|let)\s+([\w$]+(?:\s*=[^,;\n]*?)?(?:\s*,\s*[\w$]+)*)/gm)) for (const x of m[1].split(',')) { const k = x.trim().split(/\s|=/)[0]; if (k) lexical.add(k); }
+eq('cada const/let que usa un data-on está en ON_VARS', [...roots].filter(r => lexical.has(r) && !onVars.has(r)).sort(), []);
 fs.writeFileSync(path.join(require('os').tmpdir(), 'gpapers-roots.json'), JSON.stringify([...roots].sort()));
 console.log(`${n - fail}/${n} pruebas correctas`); process.exit(fail ? 1 : 0);

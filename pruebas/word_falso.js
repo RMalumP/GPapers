@@ -8,7 +8,7 @@
       search(t) { return {load() {}, items: cc.text.endsWith(t) ? [{delete() { const all = cc.text.slice(0, -t.length); cc.segs = all ? [{t: all}] : []; cc.html = ''; }}] : []}; },
       get text() { return cc.html ? cc.html.replace(/<[^>]+>/g, '') : cc.segs.map(s => s.t).join(''); },
       insertText(t, where) { if (where === 'Replace') { cc.segs = []; cc.html = ''; } const s = {t, i: false, b: false}; if (t) cc.segs.push(s); return {font: {set italic(v) { s.i = v; }, set bold(v) { s.b = v; }}}; },
-      insertHtml(h) { cc.html = h; cc.segs = []; }, getRange() { return mkRange(); },
+      insertHtml(h) { cc.html = h; cc.segs = []; }, load() {}, getRange() { return mkRange(); },
       get paragraphs() { return {load() {}, items: (cc.html ? cc.html.split(/<\/p>/).map(x => x.replace(/<[^>]+>/g, '')).filter(Boolean) : [cc.text]).map(text => ({text}))}; }, select() { window.SELECTED = cc; },
       delete(keep) { const i = DOC.indexOf(cc); if (i >= 0) DOC.splice(i, 1, ...(keep ? [{kind: 'text', text: cc.text}] : [])); }};
     if (at == null) DOC.push(cc); else DOC.splice(at, 0, cc); return cc;
