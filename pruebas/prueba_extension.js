@@ -331,6 +331,11 @@ async function rutas(ctx) {
   await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); shotMenu(new MouseEvent('click', {clientX: 50, clientY: 50}), p.id); });
   eq('🖼 abre un menú con la captura: imagen, PDF, la web y quitarla', await app.evaluate(() => [...document.querySelectorAll('#ctx button')].map(b => b.textContent)), ['🖼 Ver la imagen', '📄 Ver el PDF', '↗ Abrir la web', '✕ Quitar del paper']);
   await app.evaluate(() => ctxClose());
+  eq('🖍 Subrayados: se despliegan en la lista, con su página y el comentario', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); p.pdf.ann = [{id: 'a2', k: 'hl', p: 4, q: [0, 0, 1, 1], c: '#a0e8a0', t: 'Segundo subrayado', m: 'Importante'}, {id: 'a1', k: 'hl', p: 1, q: [0, 0, 1, 1], c: '#ffd400', t: 'Primer subrayado'}, {id: 'a3', k: 'ink', p: 2}];
+    render(); const sel = `.card[data-id="${p.id}"]`, b = [...document.querySelectorAll(sel + ' .row button')].find(x => x.textContent.startsWith('🖍')); const t0 = b?.textContent; toggleAnns(p.id);
+    return [t0, [...document.querySelectorAll(sel + ' .anli')].map(x => x.textContent), document.querySelector(sel + ' .anli')?.dataset.onclick]; }),
+    ['🖍 Subrayados (2) ▸', ['p. 2Primer subrayado', 'p. 5Segundo subrayado💬 Importante'], `pdfOpen('${await app.evaluate(() => db.papers.find(x => x.title === 'Memory consolidation during sleep').id)}',1,event,1)`]);
+  if (CAP) { const pid = await app.evaluate(() => db.papers.find(x => x.title === 'Memory consolidation during sleep').id); await app.locator(`.card[data-id="${pid}"]`).screenshot({path: path.join(CAP, '12_subrayados_lista.png')}); }
   eq('las webs de la extensión no salen en la lista de entrada, ni el botón 🌐', await app.evaluate(() => { render(); return [visible().some(p => p.title === 'Cómo dormir mejor'), db.papers.filter(p => !visible().includes(p)).map(p => p.title + ':' + p.type + ':' + !!p.webExt), $('#webBtn').hidden]; }), [false, ['Cómo dormir mejor:web:true'], true]);
   await pop.check('#aWebBtn'); await pop.check('#aWebs'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('aGpEst').textContent), null, {timeout: 5000}).catch(() => {});
   await app.evaluate(() => extAjLoad('tok', 'main'));

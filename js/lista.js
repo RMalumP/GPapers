@@ -252,6 +252,14 @@ const noteLabel = n => n.gen ? GEN_N.name : secName(n.sectionId);
 const notesHTML = (p, hl) => `<div class="nts">${pNotes(p).map(n => { const s = n.gen ? GEN_N : secById(n.sectionId);
   return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}<div class="ntx md">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
 function toggleNotes(id) { EXP.has(id) ? EXP.delete(id) : EXP.add(id); renderPaper(id); }
+/* v40.41: los subrayados y comentarios de los PDF/EPUB de un paper, desplegados en la lista (como en Zotero); clic: abre el documento en esa página */
+const EXA = new Set();
+const annsOf = p => pdfsOf(p).flatMap(n => (p[pdfF(n)].ann || []).filter(a => (a.t || a.m) && typeof a.p === 'number').map(a => ({a, n, ep: isEpub(p[pdfF(n)].name)})))
+  .sort((x, y) => x.n - y.n || x.a.p - y.a.p || (x.a.q?.[1] ?? 0) - (y.a.q?.[1] ?? 0));
+function toggleAnns(id) { EXA.has(id) ? EXA.delete(id) : EXA.add(id); renderPaper(id); }
+const annsBtn = p => { const k = annsOf(p).length; return k ? `<button class="sm" data-onclick="toggleAnns('${p.id}')" title="Desplegar los subrayados y comentarios de sus documentos">🖍 Subrayados (${k}) ${EXA.has(p.id) ? '▾' : '▸'}</button>` : ''; };
+const annsHTML = p => { const L = annsOf(p), two = new Set(L.map(x => x.n)).size > 1;
+  return `<div class="nts anl">${L.slice(0, 300).map(({a, n, ep}) => `<button class="anli" style="--c:${esc(/^#[0-9a-f]{3,8}$/i.test(a.c || '') ? a.c : '#ffd400')}" data-onclick="pdfOpen('${p.id}',${n},event,${a.p})" title="Abrir en esta página"><small>${two ? (n === 2 ? 'Doc. 2 · ' : 'Doc. 1 · ') : ''}${esc(annPg(a, ep))}</small>${a.t ? `<span class="ant">${esc(String(a.t).slice(0, 600))}</span>` : ''}${a.m ? `<span class="anm">💬 ${esc(String(a.m).slice(0, 600))}</span>` : ''}</button>`).join('')}${L.length > 300 ? `<small>… y ${L.length - 300} más (ábrelo en el visor).</small>` : ''}</div>`; };
 /* ---- Imagen del paper ---- */
 const PEND = new Map(), IMG_URL = new Map();   // PEND: archivos elegidos en el borrador aún sin guardar · IMG_URL: URLs de objeto de los archivos enlazados
 const imgInner = i => !i ? '🖼️' : i.kind === 'url' ? `<img src="${esc(i.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-onerror="imgErr(this)">`
@@ -333,7 +341,7 @@ const card = (p, from) => `<article class="card" data-id="${p.id}" draggable="tr
     <div class="au"><span>${hl(p.authors.join('; '), HL.a)} ${p.year ? '(' + esc(p.year) + ')' : ''}</span></div>
     ${/^https?:/i.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a>` : ''}
     ${txLine(p)}
-    <div class="row"><button class="sm" data-onclick="toggleNotes('${p.id}')" data-oncontextmenu="viewNotes(event,'${p.id}')" title="Clic: desplegar notas · Clic derecho: abrir el visor de notas">Notas (${pNotes(p).length}) ${EXP.has(p.id) ? '▾' : '▸'}</button>${relCount(p) ? `<button class="sm" data-onclick="viewRel('${p.id}')" title="Relaciones: relacionados, cita a y citado por">🔗 ${relCount(p)}</button>` : ''}</div>${EXP.has(p.id) ? notesHTML(p) : ''}</article>`;
+    <div class="row"><button class="sm" data-onclick="toggleNotes('${p.id}')" data-oncontextmenu="viewNotes(event,'${p.id}')" title="Clic: desplegar notas · Clic derecho: abrir el visor de notas">Notas (${pNotes(p).length}) ${EXP.has(p.id) ? '▾' : '▸'}</button>${annsBtn(p)}${relCount(p) ? `<button class="sm" data-onclick="viewRel('${p.id}')" title="Relaciones: relacionados, cita a y citado por">🔗 ${relCount(p)}</button>` : ''}</div>${EXP.has(p.id) ? notesHTML(p) : ''}${EXA.has(p.id) ? annsHTML(p) : ''}</article>`;
 /* ---- Columnas de la tabla: se pueden mover (arrastrando la cabecera o con su clic derecho) y ocultar.
    La casilla, la miniatura y ✕ son fijas; el título siempre se ve. Se guardan en db.settings.tblCols, propio de cada dispositivo (no se sincroniza). */
 const COLS = {title: 'Título', author: 'Autores', year: 'Año', venue: 'Revista / editorial', reading: 'Lectura', rating: '★', sections: 'Secciones', tags: 'Etiquetas', bib: '📚 Bibliografía', notes: 'Notas'};

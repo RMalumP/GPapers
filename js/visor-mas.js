@@ -155,8 +155,8 @@ function vwApplyPart(src, x) {   // pone en el PDF (en todos sus sitios) las ano
 }
 const vwTabWant = () => vwCan() && !VW_TAB && !document.documentElement.classList.contains('mv') && !matchMedia('(pointer: coarse)').matches && db.settings.pdfTab !== 'app';
 async function vwTabOpen(src, file) {   // desde la pestaña principal
-  const k = vwSrcKey(src); VWB.files.delete(k); VWB.files.set(k, file); while (VWB.files.size > 6) VWB.files.delete(VWB.files.keys().next().value);
-  await sessionNow(); const url = 'index.html?vw=' + encodeURIComponent(JSON.stringify({pj: PJ.cur, ...src, ...(VW.sideNext ? {side: 1} : {})})); VW.sideNext = false;
+  const pg = VW.pgNext || 0; VW.pgNext = 0; VW.goPage = 0; const k = vwSrcKey(src); VWB.files.delete(k); VWB.files.set(k, file); while (VWB.files.size > 6) VWB.files.delete(VWB.files.keys().next().value);
+  await sessionNow(); const url = 'index.html?vw=' + encodeURIComponent(JSON.stringify({pj: PJ.cur, ...src, ...(VW.sideNext ? {side: 1} : {}), ...(pg ? {pg} : {})})); VW.sideNext = false;
   if (!window.open(url, '_blank')) toast('El navegador no dejó abrir la pestaña nueva.', [{t: 'Abrir pestaña', fn: () => window.open(url, '_blank')}, {t: 'Abrir aquí', fn: () => vwOpen(src, file)}], 0);
 }
 function vwOpenAny(src, file, ev, page) {   // 📄: pestaña nueva o dentro de la aplicación (Ctrl + clic: lo contrario de lo elegido)

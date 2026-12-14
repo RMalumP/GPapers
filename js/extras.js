@@ -322,12 +322,13 @@ function pdfNative(file, page) {   // el visor del navegador, en otra pestaña (
   const url = URL.createObjectURL(file.type === 'application/pdf' ? file : new Blob([file], {type: 'application/pdf'})) + (pdfPage(page) ? '#page=' + pdfPage(page) : '');
   window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url.split('#')[0]), 120000);
 }
-async function pdfOpen(id, n = 1, ev) {
+async function pdfOpen(id, n = 1, ev, page) {
   const p = D && D.id === id && $('#dlg').open ? D : db.papers.find(x => x.id === id), pf = p && p[pdfF(n)], key = pdfKey(id, n); if (!pf) return;   // con el editor abierto, el borrador
   if (vwCan() && !isEpub(pf.name)) vwLib().catch(() => {});   // v40.2: PDF.js se va cargando mientras se busca o se descarga el archivo
   try {
     const file = await pdfFile(key, pf); if (!file) return;
-    vwOpenAny({kind: 'paper', id, n}, file, ev, pf.page); covFromOpen(id, n, file); contSet(id, n);
+    const pg = typeof page === 'number' ? page + 1 : 0; if (pg) VW.goPage = VW.pgNext = pg;   // v40.41: desde un subrayado de la lista, en su página
+    vwOpenAny({kind: 'paper', id, n}, file, ev, pg || pf.page); VW.pgNext = 0; covFromOpen(id, n, file); contSet(id, n);
   } catch (e) { if (e.name !== 'AbortError') say(`No se pudo abrir el ${docKind(pf.name)}: ` + e.message); }
 }
 const annN = pf => pf?.ann?.length || 0;

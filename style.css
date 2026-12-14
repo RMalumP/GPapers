@@ -421,3 +421,6 @@ html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot 
 .bibdocs{margin-top:8px;display:grid;gap:6px}.bibdoc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.92em}.bibdoc select{width:auto;max-width:100%}
 #mg .mgtpl{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 8px}#mg .mgrules{margin:0 0 8px}#mg .mgrule{align-items:center;gap:6px;margin:4px 0}#mg .mgrule select{width:auto;max-width:45%}#mg .mgbib[draggable=true]{cursor:grab}
 .tbl thead th.c-bib{width:11%}.tbl :is(td,div).c-bib .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;white-space:nowrap}html:not(.mv) .tbl td.c-bib:hover{background:color-mix(in srgb,var(--pri) 7%,transparent)}
+/* v40.41: subrayados desplegados en la lista */
+.anl{gap:4px}.anli{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;width:100%;background:none;border:0;border-left:4px solid var(--c);border-radius:0;padding:3px 8px;cursor:pointer;font:inherit;color:inherit}
+.anli:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}.anli small{color:var(--mu,#666)}.anli .ant{white-space:pre-wrap}.anli .anm{font-size:.92em;opacity:.85;white-space:pre-wrap}
