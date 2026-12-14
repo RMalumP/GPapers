@@ -175,6 +175,14 @@ async function rutas(ctx) {
   const pxy = await sw.evaluate(async t => { const L = [], o = chrome.tabs.create; chrome.tabs.create = x => (L.push(x.url), Promise.resolve({})); await alMenu({menuItemId: 'proxyEnl', linkUrl: 'https://revista.ejemplo.org/otro'}, {id: t, index: 0}); chrome.tabs.create = o; return L; }, tabId);
   eq('… y desde el clic derecho, un enlace', pxy, ['https://proxy.uni.es/login?url=https://revista.ejemplo.org/otro']);
   await sw.evaluate(() => chrome.storage.local.set({proxy: ''}));
+  eq('reconoce el proxy de la biblioteca en las direcciones (EZproxy con «login?url=» y con el nombre reescrito)', await sw.evaluate(() => [proxyDe('https://ezproxy.uni.es/login?url=https://www.jstor.org/x'), proxyDe('https://www-sciencedirect-com.ezproxy.uni.es/science/article/1'), proxyDe('https://www.sciencedirect.com/science/article/1'), proxyDe('https://mi-blog-personal.wordpress.com/x'), conProxy('https://{host}.ezproxy.uni.es', 'https://www.science-direct.com/a?b=1')]),
+    ['https://ezproxy.uni.es/login?url=', 'https://{host}.ezproxy.uni.es', '', '', 'https://www-science--direct-com.ezproxy.uni.es/a?b=1']);
+  await sw.evaluate(() => chrome.storage.local.set({proxySug: 'https://ezproxy.uni.es/login?url='}));
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#pxAv:not([hidden])', {timeout: 4000}).catch(() => {});
+  eq('… y la ventana pregunta si usarlo', await pop.textContent('#pxTxt'), '🔓 Has entrado por el proxy de tu biblioteca (ezproxy.uni.es). ¿Lo uso para el botón «Con la biblioteca»?');
+  await pop.click('#pxSi'); await pop.waitForTimeout(200);
+  eq('«Usarlo» lo guarda', await sw.evaluate(async () => (await chrome.storage.local.get(['proxy', 'proxySug']))), {proxy: 'https://ezproxy.uni.es/login?url=', proxySug: ''});
+  await sw.evaluate(() => chrome.storage.local.set({proxy: ''}));
   await sp.close(); await rp.close();
   const blog = await ctx.newPage(); await blog.goto('https://revista.ejemplo.org/blog/dormir'); await blog.waitForTimeout(500);
   const tabBl = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/blog/dormir'}))[0].id);

@@ -133,7 +133,19 @@ async function citaTexto(c, estilo = 'apa') {
   return apaLocal(c || {});
 }
 /* ---- Proxy de la biblioteca (EZproxy y parecidos): https://proxy.uni.es/login?url=  o con {url} donde va la dirección ---- */
-const conProxy = (p, u) => p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + u;
+const conProxy = (p, u) => {
+  if (p.includes('{host}')) { try { const x = new URL(u); return p.replace('{host}', x.hostname.replace(/-/g, '--').replace(/\./g, '-')) + x.pathname + x.search + x.hash; } catch (e) { return u; } }   // proxy que reescribe el nombre (www-revista-com.proxy.uni.es)
+  return p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + u;
+};
+/* v1.3: reconocer el proxy de la biblioteca en una dirección que visitas (EZproxy, OpenAthens y parecidos): «…/login?url=» o el nombre reescrito */
+function proxyDe(u) {
+  let x; try { x = new URL(u); } catch (e) { return ''; } if (x.protocol !== 'https:' && x.protocol !== 'http:') return '';
+  const h = x.hostname, esProxy = /(^|[.-])(ez)?proxy|ezp|openathens|\.idm\.oclc\.org$|biblioproxy|bibproxy|accesobib|recursos/i;
+  if (/\/login$/i.test(x.pathname) && /^https?:/i.test(x.searchParams.get('url') || x.searchParams.get('qurl') || '') && esProxy.test(h)) return `${x.origin}${x.pathname}?url=`;
+  const m = h.match(/^((?:[a-z0-9]+-)+[a-z]{2,})\.((?:[a-z0-9-]+\.)*[a-z0-9-]+\.[a-z]{2,})$/i);
+  if (m && esProxy.test(m[2]) && m[1].includes('-')) return `${x.protocol}//{host}.${m[2]}`;
+  return '';
+}
 
 /* ---- Un .bib o un .ris con varias referencias → una por elemento ---- */
 function trocear(texto, tipo) {

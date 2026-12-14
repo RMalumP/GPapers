@@ -332,6 +332,11 @@ async function alMenu(info, tab) {
   }
 }
 B.contextMenus.onClicked.addListener(alMenu);
+B.tabs.onUpdated.addListener(async (id, ch, tab) => {   // v1.3: si entras a una revista por el proxy de tu biblioteca, la extensión lo aprende (te pregunta en la ventana antes de usarlo)
+  if (ch.status !== 'complete' || !tab.url) return; const p = proxyDe(tab.url); if (!p) return;
+  const {proxy = '', proxyNo = [], proxyAuto = true} = await B.storage.local.get(['proxy', 'proxyNo', 'proxyAuto']); if (!proxyAuto || proxy === p || proxyNo.includes(p)) return;
+  await B.storage.local.set({proxySug: p});
+});
 async function alAtajo(c, tab) {   // v1.3: Alt+Mayús+S guarda la página sin abrir la ventana (como «Guardar esta página» del clic derecho)
   if (c !== 'guardar-pagina') return; tab ||= (await B.tabs.query({active: true, lastFocusedWindow: true}))[0]; if (tab?.id && /^https?:/.test(tab.url || '')) return alMenu({menuItemId: 'guardarPag'}, tab);
 }

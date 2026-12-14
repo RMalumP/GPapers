@@ -13,6 +13,7 @@
   <button role="tab" id="tOtros" aria-selected="false" aria-controls="pScholar" type="button">🔎 Otros buscadores</button>
 </nav>
 <div id="aviso" class="aviso" hidden></div>
+<div id="pxAv" class="aviso" hidden><span id="pxTxt"></span><button type="button" id="pxSi" class="pri peq">Usarlo</button><button type="button" id="pxNo" class="peq">No</button></div>
 
 <section id="pGuardar" role="tabpanel" aria-labelledby="tGuardar">
   <div id="cargando" class="cargando" hidden><span class="spin"></span>Leyendo la página…</div>
@@ -86,6 +87,7 @@
   <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre (y, si la página no lo da, buscar uno gratuito)</label>
   <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
   <label class="campo">Proxy de la biblioteca de tu universidad<input id="aProxy" placeholder="https://proxy.tu-universidad.es/login?url="></label>
+  <label class="fila"><input type="checkbox" id="aPxAuto" checked> Reconocer el proxy cuando entro por él a una revista (y preguntarme antes de usarlo)</label>
   <p class="small">Lo da tu biblioteca (busca «EZproxy» o «acceso remoto»). Con él, «🔓 Con la biblioteca» abre la página como si estuvieras en la universidad.</p>
   <label class="fila"><input type="checkbox" id="aAuto"> Leer la página sin pulsar «Leer esta página» (al abrir esta ventana y al cargar cada página, para encender el icono)</label>
   <label class="fila"><input type="checkbox" id="aReg" checked> Apuntar en un registro de consultas (en tu Google Drive) lo que guardo, lo que apunto y lo que busco, con fecha y hora</label>

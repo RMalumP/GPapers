@@ -1,7 +1,7 @@
 /* GPapers para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
-const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, apAuto: true, autoLeer: false, aCap: true, aLeg: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
+const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, apAuto: true, autoLeer: false, aCap: true, aLeg: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: '', proxyAuto: true};
 const S = {tab: null, pag: null, csl: null, lib: null, con: false, gs: {q: '', start: 0, url: '', extra: {}}, ya: false};
 const estado = (t, c = '') => { const e = $('estado'); e.className = 'estado ' + c; e.innerHTML = t; };
 const fmtTipo = c => TIPOS[c?.type] || 'Documento';
@@ -10,7 +10,7 @@ const fmtTipo = c => TIPOS[c?.type] || 'Documento';
 (async () => {
   Object.assign(AJ, await B.storage.local.get(Object.keys(AJ)));
   for (const sel of ['fEst', 'aEst']) $(sel).innerHTML = Object.entries(ESTILOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-  GS.hl = AJ.gsHl; GS.num = +AJ.gsNum || 10; $('gsF').value = AJ.fuente; if ($('gsF').selectedIndex < 0) $('gsF').value = 'pubmed'; gsPlace(); pjDibuja(); ajustesDibuja();
+  GS.hl = AJ.gsHl; GS.num = +AJ.gsNum || 10; $('gsF').value = AJ.fuente; if ($('gsF').selectedIndex < 0) $('gsF').value = 'pubmed'; gsPlace(); pjDibuja(); ajustesDibuja(); pxDibuja();
   const tid = +new URLSearchParams(location.search).get('tab');   // ?tab=<id>: la ventana abierta en una pestaña (pruebas)
   S.tab = tid ? await B.tabs.get(tid) : (await B.tabs.query({active: true, currentWindow: true}))[0];
   if (AJ.autoLeer && !esScholar()) leerPagina(); else leerBoton();
@@ -30,6 +30,14 @@ function pjSitio(enGuardar) { const l = document.querySelector('label.pj'); if (
 pjSitio(true);
 const qgAct = () => { $('qgNada').hidden = !($('fPdfF').hidden && $('fCapF').hidden && $('fEnlF').hidden && $('fLegF').hidden); };
 $('bTitEd').onclick = () => { const t = $('fTit'); if (t.contentEditable === 'false') return; t.focus(); const r = document.createRange(); r.selectNodeContents(t); getSelection().removeAllRanges(); getSelection().addRange(r); };
+/* v1.3: proxy de la biblioteca reconocido en una dirección que visitaste */
+async function pxDibuja() {
+  const {proxySug = ''} = await B.storage.local.get('proxySug'), ver = !!proxySug && proxySug !== AJ.proxy; $('pxAv').hidden = !ver; if (!ver) return;
+  let h = proxySug; try { h = new URL(proxySug.replace('{host}', 'x')).hostname.replace(/^x\./, ''); } catch (e) {}
+  $('pxTxt').textContent = `🔓 Has entrado por el proxy de tu biblioteca (${h}). ¿Lo uso para el botón «Con la biblioteca»?`;
+  $('pxSi').onclick = async () => { AJ.proxy = proxySug; await B.storage.local.set({proxy: proxySug, proxySug: ''}); $('pxAv').hidden = true; if ($('aProxy')) $('aProxy').value = proxySug; if (S.pag) $('bProxy').hidden = !/^https?:/.test(S.pag.url || ''); estado('Proxy guardado: ' + esc(h), 'ok'); };
+  $('pxNo').onclick = async () => { const {proxyNo = []} = await B.storage.local.get('proxyNo'); await B.storage.local.set({proxyNo: [...proxyNo, proxySug].slice(-20), proxySug: ''}); $('pxAv').hidden = true; };
+}
 async function libCarga() {
   try { S.lib = await pide({tipo: 'biblioteca', pj: AJ.pj}); } catch (e) { S.lib = null; }
   libDibuja();
@@ -352,7 +360,7 @@ function gsActiva(li, it) {
 
 /* ---- Ajustes ---- */
 function ajustesDibuja() {
-  $('aEst').value = AJ.estilo; $('aProxy').value = AJ.proxy;
+  $('aEst').value = AJ.estilo; $('aProxy').value = AJ.proxy; $('aPxAuto').checked = AJ.proxyAuto;
   $('aHl').value = AJ.gsHl; $('aNum').value = String(AJ.gsNum); $('aImp').value = AJ.gsImp;
   $('aAuto').checked = AJ.autoLeer; $('aCap').checked = AJ.aCap; $('aLeg').checked = AJ.aLeg; $('aReg').checked = AJ.registro; $('aApAuto').checked = AJ.apAuto; $('aWebBtn').checked = AJ.webBtn; $('aWebs').checked = AJ.showWebs; $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
   $('aHechos').innerHTML = (AJ.hechos || []).slice(0, 8).map(h => `<li>${esc(h.t.slice(0, 90))} <small>· ${new Date(h.at).toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></li>`).join('') || '<li>Nada todavía.</li>';
@@ -360,6 +368,7 @@ function ajustesDibuja() {
   B.commands?.getAll?.().then(L => { const c = L.find(x => x.name === '_execute_action' || x.name === '_execute_browser_action'); if (c?.shortcut) $('aAtajo').textContent = c.shortcut; }).catch(() => {});
 }
 $('aEst').onchange = () => { AJ.estilo = $('aEst').value; B.storage.local.set({estilo: AJ.estilo}); $('fEst').value = AJ.estilo; };
+$('aPxAuto').onchange = () => { AJ.proxyAuto = $('aPxAuto').checked; B.storage.local.set({proxyAuto: AJ.proxyAuto}); };
 $('aProxy').onchange = () => { const v = $('aProxy').value.trim(); if (v && !/^https?:\/\//.test(v)) { $('aProxy').setCustomValidity('Tiene que empezar por https://'); $('aProxy').reportValidity(); return; } $('aProxy').setCustomValidity(''); AJ.proxy = v; B.storage.local.set({proxy: v}); };
 $('aHl').onchange = () => { AJ.gsHl = GS.hl = $('aHl').value; B.storage.local.set({gsHl: AJ.gsHl}); };
 $('aNum').onchange = () => { AJ.gsNum = GS.num = +$('aNum').value; B.storage.local.set({gsNum: AJ.gsNum}); };
