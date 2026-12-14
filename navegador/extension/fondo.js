@@ -172,6 +172,10 @@ async function guardar(trabajo, progreso = () => {}) {
       shot = {name: base, key: id, url: it.url || ''};
       img = c.mini.length < 300000 ? c.mini : ''; if (c.cortada) avisos.push('La página es muy larga: la captura solo llega hasta una parte (unos 20 000 píxeles).');
     } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (it.enlace) continue; }
+    if (it.legible && it.tabId && !it.enlace && !it.pdf) try {   // v1.3: la versión para leer (EPUB con el texto del artículo): es el documento de la web en GPapers
+      progreso('Preparando la versión para leer' + n + '…'); const e = await capturaLegible(it.tabId);
+      await drvSube(tok, `${P}pdf-w-${id}`, e, 'application/epub+zip'); pdf = {name: nombrePdf(it).replace(/\.pdf$/, '') + ' (web para leer).epub', key: 'w-' + id, size: e.size};
+    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); }
     if (it.enlace) {   // solo la captura, para un paper que ya está en GPapers
       progreso('Enlazando la captura' + n + '…');
       await drvSube(tok, `${P}web-${id}.json`, JSON.stringify({app: 'gpapers', kind: 'web', v: 1, id, link: String(it.enlace.id), shot, ...(img ? {img} : {}), url: it.url || '', from: 'Navegador', at: new Date().toISOString()}), 'application/json');
@@ -283,7 +287,7 @@ async function itemDePestana(tab) {   // lo mismo que la ventana: los datos de l
 const DOI_SEL = /10\.\d{4,9}\/[^\s"'<>]+/;
 async function alMenu(info, tab) {
   const id = String(info.menuItemId), nueva = url => B.tabs.create({url, index: tab ? tab.index + 1 : undefined});
-  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = '', aCap = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap']);
+  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = '', aCap = true, aLeg = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap', 'aLeg']);
   const copia = (t, txt) => B.scripting.executeScript({target: {tabId: t}, args: [txt], func: d => navigator.clipboard.writeText(d).catch(() => { const a = document.createElement('textarea'); a.value = d; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); })}).catch(() => {});
   if (id === 'abrir') return nueva(web || GP.web);
   if (id === 'scholarAct') return nueva('https://scholar.google.com/?hl=es');
@@ -295,7 +299,7 @@ async function alMenu(info, tab) {
     await B.scripting.executeScript({target: {tabId: tab.id}, args: [r.doi], func: d => navigator.clipboard.writeText(d).catch(() => { const t = document.createElement('textarea'); t.value = d; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); })}).catch(() => {});
     return marca(tab.id, true, 'DOI copiado: ' + r.doi);
   }
-  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; if (it.web && aCap) it.captura = true; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
+  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; if (it.web && aCap) it.captura = true; if (it.web && aLeg) it.legible = true; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
   if (id === 'pdf') return guardarRapido({pj, lectura, items: [{pdf: info.linkUrl, tabId: tab?.id, url: info.pageUrl, titulo: ''}]}, tab?.id);
   if (id === 'enlaceDoi') {
     const u = info.linkUrl || '', ax = (u.match(/arxiv\.org\/abs\/([^?#v]+)/) || [])[1], pm = (u.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/) || [])[1], d = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi((decodeURIComponent(u).match(DOI_SEL) || [''])[0]).replace(/[.,;)]+$/, '');
