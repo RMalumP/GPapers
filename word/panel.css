@@ -137,3 +137,5 @@ button.danger{color:#b3261e}
 /* v40.35: apartados dentro de una bibliografía y a qué lista van las citas */
 .bbs{margin:6px 0 6px 12px;padding-left:8px;border-left:3px solid var(--line)}.bbs input,.bbs select{width:100%}.bbn{display:flex;gap:4px;align-items:center}.bbn input{flex:1}.bbn button{white-space:nowrap}
 .bbt{display:block;margin:6px 0}.bbt select{width:100%}.blinfo{margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--line)}
+/* v40.38: orden, números y autor repetido */
+.bbd{margin:4px 0}.bbd summary{cursor:pointer;font-size:12px;color:var(--b)}.bbd select{width:100%}.cbo{margin:8px 0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px}.cbo select{width:100%}

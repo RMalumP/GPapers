@@ -2,6 +2,17 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.38: orden, números y autor repetido en la bibliografía de Word
+- **Orden**: como manda el estilo, autor A→Z o Z→A, por aparición en el texto, por año (antiguo → reciente o al revés) o por título.
+- **Números**: como el estilo, numerada (1., 2., 3.…) o sin números.
+- **Varias obras del mismo autor** (opcional): el nombre entero o, desde la segunda, una raya: ——— (2021), — (2021) o - (2021).
+- Hay una **regla general** (Ajustes, Documento y los menús **Ordenar** y **Números y autor** de la cinta) y cada bibliografía o apartado puede tener la suya (Documento → 📚 Bibliografías → Orden y números).
+
+## v40.37: lo nuevo de la bibliografía, también en la cinta de Word
+- Grupo **Bibliografías** en la pestaña GPapers: **Bibliografía aquí** (📍), **Otra bibliografía** y **Apartado** (con tu título seleccionado en Word lo usan directamente; si no, abren el campo en el panel) y el menú **Citas van a** (elegir lista o apartado, o «según cada lista»).
+- Grupo **Herramientas**: **Tabla de síntesis**, **Títulos de secciones**, **Copia para entregar** y **Ajustes**.
+- Manifiesto 1.4: hay que volver a ejecutar `instalar.cmd` para ver los botones nuevos.
+
 ## v40.36: apartados dentro de la bibliografía y a qué lista va cada cita (Word)
 - **Apartados dentro de una bibliografía**: el título principal («Bibliografía») y debajo sus apartados («Fuentes primarias», «Fuentes secundarias»…), cada uno con su subtítulo y sus obras. Se crean en Documento → 📚 Bibliografías con **＋ Apartado**. Las bibliografías aparte siguen funcionando igual.
 - **Las citas nuevas van a…**: eliges una lista o apartado y todas las citas que pongas desde entonces van ahí, hasta que lo cambies. En Citar se ve a dónde van, con **✕ quitar**.
