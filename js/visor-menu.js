@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF (3 de 4): menú ⋯, notas del paper al lado del PDF, el PDF anotado, el visor en otra pestaña, zoom nítido en el móvil,
+/* ===== Visor de PDF: menú ⋯, notas del paper al lado del PDF, el PDF anotado, el visor en otra pestaña, zoom nítido en el móvil,
    botón «atrás» del móvil y pantalla completa. ===== */
 /* ---- Más: descargar, ficha del paper, abrir con el navegador, dónde se guarda ---- */
 function vwMore(e) {
@@ -262,7 +262,7 @@ addEventListener('popstate', e => {
   setTimeout(() => { if (bkTop() || bkMenus()) bkGuard(); }, 0);   // queda otra ventana abierta (o la ficha pidió confirmar): otra guarda
 });
 
-/* ===== Pantalla completa (v39.38): sin la barra del título; la de herramientas se puede ocultar (pestaña ▾ para sacarla).
+/* ===== Pantalla completa: sin la barra del título; la de herramientas se puede ocultar (pestaña ▾ para sacarla).
    Doble toque en una zona vacía: colores para subrayar. Pulsación larga o tres toques rápidos: las dos barras durante 3 s (para salir).
    «Atrás» (móvil y tablet) o Esc salen de la pantalla completa. Al cambiar de página, «Página X de N» arriba durante 3 s. */
 function vwFs(on) {

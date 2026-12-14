@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Lector de EPUB (v39.42) =====
+/* ===== Lector de EPUB (el mapa de los archivos del visor está en js/visor.js) =====
    Los EPUB se enlazan y se guardan igual que los PDF: los mismos huecos del paper («pdf» y «pdf2»), la bandeja, la copia en este navegador y en
    Google Drive. El campo se sigue llamando «pdf»; el formato lo dice la extensión del nombre (isEpub, js/modelo.js).
    Se abren en este lector, sin librerías: un EPUB es un ZIP (se descomprime con DecompressionStream), META-INF/container.xml dice dónde está el OPF

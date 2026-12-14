@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Instalar: la aplicación (PWA), el complemento de Word (v40.22), GPapers para Typst (v40.25) y la extensión del navegador (v40.30) =====
+/* ===== Instalar: la aplicación (PWA), el complemento de Word, GPapers para Typst y la extensión del navegador =====
    «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
    (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
    beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */

@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF y EPUB: modo Sencillo o Completo y funciones a elegir (v40.10) =====
+/* ===== Visor de PDF y EPUB: modo Sencillo o Completo y funciones a elegir =====
    · Sencillo: subrayar, notas, índice, doble página, página a página, desplazamiento automático, pantalla completa, buscar, modo noche,
      candado del tamaño y recorte de márgenes. Completo: todo.
    · Cada modo tiene sus casillas, independientes: quitar algo del Sencillo no lo quita del Completo, y al revés.

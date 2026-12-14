@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Copiar como cita (v40.11) =====
+/* ===== Copiar como cita =====
    Un subrayado del visor (PDF o EPUB) o una nota del paper se copian listos para pegar en el texto: entre comillas, con la cita en el texto
    del estilo principal y la página (o el capítulo, en un EPUB). Formato en Configuración → Citas (settings.citeFmt):
    · word: con formato (cursivas reales al pegar en Word o Google Docs) y texto sin marcas como respaldo. Con estilos de la familia APA,

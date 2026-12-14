@@ -211,7 +211,7 @@ function obsSave() {
   toast(`${L.length === 1 ? '1 paper exportado' : L.length + ' papers exportados'}: un .md por paper, listo para Obsidian, Logseq o Notion.`, [], 5000);
 }
 
-/* ---- Estadísticas de lectura (v40, F10): lo que guarda lectura.js en db.readLog, sumando todos los dispositivos ---- */
+/* ---- Estadísticas de lectura (v40, F10): lo que guarda visor-lectura.js en db.readLog, sumando todos los dispositivos ---- */
 const rlFmt = s => { const m = Math.round(s / 60); return m < 1 ? (s > 0 ? '<1 min' : '0 min') : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`; };
 function rlAgg() {   // día → {s, p, d: Set}, con lo que aún no se ha guardado de esta sesión
   const A = new Map(), add = (day, s, p, ids) => { const e = A.get(day) || A.set(day, {s: 0, p: 0, d: new Set()}).get(day); e.s += s; e.p += p; ids.forEach(i => e.d.add(String(i))); };

@@ -1,7 +1,7 @@
 'use strict';
-/* ===== Visor de PDF (4 de 4): modo de lectura (doble página, página a página, desplazamiento automático), ajustes del visor,
+/* ===== Visor de PDF: modo de lectura (doble página, página a página, desplazamiento automático), ajustes del visor,
    recorte de márgenes, marcadores y gestos de zoom. ===== */
-/* ===== Modo de lectura (v39.39), en ⋯ → «📖 Modo de lectura» (submenú). Se recuerda en este dispositivo.
+/* ===== Modo de lectura, en ⋯ → «📖 Modo de lectura» (submenú). Se recuerda en este dispositivo.
    · Doble página: las páginas de dos en dos, como un libro abierto (con «portada sola», la 1 va sola y luego 2-3, 4-5…).
    · Página a página: solo se ve la página actual (o el par), entera; un toque en el lado izquierdo o derecho pasa a la anterior o la siguiente
      (también ← →, y RePág/AvPág al llegar al borde). El centro sigue como siempre (subrayados, notas, toques de pantalla completa).
@@ -211,7 +211,7 @@ function vwAutoTick(t) {
   if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) { vwAutoPause(true); toast('Final del PDF.', [], 1500); }
 }
 
-/* ===== Recorte de márgenes, marcadores y gestos de zoom (v39.40) =====
+/* ===== Recorte de márgenes, marcadores y gestos de zoom =====
    · ✂ Recortar los márgenes (⋯ → 📖 Modo de lectura): se pintan en pequeño unas cuantas páginas repartidas por el PDF y se mide dónde hay tinta;
      el mismo recorte para todas (la página no baila al pasar), tolerando una página distinta (una portada a sangre). La página sigue entera por dentro
      (márgenes negativos + clip-path), así las coordenadas de subrayados, notas y búsqueda no cambian. Se recuerda en el dispositivo (gp-vw-read).

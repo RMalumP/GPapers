@@ -55,7 +55,7 @@ function drawD() {
   if (tab === 'hist') h += `<div class="hist">${D.history.filter(e => isToday(e.t)).reverse().map(e => `<div class="he"><small>${new Date(e.t).toLocaleString('es-ES')}</small> ${esc(e.s)}</div>`).join('') || '<small>Sin cambios hoy.</small>'}</div><small>Solo lectura. Solo muestra los cambios de hoy y no se guarda en el archivo. Creado el ${D.created ? new Date(D.created).toLocaleDateString('es-ES') : '—'}.</small>`;
   $('#dlg').innerHTML = h; hydrateImgs(); dPrevPaint();
 }
-/* ===== Pestaña «Datos» (v40.5): bloques con título y dos modos =====
+/* ===== Pestaña «Datos»: bloques con título y dos modos =====
    Sencillo (por defecto): lo básico + los campos que usa el estilo principal para ese tipo + los que ya tienen datos; cada bloque dice qué campos esconde y se abren con un clic.
    Avanzado: todos los campos, cada uno en su bloque. Las etiquetas son cortas: el ejemplo va de texto de fondo y la explicación, en ⓘ. */
 const DGRP = [['id', 'Identificación'], ['pub', 'Publicación'], ['dates', 'Fechas'], ['links', 'Enlaces y archivos'], ['cfg', 'Ajustes de la cita']];

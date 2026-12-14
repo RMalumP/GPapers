@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Bandeja «PDF por citar» y copia de los PDF en el Drive normal (v39) =====
+/* ===== Bandeja «PDF por citar» y copia de los PDF en el Drive normal =====
    La bandeja guarda PDF que aún no tienen cita (db.inbox, ver inboxClean en js/modelo.js): se abren en el mismo visor, con subrayados y comentarios,
    y salen de uno en uno encima de la lista para crear su cita (por el DOI de la primera página) o asignarlos a un paper que ya existe.
    El archivo vive como el de cualquier PDF enlazado, con la clave «in-<id>»: copia en este navegador («pdfb:»), miniatura («pdft:») y, si se

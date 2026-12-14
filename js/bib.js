@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Claves de cita, BibTeX y .zip (v40.23) =====
+/* ===== Claves de cita, BibTeX y .zip =====
    Compartido por la aplicación y el complemento de Word (word/panel.html): así la clave de un paper es la misma en el .bib de Drive,
    en «Copiar como cita» y en lo que exporta Word a Typst. Necesita js/modelo.js y js/citas.js (effP, parse, isOrg, okDate, shows). */
 const normDoi = s => String(s || '').trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').trim().toLowerCase();

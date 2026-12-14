@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF como lector de papers (v40.33; solo en el visor completo, de serie apagadas en el sencillo) =====
+/* ===== Visor de PDF como lector de papers (solo en el visor completo, de serie apagadas en el sencillo) =====
    1 · 🪪 Tarjeta de la referencia al pasar el ratón por una cita: «[12]», «[3, 5]» o un enlace a la bibliografía. Enseña la referencia y, si
        OpenAlex la reconoce (por su DOI o porque su título está en la referencia), el título, los autores, el año, la revista, las veces que se ha
        citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPapers»; «➜ Ir» lleva a la bibliografía.

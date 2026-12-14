@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Más cómodo para leer (v39.50, PDF y EPUB) =====
+/* ===== Visor de PDF y EPUB: más cómodo para leer (el mapa de los archivos del visor está en js/visor.js) =====
    · Enlaces del PDF: tocar «[12]», «Fig. 3» o «Sección 2» salta a su sitio (antes no hacían nada: el visor no leía los enlaces del PDF).
      Por defecto sale antes una vista previa del destino (la referencia de la bibliografía, la figura…) sin moverse de donde lees, con
      «➜ Ir allí». Los enlaces a internet piden confirmación. ⚙ Ajustes del visor → 🔗: vista previa o ir directamente.
@@ -229,7 +229,7 @@ function lnEpFindPick(j) {
 }
 function lnEpFindUi() { const b = $('#epQL'); if (b) b.hidden = !EP.find.hits.length; if (EP.side && EP.tab === 'find') epSideDraw(); }
 
-/* ===== Colores con significado, más opciones con la selección, sepia y tiempo que falta (v39.51, PDF y EPUB) =====
+/* ===== Colores con significado, más opciones con la selección, sepia y tiempo que falta (PDF y EPUB) =====
    · Significado de los colores (⚙ Ajustes del visor → 🏷): un nombre para cada color («Idea clave», «Crítica»…). Va en los ajustes comunes
      (db.settings.annLbl = {'#ffd400': 'Idea clave', …}: se sincroniza) y sale en los colores, en los filtros del panel, en la ventanita de cada
      anotación y al copiar o llevar las anotaciones a las notas, que se agrupan por significado.
@@ -343,7 +343,7 @@ function rlFlush() {
 }
 addEventListener('pagehide', () => { try { rlFlush(); } catch (e) {} });
 
-/* ===== Subrayado con línea y tachado, recorte a mano y girar páginas (v39.52) =====
+/* ===== Subrayado con línea y tachado, recorte a mano y girar páginas =====
    · Estilo de un subrayado (campo «s» de la anotación: 'u' línea debajo, 'x' tachado; sin él, resaltado como siempre). Se cambia en la
      ventanita de cada subrayado (🖍 U̲ S̶) o se elige al crear desde ⋯ de la barra de la selección. En el PDF anotado salen como
      Underline y StrikeOut (Acrobat, Foxit), y los que traía el PDF se traen con su estilo. También en el EPUB.
@@ -399,7 +399,7 @@ function lnRotPage(p) {
   vwAnnPage(p); if (VW.find.q) vwFindMark(p); if (p.vis) VW.queue.add(p.i); if (VX.ocr.has(p.i)) { VX.lines.delete(p.i); VX.cols.delete(p.i); vxOcrLayer(p); }
 }
 
-/* ===== Leer en voz alta, lápiz a mano y los dos PDF a la vez (v39.53) =====
+/* ===== Leer en voz alta, lápiz a mano y los dos PDF a la vez =====
    · 🔊 Leer en voz alta (⋯ → 📖 Modo de lectura, o ⋯ de la barra de la selección: «desde aquí»), PDF y EPUB, con la voz del sistema
      (speechSynthesis: nada sale a internet). Marca la frase que lee, pasa sola de página o de capítulo y la sigue en la pantalla. Una
      barrita abajo (⏮ ⏸ ⏭, velocidad, ✕) mientras lee; Esc o cerrar el visor la paran. Velocidad en el dispositivo (gp-vw-say).
@@ -609,7 +609,7 @@ function p2Close(keep) {
   if (!keep) setTimeout(() => { if (VW.open && VW.fit) vwFitW(true); }, 60);
 }
 window.addEventListener('resize', () => { if (P2.doc) { vwSplitMode(); clearTimeout(P2.rt); P2.rt = setTimeout(() => P2.pgs.forEach(p => { if (p.vis) p2Render(p); }), 200); } });
-/* ===== Buscar órdenes dentro del visor y del lector de EPUB (v40): Ctrl+K =====
+/* ===== Buscar órdenes dentro del visor y del lector de EPUB: Ctrl+K =====
    Las órdenes salen de los propios menús (⋯ y sus submenús, que se recorren sin mostrarlos) y de los botones visibles de la barra:
    así cualquier opción nueva de un menú aparece sola en la paleta. */
 function rdCmds() {
@@ -641,7 +641,7 @@ function rdCmdRun(on) {   // ejecuta una orden como si se pulsara su botón (el 
   const host = VW.open ? $('#vw') : $('#ep'), b = document.createElement('button'); b.hidden = true; b.setAttribute('data-onclick', on); host.append(b); b.click(); b.remove();
 }
 
-/* ===== Zonas para pasar de página (v40.3, PDF y EPUB, en página a página) =====
+/* ===== Zonas para pasar de página (PDF y EPUB, en página a página) =====
    La página se parte en 3 × 3 casillas (columnas y filas de 30 % · 40 % · 30 %). Cada casilla pasa a la página anterior, a la siguiente o no
    hace nada (y entonces sigue como siempre: subrayar, ventanitas, pantalla completa). Cuatro formas hechas (izquierda y derecha, como antes;
    arriba y abajo; al revés; casi todo adelante) y hasta tres personalizadas, que se editan tocando cada casilla.

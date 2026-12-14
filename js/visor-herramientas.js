@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF: doce mejoras (v40.8) =====
+/* ===== Visor de PDF: herramientas del visor completo (el mapa de los archivos del visor está en js/visor.js) =====
    1 · ➕ Añadir a GPapers desde una cita: en la vista previa de «[12]» (o de cualquier enlace a la bibliografía) se lee la referencia; si ya está en la
        biblioteca (mismo DOI o el título dentro de la referencia), «✓ Ya en tu biblioteca» con «Abrir»; si no, «➕ Añadir a GPapers» la busca en CrossRef
        (por DOI si lo trae) y abre la ventana de importar. El paper nuevo queda en Relaciones como citado por el que lees.

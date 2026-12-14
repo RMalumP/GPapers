@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Visor de PDF (2 de 4): anotaciones, selección (también la táctil, que usa el EPUB), herramientas, ventanita, panel lateral, índice y miniaturas,
+/* ===== Visor de PDF: anotaciones, selección (también la táctil, que usa el EPUB), herramientas, ventanita, panel lateral, índice y miniaturas,
    modo noche, anotaciones que ya traía el PDF y buscar en el PDF. Va justo después de js/visor.js (comparten las variables globales). ===== */
 /* ---- Anotaciones: de la pantalla al PDF y del PDF a la pantalla ---- */
 const vwPageOf = el => el?.closest?.('.vwp') ? VW.pages[+el.closest('.vwp').dataset.i] : null;
@@ -91,7 +91,7 @@ function vwSelColor(i) { VW.color = i; vwColorShow(); vwFromSel(i); }
 function vwSelNote() { vwFromSel(VW.color, true); }
 async function vwSelCopy() { const r = vwSelRange(); if (!r) return; await clipText(vwClean(r.toString()), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; toast('Texto copiado.', [], 1500); }
 
-/* ===== Selección propia en táctil (v39.45, PDF y EPUB) =====
+/* ===== Selección propia en táctil (PDF y EPUB) =====
    En Android, la pulsación larga abría el menú de Chrome (Volver, Descargar, Imprimir, Compartir, QR…) y, sobre el texto, su barra
    Copiar/Compartir/Seleccionar todo, que no se pueden quitar mientras se use la selección del navegador. En táctil el texto no se
    selecciona con el sistema (user-select:none, clase tsel) y la pulsación larga la hace GPapers: selecciona la palabra, al arrastrar sin

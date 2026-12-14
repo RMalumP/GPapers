@@ -1,6 +1,18 @@
 'use strict';
-/* ===== Visor de PDF con subrayados, notas y comentarios (v39) — 1 de 4: abrir y cerrar, posición, caché, páginas y zoom =====
-   (v40: el visor está repartido en js/visor.js, js/visor-anotar.js, js/visor-mas.js y js/visor-modos.js, que se cargan seguidos)
+/* ===== Visor de PDF con subrayados, notas y comentarios: abrir y cerrar, posición, caché, páginas y zoom =====
+   Mapa del visor (archivos en el orden en que se cargan; todos comparten las variables globales):
+     js/visor-funciones.js   modo Sencillo o Completo y qué funciones se ven (el catálogo VF está en js/modelo.js)
+     js/visor-comun.js       lo común al visor de PDF (VW) y al lector de EPUB (EP): guardar cambios, marcadores, desplazamiento automático
+     js/visor.js             este: abrir y cerrar, posición, caché, páginas y zoom, teclas
+     js/visor-anotar.js      anotaciones, selección (también la táctil del EPUB), ventanita, panel lateral, índice, miniaturas y buscar
+     js/visor-menu.js        menú ⋯, notas del paper al lado, PDF anotado, el visor en otra pestaña, botón «atrás» del móvil y pantalla completa
+     js/visor-modos.js       modos de lectura (doble página, página a página, automático), lado del panel, recorte, marcadores y gestos de zoom
+     js/epub.js              el lector de EPUB (EP), con sus propias funciones epX
+     js/visor-lectura.js     comodidad para leer, en PDF y EPUB: enlaces y vista previa, colores con significado, estilos de subrayado, giro,
+                             voz, lápiz, los dos PDF a la vez, estadísticas, Ctrl+K y zonas para pasar de página
+     js/visor-herramientas.js  herramientas del visor completo: añadir desde una cita, columnas, zona a imagen, atrás y adelante, marcas,
+                             figuras, siglas, regla, texto adaptado, OCR, Anki y diferencias entre dos PDF
+     js/visor-lector.js      el visor como lector de papers: tarjeta de cita, índice sacado del texto y pestaña Referencias
    Se abre dentro de la aplicación (una ventana a pantalla completa) con los botones 📄 de las tarjetas, la tabla, la ficha del paper y la bandeja
    «PDF por citar». PDF.js (lib/pdfjs, de Mozilla) solo se descarga la primera vez que se abre un PDF y queda en la caché del service worker:
    la lista de papers no carga nada más. Solo se pintan las páginas que se ven (y las de al lado) y se liberan las que quedan lejos.
