@@ -424,3 +424,8 @@ html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot 
 /* v40.41: subrayados desplegados en la lista */
 .anl{gap:4px}.anli{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;width:100%;background:none;border:0;border-left:4px solid var(--c);border-radius:0;padding:3px 8px;cursor:pointer;font:inherit;color:inherit}
 .anli:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}.anli small{color:var(--mu,#666)}.anli .ant{white-space:pre-wrap}.anli .anm{font-size:.92em;opacity:.85;white-space:pre-wrap}
+/* v40.41: visor de capturas de webs */
+.shotdlg{width:min(1100px,96vw);height:92vh;padding:0;display:flex;flex-direction:column;border-radius:10px}.shotdlg:not([open]){display:none}
+.shotdlg .shb{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--bd,#ddd)}.shotdlg .shb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shotdlg .shs{flex:1;overflow:auto;background:#e9ecef;text-align:center}.shotdlg .shs img{width:100%;height:auto;display:block}.shotdlg.real .shs img{width:auto;max-width:none;margin:0 auto}
+.shotrow{flex-wrap:wrap}.shotrow .shi{display:inline-flex;gap:4px;align-items:center;margin-right:10px}

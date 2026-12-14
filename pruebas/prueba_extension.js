@@ -334,6 +334,11 @@ async function rutas(ctx) {
   await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); shotMenu(new MouseEvent('click', {clientX: 50, clientY: 50}), p.id); });
   eq('🖼 abre un menú con la captura: imagen, PDF, la web y quitarla', await app.evaluate(() => [...document.querySelectorAll('#ctx button')].map(b => b.textContent)), ['🖼 Ver la imagen', '📄 Ver el PDF', '↗ Abrir la web', '✕ Quitar del paper']);
   await app.evaluate(() => ctxClose());
+  await app.evaluate(() => shotOpen(db.papers.find(x => x.title === 'Cómo dormir mejor').id, 0, 'png')); await app.waitForSelector('#shotDlg[open] .shs img', {timeout: 5000}).catch(() => {});
+  eq('«Ver la imagen» abre la captura dentro de GPapers, ajustada al ancho, con «Tamaño real» y «Descargar»', await app.evaluate(async () => { const im = $('#shotDlg .shs img'); await im?.decode().catch(() => {}); return [!!$('#shotDlg').open, im?.naturalHeight > 1500, [...$('#shotDlg .shb').querySelectorAll('button,a')].map(b => b.textContent)]; }), [true, true, ['🔍 Tamaño real', '⬇ Descargar', '✕']]);
+  if (CAP) await app.screenshot({path: path.join(CAP, '13_ver_captura.png')});
+  await app.evaluate(() => $('#shotDlg').close());
+  eq('en la ficha (Enlaces y archivos), las capturas con Ver y PDF', await app.evaluate(() => { openPaper(db.papers.find(x => x.title === 'Cómo dormir mejor').id); const r = $('#dlg .shotrow'); const t = r?.textContent; $('#dlg').close(); return t?.includes('Captura de la web') && t.includes('VerPDF'); }), true);
   eq('🖍 Subrayados: se despliegan en la lista, con su página y el comentario', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); p.pdf.ann = [{id: 'a2', k: 'hl', p: 4, q: [0, 0, 1, 1], c: '#a0e8a0', t: 'Segundo subrayado', m: 'Importante'}, {id: 'a1', k: 'hl', p: 1, q: [0, 0, 1, 1], c: '#ffd400', t: 'Primer subrayado'}, {id: 'a3', k: 'ink', p: 2}];
     render(); const sel = `.card[data-id="${p.id}"]`, b = [...document.querySelectorAll(sel + ' .row button')].find(x => x.textContent.startsWith('🖍')); const t0 = b?.textContent; toggleAnns(p.id);
     return [t0, [...document.querySelectorAll(sel + ' .anli')].map(x => x.textContent), document.querySelector(sel + ' .anli')?.dataset.onclick]; }),

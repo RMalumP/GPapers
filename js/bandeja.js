@@ -378,18 +378,26 @@ function shotMenu(e, id) {
     + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
     + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
 }
-async function shotOpen(id, i = 0, ext = 'png') {
+async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPapers (ajustada al ancho o a tamaño real); el PDF, en otra pestaña
   const s = db.papers.find(x => x.id === id)?.shots?.[i]; if (!s) return;
   if (!syAvail() || !syOn()) return toast('Para ver la captura, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
-  const w = window.open('', '_blank'); if (w) w.document.title = 'Captura…';
+  const w = ext === 'pdf' ? window.open('', '_blank') : null; if (w) w.document.title = 'Captura…';
   try {
+    if (ext === 'png') shotView(s, null);
     const tok = await syToken(true), [f] = await syLs(tok, `name = '${shotPre(s.pj)}${s.key}.${ext}'`);
-    if (!f) { w?.close(); return toast('No se encontró la captura en Google Drive.', [], 6000); }
+    if (!f) { w?.close(); $('#shotDlg')?.close(); return toast('No se encontró la captura en Google Drive.', [], 6000); }
     const u = URL.createObjectURL(new Blob([await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob()], {type: ext === 'pdf' ? 'application/pdf' : 'image/png'}));
+    if (ext === 'png') return shotView(s, u);
     if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = `${s.name}.${ext}`; a.click(); }
     setTimeout(() => URL.revokeObjectURL(u), 120000);
-  } catch (e) { w?.close(); toast('No se pudo abrir la captura de Google Drive.', [], 6000); }
+  } catch (e) { w?.close(); $('#shotDlg')?.close(); toast('No se pudo abrir la captura de Google Drive.', [], 6000); }
 }
+function shotView(s, u) {   // v40.41: visor de la captura dentro de GPapers
+  let d = $('#shotDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'shotDlg'; d.className = 'shotdlg'; document.body.appendChild(d); d.addEventListener('close', () => { const im = d.querySelector('img'); if (im?.src.startsWith('blob:')) URL.revokeObjectURL(im.src); d.innerHTML = ''; }); }
+  d.innerHTML = `<div class="shb"><b title="${esc(s.name)}">🖼 ${esc(s.name)}</b><button data-onclick="shotZoom()" title="Ajustar al ancho o ver a tamaño real">🔍 Tamaño real</button>${u ? `<a class="btn" href="${u}" download="${esc(s.name)}.png">⬇ Descargar</a>` : ''}<button data-onclick="$('#shotDlg').close()" aria-label="Cerrar">✕</button></div><div class="shs">${u ? `<img src="${u}" alt="Captura de la página">` : '<p class="empty">Bajando la captura de Google Drive…</p>'}</div>`;
+  if (!d.open) d.showModal();
+}
+function shotZoom() { const d = $('#shotDlg'), on = d.classList.toggle('real'); d.querySelector('.shb button').textContent = on ? '🔍 Ajustar al ancho' : '🔍 Tamaño real'; }
 function shotWeb(id, i) { const u = db.papers.find(x => x.id === id)?.shots?.[i]?.url; if (u) window.open(u, '_blank', 'noopener'); }
 function shotDel(id, i) {
   const p = db.papers.find(x => x.id === id), s = p?.shots?.[i]; if (!s) return;
