@@ -131,7 +131,9 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
   for (const k of ['pdf', 'pdf2']) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
   if (p.retracted !== true) delete p.retracted;
   if (p.webExt !== true) delete p.webExt;   // v40.32: página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // v40: retractado según OpenAlex (solo se guarda si lo está)
-  if (!(p.shot && typeof p.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(p.shot.key || '') && typeof p.shot.pj === 'string')) delete p.shot; else p.shot = {name: p.shot.name.slice(0, 260), key: p.shot.key, pj: p.shot.pj};   // v40.41: captura de la página entera (PNG en la carpeta oculta de Drive), hecha con la extensión
+  if (p.shot) { p.shots = [p.shot]; delete p.shot; }
+  p.shots = Array.isArray(p.shots) ? p.shots.filter(x => x && typeof x.name === 'string' && /^[a-z0-9]{4,40}$/.test(x.key || '') && typeof x.pj === 'string').slice(0, 50).map(x => ({name: x.name.slice(0, 260), key: x.key, pj: x.pj, url: typeof x.url === 'string' && /^https?:\/\//.test(x.url) ? x.url.slice(0, 2000) : '', at: typeof x.at === 'string' ? x.at.slice(0, 30) : ''})) : [];
+  if (!p.shots.length) delete p.shots;   // v40.41: capturas de páginas web (PDF y PNG en la carpeta oculta de Drive), hechas con la extensión; no cuentan como los PDF del paper
   if (typeof p.cited !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.cited)) delete p.cited;   // v40.12: citado en tu trabajo (fecha de la primera vez; solo se guarda si lo está)
   if (typeof p.key !== 'string' || !KEY_RX.test(p.key)) delete p.key;   // v40: clave de cita fija (BibTeX, Pandoc), solo si se fijó
   return p;

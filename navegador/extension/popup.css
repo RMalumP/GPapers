@@ -124,3 +124,6 @@ button.peq{padding:2px 8px;font-size:12px}
 #otrosL li .tt{font-weight:600;color:var(--fg)}
 .doi a.url{word-break:break-all}
 .leerB{padding:14px 2px;text-align:center}.leerB p{margin:0 0 12px;color:var(--mu,#666);font-size:13px}.leerB button{width:100%}
+.enl{margin:6px 0 0 24px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu)}
+.enl input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--bd,#ccd);border-radius:6px}
+.enl small{color:var(--ok,#1a7f37)}

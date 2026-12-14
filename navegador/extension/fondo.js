@@ -164,29 +164,35 @@ async function guardar(trabajo, progreso = () => {}) {
     if (it.doi && !it.ref) try { progreso('Buscando los datos del DOI' + n + '…'); it.ref = {csl: await cslDeDoi(it.doi)}; } catch (e) { avisos.push(`${it.doi}: ${e.message}`); continue; }
     const doiIt = normDoi(it.ref?.csl?.DOI || it.doi);
     if (!it.pdf && doiIt && trabajo.oa) { progreso('Buscando un PDF gratuito' + n + '…'); it.pdf = (await oaInfo(doiIt)).pdf || ''; }   // OpenAlex (los datos de Unpaywall)
-    let pdf = null, png = null, img = '';
-    if (it.captura && it.tabId) try {   // la página entera: el PDF (si no hay otro) y el PNG, y una miniatura para la ficha
-      const c = await capturaPagina(it.tabId, t => progreso(t + n)), base = nombrePdf(it).replace(/\.pdf$/, '') + ' (captura web)';
-      if (!it.pdf) { progreso(`Subiendo el PDF de la captura a tu Google Drive (${(c.pdf.size / 1048576).toFixed(1)} MB)${n}…`); await drvSube(tok, `${P}pdf-w-${id}`, c.pdf, 'application/pdf'); pdf = {name: base + '.pdf', key: 'w-' + id, size: c.pdf.size}; }
-      progreso(`Subiendo el PNG de la captura (${(c.png.size / 1048576).toFixed(1)} MB)${n}…`); await drvSube(tok, `${P}shot-${id}.png`, c.png, 'image/png'); png = {name: base + '.png', key: id, size: c.png.size};
+    let pdf = null, shot = null, img = '';
+    if (it.captura && it.tabId) try {   // la página entera, como archivo aparte (no ocupa los PDF del paper): PDF y PNG, y una miniatura para la ficha
+      const c = await capturaPagina(it.tabId, t => progreso(t + n)), d = new Date(), base = `Captura ${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()} - ` + String(it.titulo || it.ref?.csl?.title || (it.url || '').replace(/^https?:\/\//, '')).replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110);
+      progreso(`Subiendo la captura a tu Google Drive (${((c.pdf.size + c.png.size) / 1048576).toFixed(1)} MB)${n}…`);
+      await drvSube(tok, `${P}shot-${id}.pdf`, c.pdf, 'application/pdf'); await drvSube(tok, `${P}shot-${id}.png`, c.png, 'image/png');
+      shot = {name: base, key: id, url: it.url || ''};
       img = c.mini.length < 300000 ? c.mini : ''; if (c.cortada) avisos.push('La página es muy larga: la captura solo llega hasta una parte (unos 20 000 píxeles).');
-    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); }
+    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (it.enlace) continue; }
+    if (it.enlace) {   // solo la captura, para un paper que ya está en GPapers
+      progreso('Enlazando la captura' + n + '…');
+      await drvSube(tok, `${P}web-${id}.json`, JSON.stringify({app: 'gpapers', kind: 'web', v: 1, id, link: String(it.enlace.id), shot, ...(img ? {img} : {}), url: it.url || '', from: 'Navegador', at: new Date().toISOString()}), 'application/json');
+      hechos.push(it.enlace.title); reg.push(['Captura enlazada a «' + String(it.enlace.title).slice(0, 120) + '»', it.titulo || it.url || '', it.url || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]); continue;
+    }
     if (it.pdf) try {
       progreso('Bajando el PDF' + n + '…'); const blob = await bajarPdf(it.pdf, it.tabId);
       progreso(`Subiendo el PDF a tu Google Drive (${(blob.size / 1048576).toFixed(1)} MB)${n}…`);
       await drvSube(tok, `${P}pdf-w-${id}`, blob, 'application/pdf'); pdf = {name: nombrePdf(it), key: 'w-' + id, size: blob.size};
     } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (!it.ref) continue; }
     progreso('Guardando en GPapers' + n + '…');
-    const j = {app: 'gpapers', kind: 'web', v: 1, id, ...(it.ref?.csl ? {csl: it.ref.csl} : {}), ...(it.ref?.bib ? {bib: it.ref.bib} : {}), ...(it.ref?.ris ? {ris: it.ref.ris} : {}), pdf, ...(png ? {png} : {}), ...(img ? {img} : {}), note: String(it.nota || '').slice(0, 20000),
+    const j = {app: 'gpapers', kind: 'web', v: 1, id, ...(it.ref?.csl ? {csl: it.ref.csl} : {}), ...(it.ref?.bib ? {bib: it.ref.bib} : {}), ...(it.ref?.ris ? {ris: it.ref.ris} : {}), pdf, ...(shot ? {shot} : {}), ...(img ? {img} : {}), note: String(it.nota || '').slice(0, 20000),
       sec: trabajo.sec || '', tag: trabajo.tag || '', reading: trabajo.lectura || '', url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
     await drvSube(tok, `${P}web-${id}.json`, JSON.stringify(j), 'application/json');
     hechos.push(it.ref?.csl?.title || it.titulo || pdf?.name || 'PDF');
-    reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (png ? ', con captura' : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
+    reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (shot ? ', con captura' : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
   }
   if (!hechos.length) throw Error(avisos.join(' ') || 'No se guardó nada.');
-  indiceAnade(pj, trabajo.items).catch(() => {}); registra(reg).catch(() => {});
+  indiceAnade(pj, trabajo.items.filter(i => !i.enlace)).catch(() => {}); registra(reg).catch(() => {});
   const ult = await B.storage.local.get('hechos'); await B.storage.local.set({hechos: [...hechos.map(t => ({t, pj, at: Date.now()})), ...(ult.hechos || [])].slice(0, 30)});
-  return {n: hechos.length, avisos, texto: (hechos.length === 1 ? `Guardado «${hechos[0].slice(0, 80)}»` : `Guardados ${hechos.length} papers`) + '. GPapers lo añade al sincronizar.' + (avisos.length ? ' ⚠ ' + avisos.join(' ') : '')};
+  return {n: hechos.length, avisos, texto: (trabajo.items.length === 1 && trabajo.items[0].enlace ? `Captura enlazada a «${hechos[0].slice(0, 80)}»` : hechos.length === 1 ? `Guardado «${hechos[0].slice(0, 80)}»` : `Guardados ${hechos.length} papers`) + '. GPapers lo añade al sincronizar.' + (avisos.length ? ' ⚠ ' + avisos.join(' ') : '')};
 }
 
 /* ---- Órdenes desde la ventana de la extensión y la de conectar ---- */

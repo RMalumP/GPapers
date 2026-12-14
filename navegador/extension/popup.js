@@ -36,7 +36,7 @@ function libDibuja() {
   $('fTag').innerHTML = opt('', 'Sin etiqueta') + (L ? ord(L.tags).map(s => opt(s.id, s.name)).join('') : '');
   $('fSec').value = sec; $('fTag').value = tag; if ($('fSec').selectedIndex < 0) $('fSec').value = ''; if ($('fTag').selectedIndex < 0) $('fTag').value = '';
   $('fSec').parentElement.parentElement.hidden = !L || (!L.sections.length && !L.tags.length);
-  yaDibuja(); otrosDibuja();
+  yaDibuja(); otrosDibuja(); enlDibuja();
 }
 const enLib = (doi, tit) => { const L = S.lib?.papers; if (!L) return null; const d = normDoi(doi), t = normTit(tit); return L.find(p => (d && p.doi === d) || (t && t.length > 12 && normTit(p.title) === t)) || null; };
 function yaDibuja() {
@@ -98,7 +98,7 @@ function fichaDibuja() {
   $('fDoi').innerHTML = c.DOI ? `DOI <a href="https://doi.org/${esc(c.DOI)}" target="_blank">${esc(c.DOI)}</a> · <button class="ico" style="font-size:12px;color:var(--ac);padding:0" id="bGsT" type="button">Buscar en Scholar</button>` : `<button class="ico" style="font-size:12px;color:var(--ac);padding:0" id="bGsT" type="button">Buscar en Scholar</button>`;
   $('bGsT').onclick = () => { $('iGs').value = $('fTit').textContent; S.mem.scholar.q = $('iGs').value; tab('Scholar'); if (S.gs.q !== $('iGs').value.trim()) gsBuscar(); };
   pdfDibuja(); yaDibuja(); $('bApunta').hidden = !AJ.registro;
-  S.esWeb = !!(c.accessed && !c.DOI && !S.pag?.esPdf && /^https?:/.test(S.pag?.url || '')); $('fCapF').hidden = !S.esWeb; $('fCap').checked = AJ.aCap;
+  S.esWeb = !!(c.accessed && !c.DOI && !S.pag?.esPdf && /^https?:/.test(S.pag?.url || '')); $('fCapF').hidden = !S.esWeb; $('fCap').checked = AJ.aCap; enlDibuja();
   if (c.accessed && !c.DOI) $('fDoi').innerHTML = `<a href="${esc(c.URL || S.pag.url)}" target="_blank" class="url">${esc((c.URL || S.pag.url).replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>`;
   $('fEst').value = AJ.estilo; $('bProxy').hidden = !AJ.proxy || !/^https?:/.test(S.pag?.url || '');
   if (S.pag?.sel && !$('fNota').value) { $('fNota').value = `«${S.pag.sel}»`; $('fNotaD').open = true; }   // lo subrayado en la página, como nota
@@ -159,7 +159,24 @@ async function mandar(items, boton) {
     boton.textContent = '✓ Guardado'; return r;
   } catch (e) { estado('⚠ ' + esc(e.message), 'mal'); boton.disabled = false; }
 }
+/* ---- v1.3: la captura, como archivo aparte (no cuenta como PDF); se puede enlazar a un paper que ya está en GPapers ---- */
+function enlDibuja() {
+  const L = S.lib?.papers?.filter(p => p.title) || [], ver = !!S.esWeb && $('fCap').checked && L.length > 0;
+  $('fEnlF').hidden = !ver; if (!ver) { S.enlace = null; $('fEnl').value = ''; }
+  $('fEnlL').innerHTML = L.slice(0, 3000).map(p => `<option value="${esc(p.title.slice(0, 200))}"></option>`).join('');
+  enlElige();
+}
+function enlElige() {
+  const t = normTit($('fEnl').value), p = t ? (S.lib?.papers || []).find(x => x.title && normTit(x.title.slice(0, 200)) === t) : null;
+  S.enlace = p ? {id: p.id, title: p.title} : null;
+  $('fEnlN').textContent = p ? '✓ La captura irá a este paper; la página no se guarda como referencia.' : $('fEnl').value.trim() ? 'Elige un título de la lista.' : '';
+  $('bGuardar').textContent = p ? '📸 Enlazar la captura al paper' : 'Guardar en GPapers';
+  for (const id of ['fSec', 'fTag']) $(id).disabled = !!p;
+}
+$('fEnl').oninput = enlElige;
+$('fCap').onchange = enlDibuja;
 $('bGuardar').onclick = () => {
+  if (S.esWeb && $('fCap').checked && S.enlace) return mandar([{tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim() || S.pag.titulo, captura: true, enlace: S.enlace, nota: $('fNota').value.trim()}], $('bGuardar'));
   const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.url)};
   if (S.csl) it.ref = {csl: {...S.csl, title: $('fTit').textContent.trim() || S.csl.title}};
   if (S.esWeb && $('fCap').checked) it.captura = true;
