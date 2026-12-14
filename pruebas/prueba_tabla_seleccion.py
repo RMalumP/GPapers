@@ -26,9 +26,9 @@ try:
     pg.goto(f'http://localhost:{port}/index.html'); pg.wait_for_timeout(1200); pg.evaluate(SEED); pg.wait_for_timeout(100)
     # ---------- editar: Secciones va justo después de Cita y antes de Etiquetas
     pg.evaluate("openPaper('p1')"); pg.wait_for_timeout(150); pg.evaluate("tab = 'all'; drawD()"); pg.wait_for_timeout(100)
-    eq('«Ver todo»: … Cita, Secciones, Etiquetas, Relacionados', pg.evaluate("[...document.querySelectorAll('#dlg details.cs:not(.cgrp)>summary')].map(s => s.textContent)")[-4:], ['Cita', 'Secciones', 'Etiquetas', 'Relacionados'])
+    eq('«Ver todo»: … Cita, Secciones, Etiquetas, Relacionados, Bibliografía', pg.evaluate("[...document.querySelectorAll('#dlg details.cs:not(.cgrp)>summary')].map(s => s.textContent)")[-5:], ['Cita', 'Secciones', 'Etiquetas', 'Relacionados', '📚 Bibliografía'])
     pg.evaluate("tab = 'cls'; drawD()"); pg.wait_for_timeout(100)
-    eq('pestaña de clasificación: Secciones, Etiquetas, Relacionados', pg.evaluate("[...document.querySelectorAll('#dlg details.cs>summary')].map(s => s.textContent)"), ['Secciones', 'Etiquetas', 'Relacionados'])
+    eq('pestaña de clasificación: Secciones, Etiquetas, Relacionados, Bibliografía', pg.evaluate("[...document.querySelectorAll('#dlg details.cs>summary')].map(s => s.textContent)"), ['Secciones', 'Etiquetas', 'Relacionados', '📚 Bibliografía'])
     pg.evaluate("$('#dlg').close()"); pg.wait_for_timeout(100)
     # ---------- tabla: clic en la celda de etiquetas
     pg.click('.tbl tr.rw[data-id=p2] td.c-tags'); pg.wait_for_timeout(100)
@@ -48,7 +48,7 @@ try:
     pg.click('#selAll', button='right'); pg.wait_for_timeout(100)
     eq('sin elegidos: solo las dos formas de elegir', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent)"), ['☑ Los que se ven (3)', '☑ Todo el proyecto (3)'])
     pg.click('#ctx button:has-text("los que se ven")'); pg.wait_for_timeout(150)
-    eq('elegir deja el panel abierto, ya con todo lo de Selección', [pg.evaluate("!$('#ctx').hidden"), pg.evaluate("SEL.size"), pg.evaluate("[...document.querySelectorAll('#ctx .sml')].map(x => x.firstChild.textContent.trim())")], [True, 3, ['📖 Lectura', '⭐ Valoración', '🏷️ Etiqueta', '📁 Sección']])
+    eq('elegir deja el panel abierto, ya con todo lo de Selección', [pg.evaluate("!$('#ctx').hidden"), pg.evaluate("SEL.size"), pg.evaluate("[...document.querySelectorAll('#ctx .sml')].map(x => x.firstChild.textContent.trim())")], [True, 3, ['📖 Lectura', '⭐ Valoración', '❝ Citado en tu trabajo', '🏷️ Etiqueta', '📁 Sección']])
     eq('etiquetas: llena si la tienen todos, a rayas si solo algunos', pg.evaluate("[...document.querySelectorAll('#ctx .smc')][0].innerHTML.match(/chip[^\"]*/g).map(x => x.trim())"), ['chip part', 'chip part', 'chip'])
     pg.click('#ctx .seg button:has-text("Leído")'); pg.wait_for_timeout(150)
     eq('lectura al momento y el panel sigue abierto', [pg.evaluate("db.papers.map(p => p.reading)"), pg.evaluate("!$('#ctx').hidden"), pg.evaluate("$('#ctx .seg button.on').textContent")], [['leido'] * 3, True, 'Leído'])
