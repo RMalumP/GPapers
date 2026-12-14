@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Importar referencias (BibTeX, RIS y DOI vía CrossRef) ===== */
 const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(/<[^>]+>/g, ''); return t.value.replace(/\s+/g, ' ').trim(); };
-const normTitle = s => cleanText(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
 const ACC = {"'": '\u0301', '`': '\u0300', '"': '\u0308', '^': '\u0302', '~': '\u0303'};
 const untex = s => s.replace(/\\(['`"^~])\s*\{?\\?([a-zA-Z])\}?/g, (_, a, c) => (c + ACC[a]).normalize('NFC')).replace(/\\c\s*\{?([cC])\}?/g, (_, c) => (c + '\u0327').normalize('NFC'))
   .replace(/\\ss\b/g, 'ß').replace(/\\&/g, '&').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();

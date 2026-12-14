@@ -4,14 +4,13 @@
    origen (IndexedDB «gpw-lib:<proyecto>»), así que no necesita Google. Devuelve al panel {ids, locs, m} y el panel inserta la cita. */
 const FD = {L: [], i: 0, group: [], m: 'p', st: 'apa'};
 const send = o => { try { Office.context.ui.messageParent(JSON.stringify(o)); } catch (e) { console.debug('[buscar]', o); } };
-const nrmF = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function parseQ() {   // «garcia 2021, 45» → texto y página
   const v = $('#q').value, i = v.lastIndexOf(','); return i > 0 && /\d/.test(v.slice(i + 1)) ? {q: v.slice(0, i).trim(), loc: v.slice(i + 1).trim().replace(/^(pp?\.|p[aá]gs?\.)\s*/i, '')} : {q: v.trim(), loc: ''};
 }
 function label(p) { const o = {...defSettings().export, ...db.settings.export, style: FD.st}; return citeTxt(STYLES[FD.st].inText(p, o, '').slice(-1)[0]?.t || (p.authors[0] || p.title)); }
 function draw() {
-  const {q} = parseQ(), W = nrmF(q).split(/\s+/).filter(Boolean);
-  FD.L = db.papers.filter(p => { const h = nrmF([p.title, p.alias, p.year, p.key, ...(p.authors || [])].join(' ')); return W.every(w => h.includes(w)); })
+  const {q} = parseQ(), W = norm(q).split(/\s+/).filter(Boolean);
+  FD.L = db.papers.filter(p => { const h = norm([p.title, p.alias, p.year, p.key, ...(p.authors || [])].join(' ')); return W.every(w => h.includes(w)); })
     .sort((a, b) => (b.cited ? 1 : 0) - (a.cited ? 1 : 0) || String(a.authors[0] || a.title).localeCompare(String(b.authors[0] || b.title), 'es') || (+a.year || 0) - (+b.year || 0)).slice(0, 40);
   FD.i = Math.min(FD.i, Math.max(0, FD.L.length - 1));
   $('#list').innerHTML = FD.L.map((p, i) => `<div class="it${i === FD.i ? ' sel' : ''}" data-i="${i}"><div class="itx"><b>${esc(label(p))}</b><br><span>${esc(p.alias || p.title)}</span></div></div>`).join('') || '<p class="small">Nada con esa búsqueda.</p>';

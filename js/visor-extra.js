@@ -500,7 +500,7 @@ async function vxOcrForget() {
 
 /* ===== 11 · 🃏 Anki ===== */
 function vxAnkiTxt(P, L, ep) {
-  const one = s => esc(String(s || '').replace(/\t/g, ' ').trim()).replace(/\r?\n/g, '<br>'), tag = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const one = s => esc(String(s || '').replace(/\t/g, ' ').trim()).replace(/\r?\n/g, '<br>'), tag = s => noAcc(s || '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
   const ttl = P ? shortTxt(P.alias || P.title || '') : vwTitle(), key = tag(P?.key || (P?.authors?.[0] ? String(P.authors[0]).split(',')[0] + (P.year || '') : ''));
   const rows = annSorted(L).filter(a => a.t || a.m).map(a => {
     const ref = P ? annCite(P, a.p + 1, ep) : `(${ep ? 'cap.' : 'p.'} ${a.p + 1})`, front = a.t ? one(a.t) : one(a.m);

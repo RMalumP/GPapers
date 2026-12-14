@@ -121,7 +121,7 @@ function dpMerge(keepId, ids) {
   const SKIP = new Set(['id', 'history', 'created', 'modified', 'notes', 'tagIds', 'sectionIds', 'bibIds', 'related', 'refTo', 'cites', 'general', 'rating', 'reading']), G = new Set(gone.map(q => q.id)), uniq = a => [...new Set(a)], moved = [];
   for (const q of gone) {
     for (const key of Object.keys(q)) if (!SKIP.has(key) && dpEmpty(k[key]) && !dpEmpty(q[key])) { k[key] = structuredClone(q[key]);
-      if (key === 'pdf' || key === 'pdf2') { const n = key === 'pdf2' ? 2 : 1, from = pdfKey(q.id, n); k[key].from ||= from; moved.push([from, pdfKey(k.id, n)]); }   // el archivo del PDF va con sus datos (como al citar desde la bandeja)
+      const n = PDF_N.find(x => pdfF(x) === key); if (n) { const from = pdfKey(q.id, n); k[key].from ||= from; moved.push([from, pdfKey(k.id, n)]); }   // el archivo del PDF va con sus datos (como al citar desde la bandeja)
       if (key === 'image' && q.image.kind === 'file') moved.push(['img:' + q.id, 'img:' + k.id]); }
     k.tagIds = uniq([...k.tagIds, ...q.tagIds]); k.sectionIds = uniq([...(k.sectionIds || []), ...(q.sectionIds || [])]); k.notes.push(...q.notes.map(n => ({...n})));
     if (!k.bibIds?.length && q.bibIds?.length) k.bibIds = [...q.bibIds];   // v40.40: su sección de bibliografía, si el que se queda no tenía
@@ -237,7 +237,6 @@ function progDraw() {   // barra de progreso de lectura del proyecto, en la cabe
    Cada hueco tiene su clave (pdfKey): la del primero es el id del paper, como siempre; la del segundo, <id>~2. Con ella se nombran el enlace
    en IndexedDB («pdf:<clave>») y la copia en Google Drive («gpapers-pdf-<clave>»). */
 const PDF_T = [{description: 'PDF o EPUB', accept: {'application/pdf': ['.pdf'], 'application/epub+zip': ['.epub']}}], DOC_ACC = '.pdf,.epub,application/pdf,application/epub+zip', PEND_PDF = new Map(), PDF_FILES = new Map();   // PEND_PDF: elegidos en el borrador · PDF_FILES: archivos de esta sesión (sin acceso a archivos); ambos por clave
-const PDF_N = [1, 2], pdfF = n => n === 2 ? 'pdf2' : 'pdf', pdfKey = (id, n) => n === 2 ? id + '~2' : id;
 const pdfsOf = p => PDF_N.filter(n => p[pdfF(n)]);   // huecos con PDF de un paper
 async function pdfChoose(key) {   // elige el archivo de un hueco (guardándolo en el borrador o en el paper); devuelve el File
   if (FSA) { const [h] = await showOpenFilePicker({types: PDF_T}); PEND_PDF.set(key, h); return {file: await h.getFile(), h}; }

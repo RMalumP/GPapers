@@ -517,7 +517,7 @@ async function docIdsLoad() {   // papers que ya están en el documento (citados
 function afterChange() { docIdsLoad().then(() => drawCite()); clearTimeout(GPW.repT); GPW.repT = setTimeout(() => docReport().catch(e => console.debug('[word]', e)), 2500); if ($('#t-doc').classList.contains('on')) drawDoc(); if ($('#t-hl').classList.contains('on')) drawHl(); }
 
 /* ---- Pestaña Subrayados (v40.16) ---- */
-const annsOf = p => ['pdf', 'pdf2'].flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
+const annsOf = p => PDF_N.map(pdfF).flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
 const mdPlain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/^>\s?/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 const notesOf = p => [...(String(p?.general || '').trim() ? [{id: 'gen', t: mdPlain(p.general), s: 'Notas generales'}] : []), ...(p?.notes || []).filter(n => mdPlain(n.content)).map(n => ({id: n.id, t: mdPlain(n.content), s: db.sections.find(x => x.id === n.sectionId)?.name || 'Sin sección'}))];
 function drawHl() {   // v40.27: buscar en todos los subrayados y notas, filtrar por color, y los papers en un desplegable
@@ -949,7 +949,7 @@ function toggleNoCite(id) {
   const p = GPW.lib.get(id); toast(i >= 0 ? 'Ya no va en la bibliografía sin cita.' : `${pName(p)} (${p.year || 's. f.'}) irá en la bibliografía aunque no lo cites en el texto.`, 3500, () => toggleNoCite(id));
   drawCite(); updateAll(true, autoBib() && i < 0 ? 'end' : false).catch(() => {});
 }
-const nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const nrm = t => norm(t || '').replace(/[^a-z0-9]+/g, ' ').trim();
 function paperFromText(t) {   // la entrada de la bibliografía (o un trozo con el título) → su paper
   const T = ' ' + nrm(t) + ' '; if (T.length < 6) return null;
   const H = db.papers.map(p => ({p, k: nrm(p.title).split(' ').slice(0, 8).join(' ')})).filter(x => x.k.length > 8 && T.includes(' ' + x.k));

@@ -63,7 +63,7 @@ async function lcMeta(s) {
       let ab = ''; const ii = w.abstract_inverted_index;
       if (ii && typeof ii === 'object') { const A = []; for (const [word, pos] of Object.entries(ii)) for (const p of pos || []) if (p < 120) A[p] = word; ab = A.filter(Boolean).join(' '); }
       return {t: String(w.display_name || w.title), au: (w.authorships || []).map(a => a.author?.display_name).filter(Boolean), y: w.publication_year || '', v: w.primary_location?.source?.display_name || '',
-        c: +w.cited_by_count || 0, oa: !!w.open_access?.is_oa, doi: normDoi(String(w.doi || '').replace(/^https?:\/\/doi\.org\//i, '')), ab};
+        c: +w.cited_by_count || 0, oa: !!w.open_access?.is_oa, doi: normDoi(w.doi), ab};
     } catch (e) { return null; }
   })();
   LC.meta.set(k, P); return P;

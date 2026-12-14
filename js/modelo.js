@@ -10,6 +10,8 @@
   cada paper lleva como mucho una en p.bibIds[] (lista para admitir grupos más adelante). Siempre en gris. Apagadas de entrada (settings.bibSecs). */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const noAcc = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // sin tildes ni diéresis (á → a, ñ → n)
+const norm = s => noAcc(s).toLowerCase();   // para buscar sin distinguir tildes ni mayúsculas
 const xesc = s => esc(String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ''));   // para XML (Word): además, sin los caracteres de control que XML no admite (el archivo no se abría)
 /* ===== Avisos y confirmaciones propios (en lugar de alert y confirm del navegador, que en la app instalada se ven fuera de estilo y bloquean la página) =====
    say(texto) avisa; askOk(texto, {ok, danger}) pregunta y devuelve true o false. Si ya hay uno abierto, el siguiente espera su turno.
@@ -123,12 +125,13 @@ function imgOk(i) {   // imagen del paper: URL, archivo local enlazado (solo el 
   return null;
 }
 const KEY_RX = /^[A-Za-z0-9_][A-Za-z0-9_:.+-]{0,63}$/;   // clave de cita: lo que aceptan BibTeX, biblatex y Pandoc sin escapar
+const PDF_N = [1, 2], pdfF = n => n === 2 ? 'pdf2' : 'pdf', pdfKey = (id, n) => n === 2 ? id + '~2' : id;   // hasta dos PDF o EPUB por paper: el campo del paper («pdf», «pdf2») y la clave de su archivo
 function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, importados, papelera) sin tocar los existentes
   for (const k of STR_F) p[k] = typeof p[k] === 'string' ? p[k] : '';
   p.editors = Array.isArray(p.editors) ? p.editors.filter(x => typeof x === 'string' && x.trim()) : [];
   p.authorType = Object.hasOwn(AUTH_T, p.authorType) ? p.authorType : 'auto';
   p.linkMode = Object.hasOwn(LINK_MODES, p.linkMode) ? p.linkMode : 'auto'; p.hideAccessed = !!p.hideAccessed; p.image = imgOk(p.image);
-  for (const k of ['pdf', 'pdf2']) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
+  for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
   if (p.retracted !== true) delete p.retracted;
   if (p.webExt !== true) delete p.webExt;   // v40.32: página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // v40: retractado según OpenAlex (solo se guarda si lo está)
   if (p.shot) { p.shots = [p.shot]; delete p.shot; }
