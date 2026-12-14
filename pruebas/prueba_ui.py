@@ -273,7 +273,7 @@ with sync_playwright() as pw:
     pg.evaluate("db.papers.pop(); fsToggle('adv', true); render()")
     eq('ya no existe el selector de posición de etiquetas', 'Etiquetas en cada paper' in pg.inner_text('#side'), False)
     order = "[...document.querySelectorAll('.card .ct > *')].map(e => e.className || e.tagName)"
-    eq('etiquetas entre Editar y el estado de lectura', pg.evaluate(order), ['sel', 'sm', 'sm cpb', 'tl', 'rd', 'x'])
+    eq('etiquetas entre Editar (y los 📄 🖼 discretos) y el estado de lectura', pg.evaluate(order), ['sel', 'sm', 'sm cpb', 'docb', 'tl', 'rd', 'x'])
     pg.set_viewport_size({'width': 700, 'height': 800}); pg.evaluate("db.tags.push(...Array.from({length: 8}, (_, i) => ({id: 'x' + i, name: 'Etiqueta larga ' + i, color: '#888888'}))); db.papers[0].tagIds = db.tags.map(t => t.id); render()"); pg.wait_for_timeout(200)
     eq('si no caben, van en su línea entre la barra y el título', pg.evaluate("(c => { const t = c.querySelector(':scope > .tl'), b = c.querySelector('.ct').getBoundingClientRect(), h = c.querySelector('.th').getBoundingClientRect(); return [!!t, t && t.getBoundingClientRect().top >= b.bottom - 1 && t.getBoundingClientRect().bottom <= h.top + 1]; })(document.querySelector('.card'))"), [True, True])
     pg.set_viewport_size({'width': 2600, 'height': 800}); pg.wait_for_timeout(300)
