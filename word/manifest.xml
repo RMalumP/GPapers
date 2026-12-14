@@ -157,6 +157,35 @@
                     <Item id="gpDestAll"><Label resid="L.gpDestAll"/><Supertip><Title resid="L.gpDestAll"/><Description resid="T.gpDestAll"/></Supertip><Icon><bt:Image size="16" resid="I.biblio.16"/><bt:Image size="32" resid="I.biblio.32"/><bt:Image size="80" resid="I.biblio.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpDestAll</FunctionName></Action></Item>
                   </Items>
                 </Control>
+                <Control xsi:type="Menu" id="gpOrdM">
+                  <Label resid="L.gpOrdM"/>
+                  <Supertip><Title resid="L.gpOrdM"/><Description resid="T.gpOrdM"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon>
+                  <Items>
+                    <Item id="gpO_az"><Label resid="L.gpO_az"/><Supertip><Title resid="L.gpO_az"/><Description resid="T.gpO_az"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_az</FunctionName></Action></Item>
+                    <Item id="gpO_za"><Label resid="L.gpO_za"/><Supertip><Title resid="L.gpO_za"/><Description resid="T.gpO_za"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_za</FunctionName></Action></Item>
+                    <Item id="gpO_cite"><Label resid="L.gpO_cite"/><Supertip><Title resid="L.gpO_cite"/><Description resid="T.gpO_cite"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_cite</FunctionName></Action></Item>
+                    <Item id="gpO_old"><Label resid="L.gpO_old"/><Supertip><Title resid="L.gpO_old"/><Description resid="T.gpO_old"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_old</FunctionName></Action></Item>
+                    <Item id="gpO_new"><Label resid="L.gpO_new"/><Supertip><Title resid="L.gpO_new"/><Description resid="T.gpO_new"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_new</FunctionName></Action></Item>
+                    <Item id="gpO_title"><Label resid="L.gpO_title"/><Supertip><Title resid="L.gpO_title"/><Description resid="T.gpO_title"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_title</FunctionName></Action></Item>
+                    <Item id="gpO_style"><Label resid="L.gpO_style"/><Supertip><Title resid="L.gpO_style"/><Description resid="T.gpO_style"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpO_style</FunctionName></Action></Item>
+                    <Item id="gpOrdList"><Label resid="L.gpOrdList"/><Supertip><Title resid="L.gpOrdList"/><Description resid="T.gpOrdList"/></Supertip><Icon><bt:Image size="16" resid="I.orden.16"/><bt:Image size="32" resid="I.orden.32"/><bt:Image size="80" resid="I.orden.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpOrdList</FunctionName></Action></Item>
+                  </Items>
+                </Control>
+                <Control xsi:type="Menu" id="gpNumM">
+                  <Label resid="L.gpNumM"/>
+                  <Supertip><Title resid="L.gpNumM"/><Description resid="T.gpNumM"/></Supertip>
+                  <Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon>
+                  <Items>
+                    <Item id="gpN_yes"><Label resid="L.gpN_yes"/><Supertip><Title resid="L.gpN_yes"/><Description resid="T.gpN_yes"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpN_yes</FunctionName></Action></Item>
+                    <Item id="gpN_no"><Label resid="L.gpN_no"/><Supertip><Title resid="L.gpN_no"/><Description resid="T.gpN_no"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpN_no</FunctionName></Action></Item>
+                    <Item id="gpN_style"><Label resid="L.gpN_style"/><Supertip><Title resid="L.gpN_style"/><Description resid="T.gpN_style"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpN_style</FunctionName></Action></Item>
+                    <Item id="gpD_off"><Label resid="L.gpD_off"/><Supertip><Title resid="L.gpD_off"/><Description resid="T.gpD_off"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpD_off</FunctionName></Action></Item>
+                    <Item id="gpD_long"><Label resid="L.gpD_long"/><Supertip><Title resid="L.gpD_long"/><Description resid="T.gpD_long"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpD_long</FunctionName></Action></Item>
+                    <Item id="gpD_em"><Label resid="L.gpD_em"/><Supertip><Title resid="L.gpD_em"/><Description resid="T.gpD_em"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpD_em</FunctionName></Action></Item>
+                    <Item id="gpD_hy"><Label resid="L.gpD_hy"/><Supertip><Title resid="L.gpD_hy"/><Description resid="T.gpD_hy"/></Supertip><Icon><bt:Image size="16" resid="I.numerar.16"/><bt:Image size="32" resid="I.numerar.32"/><bt:Image size="80" resid="I.numerar.80"/></Icon><Action xsi:type="ExecuteFunction"><FunctionName>gpD_hy</FunctionName></Action></Item>
+                  </Items>
+                </Control>
               </Group>
               <Group id="gpGHer">
                 <Label resid="L.gpGHer"/>
@@ -276,6 +305,12 @@
         <bt:Image id="I.estilo.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-16.png"/>
         <bt:Image id="I.estilo.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-32.png"/>
         <bt:Image id="I.estilo.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-80.png"/>
+        <bt:Image id="I.orden.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/orden-16.png"/>
+        <bt:Image id="I.orden.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/orden-32.png"/>
+        <bt:Image id="I.orden.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/orden-80.png"/>
+        <bt:Image id="I.numerar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/numerar-16.png"/>
+        <bt:Image id="I.numerar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/numerar-32.png"/>
+        <bt:Image id="I.numerar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/numerar-80.png"/>
         <bt:Image id="I.aqui.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/aqui-16.png"/>
         <bt:Image id="I.aqui.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/aqui-32.png"/>
         <bt:Image id="I.aqui.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/aqui-80.png"/>
@@ -327,6 +362,23 @@
         <bt:String id="L.gpGSal" DefaultValue="Salida"/>
         <bt:String id="L.gpEstilo" DefaultValue="Estilo"/>
         <bt:String id="L.tab" DefaultValue="GPapers"/>
+        <bt:String id="L.gpOrdM" DefaultValue="Ordenar"/>
+        <bt:String id="L.gpNumM" DefaultValue="Números y autor"/>
+        <bt:String id="L.gpO_az" DefaultValue="Autor A → Z"/>
+        <bt:String id="L.gpO_za" DefaultValue="Autor Z → A"/>
+        <bt:String id="L.gpO_cite" DefaultValue="Por aparición en el texto"/>
+        <bt:String id="L.gpO_old" DefaultValue="Año: antiguo → reciente"/>
+        <bt:String id="L.gpO_new" DefaultValue="Año: reciente → antiguo"/>
+        <bt:String id="L.gpO_title" DefaultValue="Por título"/>
+        <bt:String id="L.gpO_style" DefaultValue="Como manda el estilo"/>
+        <bt:String id="L.gpOrdList" DefaultValue="Por lista o apartado…"/>
+        <bt:String id="L.gpN_yes" DefaultValue="Numerar (1., 2., 3.)"/>
+        <bt:String id="L.gpN_no" DefaultValue="Sin números"/>
+        <bt:String id="L.gpN_style" DefaultValue="Números como el estilo"/>
+        <bt:String id="L.gpD_off" DefaultValue="Autor repetido: entero"/>
+        <bt:String id="L.gpD_long" DefaultValue="Autor repetido: ———"/>
+        <bt:String id="L.gpD_em" DefaultValue="Autor repetido: —"/>
+        <bt:String id="L.gpD_hy" DefaultValue="Autor repetido: -"/>
         <bt:String id="L.gpGBib" DefaultValue="Bibliografías"/>
         <bt:String id="L.gpGHer" DefaultValue="Herramientas"/>
         <bt:String id="L.gpHereB" DefaultValue="Bibliografía aquí"/>
@@ -364,6 +416,23 @@
         <bt:String id="T.gpExpB" DefaultValue="Copia para entregar, Typst, LaTeX o solo la bibliografía."/>
         <bt:String id="T.gpEstilo" DefaultValue="Cambia el estilo de cita de este documento y rehace citas y bibliografía."/>
         <bt:String id="T.st" DefaultValue="Usar este estilo en este documento."/>
+        <bt:String id="T.gpOrdM" DefaultValue="Cómo se ordena la bibliografía (regla general; cada lista o apartado puede tener la suya en el panel)."/>
+        <bt:String id="T.gpNumM" DefaultValue="Numerar la bibliografía y poner una raya en vez del autor cuando se repite (regla general)."/>
+        <bt:String id="T.gpO_az" DefaultValue="Ordena por autor, de la A a la Z."/>
+        <bt:String id="T.gpO_za" DefaultValue="Ordena por autor, de la Z a la A."/>
+        <bt:String id="T.gpO_cite" DefaultValue="Ordena según el orden en que citas cada obra en el texto."/>
+        <bt:String id="T.gpO_old" DefaultValue="Ordena por año, del más antiguo al más reciente."/>
+        <bt:String id="T.gpO_new" DefaultValue="Ordena por año, del más reciente al más antiguo."/>
+        <bt:String id="T.gpO_title" DefaultValue="Ordena por título, de la A a la Z."/>
+        <bt:String id="T.gpO_style" DefaultValue="Usa el orden que manda el estilo de cita."/>
+        <bt:String id="T.gpOrdList" DefaultValue="Abre el panel para elegir el orden y los números de cada lista o apartado."/>
+        <bt:String id="T.gpN_yes" DefaultValue="Pone 1., 2., 3.… delante de cada obra."/>
+        <bt:String id="T.gpN_no" DefaultValue="Quita los números de la bibliografía."/>
+        <bt:String id="T.gpN_style" DefaultValue="Números solo si el estilo es numérico."/>
+        <bt:String id="T.gpD_off" DefaultValue="Cada obra lleva el nombre entero del autor."/>
+        <bt:String id="T.gpD_long" DefaultValue="Si una obra es del mismo autor que la anterior, sale ——— (2021) en vez del nombre."/>
+        <bt:String id="T.gpD_em" DefaultValue="Si una obra es del mismo autor que la anterior, sale — (2021) en vez del nombre."/>
+        <bt:String id="T.gpD_hy" DefaultValue="Si una obra es del mismo autor que la anterior, sale - (2021) en vez del nombre."/>
         <bt:String id="T.gpHereB" DefaultValue="Pone (o mueve) la bibliografía donde está el cursor. Si el cursor está en tu propio título («Bibliografía»), usa ese y no añade otro."/>
         <bt:String id="T.gpOtraB" DefaultValue="Otra bibliografía con su propio título donde está el cursor (por ejemplo «Fuentes primarias»). En el panel eliges qué obras lleva."/>
         <bt:String id="T.gpApB" DefaultValue="Un apartado con su subtítulo dentro de una bibliografía (por ejemplo «Fuentes primarias» bajo «Bibliografía»)."/>
