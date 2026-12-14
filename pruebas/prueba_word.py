@@ -202,7 +202,7 @@ with sync_playwright() as pw:
         mt = Z.read([x for x in names if x.endswith('/main.typ')][0]).decode() if Z else ''
         rb = Z.read([x for x in names if x.endswith('/refs.bib')][0]).decode() if Z else ''
         ks = A.evaluate("DOCSET.gpk || {}")
-        eq('Typst: plantilla tesis, títulos, citas con las claves del .bib y bibliografía', ['#import "plantilla.typ": tesis' in mt, '= Introducción' in mt, ('@' + ks.get('p1', '?') + '[p. 45]') in mt, ('@' + ks.get('p1', '?')) in rb.replace('{', '@', 1) or ('{' + ks.get('p1', '?') + ',') in rb, '#bibliography("refs.bib"' in mt, 'style: "apa"' in mt], [True] * 6)
+        eq('Typst: plantilla tesis, títulos, citas con las claves del .bib y bibliografía', ['#import "plantilla.typ": tesis' in mt, '= Introducción' in mt, ('@' + ks.get('p1', '?') + '[p. 45]') in mt, ('@' + ks.get('p1', '?')) in rb.replace('{', '@', 1) or ('{' + ks.get('p1', '?') + ',') in rb, '#bibliography("refs.bib"' in mt or 'referencias.with(read("refs.bib"))' in mt, 'style: "apa"' in mt], [True] * 6)
         eq('Typst: las claves quedan guardadas en el documento', sorted(ks.keys()), ['p1', 'p2'])
         u = A.evaluate("TYUP.filter(x => x[2].kind === 'typst')")
         eq('Typst: el .bib, las claves y los papers van a la carpeta privada de Drive', [len(u), u and u[0][1].startswith('gpapers-typst-'), u and u[0][2]['keys'] == ks, u and sorted(u[0][2]['ids']), u and u[0][2]['bib'] == rb.rstrip('\n') + '' or u and u[0][2]['bib'].strip() == rb.strip()], [1, True, True, ['p1', 'p2'], True])

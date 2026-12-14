@@ -4,7 +4,14 @@ use serde::Deserialize;
 use std::collections::HashMap;
 
 #[derive(Deserialize, Debug, Clone, Default)]
-pub struct Cita { #[serde(default)] pub ids: Vec<String>, #[serde(default)] pub locs: Vec<String>, #[serde(default)] pub m: String, #[serde(default)] pub r#fn: bool }
+pub struct Cita { #[serde(default)] pub ids: Vec<String>, #[serde(default)] pub locs: Vec<String>, #[serde(default)] pub m: String, #[serde(default)] pub r#fn: bool,
+    /// v40.41: prefijo y sufijo de cada obra («véase», «cursiva añadida»)
+    #[serde(default)] pub pre: Vec<String>, #[serde(default)] pub suf: Vec<String> }
+
+impl Cita {
+    pub fn pre_de(&self, i: usize) -> String { self.pre.get(i).map(|x| x.trim().to_string()).unwrap_or_default() }
+    pub fn suf_de(&self, i: usize) -> String { self.suf.get(i).map(|x| x.trim().to_string()).unwrap_or_default() }
+}
 
 /// v40.41: una lista de la bibliografía tal como la hace Word (ajuste «gpbs» del documento): su etiqueta, la bibliografía de la que es apartado,
 /// su título ('' = sin título), sus obras y si lleva orden, números o raya propios (fx: Typst copia la lista de Word)
@@ -43,10 +50,10 @@ impl Opc {
 #[derive(Default)]
 pub struct Salida { pub typ: String, pub pre: String, pub titulo: String, pub subtitulo: String, pub imagenes: Vec<(String, String)>, pub avisos: Vec<String> }
 
-pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool, en_listas: Vec<String>, gpbib_dada: bool }
+pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool, en_listas: Vec<String>, gpbib_dada: bool, en_nota: bool }
 
 pub fn escribir(bl: &[Bl], o: &Opc) -> Salida {
-    let mut e = E { o, s: Salida::default(), nota_estilo: o.estilo.as_deref().map(|s| s.contains("notes")).unwrap_or(false), bib_dada: false, en_listas: vec![], gpbib_dada: false };
+    let mut e = E { o, s: Salida::default(), nota_estilo: o.estilo.as_deref().map(|s| s.contains("notes")).unwrap_or(false), bib_dada: false, en_listas: vec![], gpbib_dada: false, en_nota: false };
     let cuerpo = e.bloques(bl, true);
     let mut s = e.s;
     s.typ = cuerpo;
@@ -156,7 +163,8 @@ impl<'a> E<'a> {
             let fuera: Vec<String> = self.o.citadas().into_iter().filter(|k| !self.en_listas.contains(k)).collect();
             if !fuera.is_empty() {
                 let d = self.def_gpbib();
-                out.push_str(&format!("\n\n{d}#gpbib(claves: {}, oculta: true)", tupla(&fuera)));
+                let st = esc_str(self.o.estilo.as_deref().unwrap_or("apa"));
+                out.push_str(&format!("\n\n{d}#gpbib(claves: {}, oculta: true, style: \"{st}\")", tupla(&fuera)));
             }
         }
         out
@@ -315,7 +323,10 @@ impl<'a> E<'a> {
                         if let [Bl::P { ins, .. }] = b.as_slice() {
                             let c: Vec<&In> = ins.iter().filter(|x| !matches!(x, In::T(t, _) if t.trim().is_empty() || t.trim() == "·")).collect();
                             if let [In::Cita { cid, texto }] = c.as_slice() {
-                                if let Some(r) = self.cita(cid, texto, sig) { s.push_str(&r); continue; }
+                                self.en_nota = true;
+                                let r = self.cita(cid, texto, sig);
+                                self.en_nota = false;
+                                if let Some(r) = r { s.push_str(&r); continue; }
                             }
                         }
                     }
@@ -338,14 +349,28 @@ impl<'a> E<'a> {
             match self.o.claves.get(id) { Some(k) => ks.push(k.clone()), None => { self.s.avisos.push(format!("Sin clave para el paper {id} (cita «{}»): queda como texto.", plano(texto))); return None; } }
         }
         if ks.is_empty() { return None; }
-        let loc = |i: usize| c.locs.get(i).map(|l| loc_lbl(l)).unwrap_or_default();
+        // v40.41: un prefijo dentro del paréntesis («(véase García, 2021)») no cabe en una cita de Typst: el texto de Word y la cita, oculta
+        // v40.41: con estilos numéricos, «Autor (año)» y «(año)» son la cita normal, como en Word ([1], (1))
+        let numerico = matches!(self.o.estilo.as_deref(), Some("ieee" | "nlm-citation-sequence" | "vancouver" | "iso-690-numeric"));
+        let mla = self.o.estilo.as_deref() == Some("mla");
+        let forma = if self.nota_estilo || numerico { "p" } else { c.m.as_str() };
+        if (0..ks.len()).any(|i| !c.pre_de(i).is_empty()) && !matches!(forma, "n" | "y") {
+            let ocultas: String = ks.iter().map(|k| format!("#cite(<{k}>, form: none)")).collect();
+            let fin = if sig.map(|c| !c.is_whitespace()).unwrap_or(false) { ";" } else { "" };
+            let t = self.inl(texto);
+            return Some(if self.en_nota { format!("#footnote[{}]{ocultas}{fin}", t.trim()) } else { format!("{t}{ocultas}{fin}") });
+        }
+        let loc = |i: usize| { let l = c.locs.get(i).map(|l| loc_lbl(l)).unwrap_or_default(); let s = c.suf_de(i); if s.is_empty() { l } else if l.is_empty() { s } else { format!("{l}, {s}") } };
+        let pre = |i: usize| { let p = c.pre_de(i); if p.is_empty() { p } else { format!("{} ", esc(&p)) } };
         let sup = |l: &str| if l.is_empty() { String::new() } else { format!(", supplement: [{}]", esc(l)) };
         let sig_etq = sig.map(es_etq).unwrap_or(false) || sig == Some('[');
         let fin = if sig.map(|c| !c.is_whitespace()).unwrap_or(false) { ";" } else { "" };
-        let r = match c.m.as_str() {
-            "n" if !self.nota_estilo => ks.iter().enumerate().map(|(i, k)| format!("#cite(<{k}>, form: \"prose\"{})", sup(&loc(i)))).collect::<Vec<_>>().join("; ") + fin,
-            "y" if !self.nota_estilo => {
-                let ys = ks.iter().map(|k| format!("#cite(<{k}>, form: \"year\")")).collect::<Vec<_>>().join(", ");
+        let r = match forma {
+            // MLA: «Martín» o «Martín (45)» (la forma «prose» de Typst deja «Martín ()» sin página)
+            "n" if mla => ks.iter().enumerate().map(|(i, k)| { let l = loc(i); let l = l.trim_start_matches("pp. ").trim_start_matches("p. "); format!("{}#cite(<{k}>, form: \"author\"){}", pre(i), if l.is_empty() { String::new() } else { format!(" ({})", esc(l)) }) }).collect::<Vec<_>>().join("; ") + fin,
+            "n" => ks.iter().enumerate().map(|(i, k)| format!("{}#cite(<{k}>, form: \"prose\"{})", pre(i), sup(&loc(i)))).collect::<Vec<_>>().join("; ") + fin,
+            "y" => {
+                let ys = ks.iter().enumerate().map(|(i, k)| format!("{}#cite(<{k}>, form: \"year\")", pre(i))).collect::<Vec<_>>().join(", ");
                 let l = loc(0);
                 format!("({ys}{})", if l.is_empty() { String::new() } else { format!(", {}", esc(&l)) })
             }

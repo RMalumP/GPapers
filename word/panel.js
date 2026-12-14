@@ -579,7 +579,7 @@ async function exportTypst() {
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
   const st = $('#tyCit').value, pl = $('#tyPl').value, C = docCites(), {P, bib, gpk} = await tyKeys();
   const [docx, cv, plant] = await Promise.all([WD.docx(), conv(), fetch(new URL('../typst/gpapers/plantilla.typ', location.href)).then(r => { if (!r.ok) throw Error('plantilla'); return r.text(); })]);
-  const o = {gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
+  const o = {gpc: C, gpk, gpn: docNoCite(), gpbs: DS.get('gpbs'), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
   const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
   const nom = docName().replace(/\.docx?$/i, '') || 'documento', lang = o.en ? 'en' : 'es';
   const head = `// Exportado de Word con GPapers (${new Date().toLocaleDateString('es-ES')}). El diseño está en plantilla.typ.\n#import "plantilla.typ": ${pl}\n#show: ${pl}.with(\n  titulo: [${j.titulo || typEsc(nom)}],\n` + (j.subtitulo ? `  subtitulo: [${j.subtitulo}],\n` : '') + (j.autor ? `  autor: [${typEsc(j.autor)}],\n` : '') + (pl === 'tesis' ? `  indice: ${!j.typ.includes('#outline()')},\n` : '') + `  lang: "${lang}",\n)\n\n`;
@@ -602,7 +602,7 @@ async function exportLatex() {
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
   const st = $('#txCit').value, pl = $('#txPl').value, C = docCites(), {bib, gpk} = await tyKeys();
   const [docx, cv] = await Promise.all([WD.docx(), conv()]);
-  const o = {formato: 'latex', plantilla: pl, gpc: C, gpk, gpn: docNoCite(), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
+  const o = {formato: 'latex', plantilla: pl, gpc: C, gpk, gpn: docNoCite(), gpbs: DS.get('gpbs'), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
   const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
   const nom = docName().replace(/\.docx?$/i, '') || 'documento';
   const files = [[nom + '/main.tex', j.tex], [nom + '/LEEME.txt', TX_LEEME.replace(/\n/g, '\r\n')]];

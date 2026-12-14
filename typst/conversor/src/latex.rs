@@ -295,22 +295,25 @@ impl<'a> E<'a> {
             match self.o.claves.get(id) { Some(k) => ks.push(k.clone()), None => { self.s.avisos.push(format!("Sin clave para el paper {id} (cita «{}»): queda como texto.", plano(texto))); return None; } }
         }
         if ks.is_empty() { return None; }
-        let loc = |i: usize| c.locs.get(i).map(|l| postnote(l)).unwrap_or_default();
-        let hay_loc = (0..ks.len()).any(|i| !loc(i).is_empty());
+        // v40.41: el sufijo, detrás de la página (postnote); el prefijo, prenote: \parencite[véase][45, cursiva añadida]{k}
+        let loc = |i: usize| { let l = c.locs.get(i).map(|l| postnote(l)).unwrap_or_default(); let s = esc(&c.suf_de(i)); if s.is_empty() { l } else if l.is_empty() { s } else { format!("{l}, {s}") } };
+        let pre = |i: usize| esc(&c.pre_de(i));
+        let hay_pre = (0..ks.len()).any(|i| !pre(i).is_empty());
+        let hay_loc = hay_pre || (0..ks.len()).any(|i| !loc(i).is_empty());
+        let opt = |i: usize| { let (p, l) = (pre(i), loc(i)); if !p.is_empty() { format!("[{p}][{l}]") } else if l.is_empty() { String::new() } else { format!("[{l}]") } };
         // varias claves con páginas distintas: \parencites[45]{a}[12]{b}
         let cmd = |base: &str| -> String {
             if ks.len() == 1 || !hay_loc {
-                let l = loc(ks.len() - 1);
-                let l = if l.is_empty() { String::new() } else { format!("[{l}]") };
-                format!("\\{base}{l}{{{}}}", ks.join(","))
+                format!("\\{base}{}{{{}}}", opt(ks.len() - 1), ks.join(","))
             } else {
-                let partes: String = ks.iter().enumerate().map(|(i, k)| { let l = loc(i); if l.is_empty() { format!("{{{k}}}") } else { format!("[{l}]{{{k}}}") } }).collect();
+                let partes: String = ks.iter().enumerate().map(|(i, k)| format!("{}{{{k}}}", opt(i))).collect();
                 format!("\\{base}s{partes}")
             }
         };
+        let numerico = matches!(self.o.estilo.as_deref(), Some("ieee" | "numeric-comp" | "iso-numeric"));   // v40.41: «(año)» en numéricos = cita normal, como en Word
         Some(match c.m.as_str() {
             "n" if !self.nota_estilo => cmd("textcite"),
-            "y" if !self.nota_estilo => {
+            "y" if !self.nota_estilo && !numerico => {
                 let ys = ks.iter().map(|k| format!("\\citeyear{{{k}}}")).collect::<Vec<_>>().join(", ");
                 let l = c.locs.first().map(|l| loc_lbl(l)).unwrap_or_default();
                 format!("({ys}{})", if l.is_empty() { String::new() } else { format!(", {}", esc(&l)) })

@@ -21,7 +21,7 @@ pub fn estilo_typst(gp: &str) -> Option<&'static str> {
         "chicago_af" => "chicago-author-date",
         "chicago_nb" => "chicago-notes",
         "mla" => "mla",
-        "vancouver" | "vancouver2" => "vancouver",
+        "vancouver" | "vancouver2" => "nlm-citation-sequence",   // v40.41: el Vancouver de Typst 0.15 (antes «vancouver», ya en desuso)
         "une_nf" => "iso-690-author-date",
         "une_num" => "iso-690-numeric",
         _ => return None,

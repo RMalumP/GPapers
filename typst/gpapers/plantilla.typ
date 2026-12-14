@@ -1,6 +1,9 @@
 // Plantillas de GPapers para Typst: «tesis» y «articulo».
 // main.typ (el texto que viene de Word) solo las usa: retoca aquí márgenes, letra o portada y no se pierde al volver a exportar.
 
+// v40.41: el APA de Typst pone «(2006,)» en webs, audios, leyes… cuando solo hay año: fuera la coma
+#let _gp-arreglos(it) = { show regex("\(\d{4}[a-z]?,\)"): t => t.text.replace(",)", ")"); it }
+
 #let _fecha(f) = if type(f) == datetime { f.display("[day]/[month]/[year]") } else { f }
 
 /// Tesis o TFG: portada, índice, capítulos que empiezan en página nueva, numeración 1.1
@@ -27,6 +30,7 @@
   set figure(gap: 0.8em)
   show quote.where(block: true): set pad(x: 1.27cm)
   show quote.where(block: true): set par(first-line-indent: 0pt)
+  show bibliography: _gp-arreglos
 
   // portada
   page(numbering: none, align(center)[
@@ -68,6 +72,7 @@
   show heading.where(level: 1): set text(13pt)
   show figure.caption: set text(size: 9.5pt)
   show quote.where(block: true): set pad(x: 1cm)
+  show bibliography: _gp-arreglos
 
   align(center)[
     #text(17pt, weight: "bold", titulo)
@@ -115,5 +120,5 @@
     let s = _gp-sub(t, ks)
     if s.trim() != "" { bibliography(bytes(s), full: true, ..args) }
   }
-  if oculta { show bibliography: none; b } else { b }
+  if oculta { show bibliography: none; b } else { show bibliography: _gp-arreglos; b }
 }

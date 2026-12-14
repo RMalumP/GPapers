@@ -11,7 +11,7 @@
 //   #referencias(read("refs.bib"), title: [Bibliografía])   // las citadas que no van en otra lista
 //
 // El lector es el mismo del complemento de Word (Rust → WebAssembly: conversor.wasm).
-#import "plantilla.typ": tesis, articulo, referencias
+#import "plantilla.typ": tesis, articulo, referencias, _gp-arreglos
 
 #let _p = plugin("conversor.wasm")
 #let _leer(datos, opciones) = json(_p.convertir(datos, bytes(json.encode(opciones, pretty: false))))
@@ -41,5 +41,6 @@
   let j = _leer(datos, o)
   let gpimg(parte, width: auto) = image(_p.parte(datos, bytes(parte)), width: width)
   let gpbib(claves: none, oculta: false, ..a) = if claves == none and not oculta { bibliography(if type(bib) == bytes { bib } else { bytes(bib) }, ..a) } else { referencias(bib, claves: if claves == none { () } else { claves }, oculta: oculta, ..a) }
+  show bibliography: _gp-arreglos
   eval(j.typ, mode: "markup", scope: (gpimg: gpimg, gpbib: gpbib))
 }

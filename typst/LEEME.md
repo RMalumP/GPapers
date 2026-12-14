@@ -77,7 +77,7 @@ Las citas usan el estilo de Typst equivalente al de GPapers:
 | Chicago autor-fecha | `chicago-author-date` |
 | Chicago notas | `chicago-notes` |
 | MLA | `mla` |
-| Vancouver | `vancouver` |
+| Vancouver | `nlm-citation-sequence` (antes `vancouver`, en desuso desde Typst 0.15) |
 | UNE/ISO 690 autor-fecha | `iso-690-author-date` |
 | UNE/ISO 690 numérico | `iso-690-numeric` |
 

@@ -8,6 +8,14 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **LaTeX**: una lista por bibliografía y apartado (categorías de biblatex).
 - **Extensión de VS Code 0.2.0**: «GPapers: nueva bibliografía» (título, sin título o el tuyo; la general, solo las asignadas o las que elijas), «añadir apartado», «las citas nuevas van a…» (también en la barra de abajo) y «mover la cita a otra lista» (clic derecho). Sugiere claves dentro de `claves: ("…")` y avisa de las que no están en los `.bib`.
 - El complemento de Word guarda las listas en el documento (`gpbs`) para Typst y LaTeX.
+- **Revisado de punta a punta** (nueva prueba `prueba_typst_completo.py`): los 11 estilos de GPapers, los 24 tipos de obra y todas las formas de cita, por el .zip y en vivo con el paquete, con una bibliografía o con varias. Arreglado:
+  - **Prefijo y sufijo** de una cita («véase», «cursiva añadida») ya no se pierden: el sufijo va con la página; un prefijo dentro del paréntesis copia el texto de Word. En LaTeX, `\parencite[véase][45]{…}`.
+  - **Notas al pie** (Chicago notas) con prefijo: siguen siendo nota.
+  - **Estilos numéricos** (IEEE, Vancouver, UNE numérico): «Autor (año)» y «(año)» salen como la cita normal, igual que en Word, sin perder la página.
+  - **MLA**: «Martín (45)» en vez de «Martín ()».
+  - **APA**: fuera la coma de «(2006,)» que pone Typst en webs, audios, leyes y otros tipos.
+  - **Vancouver** usa `nlm-citation-sequence` (Typst 0.15 avisaba de que `vancouver` está en desuso).
+  - Las obras citadas que el estilo deja fuera de la bibliografía (p. ej. comunicaciones personales en APA) se resuelven con el mismo estilo.
 
 ## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
