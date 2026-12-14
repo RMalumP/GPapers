@@ -190,8 +190,7 @@ function vwConcShow() {
 function vwConcTap() { if (!vwConcHidden()) return false; vwAutoPause(true); return true; }   // con las barras ocultas, un toque solo las saca
 function vwAutoShow() {
   vwConcShow(); wlSync(); const b = vwAutoBar(); b.hidden = !VW.auto; if (!VW.auto) return;
-  b.querySelector('.vwcb').classList.toggle('on', vwConcOn()); $('#vwAutoR').value = VW.autoLv; $('#vwAutoV').textContent = vwAutoFmt(VW.autoLv); b.classList.toggle('paused', !!VW.autoPaused);
-  const p = b.querySelector('.vwap'); p.textContent = VW.autoPaused ? '▶' : '⏸'; p.title = (VW.autoPaused ? 'Seguir' : 'Pausa') + ' (barra espaciadora, o toque en el centro de la página)'; p.ariaLabel = VW.autoPaused ? 'Seguir' : 'Pausa';
+  rdAutoBar(VW, b, 'vw');
 }
 function vwAutoStart() {
   if (!VW.open) return;
@@ -200,13 +199,9 @@ function vwAutoStart() {
   vwAutoShow(); cancelAnimationFrame(VW.autoRaf); VW.autoRaf = requestAnimationFrame(vwAutoTick);
 }
 function vwAutoStop() { if (!VW.auto) return; VW.auto = false; cancelAnimationFrame(VW.autoRaf); vwAutoShow(); }
-function vwAutoPause(on) {
-  if (!VW.auto) return; VW.autoPaused = on ?? !VW.autoPaused;
-  if (!VW.autoPaused) { const sc = $('#vwScroll'); VW.autoY = sc.scrollTop; VW.autoT = 0; if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) VW.autoPaused = true; }   // al final no hay nada más
-  vwAutoShow();
-}
-function vwAutoSet(v) { VW.autoLv = vwAutoR(v); try { localStorage.setItem(VW_AUTO_K, VW.autoLv); } catch (e) {} vwAutoShow(); }
-function vwAutoSpeed(d) { vwAutoSet((VW.auto ? VW.autoLv : vwAutoLv()) + d / 2); toast(`Velocidad ${vwAutoFmt(VW.autoLv)} de 20`, [], 900); }   // cada paso, medio punto
+function vwAutoPause(on) { if (rdAutoPause(VW, $('#vwScroll'), on)) vwAutoShow(); }
+function vwAutoSet(v) { rdAutoSet(VW, v); vwAutoShow(); }
+function vwAutoSpeed(d) { rdAutoSpeed(VW, vwAutoSet, d); }
 function vwAutoTick(t) {
   if (!VW.auto || !VW.open) return; VW.autoRaf = requestAnimationFrame(vwAutoTick);
   const dt = VW.autoT ? Math.min(.1, (t - VW.autoT) / 1000) : 0; VW.autoT = t;
@@ -266,8 +261,7 @@ async function vwCropCalc(gen, show) {
 const vwBms = () => vwHolders()[0]?.bm || [];
 function vwBmSet(L) {
   const hs = vwHolders(); if (!hs.length) return; L = bmClean(L);
-  for (const h of hs) { if (L.length) h.bm = [...L]; else delete h.bm; if (VW.src.kind === 'inbox') h.up = vwNow(); }
-  const P = VW.src.kind === 'paper' && db.papers.find(p => p.id === VW.src.id); if (P && hs.includes(P[pdfF(VW.src.n)])) P.modified = vwNow();
+  rdStore(VW, hs, rdBmPut(L));
   VW.dirty = true; markDirty(); vwBmDraw(); vwSatPush();
 }
 function vwBmDraw() { const S = new Set(vwBms()); for (const p of VW.pages) p.el?.classList.toggle('bm', S.has(p.i)); vxMapDraw(); }
@@ -282,7 +276,7 @@ function vwBmStep(d) {   // al marcador siguiente o anterior (desde la página, 
   if (i == null) return toast(d > 0 ? 'No hay más marcadores después de esta página.' : 'No hay más marcadores antes de esta página.', [], 1800);
   vxGoH(i); if (VW.fs) vwPgTip();   // v40.8: con «atrás»
 }
-function vwBmClear() { const n = vwBms().length; if (!n) return; vwBmSet([]); toast(`${n} ${n === 1 ? 'marcador quitado' : 'marcadores quitados'}.`, [{t: 'Deshacer', fn: () => undo()}], 4000); }
+function vwBmClear() { rdBmClear(vwBms().length, vwBmSet); }
 function vwBmMenu() {
   const L = vwBms(), c = VW.cur + 1, on = L.includes(VW.cur);
   vwMenu(VW.menuR, `<button data-keep data-onclick="vwMoreBack()">‹ Volver</button><hr>

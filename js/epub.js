@@ -383,8 +383,7 @@ function epDrawAnn() {
 function epCount() { const n = epAnns().length, b = $('#epAn'); if (b) b.textContent = n || ''; }
 function epMut(fn, quiet) {   // cambia las anotaciones (en todos sus sitios), lo apunta para deshacer y sincronizar, y repinta
   const hs = epHolders(); if (!hs.length) return;
-  for (const h of hs) { if (!Array.isArray(h.ann)) h.ann = []; fn(h.ann); if (EP.src.kind === 'inbox') h.up = vwNow(); }
-  const P = EP.src.kind === 'paper' && db.papers.find(p => p.id === EP.src.id); if (P && hs.includes(P[pdfF(EP.src.n)])) P.modified = vwNow();
+  rdStore(EP, hs, rdAnnPut(fn));
   annAutoSync(EP.src); markDirty(); if (!quiet) epDrawAnn();
 }
 function epSelRange() { const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return null; const r = s.getRangeAt(0); return $('#epDoc')?.contains(r.commonAncestorContainer) ? r : null; }
@@ -516,8 +515,7 @@ function epBmTol(i) { const st = epStarts(); return (epEnd(st, i) - st[i]) / 100
 function epBmShow() { const b = $('#epBmB'); if (b) b.classList.toggle('on', epBmHere().length > 0); }
 function epBmSet(L) {
   const hs = epHolders(); if (!hs.length) return; L = bmClean(L);
-  for (const h of hs) { if (L.length) h.bm = [...L]; else delete h.bm; if (EP.src.kind === 'inbox') h.up = vwNow(); }
-  const P = EP.src.kind === 'paper' && db.papers.find(p => p.id === EP.src.id); if (P && hs.includes(P[pdfF(EP.src.n)])) P.modified = vwNow();
+  rdStore(EP, hs, rdBmPut(L));
   markDirty(); epBmShow();
 }
 function epBmToggle() {
@@ -532,7 +530,7 @@ function epBmStep(d) {
   epGoLoc(epBmLoc(t.v));
 }
 function epBmGo(v) { epGoLoc(epBmLoc(v)); }
-function epBmClear() { const n = epBms().length; if (!n) return; epBmSet([]); toast(`${n} ${n === 1 ? 'marcador quitado' : 'marcadores quitados'}.`, [{t: 'Deshacer', fn: () => undo()}], 4000); }
+function epBmClear() { rdBmClear(epBms().length, epBmSet); }
 function epBmMenu() {
   const L = epBms();
   epMenu(EP.menuR, `<button data-keep data-onclick="epMoreBack()">‹ Volver</button><hr><button data-onclick="epBmToggle()">${epBmHere().length ? '🔖 Quitar el marcador de aquí' : '🔖 Marcar este punto'} <small class="vwsub">B</small></button>
@@ -558,8 +556,7 @@ function epConcTap() { if (!epConcHidden()) return false; epAutoPause(true); ret
 function epConcSet(on) { try { localStorage.setItem(VW_CONC_K, on ? '1' : '0'); } catch (e) {} if (on && !EP.auto) epAutoStart(); else epAutoShow(); if (on) toast('Modo concentración: toca la página para sacar las barras.', [], 2600); }
 function epAutoShow() {
   epConcShow(); wlSync(); const b = epAutoBar(); b.hidden = !EP.auto; if (!EP.auto) return;
-  b.querySelector('.vwcb').classList.toggle('on', vwConcOn()); $('#epAutoR').value = EP.autoLv; $('#epAutoV').textContent = vwAutoFmt(EP.autoLv); b.classList.toggle('paused', !!EP.autoPaused);
-  const p = b.querySelector('.vwap'); p.textContent = EP.autoPaused ? '▶' : '⏸'; p.ariaLabel = EP.autoPaused ? 'Seguir' : 'Pausa';
+  rdAutoBar(EP, b, 'ep');
 }
 function epAutoStart() {
   if (!EP.open || !EP.secs.length) return; const was = EP.paged;
@@ -568,13 +565,9 @@ function epAutoStart() {
   EP.autoY = $('#epScroll').scrollTop; epAutoShow(); cancelAnimationFrame(EP.autoRaf); EP.autoRaf = requestAnimationFrame(epAutoTick);
 }
 function epAutoStop() { if (!EP.auto) return; EP.auto = false; cancelAnimationFrame(EP.autoRaf); epAutoShow(); if (epSet().mode === 'page') epSetApply(true); }
-function epAutoPause(on) {
-  if (!EP.auto) return; EP.autoPaused = on ?? !EP.autoPaused;
-  if (!EP.autoPaused) { const sc = $('#epScroll'); EP.autoY = sc.scrollTop; EP.autoT = 0; if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) EP.autoPaused = true; }
-  epAutoShow();
-}
-function epAutoSet(v) { EP.autoLv = vwAutoR(v); try { localStorage.setItem(VW_AUTO_K, EP.autoLv); } catch (e) {} epAutoShow(); }
-function epAutoSpeed(d) { epAutoSet((EP.auto ? EP.autoLv : vwAutoLv()) + d / 2); toast(`Velocidad ${vwAutoFmt(EP.autoLv)} de 20`, [], 900); }
+function epAutoPause(on) { if (rdAutoPause(EP, $('#epScroll'), on)) epAutoShow(); }
+function epAutoSet(v) { rdAutoSet(EP, v); epAutoShow(); }
+function epAutoSpeed(d) { rdAutoSpeed(EP, epAutoSet, d); }
 function epAutoTick(t) {   // la velocidad va en líneas: con letra más grande, más píxeles por segundo
   if (!EP.auto || !EP.open) return; EP.autoRaf = requestAnimationFrame(epAutoTick);
   const dt = EP.autoT ? Math.min(.1, (t - EP.autoT) / 1000) : 0; EP.autoT = t; if (EP.autoPaused || EP.autoHold || !dt) return;

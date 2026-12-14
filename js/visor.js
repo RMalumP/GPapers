@@ -51,8 +51,7 @@ function vwTitle() {
 }
 function vwMut(fn, quiet) {   // cambia las anotaciones (en todos sus sitios), lo apunta para deshacer y sincronizar, y repinta
   const hs = vwHolders(); if (!hs.length) return;
-  for (const h of hs) { if (!Array.isArray(h.ann)) h.ann = []; fn(h.ann); if (VW.src.kind === 'inbox') h.up = vwNow(); }
-  const P = VW.src.kind === 'paper' && db.papers.find(p => p.id === VW.src.id); if (P && hs.includes(P[pdfF(VW.src.n)])) P.modified = vwNow();
+  rdStore(VW, hs, rdAnnPut(fn));
   annAutoSync(VW.src); VW.dirty = true; markDirty(); if (!quiet) vwDrawAnn(); vwSatPush();
 }
 const vwAdd = a => vwMut(l => l.push(structuredClone(a)));
