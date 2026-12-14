@@ -1,7 +1,7 @@
 /* GPapers para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
-const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, autoLeer: false, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
+const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, autoLeer: false, aCap: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: ''};
 const S = {tab: null, pag: null, csl: null, lib: null, con: false, gs: {q: '', start: 0, url: '', extra: {}}, ya: false};
 const estado = (t, c = '') => { const e = $('estado'); e.className = 'estado ' + c; e.innerHTML = t; };
 const fmtTipo = c => TIPOS[c?.type] || 'Documento';
@@ -98,6 +98,7 @@ function fichaDibuja() {
   $('fDoi').innerHTML = c.DOI ? `DOI <a href="https://doi.org/${esc(c.DOI)}" target="_blank">${esc(c.DOI)}</a> · <button class="ico" style="font-size:12px;color:var(--ac);padding:0" id="bGsT" type="button">Buscar en Scholar</button>` : `<button class="ico" style="font-size:12px;color:var(--ac);padding:0" id="bGsT" type="button">Buscar en Scholar</button>`;
   $('bGsT').onclick = () => { $('iGs').value = $('fTit').textContent; S.mem.scholar.q = $('iGs').value; tab('Scholar'); if (S.gs.q !== $('iGs').value.trim()) gsBuscar(); };
   pdfDibuja(); yaDibuja(); $('bApunta').hidden = !AJ.registro;
+  S.esWeb = !!(c.accessed && !c.DOI && !S.pag?.esPdf && /^https?:/.test(S.pag?.url || '')); $('fCapF').hidden = !S.esWeb; $('fCap').checked = AJ.aCap;
   if (c.accessed && !c.DOI) $('fDoi').innerHTML = `<a href="${esc(c.URL || S.pag.url)}" target="_blank" class="url">${esc((c.URL || S.pag.url).replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>`;
   $('fEst').value = AJ.estilo; $('bProxy').hidden = !AJ.proxy || !/^https?:/.test(S.pag?.url || '');
   if (S.pag?.sel && !$('fNota').value) { $('fNota').value = `«${S.pag.sel}»`; $('fNotaD').open = true; }   // lo subrayado en la página, como nota
@@ -161,6 +162,7 @@ async function mandar(items, boton) {
 $('bGuardar').onclick = () => {
   const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.url)};
   if (S.csl) it.ref = {csl: {...S.csl, title: $('fTit').textContent.trim() || S.csl.title}};
+  if (S.esWeb && $('fCap').checked) it.captura = true;
   if (S.retractado && !confirm('⚠ Este paper está retractado (según OpenAlex). ¿Guardarlo igualmente?')) return;
   if (S.ya && !(it.pdf && !enLib(S.csl.DOI, S.csl.title).pdf) && !confirm('Este paper ya está en tu biblioteca. ¿Guardarlo otra vez?')) return;
   mandar([it], $('bGuardar'));
@@ -303,7 +305,7 @@ function gsActiva(li, it) {
 function ajustesDibuja() {
   $('aEst').value = AJ.estilo; $('aProxy').value = AJ.proxy;
   $('aHl').value = AJ.gsHl; $('aNum').value = String(AJ.gsNum); $('aImp').value = AJ.gsImp;
-  $('aAuto').checked = AJ.autoLeer; $('aReg').checked = AJ.registro; $('aWebBtn').checked = AJ.webBtn; $('aWebs').checked = AJ.showWebs; $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
+  $('aAuto').checked = AJ.autoLeer; $('aCap').checked = AJ.aCap; $('aReg').checked = AJ.registro; $('aWebBtn').checked = AJ.webBtn; $('aWebs').checked = AJ.showWebs; $('aLect').value = AJ.lectura; $('aPdf').checked = AJ.aPdf; $('aSel').checked = AJ.aSel; $('aWeb').value = AJ.web;
   $('aHechos').innerHTML = (AJ.hechos || []).slice(0, 8).map(h => `<li>${esc(h.t.slice(0, 90))} <small>· ${new Date(h.at).toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</small></li>`).join('') || '<li>Nada todavía.</li>';
   try { $('aRedir').textContent = B.identity?.getRedirectURL?.() || '—'; } catch (e) { $('aRedir').textContent = '—'; }
   B.commands?.getAll?.().then(L => { const c = L.find(x => x.name === '_execute_action' || x.name === '_execute_browser_action'); if (c?.shortcut) $('aAtajo').textContent = c.shortcut; }).catch(() => {});
@@ -320,6 +322,7 @@ $('aWebBtn').onchange = $('aWebs').onchange = async () => {
   AJ.webBtn = $('aWebBtn').checked; AJ.showWebs = $('aWebs').checked; B.storage.local.set({webBtn: AJ.webBtn, showWebs: AJ.showWebs});
   $('aGpEst').textContent = '…'; try { await pide({tipo: 'ajGp', webBtn: AJ.webBtn, showWebs: AJ.showWebs}); $('aGpEst').textContent = '✓ Guardado: GPapers lo aplica al sincronizar.'; } catch (e) { $('aGpEst').textContent = '⚠ ' + e.message; }
 };
+$('aCap').onchange = () => { AJ.aCap = $('aCap').checked; B.storage.local.set({aCap: AJ.aCap}); };
 $('aAuto').onchange = () => { AJ.autoLeer = $('aAuto').checked; B.storage.local.set({autoLeer: AJ.autoLeer}); };
 $('aReg').onchange = () => { AJ.registro = $('aReg').checked; B.storage.local.set({registro: AJ.registro}); };
 $('aRegB').onclick = async () => { const b = $('aRegB'); b.disabled = true;

@@ -1,5 +1,5 @@
 /* GPapers para el navegador: proceso de fondo. Lleva el acceso a Google, guarda en Drive, baja los PDF y enciende el icono. */
-if (typeof importScripts === 'function' && typeof GP === 'undefined') importScripts('comun.js');   // Chrome (service worker); en Firefox, comun.js va antes en el manifiesto
+if (typeof importScripts === 'function' && typeof GP === 'undefined') importScripts('comun.js', 'captura.js');   // Chrome (service worker); en Firefox, comun.js va antes en el manifiesto
 
 /* ---- Icono: «+» verde si la página tiene un paper, «PDF» si es un PDF ---- */
 B.runtime.onMessage.addListener((m, s, responder) => {
@@ -164,18 +164,24 @@ async function guardar(trabajo, progreso = () => {}) {
     if (it.doi && !it.ref) try { progreso('Buscando los datos del DOI' + n + '…'); it.ref = {csl: await cslDeDoi(it.doi)}; } catch (e) { avisos.push(`${it.doi}: ${e.message}`); continue; }
     const doiIt = normDoi(it.ref?.csl?.DOI || it.doi);
     if (!it.pdf && doiIt && trabajo.oa) { progreso('Buscando un PDF gratuito' + n + '…'); it.pdf = (await oaInfo(doiIt)).pdf || ''; }   // OpenAlex (los datos de Unpaywall)
-    let pdf = null;
+    let pdf = null, png = null, img = '';
+    if (it.captura && it.tabId) try {   // la página entera: el PDF (si no hay otro) y el PNG, y una miniatura para la ficha
+      const c = await capturaPagina(it.tabId, t => progreso(t + n)), base = nombrePdf(it).replace(/\.pdf$/, '') + ' (captura web)';
+      if (!it.pdf) { progreso(`Subiendo el PDF de la captura a tu Google Drive (${(c.pdf.size / 1048576).toFixed(1)} MB)${n}…`); await drvSube(tok, `${P}pdf-w-${id}`, c.pdf, 'application/pdf'); pdf = {name: base + '.pdf', key: 'w-' + id, size: c.pdf.size}; }
+      progreso(`Subiendo el PNG de la captura (${(c.png.size / 1048576).toFixed(1)} MB)${n}…`); await drvSube(tok, `${P}shot-${id}.png`, c.png, 'image/png'); png = {name: base + '.png', key: id, size: c.png.size};
+      img = c.mini.length < 300000 ? c.mini : ''; if (c.cortada) avisos.push('La página es muy larga: la captura solo llega hasta una parte (unos 20 000 píxeles).');
+    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); }
     if (it.pdf) try {
       progreso('Bajando el PDF' + n + '…'); const blob = await bajarPdf(it.pdf, it.tabId);
       progreso(`Subiendo el PDF a tu Google Drive (${(blob.size / 1048576).toFixed(1)} MB)${n}…`);
       await drvSube(tok, `${P}pdf-w-${id}`, blob, 'application/pdf'); pdf = {name: nombrePdf(it), key: 'w-' + id, size: blob.size};
     } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (!it.ref) continue; }
     progreso('Guardando en GPapers' + n + '…');
-    const j = {app: 'gpapers', kind: 'web', v: 1, id, ...(it.ref?.csl ? {csl: it.ref.csl} : {}), ...(it.ref?.bib ? {bib: it.ref.bib} : {}), ...(it.ref?.ris ? {ris: it.ref.ris} : {}), pdf, note: String(it.nota || '').slice(0, 20000),
+    const j = {app: 'gpapers', kind: 'web', v: 1, id, ...(it.ref?.csl ? {csl: it.ref.csl} : {}), ...(it.ref?.bib ? {bib: it.ref.bib} : {}), ...(it.ref?.ris ? {ris: it.ref.ris} : {}), pdf, ...(png ? {png} : {}), ...(img ? {img} : {}), note: String(it.nota || '').slice(0, 20000),
       sec: trabajo.sec || '', tag: trabajo.tag || '', reading: trabajo.lectura || '', url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
     await drvSube(tok, `${P}web-${id}.json`, JSON.stringify(j), 'application/json');
     hechos.push(it.ref?.csl?.title || it.titulo || pdf?.name || 'PDF');
-    reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
+    reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (png ? ', con captura' : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
   }
   if (!hechos.length) throw Error(avisos.join(' ') || 'No se guardó nada.');
   indiceAnade(pj, trabajo.items).catch(() => {}); registra(reg).catch(() => {});
@@ -266,12 +272,12 @@ async function itemDePestana(tab) {   // lo mismo que la ventana: los datos de l
   if (r.doi || r.pmid) { let c = null; try { c = r.doi ? await cslDeDoi(r.doi) : await cslDePmid(r.pmid); } catch (e) {} return {ref: {csl: cslUne(r.csl, c)}, pdf: r.pdf || '', tabId: tab.id, url: r.url, titulo: r.titulo}; }
   if (r.academico && r.csl) return {ref: {csl: r.csl}, pdf: r.pdf || '', tabId: tab.id, url: r.url, titulo: r.titulo};
   if (r.esPdf) return {pdf: r.url, tabId: tab.id, url: r.url, titulo: r.titulo};
-  return r.csl ? {ref: {csl: r.csl}, tabId: tab.id, url: r.url, titulo: r.titulo} : null;
+  return r.csl ? {ref: {csl: r.csl}, tabId: tab.id, url: r.url, titulo: r.titulo, web: true} : null;   // una web cualquiera
 }
 const DOI_SEL = /10\.\d{4,9}\/[^\s"'<>]+/;
 async function alMenu(info, tab) {
   const id = String(info.menuItemId), nueva = url => B.tabs.create({url, index: tab ? tab.index + 1 : undefined});
-  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = ''} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy']);
+  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = '', aCap = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap']);
   const copia = (t, txt) => B.scripting.executeScript({target: {tabId: t}, args: [txt], func: d => navigator.clipboard.writeText(d).catch(() => { const a = document.createElement('textarea'); a.value = d; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); })}).catch(() => {});
   if (id === 'abrir') return nueva(web || GP.web);
   if (id === 'scholarAct') return nueva('https://scholar.google.com/?hl=es');
@@ -283,7 +289,7 @@ async function alMenu(info, tab) {
     await B.scripting.executeScript({target: {tabId: tab.id}, args: [r.doi], func: d => navigator.clipboard.writeText(d).catch(() => { const t = document.createElement('textarea'); t.value = d; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); })}).catch(() => {});
     return marca(tab.id, true, 'DOI copiado: ' + r.doi);
   }
-  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
+  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; if (it.web && aCap) it.captura = true; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
   if (id === 'pdf') return guardarRapido({pj, lectura, items: [{pdf: info.linkUrl, tabId: tab?.id, url: info.pageUrl, titulo: ''}]}, tab?.id);
   if (id === 'enlaceDoi') {
     const u = info.linkUrl || '', ax = (u.match(/arxiv\.org\/abs\/([^?#v]+)/) || [])[1], pm = (u.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/) || [])[1], d = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi((decodeURIComponent(u).match(DOI_SEL) || [''])[0]).replace(/[.,;)]+$/, '');

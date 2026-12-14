@@ -131,6 +131,7 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
   for (const k of ['pdf', 'pdf2']) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
   if (p.retracted !== true) delete p.retracted;
   if (p.webExt !== true) delete p.webExt;   // v40.32: página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // v40: retractado según OpenAlex (solo se guarda si lo está)
+  if (!(p.shot && typeof p.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(p.shot.key || '') && typeof p.shot.pj === 'string')) delete p.shot; else p.shot = {name: p.shot.name.slice(0, 260), key: p.shot.key, pj: p.shot.pj};   // v40.41: captura de la página entera (PNG en la carpeta oculta de Drive), hecha con la extensión
   if (typeof p.cited !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.cited)) delete p.cited;   // v40.12: citado en tu trabajo (fecha de la primera vez; solo se guarda si lo está)
   if (typeof p.key !== 'string' || !KEY_RX.test(p.key)) delete p.key;   // v40: clave de cita fija (BibTeX, Pandoc), solo si se fijó
   return p;

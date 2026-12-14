@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.41: captura de la página entera desde la extensión (extensión 1.3.0)
+- **📸 Captura al guardar una web**: la extensión hace una captura de la página entera (simplificada de la de OneTab Drive: baja trozo a trozo, esconde las barras fijas y une las fotos) y la guarda en Google Drive como **PDF** y **PNG**.
+- **En GPapers**: el PDF entra como PDF del paper (se lee y se subraya en el visor), el botón **🖼 Captura** abre el PNG y una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PNG se copia también a la carpeta «GPapers».
+- **Se puede quitar**: casilla «📸 Guardar una captura» en la ventana de la extensión y ajuste en ⚙.
+
 ## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
 - **Apagadas de entrada** (Configuración → Apariencia → Qué se ve → «Secciones de bibliografía»). Aun así, la ficha muestra siempre el bloque **📚 Bibliografía**, debajo de Relacionados, con el botón **＋ Secciones de bibliografía**. Al crear la primera, la función se enciende.

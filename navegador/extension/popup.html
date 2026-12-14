@@ -26,6 +26,7 @@
       <div id="fDoi" class="sub doi"></div>
       <div class="citaFila"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button><button id="bApunta" type="button" title="Apuntar esta página en el registro de consultas de tu Google Drive, sin guardarla en la biblioteca">📒 Solo apuntar</button></div>
     </div>
+    <label id="fCapF" class="fila" hidden><input type="checkbox" id="fCap" checked> 📸 Guardar una captura de la página entera <small>(PDF y PNG)</small></label>
     <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> Guardar también el PDF <small id="fPdfN"></small></label>
     <div class="dos">
       <label>Sección<select id="fSec"><option value="">Sin sección</option></select></label>
@@ -69,6 +70,7 @@
   <h2>Ajustes</h2>
   <div id="cuenta" class="cuenta"></div>
   <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
+  <label class="fila"><input type="checkbox" id="aCap" checked> Al guardar una página web, guardar también una captura de la página entera (PDF para leerla en GPapers y PNG)</label>
   <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre (y, si la página no lo da, buscar uno gratuito)</label>
   <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
   <label class="campo">Proxy de la biblioteca de tu universidad<input id="aProxy" placeholder="https://proxy.tu-universidad.es/login?url="></label>

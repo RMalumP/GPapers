@@ -42,7 +42,7 @@ const ARTICULO = `<!DOCTYPE html><html lang="en"><head><title>Memory and sleep |
 <body><h1>Memory consolidation during sleep</h1><p>References</p><ol><li>Walker M. Why we sleep. <a href="https://doi.org/10.5555/walker.2017">https://doi.org/10.5555/walker.2017</a></li><li>Stickgold R. Sleep-dependent memory. doi:10.5555/stick.2005.</li></ol></body></html>`;
 const LISTA = `<!DOCTYPE html><html><head><title>Resultados</title></head><body><ul><li>Primer resultado <a href="https://doi.org/10.5555/uno">doi</a></li><li>Segundo resultado <a href="https://doi.org/10.5555/dos">doi</a></li></ul></body></html>`;
 const SINPDF = `<!DOCTYPE html><html><head><title>Stickgold</title><meta name="citation_title" content="Sleep-dependent memory consolidation"><meta name="citation_author" content="Stickgold, Robert"><meta name="citation_doi" content="10.5555/stick.2005"></head><body><h1>Sleep-dependent memory consolidation</h1></body></html>`;
-const BLOG = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Cómo dormir mejor | Blog del sueño</title><meta property="og:title" content="Cómo dormir mejor"><meta property="og:site_name" content="Blog del sueño"><meta name="author" content="Laura Sanz"></head><body><h1>Cómo dormir mejor</h1><p>Consejos.</p></body></html>`;
+const BLOG = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Cómo dormir mejor | Blog del sueño</title><meta property="og:title" content="Cómo dormir mejor"><meta property="og:site_name" content="Blog del sueño"><meta name="author" content="Laura Sanz"></head><body><header style="position:fixed;top:0;left:0;right:0;height:40px;background:#c33">Menú</header><h1>Cómo dormir mejor</h1><p>Consejos.</p><div style="height:2600px;background:linear-gradient(#fff,#9cf)"></div><p>Fin.</p></body></html>`;
 const RETR = `<!DOCTYPE html><html><head><title>Walker</title><meta name="citation_title" content="Why we sleep"><meta name="citation_author" content="Walker, Matthew"><meta name="citation_doi" content="10.5555/walker.2017"></head><body><h1>Why we sleep</h1></body></html>`;
 const BIB2 = `@article{alba2015,\n  title={Siesta y memoria},\n  author={Alba, Eva},\n  year={2015},\n  journal={Revista del Sueño}\n}\n\n@article{bravo2016,\n  title={Ritmos circadianos},\n  author={Bravo, Iker},\n  year={2016},\n  journal={Cronobiología}\n}\n`;
 const RIS = `TY  - JOUR\nTI  - Dreams and memory\nAU  - Soto, Luis\nPY  - 2018\nJO  - Sleep Medicine\nER  - \n`;
@@ -86,7 +86,7 @@ async function rutas(ctx) {
   const ext = path.join(DIST, 'chrome'); fs.mkdirSync(ext); execSync(`cd ${ext} && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('.')" ${path.join(DIST, 'gpapers-chrome.zip')}`);
   eq('se hacen el .zip de Chrome y el .xpi y .zip de Firefox', fs.readdirSync(DIST).filter(f => /\./.test(f)).sort(), ['gpapers-chrome.zip', 'gpapers-firefox.xpi', 'gpapers-firefox.zip']);
   const mf = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'))), mff = JSON.parse(execSync(`python3 -c "import zipfile,sys; print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())" ${path.join(DIST, 'gpapers-firefox.xpi')}`).toString());
-  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
+  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'captura.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
 
   const ctx = await chromium.launchPersistentContext('', {channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: {width: 1100, height: 800}, deviceScaleFactor: CAP ? 2 : 1});
   await rutas(ctx);
@@ -181,11 +181,17 @@ async function rutas(ctx) {
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabBl}`); await pop.waitForSelector('#ficha:not([hidden])', {timeout: 5000}).catch(() => {});
   const hoyD = new Date(), hoyT = `${hoyD.getDate()}/${hoyD.getMonth() + 1}/${hoyD.getFullYear()}`, hoyIso = `${hoyD.getFullYear()}-${String(hoyD.getMonth() + 1).padStart(2, '0')}-${String(hoyD.getDate()).padStart(2, '0')}`;
   eq('una web cualquiera: lista para guardar como página web, con su dirección y la fecha de consulta', await pop.evaluate(() => [$('fTipo').textContent, $('fTit').textContent, $('fRev').textContent, $('fDoi').textContent, !$('bApunta').hidden]), ['Página web', 'Cómo dormir mejor', 'Blog del sueño · Consultada el ' + hoyT, 'revista.ejemplo.org/blog/dormir', true]);
+  eq('en una web, la casilla «📸 Guardar una captura» sale marcada', await pop.evaluate(() => [!$('fCapF').hidden, $('fCap').checked]), [true, true]);
   await pop.click('#bApunta'); await pop.waitForTimeout(300);
   if (CAP) await pop.screenshot({path: path.join(CAP, '7_pagina_web.png')});
-  await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
+  await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 15000}).catch(() => {});
   const Jw = JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('Cómo dormir mejor')) || '{}');
   eq('… y se guarda con la dirección y la fecha de consulta', [Jw.csl?.type, Jw.csl?.URL, JSON.stringify(Jw.csl?.accessed?.['date-parts']?.[0]), Jw.csl?.author?.[0]?.literal || Jw.csl?.author?.[0]?.family], ['webpage', 'https://revista.ejemplo.org/blog/dormir', JSON.stringify([hoyD.getFullYear(), hoyD.getMonth() + 1, hoyD.getDate()]), 'Sanz']);
+  const cuerpo = n => [...STORE.values()].find(f => f.name === n)?.body || Buffer.alloc(0), pngW = cuerpo(`gpapers-shot-${Jw.png?.key}.png`), pdfW = cuerpo(`gpapers-pdf-${Jw.pdf?.key}`);
+  eq('… con la captura de la página entera: PNG y PDF en Drive y una miniatura', [Jw.png?.name, pngW.subarray(1, 4).toString(), Jw.pdf?.name, pdfW.subarray(0, 5).toString(), /^data:image\/jpeg;base64,/.test(Jw.img || '')],
+    ['Sanz - Cómo dormir mejor (captura web).png', 'PNG', 'Sanz - Cómo dormir mejor (captura web).pdf', '%PDF-', true]);
+  eq('… la captura tiene la página entera (más alta que la ventana) y la página queda como estaba', [pngW.readUInt32BE(20) > 1500, await blog.evaluate(() => [scrollY, !!document.getElementById('gp-cap-estilo'), !!window.__gpCap])], [true, [0, false, false]]);
+  if (CAP) fs.writeFileSync(path.join(CAP, '9_captura_web.png'), pngW);
   await blog.close();
 
   // ---- 3. Google Scholar
@@ -281,7 +287,7 @@ async function rutas(ctx) {
   eq('un solo archivo de registro en Drive, con cabecera', [regF.length, REGT.split('\n')[0]], [1, 'Registro de consultas de GPapers (lo apunta la extensión del navegador)']);
   eq('cada línea empieza con la fecha y la hora', /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} \| /.test(REGT.split('\n')[2]), true);
   const tiene = x => RL.includes(x);
-  eq('apunta lo guardado, lo buscado y lo marcado con «Solo apuntar»', ['Guardado (Artículo, con PDF) | Memory consolidation during sleep', 'Guardado (Página web) | Cómo dormir mejor', 'Consultada | Cómo dormir mejor', 'Búsqueda en Google Scholar (Aproximadamente 2 resultados) | «memory sleep»', 'Búsqueda en OpenAlex (1 resultados) | «sleep memory»', 'Búsqueda en Dialnet (en su web) | «sleep memory»', 'Búsqueda en PubMed | «sleep»', 'Consultada | Una página leída'].filter(x => !tiene(x)), []);
+  eq('apunta lo guardado, lo buscado y lo marcado con «Solo apuntar»', ['Guardado (Artículo, con PDF) | Memory consolidation during sleep', 'Guardado (Página web, con captura) | Cómo dormir mejor', 'Consultada | Cómo dormir mejor', 'Búsqueda en Google Scholar (Aproximadamente 2 resultados) | «memory sleep»', 'Búsqueda en OpenAlex (1 resultados) | «sleep memory»', 'Búsqueda en Dialnet (en su web) | «sleep memory»', 'Búsqueda en PubMed | «sleep»', 'Consultada | Una página leída'].filter(x => !tiene(x)), []);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.click('#bAjustes');
   const [dlR] = await Promise.all([pop.waitForEvent('download'), pop.click('#aRegB')]);
   const regBajado = fs.readFileSync(await dlR.path()).toString();
@@ -299,6 +305,8 @@ async function rutas(ctx) {
   const m = by('Memory consolidation during sleep');
   eq('el artículo, con sus datos, la nota y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2', '«El sueño REM consolida la memoria»\n\n— Subrayado en https://revista.ejemplo.org/articulo/77'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
   eq('la página web, con su dirección y la fecha de consulta', [by('Cómo dormir mejor').ty, by('Cómo dormir mejor').v, await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.url, p.accessed]; })], ['web', 'Blog del sueño', ['https://revista.ejemplo.org/blog/dormir', hoyIso]]);
+  eq('… con su captura: el PDF para leerla, la miniatura y el botón 🖼 Captura', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.pdf?.name, p.shot?.name, p.image?.kind, pdfBtns(p, true).includes('shotOpen(')]; }),
+    ['Sanz - Cómo dormir mejor (captura web).pdf', 'Sanz - Cómo dormir mejor (captura web).png', 'data', true]);
   eq('las webs de la extensión no salen en la lista de entrada, ni el botón 🌐', await app.evaluate(() => { render(); return [visible().some(p => p.title === 'Cómo dormir mejor'), db.papers.filter(p => !visible().includes(p)).map(p => p.title + ':' + p.type + ':' + !!p.webExt), $('#webBtn').hidden]; }), [false, ['Cómo dormir mejor:web:true'], true]);
   await pop.check('#aWebBtn'); await pop.check('#aWebs'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('aGpEst').textContent), null, {timeout: 5000}).catch(() => {});
   await app.evaluate(() => extAjLoad('tok', 'main'));
