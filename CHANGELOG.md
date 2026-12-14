@@ -14,6 +14,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **La captura se ve dentro de GPapers** (ajustada al ancho o a tamaño real, con «Descargar») y sale en la ficha, en «Enlaces y archivos».
 - **Atajo Alt+Mayús+S** para guardar la página sin abrir la ventana, y el icono dice el tipo (ART, LIB, CAP, TES…) con la lectura automática.
 - **Proxy de la biblioteca automático**: si entras a una revista por el proxy de tu universidad (EZproxy y parecidos, también con el nombre reescrito), la extensión lo reconoce y pregunta si usarlo.
+- **Botones 📄 y 🖼 de las tarjetas más discretos**: solo el icono, y solo si el paper tiene PDF, EPUB o captura. En Configuración → Apariencia se elige dónde van: arriba, en una columna al lado de la tarjeta, en los dos sitios u ocultos.
 - **Ficha**: ▲▼ en cada apartado para ordenarlos a tu gusto, y **📌 Arriba** para ver la cita al principio de la ficha.
 - **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
 

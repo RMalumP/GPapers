@@ -357,6 +357,13 @@ async function rutas(ctx) {
     render(); const sel = `.card[data-id="${p.id}"]`, b = [...document.querySelectorAll(sel + ' .row button')].find(x => x.textContent.startsWith('🖍')); const t0 = b?.textContent; toggleAnns(p.id);
     return [t0, [...document.querySelectorAll(sel + ' .anli')].map(x => x.textContent), document.querySelector(sel + ' .anli')?.dataset.onclick]; }),
     ['🖍 Subrayados (2) ▸', ['p. 2Primer subrayado', 'p. 5Segundo subrayado💬 Importante'], `pdfOpen('${await app.evaluate(() => db.papers.find(x => x.title === 'Memory consolidation during sleep').id)}',1,event,1)`]);
+  eq('📄 y 🖼 de la tarjeta: discretos arriba, en el lateral, en los dos sitios u ocultos (solo si los tiene)', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'), q = db.papers.find(x => x.title === 'Ritmos circadianos'), sel = id => `.card[data-id="${id}"]`, n = (id, s) => document.querySelectorAll(sel(id) + ' ' + s + ' button').length, r = [];
+    for (const v of ['top', 'side', 'both', 'none']) { db.settings.docBtns = v; render(); r.push([v, n(p.id, '.docb'), n(p.id, '.docl'), n(q.id, '.docb') + n(q.id, '.docl')]); } db.settings.docBtns = 'top'; render();
+    return [r, document.querySelector(sel(p.id) + ' .docb button')?.textContent]; }),
+    [[['top', 3, 0, 0], ['side', 0, 3, 0], ['both', 3, 3, 0], ['none', 0, 0, 0]], '📄3']);
+  if (CAP) { const pid = await app.evaluate(() => db.papers.find(x => x.title === 'Memory consolidation during sleep').id);
+    for (const v of ['top', 'side']) { await app.evaluate(v => { db.settings.docBtns = v; render(); }, v); await app.locator(`.card[data-id="${pid}"]`).screenshot({path: path.join(CAP, `14_botones_${v}.png`)}); }
+    await app.evaluate(() => { db.settings.docBtns = 'top'; render(); }); }
   if (CAP) { const pid = await app.evaluate(() => db.papers.find(x => x.title === 'Memory consolidation during sleep').id); await app.locator(`.card[data-id="${pid}"]`).screenshot({path: path.join(CAP, '12_subrayados_lista.png')}); }
   eq('las webs de la extensión no salen en la lista de entrada, ni el botón 🌐', await app.evaluate(() => { render(); return [visible().some(p => p.title === 'Cómo dormir mejor'), db.papers.filter(p => !visible().includes(p)).map(p => p.title + ':' + p.type + ':' + !!p.webExt), $('#webBtn').hidden]; }), [false, ['Cómo dormir mejor:web:true'], true]);
   await pop.check('#aWebBtn'); await pop.check('#aWebs'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('aGpEst').textContent), null, {timeout: 5000}).catch(() => {});
