@@ -116,7 +116,8 @@ with sync_playwright() as pw:
            [['García y López (2021a)', '(García y López, 2021b; Lozano, 2019, p. 12)', '(2019)'], 'Como dice |, y también | y |; escribe a ana@uni.es o a @nadie99.'])
         eq('avisa de las claves que no encuentra', A.evaluate("$('#toast').textContent"), '3 claves convertidas en cita. Sin encontrar: @nadie99.')
         # ---- v40.20: sugerencias al escribir @, atajos y ventana de búsqueda
-        eq('atajos registrados', A.evaluate("Object.keys(window.ACT || {}).sort()"), ['gpAddBib', 'gpBib', 'gpBibEdit', 'gpBuscar', 'gpEdit', 'gpExp', 'gpHl', 'gpKeys', 'gpPanel', 'gpPdf', 'gpRev', 'gpSt_apa', 'gpSt_chicago_af', 'gpSt_chicago_nb', 'gpSt_ieee', 'gpSt_mla', 'gpSt_une_nf', 'gpSt_vancouver', 'gpSug1', 'gpSug2', 'gpSug3', 'gpSug4', 'gpSug5', 'gpUpd'])
+        import re as _re; FN = set(_re.findall(r'<FunctionName>(\w+)</FunctionName>', (folder / 'word' / 'manifest.xml').read_text(encoding='utf-8'))) | {a['id'] for a in json.loads((folder / 'word' / 'atajos.json').read_text(encoding='utf-8'))['actions']}
+        eq('atajos registrados: cada botón de la cinta (manifest.xml) y cada atajo (atajos.json) tiene su función', A.evaluate("Object.keys(window.ACT || {}).sort()"), sorted(FN))
         A.evaluate("DOC.length = 0; DOCSET.gpc = {}; window.CUR = {kind: 'text', text: 'Como señala @gar'}; DOC.push(CUR); sugCheck()"); A.wait_for_timeout(300)
         eq('al escribir @gar el panel sugiere los García', [A.evaluate("!$('#sug').hidden"), A.evaluate("SUG.L.map(p => p.id).sort()")], [True, ['p1', 'p3']])
         A.evaluate("CUR.text = 'Como señala @garcia2021mem'; sugCheck()"); A.wait_for_timeout(300)
@@ -437,6 +438,27 @@ with sync_playwright() as pw:
         A.evaluate(f"bibDrop('{sub}')"); A.wait_for_timeout(600)
         eq('quitar el apartado', [A.evaluate(mb).endswith('Fuentes primarias'), A.evaluate(f"'{sub}' in DOCSET.gpb")], [False, False])
         A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
+
+        # ---- v40.37: lo nuevo de la bibliografía y las herramientas, en la cinta
+        done = "({completed() {}})"
+        A.evaluate("DOCSET.gp_autob = true; DOCSET.gp_bl = ''; insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(600)
+        A.evaluate("window.SELTEXT = 'Fuentes primarias'; ACT.gpBibNew" + done); A.wait_for_timeout(800)
+        nk = A.evaluate("Object.keys(DOCSET.gpb).find(k => k.startsWith('gp:bib:'))")
+        eq('cinta, Otra bibliografía con tu título seleccionado: va debajo, sin otro título', [bool(nk), A.evaluate(f"DOCSET.gpb['{nk}']?.h"), A.evaluate(f"DOC.filter(x => x.tag === '{nk}').length")], [True, '', 1])
+        A.evaluate(f"bibDrop('{nk}')"); A.wait_for_timeout(500)
+        A.evaluate("window.SELTEXT = 'Fuentes secundarias'; ACT.gpBibSub" + done); A.wait_for_timeout(700)
+        eq('cinta, Apartado con el título seleccionado', A.evaluate("DOC.find(x => x.tag === 'gp:bib').text.endsWith('Fuentes secundarias')"), True)
+        A.evaluate("window.SELTEXT = ''; ACT.gpDestPick" + done); A.wait_for_timeout(700)
+        eq('cinta, Citas van a → Elegir: abre el selector en el panel', [A.evaluate("$('#t-doc').classList.contains('on')"), A.evaluate("document.activeElement?.id")], [True, 'bbTo'])
+        A.evaluate("DOCSET.gp_bl = Object.keys(DOCSET.gpb).find(k => k.includes('#')); ACT.gpDestAll" + done); A.wait_for_timeout(400)
+        eq('cinta, Citas van a → Según cada lista', A.evaluate("DOCSET.gp_bl"), '')
+        A.evaluate("ACT.gpBibSub" + done); A.wait_for_timeout(700)
+        eq('cinta, Apartado sin selección: el campo del panel', A.evaluate("document.activeElement?.dataset?.bsn"), 'gp:bib')
+        A.evaluate("ACT.gpCfg" + done); A.wait_for_timeout(300)
+        eq('cinta, Ajustes', A.evaluate("$('#t-cfg').classList.contains('on')"), True)
+        A.evaluate("ACT.gpTbl" + done); A.wait_for_timeout(600)
+        eq('cinta, Tabla de síntesis: abre la herramienta', A.evaluate("$('#tbBox').open"), True)
+        A.evaluate("DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOCSET.gp_bl = ''; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
         if SHOTS:
             A.evaluate("DOCSET.gp_style = 'apa'; drawCfg(); DOC.length = 0; DOCSET.gpc = {}; insertCite(['p1'], ['45'], 'p')"); A.wait_for_timeout(400)
             for t in ['cite', 'hl', 'doc', 'exp', 'cfg']:

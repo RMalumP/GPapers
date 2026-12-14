@@ -11,7 +11,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.36', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '40.37', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // v40.27: aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -394,10 +394,10 @@ async function modDo(a) {
   toast('Citas rehechas por GPapers.');
 }
 const ownTitle = P => { const ok = x => x && x.t && x.t.length <= 80 && (x.lv || BIB_RE.test(x.t)); return ok(P?.cur) ? P.cur.t : !P?.cur?.t && ok(P?.prev) ? P.prev.t : ''; };   // v40.34: el cursor está en (o justo debajo de) un título
-async function insertBib(here, tag = 'gp:bib', name) {   // v40.34: tag/name = otra bibliografía con su título
+async function insertBib(here, tag = 'gp:bib', name, selT) {   // v40.34: tag/name = otra bibliografía con su título; v40.37: selT = el título que seleccionaste en Word (va debajo, sin otro)
   const C = docCites(), L0 = await WD.list(), on = L0.filter(x => C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)]));
   if (here) {   // v40.27: «📍 La bibliografía va aquí»: se pone (o se mueve) donde está el cursor
-    const own = ownTitle(await WD.curParas().catch(() => null)), cfg = bibCfg(), b = {...(cfg[tag] || {})}, nw = tag !== 'gp:bib' && !L0.some(x => x.tag === tag);
+    const own = selT || ownTitle(await WD.curParas().catch(() => null)), cfg = bibCfg(), b = {...(cfg[tag] || {})}, nw = tag !== 'gp:bib' && !L0.some(x => x.tag === tag);
     if (own) { b.h = ''; b.ha = 1; } else if (name != null) { b.h = name; delete b.ha; } else if (b.ha) { delete b.h; delete b.ha; }   // si ya tienes el título en el documento, la lista va sin otro
     if (nw && !b.f) b.f = 'man';
     cfg[tag] = b; DS.put('gpb', cfg); await DS.save();
@@ -839,6 +839,10 @@ async function addBibAsk() {   // v40.31: «Añadir a bibliografía» de la cint
   if (p) return addBib([p.id]);
   return openFinder('', true);
 }
+async function bibBoxGo(sel, msg) {   // v40.37: los botones de la cinta abren el recuadro de las bibliografías y ponen el foco donde toca
+  GPW.bbOpen = true; await drawDoc(); const d = $('#bibBox'), el = d && d.querySelector(sel); if (!el) return false;
+  d.open = true; el.scrollIntoView({block: 'center'}); el.focus(); if (msg) toast(msg, 4500); return true;
+}
 async function bibEditOpen() {   // v40.31: «Editar bibliografía» de la cinta
   GPW.bbOpen = true; await drawDoc(); const d = $('#bibBox'); if (d) { d.open = true; d.scrollIntoView({block: 'start'}); } else toast('Aún no hay obras en el documento.');
 }
@@ -1022,6 +1026,16 @@ function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los b
   act('gpBibEdit', async () => { show('doc'); await bibEditOpen(); });
   act('gpHl', async () => show('hl'));
   act('gpExp', async () => show('exp'));
+  act('gpBibHere', async () => { await insertBib(true); });   // v40.37: lo de la bibliografía y las herramientas, también en la cinta
+  act('gpBibNew', async () => { const t = await WD.selection(true).catch(() => ''); if (t && t.length <= 80) return insertBib(true, 'gp:bib:' + uid(), '', t); show('doc'); await bibBoxGo('#bbNew', 'Escribe su título y pulsa «＋ Añadir aquí» (o selecciona tu título en Word y vuelve a pulsar el botón).'); });
+  act('gpBibSub', async () => { const t = await WD.selection(true).catch(() => ''), BT = (await WD.list().catch(() => [])).filter(x => isBibTag(x.tag)).map(x => x.tag);
+    if (t && t.length <= 80 && BT.length <= 1) return bibSub(BT[0] || 'gp:bib', t); show('doc'); await bibBoxGo('[data-bsn]', 'Escribe el título del apartado y pulsa «＋ Apartado».'); });
+  act('gpDestPick', async () => { show('doc'); await bibBoxGo('#bbTo', 'Elige a qué lista van las citas nuevas.') || toast('Primero crea un apartado u otra bibliografía (botones de al lado).', 4500); });
+  act('gpDestAll', async () => { await blSet(''); });
+  act('gpTbl', async () => { show('doc'); await drawDoc(); GPW.tbOpen = true; const d = $('#tbBox'); if (d) { d.open = true; d.scrollIntoView({block: 'start'}); } });
+  act('gpOut', async () => { await insertOutline(); });
+  act('gpCopy', async () => { await exportClean(); });
+  act('gpCfg', async () => show('cfg'));
   for (const [k, v] of Object.entries(RIB_ST)) act('gpSt_' + k, async () => { if (STYLES[v]) await setStyle(v); });
   if (PREF('atajos')) scSave({}).catch(e => console.debug('[atajos]', e));   // v40.28: los atajos que elegiste
   return true;
