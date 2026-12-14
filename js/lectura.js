@@ -351,7 +351,6 @@ addEventListener('pagehide', () => { try { rlFlush(); } catch (e) {} });
      corregir el automático. Se guarda por PDF en este dispositivo (gp-vw-crop); «↺ Automático» lo quita.
    · ↻ Girar (⋯ → 📖 Modo de lectura): esta página o todas, de 90 en 90 grados (tablas apaisadas, escaneos de lado). Se guarda por PDF
      en este dispositivo (gp-vw-rot); los subrayados siguen en su sitio (van en coordenadas del PDF). */
-const LN_STY = {u: 'U̲ Línea debajo', x: 'S̶ Tachado'};
 function vwPopStyle(s) { const id = VW.pop; if (!id) return; vwMut(l => { const a = l.find(x => x.id === id); if (!a) return; if (s) a.s = s; else delete a.s; a.up = vwNow(); }); vwPopOpen(id); }
 function epPopStyle(s) { const id = EP.pop; if (!id) return; epMut(l => { const a = l.find(x => x.id === id); if (!a) return; if (s) a.s = s; else delete a.s; a.up = vwNow(); }); epPopOpen(id); }
 const lnStyRow = (a, fn) => !vfOn('ustyle') && !a.s ? '' : `<span class="lnsty" role="group" aria-label="Estilo">${[['', '🖍', 'Resaltado'], ['u', 'U̲', 'Línea debajo'], ['x', 'S̶', 'Tachado']].map(([s, i, t]) => `<button class="${(a.s || '') === s ? 'on' : ''}" title="${t}" aria-label="${t}" data-onclick="${fn}('${s}')">${i}</button>`).join('')}</span>`;

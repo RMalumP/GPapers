@@ -46,7 +46,7 @@ function syNormS(d, s = syS(d)) {
   else { SY_NM.delete(k); SY_NM.set(k, o); }   // el más usado, al final (se borran primero los más antiguos)
   return o;
 }
-const syNorm = d => JSON.parse(syNormS(d));
+const syNorm = d => JSON.parse(syNormS(d));   // como objeto (lo usan las pruebas)
 /* ---- Trabajo pesado en segundo plano (v40): normalizar, fusionar y leer BibTeX grandes en un Web Worker (js/trabajo.js) para que la app no se congele.
    Si no hay worker (file://, un navegador sin él) o falla, se hace aquí, como antes: el resultado es el mismo. ---- */
 const WK = {w: null, n: 0, cb: new Map(), off: typeof importScripts === 'function'};   // dentro del propio worker, nunca
@@ -256,12 +256,10 @@ const syAvail = () => !!SY_CFG.clientId && /^https?:$/.test(location.protocol); 
    provoca un clic o una tecla. Por eso (como en Supuestos C1): el acceso se comparte entre pestañas y al reabrir la aplicación
    (localStorage, hasta que caduca), al caducar se intenta renovar una vez sin ventana y, si no se puede, se renueva con el
    siguiente clic o tecla en cualquier parte. Mientras tanto los cambios esperan en el dispositivo. */
-const SY_TOK = 'gp-sync-token', SY_TRY = 'gp-sync-try';   // acceso temporal (1 hora) · cuándo se intentó renovar por última vez (entre pestañas)
+const SY_TOK = 'gp-sync-token';   // acceso temporal (1 hora)
 const syTokGet = () => { try { const t = JSON.parse(localStorage.getItem(SY_TOK)); if (t && t.t && t.exp > Date.now() && t.c === SY_CFG.clientId) return t.t; } catch (e) {} return null; };   // un acceso de otro ID de cliente no vale (abre otra carpeta oculta)
 const syTokPut = (t, s) => { const exp = Date.now() + Math.max(60, (s || 3600) - 60) * 1000; try { localStorage.setItem(SY_TOK, JSON.stringify({t, exp, c: SY_CFG.clientId})); } catch (e) {} syTokWatch(exp); };
 const syTokDel = () => { try { localStorage.removeItem(SY_TOK); } catch (e) {} };
-const syTried = () => { try { return +localStorage.getItem(SY_TRY) || 0; } catch (e) { return 0; } };
-const syTry = () => { try { localStorage.setItem(SY_TRY, String(Date.now())); } catch (e) {} };
 function syTokWatch(exp) {   // al caducar el acceso se intenta renovar enseguida, sin esperar al siguiente cambio
   clearTimeout(SY.exp); SY.exp = setTimeout(() => { if (syAuto() && !syTokGet()) syRun(false); }, Math.max(1000, exp - Date.now() + 500));
 }
@@ -480,11 +478,10 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   if (TAB.passive) return null;   // el proyecto se usa en otra pestaña
   if (!inter && !syOn()) return null;
   if (SY.busy) { SY.again = true; return null; }
-  if (!inter && !syTokGet()) {   // sin acceso: renovarlo sin ventana se intenta una sola vez (no a cada cambio ni desde cada pestaña); luego, con el siguiente clic
+  if (!inter && !syTokGet()) {   // sin acceso: se renueva con el siguiente clic o tecla (o con «Conectar»)
     // sin un clic o una tecla el navegador bloquea siempre la ventana de Google (en el ordenador, al abrir la app, fallaba siempre y acababa en «Conectar»):
     // no se intenta; se espera al siguiente clic o tecla en cualquier parte, que reconecta solo. consent: hace falta «Conectar»
     if (SY.consent || !gesture) { SY.st = 'reconnect'; if (!SY.consent) { syGesture(); syWarn(); } syIcon(); return null; }
-    syTry();
   }
   clearTimeout(SY.tm); SY.tm = 0; SY.busy = true; SY.wait = false; SY.st = 'busy'; syIcon(); const t0 = Date.now();
   if (gesture && !syTokGet()) syToken(false).catch(() => {});   // la ventana de Google se pide ya, dentro del clic; si se esperara a lo demás, el navegador la bloquearía

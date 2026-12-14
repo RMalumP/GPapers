@@ -2,7 +2,7 @@
 /* ===== Eventos: lo que usan los data-on… del HTML (ver «Eventos de la interfaz» en js/modelo.js) =====
    ON_VARS da acceso a las variables y funciones flecha (const/let no están en window); las funciones normales se encuentran solas. */
 const ON_VARS = {
-  get $() { return $; }, get F() { return F; }, get D() { return D; }, get DATA_ALL() { return DATA_ALL; }, get GR() { return GR; }, get LK() { return LK; }, get SV() { return SV; },
+  get $() { return $; }, get F() { return F; }, get D() { return D; }, get GR() { return GR; }, get LK() { return LK; }, get SV() { return SV; },
   get CU() { return CU; }, get CTS() { return CTS; }, get DP_IGN() { return DP_IGN; }, get ALL_FOLD() { return ALL_FOLD; }, get DATA_FOLD() { return DATA_FOLD; }, get CITE_OPEN() { return CITE_OPEN; },
   get HELP_OPEN() { return HELP_OPEN; }, get CFG_OPEN() { return CFG_OPEN; }, get NOTE_FOLD() { return NOTE_FOLD; }, get ctxClose() { return ctxClose; }, get fmClose() { return fmClose; }, get svSave() { return svSave; }, get syAuto() { return syAuto; },
 };
@@ -24,7 +24,6 @@ function tabSet(k) { tab = k; drawD(); }
 function dataAllSet(v) { DATA_ALL = v; uiSoon(); drawD(); }
 function dRate(n) { D.rating = D.rating === n ? 0 : n; drawD(); }
 function noteSec(i, v) { D.notes[i].sectionId = v; drawD(); }
-function noteDel(i) { D.notes.splice(i, 1); drawD(); }
 function citeDel(k) { delete D.cites[k]; drawD(); }
 function clocSet(v) { CLOC = v; drawIT(); }
 function citeSelSet(v) { CITE_SEL = v; drawD(); }

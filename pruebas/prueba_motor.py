@@ -69,8 +69,6 @@ with sync_playwright() as pw:
     eq('añadir etiqueta en lote', pg.evaluate("db.papers.map(p => p.tagIds.join())"), ['tml,tbio', 'tbio', ''])
     pg.evaluate("bulkTag('tbio', 0); bulkSec('smet', 1)")
     eq('quitar etiqueta y añadir sección', pg.evaluate("db.papers.map(p => p.tagIds.join() + '|' + p.sectionIds.join())"), ['tml|sint,smet', '|smet', '|'])
-    pg.evaluate("bulkMenu({preventDefault() {}, stopPropagation() {}, clientX: 10, clientY: 10}, 'tag')")
-    eq('el menú de etiquetas ofrece añadir y quitar', pg.evaluate("[...$('#ctx').querySelectorAll('button')].map(b => b.textContent)"), ['＋ Machine learning', '＋ Biología', '− Machine learning'])
     pg.evaluate("ctxClose(); lastRecAt = 0; bulkTrash()")
     eq('a la papelera en lote', pg.evaluate("[db.papers.map(p => p.id), db.trash.length, SEL.size]"), [['c'], 2, 0])
     pg.evaluate("undo()")

@@ -7,7 +7,6 @@ const tagById = i => byId(db.tags).get(i), secById = i => byId(db.sections).get(
 const secsSel = () => db.sections.filter(s => F.secs.has(s.id)).map(s => s.id);   // secciones elegidas en los filtros, en el orden de la lista
 const sec1 = () => secsSel()[0] || '';
 const secsLoad = f => new Set((Array.isArray(f.secs) ? f.secs : [f.sec]).filter(id => typeof id === 'string' && db.sections.some(s => s.id === id)));   // filtros guardados: varias secciones (o una, de versiones anteriores)
-const secChips = id => (secById(id)?.tagIds || []).map(tagById).filter(Boolean).map(t => chip(t, 1)).join('');
 const hdr = () => { syIcon(); fitBars(); sbFit(); };   // syIcon también redibuja el estado de guardado
 // En escritorio, la cabecera y la fila de «Nuevo paper» ocupan siempre una línea: si no caben, se acortan los textos de
 // algunos botones (clase «cmp»); lo que aún sobre se comprime (título con «…», búsqueda más corta). Si las secciones o etiquetas de la fila
@@ -689,19 +688,6 @@ function bulkDo(fn, msg, keep) {   // keep: desde el panel de ☑, que se queda 
   if (!keep) ctxClose(); let n = 0; selPapers().forEach(p => { if (fn(p)) { n++; p.modified = new Date().toISOString(); } });
   if (n) { markDirty(); render(); }
   toast(n ? msg(n) : 'No había nada que cambiar.', n ? [{t: 'Deshacer', fn: undo}] : [], 5000); if (keep) selRedraw();
-}
-function bulkMenu(e, k) {
-  const b = (on, t) => `<button data-onclick="${on}">${t}</button>`, S = selPapers();
-  let h = '';
-  if (k === 'read') h = '<div class="ctxh">Estado de lectura</div>' + Object.entries(READ).map(([v, t]) => b(`bulkRead('${v}')`, t)).join('');
-  else if (k === 'rate') h = '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => b(`bulkRate(${n})`, n ? '★'.repeat(n) : 'Sin valorar')).join('');
-  else {
-    const L = k === 'tag' ? db.tags : db.sections, f = k === 'tag' ? 'tagIds' : 'sectionIds', fn = k === 'tag' ? 'bulkTag' : 'bulkSec', on = L.filter(x => S.some(p => p[f].includes(x.id)));
-    if (!L.length) h = `<div class="ctxh">No hay ${k === 'tag' ? 'etiquetas' : 'secciones'}</div>`;
-    else h = `<div class="ctxh">Añadir ${k === 'tag' ? 'etiqueta' : 'sección'}</div>` + L.map(x => b(`${fn}('${x.id}',1)`, '＋ ' + esc(x.name))).join('')
-      + (on.length ? `<div class="ctxh">Quitar</div>` + on.map(x => b(`${fn}('${x.id}',0)`, '− ' + esc(x.name))).join('') : '');
-  }
-  ctxShow(e, h);
 }
 function bulkRead(v, keep) { bulkDo(p => { if (p.reading === v) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[v]}`); p.reading = v; return true; }, n => `${nPap(n)}: «${READ[v]}».`, keep); }
 function bulkRate(v, keep) { bulkDo(p => { if (p.rating === v) return false; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }, n => `Valoración cambiada en ${nPap(n)}.`, keep); }

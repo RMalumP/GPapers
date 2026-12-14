@@ -250,7 +250,6 @@ function serEd(root) {   // DOM del editor → texto con marcas
   walk(root); while (out.length && !out[out.length - 1].trim()) out.pop();
   return out.join('\n');
 }
-const noteVal = key => key === 'gen' ? D.general : D.notes.find(n => n.id === key)?.content ?? '';
 const setNoteVal = (key, v) => { if (key === 'gen') D.general = v; else { const n = D.notes.find(x => x.id === key); if (n) n.content = v; } };
 const edEl = key => document.getElementById('ed_' + key);
 const ED_RANGE = {};   // última selección de cada editor (para insertar plantillas y enlaces tras abrir un menú o ventana)
@@ -854,8 +853,6 @@ const mgFld = () => MG === 'tags' ? 'tagIds' : MG === 'bibSecs' ? 'bibIds' : 'se
 function upd(id, k, v) { db[MG].find(x => x.id === id)[k] = v; markDirty(); }
 function moveM(id, d) { const a = db[MG], i = a.findIndex(x => x.id === id), j = i + d;
   if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; markDirty(); drawMg(); }
-function toggleST(sid, tid) { const s = db.sections.find(x => x.id === sid), i = s.tagIds.indexOf(tid);
-  i < 0 ? s.tagIds.push(tid) : s.tagIds.splice(i, 1); markDirty(); drawMg(); }
 async function delM(id) {
   const x = db[MG].find(y => y.id === id);
   if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.`)) return;

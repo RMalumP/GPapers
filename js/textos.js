@@ -66,7 +66,6 @@ async function txFromEpub(file) {   // los capítulos de un EPUB, sin abrir el l
   for (const s of bk.spine) { const raw = await bk.z.text(s.path) || ''; pages.push(new DOMParser().parseFromString(raw, 'text/html').body?.textContent || ''); }
   return pages;
 }
-const txKnown = async key => !!(await idb('readonly', st => st.get('pdftx:' + key)).catch(() => null));
 function txAfterOpen(src, doc) {   // el visor acaba de abrir un PDF: si su texto no está guardado, se saca cuando el navegador esté libre
   if (src?.kind !== 'paper') return; const key = pdfKey(src.id, src.n), name = vwHolders()[0]?.name; if (!name) return;
   const go = async () => { const r = await idb('readonly', st => st.get('pdftx:' + key)).catch(() => null); if (r?.name === name) return;

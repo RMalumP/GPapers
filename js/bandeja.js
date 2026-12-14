@@ -187,7 +187,6 @@ async function ibpGo(id, pid) {
 }
 
 /* ---- Copia en el Drive normal (carpeta «GPapers») ---- */
-const SY_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 function pdfVisAsk() {   // al activar la copia en el Drive normal: el permiso de Google, si aún no se ha dado
   if (!syAvail()) return;
   if (!syOn()) return toast('Para copiar los PDF a tu Drive normal, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000);
