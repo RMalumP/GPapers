@@ -18,12 +18,12 @@ SHOTS = os.environ.get('SHOTS')
 CAP = "window.CLIP = []; window.clipHtml = async (h, t) => { CLIP.push(['html', h, t]); }; window.clipText = async t => { CLIP.push(['text', t]); }; 0"
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-    b = pw.chromium.launch(**kw); errs = []; b.on('disconnected', lambda *_: print('DIAG navegador desconectado', flush=True))
+    b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         def device(mobile=False):
             c = b.new_context(**pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
-            p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('crash', lambda *_: print('DIAG pagina caida', flush=True)); p.on('close', lambda *_: print('DIAG pagina cerrada', flush=True)); p.on('console', lambda m: print('DIAG', m.text, flush=True) if m.text.startswith('[paso]') else None); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); p.add_init_script("window.ASK_AUTO = 'accept'")
+            p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); p.add_init_script("window.ASK_AUTO = 'accept'")
             p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1000); p.evaluate(f"window.P = {PAPER}; 0")
             p.evaluate(f"""(async () => {{ db.settings.pdfTab = 'app'; db.settings.mainStyle = 'apa'; db.papers.length = 0; db.sections.length = 0; db.sections.push({{id: 's1', name: 'Método', color: '#2457c5', tagIds: []}});
               db.papers.push(P('p1', 'Memoria de trabajo y aprendizaje', {{pdf: {{name: 'prueba.pdf', ann: [{{id: 'a1', k: 'hl', p: 0, q: [72, 700, 300, 712], c: '#ffd400', t: 'La memoria de trabajo limita\\nel aprendizaje', at: '', up: ''}}]}},
@@ -116,10 +116,8 @@ with sync_playwright() as pw:
         # ---- v40.24: Typst. El complemento deja en Drive las claves y los papers de cada documento exportado; GPapers rehace refs.bib y lo escribe en la carpeta elegida
         r = A.evaluate("""(async () => { const F = [{id: 'y1', name: 'gpapers-typst-abc.json', md5Checksum: 't1'}, {id: 'y2', name: 'gpapers-p-otro-typst-q.json', md5Checksum: 't2'}];
           window.syLs = async () => F; let gets = 0; window.syGet = async (tok, id) => { gets++; return {app: 'gpapers', kind: 'typst', v: 1, doc: {id: 'abc', name: 'Tesis.docx', dir: 'Tesis'}, keys: {p1: 'clavefija2021', p2: 'otra2021'}, ids: ['p1', 'p2'], bib: '@misc{viejo}'}; };
-          console.log('[paso] 1'); const root = await navigator.storage.getDirectory(); console.log('[paso] 2'); await idb('readwrite', st => st.put(root, 'tyDir')); console.log('[paso] 3');
-          const hh = await idb('readonly', st => st.get('tyDir')); console.log('[paso] 4', String(hh)); console.log('[paso] 5', await hh.queryPermission?.({mode: 'readwrite'}));
-          const dd = await hh.getDirectoryHandle('Tesis', {create: true}); console.log('[paso] 6'); const ff = await dd.getFileHandle('refs.bib', {create: true}); console.log('[paso] 7'); const ww = await ff.createWritable(); console.log('[paso] 8'); await ww.write('x'); await ww.close(); console.log('[paso] 9');
-          await tyLoad('t'); console.log('[paso] 10'); await tyLoad('t'); console.log('[paso] 11');
+          const root = await navigator.storage.getDirectory(); window.tyDirH0 = tyDirH; window.tyDirH = async () => root;   // la carpeta, sin pasarla por IndexedDB: guardar ahí la de OPFS tira Chromium headless en GitHub
+          await tyLoad('t'); await tyLoad('t');
           const rd = async () => (await (await (await root.getDirectoryHandle('Tesis')).getFileHandle('refs.bib')).getFile()).text();
           const b1 = await rd(); db.papers[0].authors = ['Gómez, Ana']; const n = await tyWrite(false); const b2 = await rd(); const n2 = await tyWrite(false); db.papers[0].authors = ['García, Ana', 'López, Luis'];
           return [gets, TY.docs.map(d => [d.name, d.dir, d.ids.length]), /@article\\{clavefija2021,/.test(b1) && /@article\\{otra2021,/.test(b1), n, /Gómez/.test(b2) && /clavefija2021/.test(b2), n2]; })()""")
@@ -131,7 +129,7 @@ with sync_playwright() as pw:
         eq('Configuración → Citas → Typst: el documento, su botón refs.bib y la carpeta', A.evaluate("[$('#tyCfg').textContent.includes('Tesis.docx'), !!$('#tyCfg button[data-onclick^=tyGet]'), $('#tyCfg').textContent.includes('Cambiar carpeta')]"), [True, True, True])
         A.evaluate("window.DL0 = []; window.download = (d, n) => DL0.push([d, n]); 0"); A.click('#tyCfg button[data-onclick^=tyGet]'); A.wait_for_timeout(300)
         eq('⬇ refs.bib (para typst.app) lo baja al día', A.evaluate("[DL0[0]?.[1], /clavefija2021/.test(DL0[0]?.[0] || '')]"), ['refs.bib', True])
-        A.evaluate("$('#cfg').close(); idb('readwrite', st => st.delete('tyDir'))")
+        A.evaluate("$('#cfg').close(); window.tyDirH = tyDirH0")
         # ---- v40.13: borrador en Word
         A.evaluate("window.DL = []; window.download = (d, n, t) => DL.push([d, n]); EXS = 'all'; db.papers[1].notes.push({id: 'nx', sectionId: 's1', content: 'Idea **clave** del segundo'}); sumOpen()"); A.wait_for_timeout(300)
         eq('el resumen ofrece el borrador en Word', A.evaluate("[!!$('#sum button[data-onclick=\"drSave()\"]'), $('#sum').textContent.includes('2 papers con subrayados o notas')]"), [True, True])

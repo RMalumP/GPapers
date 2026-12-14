@@ -417,8 +417,9 @@ async function tyLoad(tok, pj = PJ.cur) {
   await tyWrite(false);
 }
 async function tyCache() { if (TY.pj !== PJ.cur) { TY.pj = PJ.cur; TY.docs = await idb('readonly', st => st.get('ty:' + PJ.cur)).catch(() => null) || []; } return TY.docs; }
+function tyDirH() { return idb('readonly', st => st.get('tyDir')).catch(() => null); }   // la carpeta elegida (función aparte: las pruebas le dan otra)
 async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; ask: viene de un clic (puede pedir permiso al navegador)
-  const h = await idb('readonly', st => st.get('tyDir')).catch(() => null); if (!h) return 0;
+  const h = await tyDirH(); if (!h) return 0;
   let perm = await h.queryPermission?.({mode: 'readwrite'}).catch(() => 'denied');
   if (perm !== 'granted' && ask) perm = await h.requestPermission?.({mode: 'readwrite'}).catch(() => 'denied');
   if (perm !== 'granted') { TY.note = 'Pulsa «Escribir ahora» para dar permiso a la carpeta.'; return 0; }
@@ -442,7 +443,7 @@ async function tyForget() { await idb('readwrite', st => st.delete('tyDir')).cat
 async function tyGet(id) { const d = (await tyCache()).find(x => x.id === id); if (d) download(tyBib(d), 'refs.bib', 'text/plain'); }
 async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
   const el = document.getElementById('tyCfg'); if (!el) return;
-  const D = await tyCache(), h = await idb('readonly', st => st.get('tyDir')).catch(() => null);
+  const D = await tyCache(), h = await tyDirH();
   el.innerHTML = !D.length ? '<p class="cfgnote2"><small>Aún no hay documentos. En Word, «⬇ Exportar a Typst» (pestaña Documento) con Google conectado; aparecen aquí al sincronizar.</small></p>'
     : `<p class="cfgnote2"><small>El refs.bib de cada documento se rehace con tus datos al día (mismas claves de cita). Para <b>typst.app</b>, bájalo y súbelo al proyecto; para <b>VS Code</b>, elige la carpeta donde descomprimiste los zip y se escribe solo al sincronizar.</small></p>`
     + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('')

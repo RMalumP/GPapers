@@ -7,7 +7,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Olvidar la copia de sesión**: si el navegador no deja borrar (IndexedDB falla), ahora lo dice y no borra nada; antes avisaba «Datos de este navegador borrados» aunque los datos seguían ahí.
 - **Visor → Modo de lectura → «Girar la página N»**: el botón no hacía nada (daba un error); ahora gira la página.
 - **Word: la bibliografía no pisa texto que no escribió GPapers.** Antes, cada «Actualizar» (y cada cita nueva) rehacía por completo el control de la bibliografía, aunque dentro hubiera texto tuyo o el documento llegara con un control «gp:bib» alrededor de otro texto. Ahora GPapers apunta lo que escribió; si encuentra otra cosa, no la toca y avisa arriba con **Ir** y **Rehacer la bibliografía**.
-- Pruebas: al día con «Citado en tu trabajo» y «Typst (desde Word)»; `prueba_eventos.js` comprueba también que ningún `data-on` usa una `const`/`let` que no esté en `ON_VARS`; cada prueba del navegador usa su propio puerto (dos parejas compartían uno y fallaban si se pasaban a la vez).
+- Pruebas: al día con «Citado en tu trabajo» y «Typst (desde Word)»; `prueba_eventos.js` comprueba también que ningún `data-on` usa una `const`/`let` que no esté en `ON_VARS`; cada prueba del navegador usa su propio puerto (dos parejas compartían uno y fallaban si se pasaban a la vez). `prueba_citar.py` ya no guarda la carpeta de OPFS en IndexedDB: eso tiraba el Chromium sin ventana de GitHub (`TargetClosed`); la prueba le da la carpeta con `tyDirH`.
 
 ## v40.38: orden, números y autor repetido en la bibliografía de Word
 - **Orden**: como manda el estilo, autor A→Z o Z→A, por aparición en el texto, por año (antiguo → reciente o al revés) o por título.
