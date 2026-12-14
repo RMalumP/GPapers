@@ -36,13 +36,26 @@ async function libCarga() {
 }
 function libDibuja() {
   const L = S.lib, opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`, ord = a => [...a].sort((x, y) => x.name.localeCompare(y.name, 'es'));
-  const sec = $('fSec').value, tag = $('fTag').value;
+  const sec = $('fSec').value;
   $('fSec').innerHTML = opt('', 'Sin sección') + (L ? ord(L.sections).map(s => opt(s.id, s.name)).join('') : '');
-  $('fTag').innerHTML = opt('', 'Sin etiqueta') + (L ? ord(L.tags).map(s => opt(s.id, s.name)).join('') : '');
-  $('fSec').value = sec; $('fTag').value = tag; if ($('fSec').selectedIndex < 0) $('fSec').value = ''; if ($('fTag').selectedIndex < 0) $('fTag').value = '';
-  $('fSec').parentElement.parentElement.hidden = !L || (!L.sections.length && !L.tags.length);
+  $('fTagL').innerHTML = L ? ord(L.tags).map(s => `<option value="${esc(s.name)}"></option>`).join('') : '';
+  $('fSec').value = sec; if ($('fSec').selectedIndex < 0) $('fSec').value = '';
+  $('fSec').parentElement.parentElement.hidden = !L || !L.sections.length; $('fTagsF').hidden = !L; tagsDibuja();
   yaDibuja(); otrosDibuja(); enlDibuja();
 }
+/* v1.3: varias etiquetas al guardar, con autocompletado de las tuyas y nuevas (GPapers las crea al recogerlo) */
+S.tags = [];
+const tagBusca = n => (S.lib?.tags || []).find(t => t.name.toLowerCase() === n.trim().toLowerCase());
+function tagsDibuja() {
+  $('fTags').querySelectorAll('.tg').forEach(x => x.remove());
+  S.tags.forEach((n, i) => { const t = tagBusca(n), e = document.createElement('span'); e.className = 'tg' + (t ? '' : ' nueva'); e.title = t ? 'Etiqueta de tu biblioteca' : 'Etiqueta nueva: GPapers la creará';
+    e.innerHTML = `${esc(t ? t.name : n)}${t ? '' : '<small>&nbsp;(nueva)</small>'}<button type="button" aria-label="Quitar">×</button>`; e.querySelector('button').onclick = () => { S.tags.splice(i, 1); tagsDibuja(); }; $('fTagI').before(e); });
+}
+function tagAnade() { const v = $('fTagI').value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); if (v && !S.tags.some(x => x.toLowerCase() === v.toLowerCase())) S.tags.push(v); $('fTagI').value = ''; tagsDibuja(); }
+$('fTagI').onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); tagAnade(); } else if (e.key === 'Backspace' && !$('fTagI').value && S.tags.length) { S.tags.pop(); tagsDibuja(); } };
+$('fTagI').oninput = () => { if ((S.lib?.tags || []).some(t => t.name === $('fTagI').value)) tagAnade(); };   // elegida de la lista
+$('fTagI').onblur = () => { if ($('fTagI').value.trim()) tagAnade(); };
+const tagsTrabajo = () => { if ($('fTagI').value.trim()) tagAnade(); const ids = [], nuevas = []; for (const n of S.tags) { const t = tagBusca(n); if (t) ids.push(t.id); else nuevas.push(n); } return {tag: ids[0] || '', tags: ids, tagsNew: nuevas}; };
 const enLib = (doi, tit) => { const L = S.lib?.papers; if (!L) return null; const d = normDoi(doi), t = normTit(tit); return L.find(p => (d && p.doi === d) || (t && t.length > 12 && normTit(p.title) === t)) || null; };
 function yaDibuja() {
   const p = S.csl && enLib(S.csl.DOI, S.csl.title); S.ya = !!p; $('fYa').hidden = !p;
@@ -157,7 +170,7 @@ $('fBus').onsubmit = async e => {
 
 async function mandar(items, boton) {
   boton.disabled = true; estado('<span class="spin"></span>Guardando…');
-  const trabajo = {pj: AJ.pj, sec: $('fSec').value, tag: $('fTag').value, lectura: AJ.lectura, oa: AJ.aPdf, items};
+  const trabajo = {pj: AJ.pj, sec: $('fSec').value, ...tagsTrabajo(), lectura: AJ.lectura, oa: AJ.aPdf, items};
   try {
     const r = await pide({tipo: 'guardar', trabajo});
     if (r.esperando) { estado('Se ha abierto una ventana para entrar con Google. En cuanto entres, se guarda solo.'); return; }
@@ -182,7 +195,7 @@ function enlElige() {
   $('fEnlN').textContent = p ? '✓ La captura irá a este paper; la página no se guarda como referencia.' : $('fEnl').value.trim() ? 'Elige un título de la lista.' : '';
   const cap = !$('fEnlF').hidden; if (cap) $('fYa').hidden = true; else $('fYa').hidden = !S.ya;
   $('bGuardar').textContent = cap ? '📸 Enlazar la captura al paper' : 'Guardar en GPapers'; $('bGuardar').disabled = cap && !p;
-  for (const id of ['fSec', 'fTag']) $(id).disabled = cap;
+  $('fSec').disabled = cap; $('fTagsF').classList.toggle('apagado', cap);
 }
 $('fEnl').oninput = enlElige;
 $('fCap').onchange = enlDibuja; $('mNueva').onchange = $('mCaptura').onchange = () => { enlDibuja(); if ($('mCaptura').checked) $('fEnl').focus(); };

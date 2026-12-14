@@ -155,4 +155,11 @@ button.peq{padding:2px 8px;font-size:12px}
 .ya{margin-bottom:8px;padding:6px 9px;border-radius:6px;background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok);font-weight:600;font-size:12.5px}
 .estado:empty{display:none}
 .estado{margin-top:8px}
-.dos.apagado{opacity:.5}
+.dos.apagado,#fTagsF.apagado{opacity:.5;pointer-events:none}
+.dos:has(>label:only-child){grid-template-columns:1fr}
+#fTagsF{margin-top:8px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid var(--bd);border-radius:6px;padding:3px 4px;background:var(--bg)}
+.tags input{flex:1;min-width:120px;border:0;padding:3px;outline:none;background:none;color:var(--fg)}
+.tg{display:inline-flex;align-items:center;gap:3px;font-size:12px;border-radius:10px;padding:1px 4px 1px 8px;background:var(--ac2);color:var(--ac);font-weight:600}
+.tg.nueva{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.tg button{border:0;background:none;padding:0 3px;color:inherit;font-size:13px;line-height:1}

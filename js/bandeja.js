@@ -423,6 +423,16 @@ async function regBaja() {
     toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
   } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
 }
+/* v40.41: las etiquetas que llegan de la extensión: las tuyas (por id) y las nuevas (por nombre: se crean, o se usa la que ya se llame así) */
+function webTags(j) {
+  const ids = [j.tag, ...(Array.isArray(j.tags) ? j.tags : [])].filter(id => typeof id === 'string' && db.tags.some(t => t.id === id));
+  for (const n0 of Array.isArray(j.tagsNew) ? j.tagsNew.slice(0, 30) : []) {
+    const n = String(n0).replace(/\s+/g, ' ').trim().slice(0, 60); if (!n) continue;
+    let t = db.tags.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!t) { t = {id: uid(), name: n, color: '#2457c5', tagIds: []}; db.tags.push(t); }
+    ids.push(t.id);
+  }
+  return [...new Set(ids)];
+}
 async function webLoad(tok, pj = PJ.cur) {
   if (PJ.cur !== pj) return;
   const pre = webPre(pj), files = (await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))
@@ -441,19 +451,19 @@ async function webLoad(tok, pj = PJ.cur) {
         if (tgt && shot && !(tgt.shots || []).some(x => x.key === shot.key)) { (tgt.shots ||= []).push(shot); if (img && !tgt.image) tgt.image = img; tgt.modified = now; logChange(tgt, 'Captura de una web, desde el navegador'); upd.push(tgt); }
         await syDel(tok, f.id); continue;
       }
-      const r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tag = db.tags.some(t => t.id === j.tag) ? j.tag : '';
+      const r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tags = webTags(j), tag = tags[0] || '';
       const nNote = p => note && !p.notes.some(x => x.content === note) && p.notes.push({id: uid(), sectionId: sec || p.sectionIds?.[0] || '', content: note});
       if (!r) { if (pdf) inb.push({id: uid(), ...pdf, at: now, up: now}); }
       else {
         const ex = (r.doi && dois.get(normDoi(r.doi))) || tits.get(normTitle(r.title));
         if (ex) {   // ya estaba: el PDF si no tenía, la nota, la sección y la etiqueta
           let ch = false; if (shot && !(ex.shots || []).some(x => x.key === shot.key)) { (ex.shots ||= []).push(shot); ch = true; } if (img && !ex.image) { ex.image = img; ch = true; } if (pdf && !ex.pdf) { ex.pdf = pdf; ch = true; } else if (pdf && !ex.pdf2 && ex.pdf.from !== pdf.from) { ex.pdf2 = pdf; ch = true; }
-          if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } if (tag && !ex.tagIds.includes(tag)) { ex.tagIds.push(tag); ch = true; }
+          if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } for (const t of tags) if (!ex.tagIds.includes(t)) { ex.tagIds.push(t); ch = true; }
           if (ch) { ex.modified = now; logChange(ex, 'Desde el navegador'); upd.push(ex); }
         } else {
           const p = NEWF({id: /^[a-z0-9]{4,40}$/.test(j.id || '') && !db.papers.some(x => x.id === j.id) ? j.id : uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
             sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
-            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
+            ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tags, notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
           nNote(p); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
         }
       }

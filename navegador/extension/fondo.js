@@ -184,7 +184,7 @@ async function guardar(trabajo, progreso = () => {}) {
     } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (!it.ref) continue; }
     progreso('Guardando en GPapers' + n + '…');
     const j = {app: 'gpapers', kind: 'web', v: 1, id, ...(it.ref?.csl ? {csl: it.ref.csl} : {}), ...(it.ref?.bib ? {bib: it.ref.bib} : {}), ...(it.ref?.ris ? {ris: it.ref.ris} : {}), pdf, ...(shot ? {shot} : {}), ...(img ? {img} : {}), note: String(it.nota || '').slice(0, 20000),
-      sec: trabajo.sec || '', tag: trabajo.tag || '', reading: trabajo.lectura || '', url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
+      sec: trabajo.sec || '', tag: trabajo.tag || '', ...(trabajo.tags?.length ? {tags: trabajo.tags.slice(0, 30).map(String)} : {}), ...(trabajo.tagsNew?.length ? {tagsNew: trabajo.tagsNew.slice(0, 30).map(x => String(x).slice(0, 60))} : {}), reading: trabajo.lectura || '', url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
     await drvSube(tok, `${P}web-${id}.json`, JSON.stringify(j), 'application/json');
     hechos.push(it.ref?.csl?.title || it.titulo || pdf?.name || 'PDF');
     reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (shot ? ', con captura' : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);

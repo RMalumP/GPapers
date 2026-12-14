@@ -151,7 +151,7 @@ async function rutas(ctx) {
   await pop.click('#bOtros'); await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
   eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPapers lo añade al sincronizar.', 3]);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(900);
-  eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTag').options].map(o => o.textContent)]), [['Sin sección', 'Capítulo 1', 'Capítulo 2'], ['Sin etiqueta', 'sueño']]);
+  eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTagL').options].map(o => o.value)]), [['Sin sección', 'Capítulo 1', 'Capítulo 2'], ['sueño']]);
 
 
   // ---- 2b. Mejoras: ya en la biblioteca, PDF gratuito, retractados, proxy
@@ -183,10 +183,14 @@ async function rutas(ctx) {
   eq('una web cualquiera: lista para guardar como página web, con su dirección y la fecha de consulta', await pop.evaluate(() => [$('fTipo').textContent, $('fTit').textContent, $('fRev').textContent, $('fDoi').textContent, !$('bApunta').hidden]), ['Página web', 'Cómo dormir mejor', 'Blog del sueño · Consultada el ' + hoyT, 'revista.ejemplo.org/blog/dormir', true]);
   eq('en una web, la casilla «📸 Guardar una captura» sale marcada', await pop.evaluate(() => [!$('fCapF').hidden, $('fCap').checked]), [true, true]);
   await pop.click('#bApunta'); await pop.waitForTimeout(300);
+  await pop.waitForFunction(() => !document.getElementById('fTagsF').hidden, null, {timeout: 5000}).catch(() => {});
+  await pop.fill('#fTagI', 'Sueño'); await pop.press('#fTagI', 'Enter'); await pop.fill('#fTagI', 'divulgación'); await pop.press('#fTagI', 'Enter');
+  eq('varias etiquetas: la tuya (aunque cambie la mayúscula) y una nueva', await pop.evaluate(() => [...document.querySelectorAll('#fTags .tg')].map(e => [e.firstChild.textContent, e.classList.contains('nueva')])), [['sueño', false], ['divulgación', true]]);
   if (CAP) await pop.screenshot({path: path.join(CAP, '7_pagina_web.png')});
   await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 15000}).catch(() => {});
   const Jw = JSON.parse([...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).map(f => f.body.toString()).find(t => t.includes('Cómo dormir mejor')) || '{}');
   eq('… y se guarda con la dirección y la fecha de consulta', [Jw.csl?.type, Jw.csl?.URL, JSON.stringify(Jw.csl?.accessed?.['date-parts']?.[0]), Jw.csl?.author?.[0]?.literal || Jw.csl?.author?.[0]?.family], ['webpage', 'https://revista.ejemplo.org/blog/dormir', JSON.stringify([hoyD.getFullYear(), hoyD.getMonth() + 1, hoyD.getDate()]), 'Sanz']);
+  eq('… con sus etiquetas (las tuyas por id y las nuevas por nombre)', [Jw.tags?.length, Jw.tag === Jw.tags?.[0], Jw.tagsNew], [1, true, ['divulgación']]);
   const cuerpo = n => [...STORE.values()].find(f => f.name === n)?.body || Buffer.alloc(0), pngW = cuerpo(`gpapers-shot-${Jw.shot?.key}.png`), pdfW = cuerpo(`gpapers-shot-${Jw.shot?.key}.pdf`);
   eq('… con la captura de la página entera aparte (no como PDF del paper): PNG y PDF en Drive y una miniatura', [Jw.shot?.name, pngW.subarray(1, 4).toString(), pdfW.subarray(0, 5).toString(), Jw.pdf, /^data:image\/jpeg;base64,/.test(Jw.img || '')],
     [`Captura ${hoyD.getDate()}-${hoyD.getMonth() + 1}-${hoyD.getFullYear()} - Cómo dormir mejor`, 'PNG', '%PDF-', null, true]);
@@ -311,7 +315,7 @@ async function rutas(ctx) {
   eq('⚙ «En GPapers»: botón 🌐 Webs y mostrar las webs, apagados de entrada', await pop.evaluate(() => [$('aWebBtn').checked, $('aWebs').checked]), [false, false]);
   // ---- 6. GPapers recoge todo al sincronizar
   const app = await ctx.newPage(); app.on('dialog', d => d.accept()); await app.goto('https://rmalump.github.io/GPapers/index.html'); await app.waitForTimeout(1500);
-  await app.evaluate(() => { db.papers = [NEWF({id: 'x1', rating: 0, title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.inbox = []; });
+  await app.evaluate(() => { db.papers = [NEWF({id: 'x1', rating: 0, title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019', authors: ['Lee, Kim'], year: 2019, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: []})]; db.sections = [{id: 's1', name: 'Capítulo 1'}]; db.tags = [{id: 't1', name: 'sueño', color: '#2457c5', tagIds: []}]; db.inbox = []; });
   const nWeb = nombres('gpapers-web-').length;
   await app.evaluate(() => webLoad('tok', 'main'));
   const P = await app.evaluate(() => db.papers.map(p => ({t: p.title, doi: p.doi, au: p.authors, y: p.year, v: p.venue, ty: p.type, pdf: p.pdf, pdf2: p.pdf2 || null, notas: p.notes.map(n => n.content), lect: p.reading, h: p.history?.[0]?.s})));
@@ -322,6 +326,7 @@ async function rutas(ctx) {
   eq('la página web, con su dirección y la fecha de consulta', [by('Cómo dormir mejor').ty, by('Cómo dormir mejor').v, await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.url, p.accessed]; })], ['web', 'Blog del sueño', ['https://revista.ejemplo.org/blog/dormir', hoyIso]]);
   eq('… con su captura aparte (sin ocupar los PDF), la miniatura y el botón 🖼 Captura', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.pdf, p.shots?.length, p.shots?.[0].url, p.image?.kind, pdfBtns(p, true).includes('shotMenu(')]; }),
     [null, 1, 'https://revista.ejemplo.org/blog/dormir', 'data', true]);
+  eq('las etiquetas de la extensión: la tuya y la nueva, creada en GPapers', await app.evaluate(() => db.papers.find(x => x.title === 'Cómo dormir mejor').tagIds.map(t => db.tags.find(x => x.id === t)?.name)), ['sueño', 'divulgación']);
   eq('la captura enlazada va al paper que ya tenías, junto a su PDF', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); return [!!p.pdf, p.shots?.length, /^Captura .* - Cómo dormir mejor$/.test(p.shots?.[0]?.name || '')]; }), [true, 1, true]);
   await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); shotMenu(new MouseEvent('click', {clientX: 50, clientY: 50}), p.id); });
   eq('🖼 abre un menú con la captura: imagen, PDF, la web y quitarla', await app.evaluate(() => [...document.querySelectorAll('#ctx button')].map(b => b.textContent)), ['🖼 Ver la imagen', '📄 Ver el PDF', '↗ Abrir la web', '✕ Quitar del paper']);
