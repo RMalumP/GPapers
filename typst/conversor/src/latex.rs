@@ -1,7 +1,7 @@
 //! De la estructura leída a LaTeX (cuerpo del documento; el preámbulo lo pone quien exporta).
 //! Citas con biblatex: \parencite, \textcite, \citeyear y, con estilos de notas, \autocite.
 use crate::leer::{Bl, Fmt, In, Tipo};
-use crate::typst::{loc_lbl, plano, Opc, Salida};
+use crate::typst::{loc_lbl, plano, Lista, Opc, Salida};
 
 pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool, tesis: bool }
 
@@ -109,7 +109,7 @@ impl<'a> E<'a> {
                     } else { String::new() };
                     t = format!("\\begin{{table}}[htbp]\n  \\centering\n{ley}{tabla}\n\\end{{table}}");
                 }
-                Bl::Bib(f) => t = self.bib(f),
+                Bl::Bib(tag, f) => t = self.bib(tag, f),
                 Bl::Indice => t = "\\tableofcontents".into(),
                 Bl::SaltoPag => t = "\\clearpage".into(),
             }
@@ -134,7 +134,7 @@ impl<'a> E<'a> {
         }
         if raiz && !self.bib_dada && self.o.estilo.is_some() && s.contains("cite") {
             s.push_str("\n\n");
-            s.push_str(&self.bib(&[]));
+            s.push_str(&self.bib("gp:bib", &[]));
         }
         s
     }
@@ -174,8 +174,10 @@ impl<'a> E<'a> {
         s
     }
 
-    fn bib(&mut self, f: &[Bl]) -> String {
+    fn bib(&mut self, tag: &str, f: &[Bl]) -> String {
         self.bib_dada = true;
+        let grupo: Vec<Lista> = self.o.grupo(tag).into_iter().cloned().collect();
+        if !grupo.is_empty() { return self.bib_listas(&grupo, f); }
         let titulo = match f.first() { Some(Bl::P { ins, .. }) => { let t = plano(ins); if !t.is_empty() && t.chars().count() < 40 { Some(t) } else { None } } _ => None };
         match &self.o.estilo {
             Some(_) => {
@@ -184,17 +186,60 @@ impl<'a> E<'a> {
                 let tt = titulo.map(|t| format!("[title={{{}}}]", esc(&t))).unwrap_or_default();
                 format!("{pre}\\printbibliography{tt}")
             }
-            None => {
-                let mut s = String::new();
-                let mut resto = f;
-                let cmd = if self.tesis { "chapter" } else { "section" };
-                if let Some(t) = titulo { s.push_str(&format!("\\{cmd}*{{{}}}\n\n", esc(&t))); resto = &f[1..]; }
-                s.push_str("\\begingroup\n\\setlength{\\parindent}{-1.27cm}\\setlength{\\leftskip}{1.27cm}\n");
-                for b in resto { if let Bl::P { ins, .. } = b { let t = self.inl(ins).trim().to_string(); if !t.is_empty() { s.push_str(&t); s.push_str("\n\n"); } } }
-                s.push_str("\\endgroup");
-                s
-            }
+            None => self.bib_texto(f, &[], titulo.is_some()),
         }
+    }
+
+    /// texto fijo: el título (y los de los apartados) como títulos sin número y cada obra con sangría francesa
+    fn bib_texto(&mut self, f: &[Bl], subs: &[String], primero_titulo: bool) -> String {
+        let cmd = if self.tesis { "chapter" } else { "section" };
+        let sub = if self.tesis { "section" } else { "subsection" };
+        let mut s = String::new();
+        let mut dentro = false;
+        for (i, b) in f.iter().enumerate() {
+            let Bl::P { ins, .. } = b else { continue };
+            let p = plano(ins);
+            let nivel = if i == 0 && primero_titulo { 1 } else if !p.is_empty() && subs.iter().any(|h| *h == p) { 2 } else { 0 };
+            if nivel > 0 {
+                if dentro { s.push_str("\\endgroup\n\n"); dentro = false; }
+                s.push_str(&format!("\\{}*{{{}}}\n\n", if nivel == 1 { cmd } else { sub }, esc(&p)));
+                continue;
+            }
+            let t = self.inl(ins).trim().to_string();
+            if t.is_empty() { continue; }
+            if !dentro { s.push_str("\\begingroup\n\\setlength{\\parindent}{-1.27cm}\\setlength{\\leftskip}{1.27cm}\n"); dentro = true; }
+            s.push_str(&t);
+            s.push_str("\n\n");
+        }
+        if dentro { s.push_str("\\endgroup"); }
+        s.trim_end().to_string()
+    }
+
+    /// v40.41: una bibliografía de Word con sus apartados: una categoría de biblatex por lista (\printbibliography[category=…]).
+    /// Con orden, números o raya propios, el texto de Word.
+    fn bib_listas(&mut self, grupo: &[Lista], f: &[Bl]) -> String {
+        let top = &grupo[0];
+        let subs: Vec<String> = grupo[1..].iter().map(|l| l.h.clone()).filter(|h| !h.is_empty()).collect();
+        let primero_titulo = !top.h.is_empty() && matches!(f.first(), Some(Bl::P { ins, .. }) if plano(ins) == top.h);
+        if self.o.estilo.is_none() || grupo.iter().any(|l| l.fx != 0) {
+            let mut todas = vec![];
+            for l in grupo { for k in self.o.claves_de(&l.ids) { if !todas.contains(&k) { todas.push(k); } } }
+            let txt = self.bib_texto(f, &subs, primero_titulo);
+            return if self.o.estilo.is_some() && !todas.is_empty() { format!("\\nocite{{{}}}\n{txt}", todas.join(",")) } else { txt };
+        }
+        let mut s = String::new();
+        for (i, l) in grupo.iter().enumerate() {
+            let ks = self.o.claves_de(&l.ids);
+            if ks.is_empty() {
+                if i == 0 && !l.h.is_empty() { s.push_str(&format!("\\{}*{{{}}}\n\n", if self.tesis { "chapter" } else { "section" }, esc(&l.h))); }
+                continue;
+            }
+            let c = format!("gpb{}", self.s.pre.matches("DeclareBibliographyCategory").count() + 1);
+            self.s.pre.push_str(&format!("\\DeclareBibliographyCategory{{{c}}}\n\\addtocategory{{{c}}}{{{}}}\n", ks.join(",")));
+            let h = if l.h.is_empty() { "heading=none".to_string() } else if i == 0 { format!("title={{{}}}", esc(&l.h)) } else { format!("heading=subbibliography, title={{{}}}", esc(&l.h)) };
+            s.push_str(&format!("\\nocite{{{}}}\n\\printbibliography[category={c}, {h}]\n\n", ks.join(",")));
+        }
+        s.trim_end().to_string()
     }
 
     fn inl(&mut self, ins: &[In]) -> String {
@@ -291,7 +336,7 @@ pub fn documento(cuerpo: &str, s: &Salida, autor: &str, estilo: Option<&str>, te
     let idioma = if en { "english" } else { "spanish,es-noshorthands,es-tabla" };
     let mut p = format!("% Exportado de Word con GPapers. Compila con pdfLaTeX + Biber (Overleaf lo hace solo).\n\\documentclass[12pt,a4paper]{{{clase}}}\n\\usepackage[utf8]{{inputenc}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{lmodern}}\n\\usepackage[{idioma}]{{babel}}\n\\usepackage{{csquotes}}\n\\usepackage[margin=2.5cm]{{geometry}}\n\\usepackage{{graphicx}}\n\\usepackage[export]{{adjustbox}}\n\\usepackage{{booktabs,tabularx}}\n");
     if let Some(st) = estilo {
-        p.push_str(&format!("\\usepackage[style={st},backend=biber]{{biblatex}}\n\\addbibresource{{{bib}}}\n"));
+        p.push_str(&format!("\\usepackage[style={st},backend=biber]{{biblatex}}\n\\addbibresource{{{bib}}}\n{}", s.pre));
     }
     p.push_str("\\usepackage[hidelinks]{hyperref}\n\n");
     if !s.titulo.is_empty() {

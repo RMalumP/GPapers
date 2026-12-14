@@ -6,6 +6,11 @@ use std::collections::HashMap;
 #[derive(Deserialize, Debug, Clone, Default)]
 pub struct Cita { #[serde(default)] pub ids: Vec<String>, #[serde(default)] pub locs: Vec<String>, #[serde(default)] pub m: String, #[serde(default)] pub r#fn: bool }
 
+/// v40.41: una lista de la bibliografía tal como la hace Word (ajuste «gpbs» del documento): su etiqueta, la bibliografía de la que es apartado,
+/// su título ('' = sin título), sus obras y si lleva orden, números o raya propios (fx: Typst copia la lista de Word)
+#[derive(Deserialize, Debug, Clone, Default)]
+pub struct Lista { #[serde(default)] pub t: String, #[serde(default)] pub p: Option<String>, #[serde(default)] pub h: String, #[serde(default)] pub ids: Vec<String>, #[serde(default)] pub fx: u8 }
+
 #[derive(Debug, Default)]
 pub struct Opc {
     /// estilo de Typst («apa», «chicago-notes»…); None = citas y bibliografía tal como están en Word (texto fijo)
@@ -17,15 +22,31 @@ pub struct Opc {
     /// «archivos»: imágenes en imagenes/…; «plugin»: gpimg("parte") (las lee el paquete desde el .docx)
     pub plugin: bool,
     pub bib: String,
+    /// v40.41: las listas de la bibliografía (bibliografías y apartados); vacío = documentos de antes (una sola, con todo)
+    pub listas: Vec<Lista>,
+}
+
+impl Opc {
+    /// las listas de una bibliografía de Word: ella y sus apartados
+    pub fn grupo(&self, tag: &str) -> Vec<&Lista> { self.listas.iter().filter(|l| l.t == tag || l.p.as_deref() == Some(tag)).collect() }
+    /// las claves de unas obras (las que no tienen, fuera)
+    pub fn claves_de(&self, ids: &[String]) -> Vec<String> { ids.iter().filter_map(|id| self.claves.get(id).cloned()).collect() }
+    /// las claves citadas en el texto
+    pub fn citadas(&self) -> Vec<String> {
+        let mut v: Vec<String> = vec![];
+        for c in self.citas.values() { for id in &c.ids { if let Some(k) = self.claves.get(id) { if !v.contains(k) { v.push(k.clone()); } } } }
+        v.sort();
+        v
+    }
 }
 
 #[derive(Default)]
-pub struct Salida { pub typ: String, pub titulo: String, pub subtitulo: String, pub imagenes: Vec<(String, String)>, pub avisos: Vec<String> }
+pub struct Salida { pub typ: String, pub pre: String, pub titulo: String, pub subtitulo: String, pub imagenes: Vec<(String, String)>, pub avisos: Vec<String> }
 
-pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool }
+pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool, en_listas: Vec<String>, gpbib_dada: bool }
 
 pub fn escribir(bl: &[Bl], o: &Opc) -> Salida {
-    let mut e = E { o, s: Salida::default(), nota_estilo: o.estilo.as_deref().map(|s| s.contains("notes")).unwrap_or(false), bib_dada: false };
+    let mut e = E { o, s: Salida::default(), nota_estilo: o.estilo.as_deref().map(|s| s.contains("notes")).unwrap_or(false), bib_dada: false, en_listas: vec![], gpbib_dada: false };
     let cuerpo = e.bloques(bl, true);
     let mut s = e.s;
     s.typ = cuerpo;
@@ -115,7 +136,7 @@ impl<'a> E<'a> {
                         t = format!("#figure({tabla}, caption: [{ley}])");
                     } else { t = format!("#{tabla}"); }
                 }
-                Bl::Bib(f) => t = self.bib(f),
+                Bl::Bib(tag, f) => t = self.bib(tag, f),
                 Bl::Indice => t = "#outline()".into(),
                 Bl::SaltoPag => t = "#pagebreak()".into(),
             }
@@ -128,7 +149,15 @@ impl<'a> E<'a> {
         }
         if raiz && !self.bib_dada && self.o.estilo.is_some() && self.o.citas.values().any(|c| !c.ids.is_empty()) && out.contains("@") {
             // citas de Typst sin bibliografía en el documento: Typst la necesita para resolverlas
-            out.push_str(&format!("\n\n{}", self.bib(&[])));
+            out.push_str(&format!("\n\n{}", self.bib("gp:bib", &[])));
+        }
+        if raiz && !self.o.listas.is_empty() && self.o.estilo.is_some() {
+            // v40.41: citas de obras que no salen en ninguna lista (quitadas a mano de la bibliografía): Typst las resuelve con una lista oculta
+            let fuera: Vec<String> = self.o.citadas().into_iter().filter(|k| !self.en_listas.contains(k)).collect();
+            if !fuera.is_empty() {
+                let d = self.def_gpbib();
+                out.push_str(&format!("\n\n{d}#gpbib(claves: {}, oculta: true)", tupla(&fuera)));
+            }
         }
         out
     }
@@ -168,8 +197,17 @@ impl<'a> E<'a> {
         s
     }
 
-    fn bib(&mut self, f: &[Bl]) -> String {
+    /// en el .zip (sin el paquete), la primera vez: gpbib sale de plantilla.typ con el refs.bib
+    fn def_gpbib(&mut self) -> String {
+        if self.o.plugin || self.gpbib_dada { return String::new(); }
+        self.gpbib_dada = true;
+        format!("#import \"plantilla.typ\": referencias\n#let gpbib = referencias.with(read(\"{}\"))\n", esc_str(&self.o.bib))
+    }
+
+    fn bib(&mut self, tag: &str, f: &[Bl]) -> String {
         self.bib_dada = true;
+        let grupo: Vec<Lista> = self.o.grupo(tag).into_iter().cloned().collect();
+        if !grupo.is_empty() { return self.bib_listas(&grupo, f); }
         let titulo = match f.first() { Some(Bl::P { ins, .. }) => { let t = plano(ins); if !t.is_empty() && t.chars().count() < 40 { Some(t) } else { None } } _ => None };
         match &self.o.estilo {
             Some(st) => {
@@ -179,17 +217,63 @@ impl<'a> E<'a> {
                 if self.o.plugin { format!("{pre}#gpbib(title: {tt}, style: \"{}\")", esc_str(st)) }   // el paquete pone el .bib que le dan
                 else { format!("{pre}#bibliography(\"{}\", title: {tt}, style: \"{}\")", esc_str(&self.o.bib), esc_str(st)) }
             }
-            None => {
-                // texto fijo: el título como título sin número y cada obra con sangría francesa
-                let mut s = String::new();
-                let mut resto = f;
-                if let Some(t) = titulo { s.push_str(&format!("#heading(numbering: none)[{}]\n\n", esc(&t))); resto = &f[1..]; }
-                s.push_str("#[\n#set par(hanging-indent: 1.27cm, first-line-indent: 0pt)\n");
-                for b in resto { if let Bl::P { ins, .. } = b { let t = self.inl(ins).trim().to_string(); if !t.is_empty() { s.push_str(&arranque(&t)); s.push_str("\n\n"); } } }
-                s.push(']');
-                s
+            None => self.bib_texto(f, &[], titulo.is_some()),
+        }
+    }
+
+    /// texto fijo: los títulos como títulos sin número (el de la bibliografía y los de sus apartados) y cada obra con sangría francesa
+    fn bib_texto(&mut self, f: &[Bl], subs: &[String], primero_titulo: bool) -> String {
+        let mut s = String::new();
+        let mut dentro = false;
+        for (i, b) in f.iter().enumerate() {
+            let Bl::P { ins, .. } = b else { continue };
+            let p = plano(ins);
+            let nivel = if i == 0 && primero_titulo { 1 } else if !p.is_empty() && subs.iter().any(|h| *h == p) { 2 } else { 0 };
+            if nivel > 0 {
+                if dentro { s.push_str("]\n\n"); dentro = false; }
+                s.push_str(&format!("#heading(level: {nivel}, numbering: none{})[{}]\n\n", if nivel > 1 { ", outlined: false" } else { "" }, esc(&p)));
+                continue;
+            }
+            let t = self.inl(ins).trim().to_string();
+            if t.is_empty() { continue; }
+            if !dentro { s.push_str("#[\n#set par(hanging-indent: 1.27cm, first-line-indent: 0pt)\n"); dentro = true; }
+            s.push_str(&arranque(&t));
+            s.push_str("\n\n");
+        }
+        if dentro { s.push(']'); }
+        s.trim_end().to_string()
+    }
+
+    /// v40.41: una bibliografía de Word con sus apartados, tal como los hace Word (gpbs): cada lista, una bibliografía de Typst con sus obras
+    /// (Typst 0.15 o posterior para varias). Con orden, números o raya propios, o sin estilo de Typst, se copia el texto de Word.
+    fn bib_listas(&mut self, grupo: &[Lista], f: &[Bl]) -> String {
+        let top = &grupo[0];
+        let subs: Vec<String> = grupo[1..].iter().map(|l| l.h.clone()).filter(|h| !h.is_empty()).collect();
+        let primero_titulo = !top.h.is_empty() && matches!(f.first(), Some(Bl::P { ins, .. }) if plano(ins) == top.h);
+        let todas: Vec<String> = { let mut v = vec![]; for l in grupo { for k in self.o.claves_de(&l.ids) { if !v.contains(&k) { v.push(k); } } } v };
+        for k in &todas { if !self.en_listas.contains(k) { self.en_listas.push(k.clone()); } }
+        for l in grupo { for id in &l.ids { if !self.o.claves.contains_key(id) && self.o.estilo.is_some() { self.s.avisos.push(format!("Sin clave para el paper {id} (bibliografía «{}»): no sale en la lista de Typst.", if l.h.is_empty() { "sin título" } else { &l.h })); } } }
+        let Some(st) = self.o.estilo.clone() else { return self.bib_texto(f, &subs, primero_titulo) };
+        if grupo.iter().any(|l| l.fx != 0) {
+            let d = self.def_gpbib();
+            let txt = self.bib_texto(f, &subs, primero_titulo);
+            if todas.is_empty() { return txt; }
+            return format!("{txt}\n\n{d}#gpbib(claves: {}, oculta: true, style: \"{}\")", tupla(&todas), esc_str(&st));
+        }
+        let mut s = self.def_gpbib();
+        for (i, l) in grupo.iter().enumerate() {
+            let ks = self.o.claves_de(&l.ids);
+            if i == 0 {
+                if ks.is_empty() { if !l.h.is_empty() { s.push_str(&format!("#heading(numbering: none)[{}]\n\n", esc(&l.h))); } continue; }
+                let tt = if l.h.is_empty() { "none".to_string() } else { format!("[{}]", esc(&l.h)) };
+                s.push_str(&format!("#gpbib(claves: {}, title: {tt}, style: \"{}\")\n\n", tupla(&ks), esc_str(&st)));
+            } else {
+                if ks.is_empty() { continue; }
+                if !l.h.is_empty() { s.push_str(&format!("#heading(level: 2, numbering: none, outlined: false)[{}]\n", esc(&l.h))); }
+                s.push_str(&format!("#gpbib(claves: {}, title: none, style: \"{}\")\n\n", tupla(&ks), esc_str(&st)));
             }
         }
+        s.trim_end().to_string()
     }
 
     fn inl(&mut self, ins: &[In]) -> String {
@@ -277,6 +361,9 @@ impl<'a> E<'a> {
         Some(r)
     }
 }
+
+/// ("a", "b",) en Typst
+pub fn tupla(v: &[String]) -> String { format!("({})", v.iter().map(|k| format!("\"{}\", ", esc_str(k))).collect::<String>().trim_end().to_string()) }
 
 fn out_last_caption(bl: &[Bl], i: usize) -> bool {
     if i == 0 { return false; }

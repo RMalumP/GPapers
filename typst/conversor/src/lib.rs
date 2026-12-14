@@ -52,6 +52,7 @@ pub fn convertir(docx: &[u8], opciones: &[u8]) -> Result<Vec<u8>, String> {
         en: o.get("en").and_then(|v| v.as_bool()).unwrap_or(false),
         plugin: o.get("plugin").and_then(|v| v.as_bool()).unwrap_or(false),
         bib: o.get("bib").and_then(|v| v.as_str()).unwrap_or("refs.bib").to_string(),
+        listas: aj("gpbs").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default(),
     };
     if latex {
         let tesis = o.get("plantilla").and_then(|v| v.as_str()) != Some("articulo");

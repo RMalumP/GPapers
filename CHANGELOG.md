@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.41: Typst y VS Code al día con el complemento de Word
+- **Varias bibliografías y apartados en Typst**: lo que tienes en Word (cada bibliografía con su título o sin él, sus apartados y las obras de cada lista, también las secciones de bibliografía de GPapers) sale igual con el paquete `gpapers` y al exportar a Typst. Cada obra va en su lista, citada o no. Hace falta **Typst 0.15** o posterior.
+- **Orden, números y raya del autor repetido**: si en Word eliges otro orden, números o la raya, Typst copia la lista de Word tal cual; las citas del texto siguen siendo de Typst.
+- **LaTeX**: una lista por bibliografía y apartado (categorías de biblatex).
+- **Extensión de VS Code 0.2.0**: «GPapers: nueva bibliografía» (título, sin título o el tuyo; la general, solo las asignadas o las que elijas), «añadir apartado», «las citas nuevas van a…» (también en la barra de abajo) y «mover la cita a otra lista» (clic derecho). Sugiere claves dentro de `claves: ("…")` y avisa de las que no están en los `.bib`.
+- El complemento de Word guarda las listas en el documento (`gpbs`) para Typst y LaTeX.
+
 ## v40.40: secciones de bibliografía (GPapers y Word)
 - **Secciones de bibliografía**: apartados como «Fuentes primarias» o «Fuentes secundarias», aparte de las secciones de tema. Cada paper va como mucho en una y todas se ven en **gris**.
 - **Apagadas de entrada** (Configuración → Apariencia → Qué se ve → «Secciones de bibliografía»). Aun así, la ficha muestra siempre el bloque **📚 Bibliografía**, debajo de Relacionados, con el botón **＋ Secciones de bibliografía**. Al crear la primera, la función se enciende.

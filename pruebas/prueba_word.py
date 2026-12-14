@@ -438,6 +438,10 @@ with sync_playwright() as pw:
         A.evaluate("insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(600)
         t = A.evaluate(mb)
         eq('la cita nueva va al apartado elegido', [A.evaluate("Object.values(DOCSET.gpc).at(-1).bl") == sub, t.index('Fuentes primarias') < t.index('Atención'), t.index('Memoria') < t.index('Fuentes primarias')], [True, True, True])
+        eq('v40.41: las listas quedan en el documento para Typst y LaTeX (título, apartado y sus obras)', A.evaluate("DOCSET.gpbs"), [{'t': 'gp:bib', 'h': 'Referencias', 'ids': ['p1']}, {'t': sub, 'p': 'gp:bib', 'h': 'Fuentes primarias', 'ids': ['p2']}])
+        A.evaluate(f"bibOrd('{sub}', 'd', '———')"); A.wait_for_timeout(600)
+        eq('v40.41: con la raya del autor repetido, Typst copiará la lista de Word (fx)', A.evaluate(f"DOCSET.gpbs.find(x => x.t === '{sub}').fx"), 1)
+        A.evaluate(f"bibOrd('{sub}', 'd', '')"); A.wait_for_timeout(600)
         if SHOTS:
             A.screenshot(path=f'{SHOTS}/v4035_citar_destino.png'); A.click('.tabs button[data-tab=doc]'); A.evaluate("GPW.bbOpen = true; drawDoc().then(() => $('#bibBox').scrollIntoView())"); A.wait_for_timeout(600); A.screenshot(path=f'{SHOTS}/v4035_apartados.png')
             A.evaluate("tabGo('cite')")
