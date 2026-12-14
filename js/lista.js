@@ -340,16 +340,15 @@ const COLS = {title: 'Título', author: 'Autores', year: 'Año', venue: 'Revista
 const COL_SORT = {title: 1, author: 1, year: 1, venue: 1, reading: 1, rating: 1, sections: 1, tags: 1, bib: 1};
 const COL_PX = {author: 120, year: 50, venue: 100, reading: 86, rating: 100, sections: 80, tags: 90, bib: 100, notes: 132};   // lo que deja de ocupar la tabla al ocultarla
 const COL_NAME = {rating: 'Valoración (★)'};
+const colKeys = () => Object.keys(COLS).filter(k => k !== 'bib' || bibVis());   // v40.40: la columna 📚 solo existe con el botón 📚 pulsado
 function tblCols() {   // orden de las columnas visibles y conjunto de las ocultas
-  const c = db.settings.tblCols || {}, ks = Object.keys(COLS), o = (Array.isArray(c.order) ? c.order : []).filter((k, i, a) => COLS[k] && a.indexOf(k) === i);
+  const c = db.settings.tblCols || {}, ks = colKeys(), o = (Array.isArray(c.order) ? c.order : []).filter((k, i, a) => ks.includes(k) && a.indexOf(k) === i);
   ks.forEach(k => { if (!o.includes(k)) o.splice(ks.indexOf(k) <= o.length ? ks.indexOf(k) : o.length, 0, k); });   // las que falten, en su sitio de siempre
-  const hid = new Set((Array.isArray(c.hidden) ? c.hidden : []).filter(k => COLS[k] && k !== 'title'));
-  if (!bibVis()) hid.add('bib');   // v40.40: la columna 📚 solo con el botón 📚 pulsado
+  const hid = new Set((Array.isArray(c.hidden) ? c.hidden : []).filter(k => ks.includes(k) && k !== 'title'));
   return {order: o, hidden: hid, vis: o.filter(k => !hid.has(k))};
 }
 function setTblCols(order, hidden) {   // como la vista: se recuerda en el JSON sin crear pasos de deshacer
-  if (!bibVis() && !(db.settings.tblCols?.hidden || []).includes('bib')) hidden.delete('bib');   // oculta solo por el botón 📚: no se guarda como oculta
-  const def = Object.keys(COLS), o = order.join() === def.join() ? undefined : order, h = [...hidden];
+  const def = colKeys(), o = order.join() === def.join() ? undefined : order, h = [...hidden];
   db.settings.tblCols = o || h.length ? {...(o ? {order: o} : {}), ...(h.length ? {hidden: h} : {})} : undefined;
   if (!db.settings.tblCols) delete db.settings.tblCols;
   foldSnap(); dirty = true; touch(); render();
@@ -405,7 +404,7 @@ function colAct(a, k, d) {
   if (a === 'move') { const i = order.indexOf(k), j = i + d; if (j < 0 || j >= order.length) return; order.splice(i, 1); order.splice(j, 0, k); }
   else if (a === 'hide') hidden.add(k);
   else if (a === 'toggle') { if (k === 'title') return; hidden.has(k) ? hidden.delete(k) : hidden.add(k); }
-  else if (a === 'reset') { setTblCols(Object.keys(COLS), []); return ctxClose(); }
+  else if (a === 'reset') { setTblCols(colKeys(), []); return ctxClose(); }
   setTblCols(order, hidden);
   if (a === 'hide') return ctxClose();
   const st = $('#ctx')?.scrollTop || 0, M = COLM;   // vuelve a abrir el menú tras el clic (el botón pulsado ya no existe)
