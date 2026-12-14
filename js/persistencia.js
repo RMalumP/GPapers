@@ -84,6 +84,14 @@ async function gcDaily() {   // una vez al día (antes, la limpieza de imágenes
   await imgGc(); await pdfGc();
 }
 const rememberHandle = () => idb('readwrite', st => { st.put(handle, 'h:' + PJ.cur); return st.put(handle, 'last'); }).catch(() => {});   // el archivo de cada proyecto
+/* Ajustes sencillos de settings (y de settings.export) al leer un archivo: 'b' sí/no (de serie no), 't' sí/no (de serie sí),
+   o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
+const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
+  ['showWebs', 'b'], ['hideInstall', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
+  ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'],
+  ['inboxPos', ['bottom', 'top']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['view', ['cards', 'table']]];
+const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['vanAll', 'b'], ['ppChap', 'b'], ['disamb', 'b'], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']]];
+function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
 function validate(d) {
   if (!d || typeof d !== 'object' || !['papers', 'tags', 'sections'].every(k => Array.isArray(d[k])))
     throw Error('faltan las listas "papers", "tags" o "sections"');
@@ -122,10 +130,13 @@ function validate(d) {
   const sIn = d.settings && typeof d.settings === 'object' ? d.settings : {};
   d.settings = {...defSettings(), ...sIn, shortcuts: {...SC_DEF}};
   d.settings.export = {...defSettings().export, ...(sIn.export && typeof sIn.export === 'object' ? sIn.export : {})};
-  const xo = d.settings.export; if (!['es', 'en'].includes(xo.lang)) xo.lang = 'es'; if (!['long', 'dmy', 'iso'].includes(xo.dateFmt)) xo.dateFmt = 'long'; xo.vanAll = !!xo.vanAll; xo.ppChap = !!xo.ppChap; xo.disamb = !!xo.disamb; xo.abbrList = xo.abbrList !== false; if (!['auto', 'dot', 'br', 'par'].includes(xo.numFmt)) xo.numFmt = 'auto';
-  d.settings.uiMode = d.settings.uiMode === 'simple' ? 'simple' : 'full'; vfNorm(d.settings); d.settings.showProgress = !!d.settings.showProgress; d.settings.webBtn = !!d.settings.webBtn; d.settings.citeTop = !!d.settings.citeTop; d.settings.docBtns = ['side', 'both', 'none'].includes(d.settings.docBtns) ? d.settings.docBtns : 'top'; d.settings.dgOrder = Array.isArray(d.settings.dgOrder) ? d.settings.dgOrder.filter(x => typeof x === 'string').slice(0, 10) : []; d.settings.showWebs = !!d.settings.showWebs; d.settings.hideInstall = !!d.settings.hideInstall; d.settings.showRev = !!d.settings.showRev; d.settings.showStats = !!d.settings.showStats; d.settings.citeOnlyMain = !!d.settings.citeOnlyMain; d.settings.aliasInMore = !!d.settings.aliasInMore; if (typeof d.settings.mainStyle !== 'string') d.settings.mainStyle = 'apa'; d.settings.pdfDrive = !!d.settings.pdfDrive; d.settings.pdfVis = !!d.settings.pdfVis; d.settings.showInbox = d.settings.showInbox !== false; d.settings.pdfTab = d.settings.pdfTab === 'app' ? 'app' : 'tab'; d.settings.annAuto = !!d.settings.annAuto; d.settings.annFmt = ['md', 'cite'].includes(d.settings.annFmt) ? d.settings.annFmt : 'txt'; d.settings.bibDrive = !!d.settings.bibDrive; d.settings.citeFmt = CITE_FMTS.some(f => f[0] === d.settings.citeFmt) ? d.settings.citeFmt : 'word';
+  setFix(d.settings.export, EX_SPEC);
+  setFix(d.settings, SET_SPEC); vfNorm(d.settings);
+  d.settings.dgOrder = Array.isArray(d.settings.dgOrder) ? d.settings.dgOrder.filter(x => typeof x === 'string').slice(0, 10) : [];
+  if (typeof d.settings.mainStyle !== 'string') d.settings.mainStyle = 'apa';
+  d.settings.citeFmt = CITE_FMTS.some(f => f[0] === d.settings.citeFmt) ? d.settings.citeFmt : 'word';
   { const o = sIn.annLbl, ok = o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).filter(([c, v]) => /^#[0-9a-f]{6}$/.test(c) && typeof v === 'string' && v.trim()).slice(0, 10).map(([c, v]) => [c, v.replace(/\s+/g, ' ').trim().slice(0, 40)]) : [];   // v39.51: significado de los colores
-    delete d.settings.annLbl; if (ok.length) d.settings.annLbl = Object.fromEntries(ok); } d.settings.inboxPos = d.settings.inboxPos === 'top' ? 'top' : 'bottom'; d.settings.inboxBtn = !!d.settings.inboxBtn; d.settings.fmtOpen = !!d.settings.fmtOpen; d.settings.view = d.settings.view === 'table' ? 'table' : 'cards';
+    delete d.settings.annLbl; if (ok.length) d.settings.annLbl = Object.fromEntries(ok); }
   { const c = sIn.tblCols, ok = a => Array.isArray(a) ? [...new Set(a.filter(k => typeof k === 'string' && /^[a-z]+$/.test(k)))] : [];   // columnas de la tabla: orden y ocultas
     delete d.settings.tblCols; if (c && typeof c === 'object') { const o = ok(c.order), h = ok(c.hidden); if (o.length || h.length) d.settings.tblCols = {...(o.length ? {order: o} : {}), ...(h.length ? {hidden: h} : {})}; } }
   if (d.settings.jsonPretty !== true) delete d.settings.jsonPretty;   // v40: JSON con sangría (opcional)
