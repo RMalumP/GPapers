@@ -313,7 +313,8 @@ async function rutas(ctx) {
   eq('activadas desde la extensión: GPapers las aplica al sincronizar', await app.evaluate(() => [db.settings.webBtn, db.settings.showWebs, !$('#webBtn').hidden, $('#webBtn').textContent, $('#webBtn').getAttribute('aria-pressed'), visible().some(p => p.title === 'Cómo dormir mejor')]), [true, true, true, '🌐1', 'true', true]);
   await app.click('#webBtn');
   eq('🌐 las vuelve a ocultar', await app.evaluate(() => [db.settings.showWebs, visible().some(p => p.title === 'Cómo dormir mejor'), $('#webBtn').getAttribute('aria-pressed')]), [false, false, 'false']);
-  if (CAP) { await app.evaluate(() => { db.settings.showWebs = true; render(); }); await app.locator('header').screenshot({path: path.join(CAP, '8_boton_webs.png')}); await app.evaluate(() => { db.settings.showWebs = false; render(); }); }
+  if (CAP) { await app.evaluate(() => { db.settings.showWebs = true; render(); }); await app.locator('header').screenshot({path: path.join(CAP, '8_boton_webs.png')});
+    const wid = await app.evaluate(() => db.papers.find(x => x.title === 'Cómo dormir mejor').id); await app.locator(`.card[data-id="${wid}"]`).screenshot({path: path.join(CAP, '10_ficha_web.png')}).catch(e => console.log('sin ficha', e.message)); await app.evaluate(() => { db.settings.showWebs = false; render(); }); }
   eq('los importados del .bib y del .ris', [by('Siesta y memoria').au, by('Ritmos circadianos').y, by('Dreams and memory').au, by('Dreams and memory').v], [['Alba, Eva'], 2016, ['Soto, Luis'], 'Sleep Medicine']);
   eq('el libro de Scholar, desde el BibTeX', [by('El libro de los sueños').au, by('El libro de los sueños').ty, by('El libro de los sueños').y], [['Pérez, María'], 'libro', 2010]);
   eq('el que ya estaba no se duplica: se le pone el PDF', [P.filter(p => p.doi === '10.5555/neuro.2019').length, /^w-/.test(by('Neural replay in hippocampus').pdf?.from || '')], [1, true]);
