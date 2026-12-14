@@ -9,12 +9,14 @@ B.runtime.onMessage.addListener((m, s, responder) => {
   return true;   // la respuesta llega después
 });
 
+const ICONO_TIPO = {'article-journal': ['ART', 'artículo'], article: ['ART', 'artículo'], 'paper-conference': ['CONG', 'artículo de congreso'], book: ['LIB', 'libro'], chapter: ['CAP', 'capítulo'], thesis: ['TES', 'trabajo de tesis'], report: ['INF', 'informe'], dataset: ['DAT', 'conjunto de datos'], 'article-newspaper': ['PREN', 'artículo de prensa'], 'post-weblog': ['BLOG', 'artículo de blog'], patent: ['PAT', 'patente'], manuscript: ['PRE', 'preprint']};
 async function aviso(m, tabId) {   // el icono: «+» paper, «PDF», «.bib», número de DOI, o «✓» azul si ya está en tu biblioteca
   const ya = (m.paper || m.doi) && await enIndice(m.doi, m.titulo);
-  const t = ya ? '✓' : m.fichero ? '.' + m.fichero : m.paper ? '+' : m.pdf ? 'PDF' : m.otros > 1 ? String(Math.min(m.otros, 99)) : '';
+  const cl = ICONO_TIPO[m.clase] || ['+', 'paper'];   // v1.3: el icono dice qué es, como el botón de Zotero
+  const t = ya ? '✓' : m.fichero ? '.' + m.fichero : m.paper ? cl[0] : m.pdf ? 'PDF' : m.otros > 1 ? String(Math.min(m.otros, 99)) : '';
   B.action.setBadgeText({tabId, text: t}).catch(() => {});
   if (t) B.action.setBadgeBackgroundColor({tabId, color: ya ? '#1c7ed6' : m.fichero ? '#7048e8' : m.paper ? '#2f9e44' : m.pdf ? '#c92a2a' : '#868e96'}).catch(() => {});
-  B.action.setTitle({tabId, title: ya ? 'Ya está en tu biblioteca de GPapers' : m.fichero ? 'Importar este archivo a GPapers' : m.paper ? 'Guardar este paper en GPapers' : m.pdf ? 'Guardar este PDF en GPapers' : m.otros ? `GPapers: ${m.otros} DOI en esta página` : 'GPapers'}).catch(() => {});
+  B.action.setTitle({tabId, title: ya ? 'Ya está en tu biblioteca de GPapers' : m.fichero ? 'Importar este archivo a GPapers' : m.paper ? `Guardar este ${cl[1]} en GPapers` : m.pdf ? 'Guardar este PDF en GPapers' : m.otros ? `GPapers: ${m.otros} DOI en esta página` : 'GPapers'}).catch(() => {});
 }
 /* ---- Índice de lo que ya tienes (DOI y títulos del proyecto elegido), para el icono. Se rehace al abrir la ventana y cada media hora ---- */
 async function enIndice(doi, titulo) {
@@ -330,3 +332,7 @@ async function alMenu(info, tab) {
   }
 }
 B.contextMenus.onClicked.addListener(alMenu);
+async function alAtajo(c, tab) {   // v1.3: Alt+Mayús+S guarda la página sin abrir la ventana (como «Guardar esta página» del clic derecho)
+  if (c !== 'guardar-pagina') return; tab ||= (await B.tabs.query({active: true, lastFocusedWindow: true}))[0]; if (tab?.id && /^https?:/.test(tab.url || '')) return alMenu({menuItemId: 'guardarPag'}, tab);
+}
+B.commands?.onCommand.addListener(alAtajo);

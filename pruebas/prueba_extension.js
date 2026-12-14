@@ -108,7 +108,7 @@ async function rutas(ctx) {
   eq('ve el PDF (marcado) y los otros DOI de la página', await pop.evaluate(() => [!$('fPdfF').hidden, $('fPdf').checked, $('fPdfN').textContent, $('otrosT').textContent]), [true, true, 'revista.ejemplo.org', 'Otros 2 DOI en esta página']);
   await pop.click('#bAjustes'); await pop.check('#aAuto'); await pop.click('#bVolver');
   await art.reload(); await art.waitForTimeout(600);
-  eq('con «leer sin pulsar» en ⚙, el icono se enciende con «+» en la página de un paper', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId), '+');
+  eq('con «leer sin pulsar» en ⚙, el icono se enciende y dice el tipo (ART: artículo)', await sw.evaluate(async t => [await chrome.action.getBadgeText({tabId: t}), await chrome.action.getTitle({tabId: t})], tabId), ['ART', 'Guardar este artículo en GPapers']);
   eq('sin conectar, avisa y ofrece conectar', await pop.evaluate(() => [!$('aviso').hidden, $('aviso').textContent.includes('Conectar')]), [true, true]);
   await pop.evaluate(() => { window.__cb = []; navigator.clipboard.writeText = t => (window.__cb.push(t), Promise.resolve()); });
   await pop.selectOption('#fEst', 'vancouver'); await pop.click('#bCopiar'); await pop.waitForFunction(() => window.__cb.length);
@@ -268,8 +268,11 @@ async function rutas(ctx) {
   eq('«Guardar esta página» sin abrir la ventana (el icono se pone ✓)', [nombres('gpapers-web-').length - w1, await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tabId)], [2, '✓']);
   await sw.evaluate(t => alMenu({menuItemId: 'selNota', selectionText: 'El sueño REM consolida la memoria', pageUrl: 'https://revista.ejemplo.org/articulo/77'}, {id: t, index: 0}), tabId); await new Promise(r => setTimeout(r, 1200));
   eq('📝 lo subrayado va como nota al paper de la página', [nombres('gpapers-web-').length - w1, [...STORE.values()].filter(f => f.name.startsWith('gpapers-web-')).some(f => f.body.toString().includes('El sueño REM consolida la memoria'))], [3, true]);
+  eq('atajo Alt+Mayús+S en el manifiesto', await sw.evaluate(() => chrome.runtime.getManifest().commands['guardar-pagina']?.suggested_key?.default), 'Alt+Shift+S');
+  await sw.evaluate(async t => alAtajo('guardar-pagina', await chrome.tabs.get(t)), tabId); await new Promise(r => setTimeout(r, 1200));
+  eq('… y guarda la página sin abrir la ventana', nombres('gpapers-web-').length - w1, 4);
   await sw.evaluate(t => alMenu({menuItemId: 'importar', linkUrl: 'https://revista.ejemplo.org/refs.bib'}, {id: t, index: 0}), tabId); await new Promise(r => setTimeout(r, 1200));
-  eq('＋ importar un enlace .bib (cada referencia, aparte)', nombres('gpapers-web-').length - w1, 5);
+  eq('＋ importar un enlace .bib (cada referencia, aparte)', nombres('gpapers-web-').length - w1, 6);
   await sw.evaluate(async t => { await chrome.scripting.executeScript({target: {tabId: t}, func: () => { navigator.clipboard.writeText = x => (window.__cb = x, Promise.resolve()); }}); await alMenu({menuItemId: 'copiarCita'}, {id: t, index: 0}); }, tabId); await new Promise(r => setTimeout(r, 600));
   eq('«Copiar la cita» desde el clic derecho', await sw.evaluate(t => chrome.action.getTitle({tabId: t}), tabId), 'GPapers: Cita copiada: Cita de 10.1234/jsr.2021.77 en apa');
   const ris = await ctx.newPage(); await ris.goto('https://revista.ejemplo.org/cita.ris'); await ris.waitForTimeout(500);
@@ -277,7 +280,7 @@ async function rutas(ctx) {
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabRis}`); await pop.waitForSelector('#bFich:not([hidden])', {timeout: 5000}).catch(() => {});
   eq('un .ris abierto en la pestaña: ofrece importarlo', await pop.evaluate(() => [$('nadaTxt').textContent, $('bFich').textContent]), ['Es un archivo RIS con 1 referencia.', 'Importar la referencia a GPapers']);
   await pop.click('#bFich'); await pop.waitForFunction(() => /Guardado/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
-  eq('… y lo importa', nombres('gpapers-web-').length - w1, 6); await ris.close();
+  eq('… y lo importa', nombres('gpapers-web-').length - w1, 7); await ris.close();
   const abiertas = await sw.evaluate(async t => { const L = [], o = chrome.tabs.create; chrome.tabs.create = x => (L.push(x.url), Promise.resolve({}));
     await alMenu({menuItemId: 'abrir'}, {id: t, index: 0}); await alMenu({menuItemId: 'b:pubmed', selectionText: 'sleep'}, {id: t, index: 0}); await alMenu({menuItemId: 'b:dialnet', selectionText: 'sueño'}, {id: t, index: 0}); chrome.tabs.create = o; return L; }, tabId);
   eq('«Abrir GPapers» y «Buscar en… PubMed / Dialnet» lo seleccionado', abiertas, ['https://rmalump.github.io/GPapers/', 'https://pubmed.ncbi.nlm.nih.gov/?term=sleep', 'https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=sue%C3%B1o']);

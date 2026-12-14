@@ -36,7 +36,7 @@ def manifiesto(destino, clave_publica):
             {'matches': ['https://rmalump.github.io/GPapers/navegador/conectar.html*'], 'js': ['puente.js'], 'run_at': 'document_idle'},
             {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
         ],
-        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPapers'}},
+        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPapers'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPapers (sin abrir la ventana)'}},
         'homepage_url': 'https://github.com/rmalump/gpapers/tree/main/navegador',
     }
     if destino == 'chrome':

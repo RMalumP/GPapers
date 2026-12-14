@@ -130,6 +130,6 @@ var GPLeer = GPLeer || function () {
 if (typeof chrome !== 'undefined' && chrome.runtime?.id && !globalThis.__gpAviso) {   // al cargar la página: enciende el icono si hay un paper
   globalThis.__gpAviso = true;   // solo si en ⚙ activas «leer la página sin pulsar el botón»
   chrome.storage?.local.get('autoLeer').then(o => { if (!o?.autoLeer || /^https:\/\/scholar\.google\./.test(location.href)) return;
-  try { const r = GPLeer(); chrome.runtime.sendMessage({tipo: 'aviso', paper: r.academico, pdf: r.esPdf || !!r.pdf, otros: r.otros.length, doi: r.doi, titulo: r.academico ? r.csl.title : '', fichero: r.fichero}).catch?.(() => {}); } catch (e) {}
+  try { const r = GPLeer(); chrome.runtime.sendMessage({tipo: 'aviso', paper: r.academico, pdf: r.esPdf || !!r.pdf, otros: r.otros.length, doi: r.doi, titulo: r.academico ? r.csl.title : '', fichero: r.fichero, clase: r.academico ? r.csl?.type || '' : ''}).catch?.(() => {}); } catch (e) {}
   }).catch?.(() => {});
 }
