@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     eq('un toque normal en ☑ sigue eligiendo los que se ven', pg.evaluate("[...SEL]"), ['p1'])
     pg.evaluate("selMenu(new MouseEvent('contextmenu', {clientX: 300, clientY: 200}))")
     eq('con algo elegido, el panel de ☑ trae todo lo de la selección', [pg.evaluate("[...document.querySelectorAll('#ctx .sml')].map(x => x.firstChild.textContent.trim())"), pg.evaluate("[...document.querySelectorAll('#ctx .sma button')].map(b => b.textContent.split(' (')[0].replace('…', ''))")],
-       [['📖 Lectura', '⭐ Valoración', '🏷️ Etiqueta', '📁 Sección'], ['📤 Exportar citas', '↪ A otro proyecto', '🗑 Papelera', '☐ Quitar selección']])
+       [['📖 Lectura', '⭐ Valoración', '❝ Citado en tu trabajo', '🏷️ Etiqueta', '📁 Sección'], ['📤 Exportar citas', '↪ A otro proyecto', '🗑 Papelera', '☐ Quitar selección']])
     pg.tap('#ctx .seg button >> nth=2'); pg.wait_for_timeout(150)
     eq('un toque en Lectura la cambia y el panel sigue abierto', [pg.evaluate("db.papers.find(p => p.id === 'p1').reading"), pg.evaluate("!$('#ctx').hidden")], [list(pg.evaluate("Object.keys(READ)"))[2], True])
     pg.tap('#ctx button:has-text("Papelera")'); pg.wait_for_timeout(300)

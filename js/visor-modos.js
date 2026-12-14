@@ -68,7 +68,7 @@ function vwReadMenu() {
     ${vfH('crop', `<hr><button data-onclick="vwRdSet('crop',${VW.crop ? 0 : 1})" title="Quita los márgenes en blanco de las páginas para que el texto se vea más grande">${tick(VW.crop)}✂ Recortar los márgenes${VW.cropM?.hand ? ' (a mano)' : ' (automático)'}</button>
     ${VW.crop ? '<button data-keep data-onclick="lnCropMenu()">✂ Ajustar el recorte… <small class="vwsub">›</small></button>' : ''}`)}
     ${rd}
-    ${vfOn('rot') || rot ? `<hr>${vfH('rot', `<button data-keep data-onclick="lnRotate(VW.cur);vwReadMenu()">↻ Girar la página ${VW.cur + 1}${vwRot(VW.cur) ? ` <small class="vwsub">${vwRot(VW.cur)}°</small>` : ''}</button><button data-keep data-onclick="lnRotate('*');vwReadMenu()">↻ Girar todas las páginas</button>`)}${rot ? '<button data-keep data-onclick="lnRotate(null);vwReadMenu()">↺ Quitar los giros</button>' : ''}` : ''}${say ? '<hr>' + sayMenuBtn(false) : ''}
+    ${vfOn('rot') || rot ? `<hr>${vfH('rot', `<button data-keep data-onclick="lnRotate(${VW.cur});vwReadMenu()">↻ Girar la página ${VW.cur + 1}${vwRot(VW.cur) ? ` <small class="vwsub">${vwRot(VW.cur)}°</small>` : ''}</button><button data-keep data-onclick="lnRotate('*');vwReadMenu()">↻ Girar todas las páginas</button>`)}${rot ? '<button data-keep data-onclick="lnRotate(null);vwReadMenu()">↺ Quitar los giros</button>' : ''}` : ''}${say ? '<hr>' + sayMenuBtn(false) : ''}
     ${vfOn('two') || vfOn('flip') || vfOn('auto') || vfOn('crop') || rd || vfOn('rot') || rot || say ? '' : '<hr><div class="vwhint">En este modo del visor no hay opciones de lectura. Se eligen en ⚙ Ajustes del visor → ☑ Elegir funciones.</div>'}
 `);
 }

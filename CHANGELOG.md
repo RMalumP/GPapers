@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.39: arreglos de la auditoría
+- **Ajustes → «Botón Instalar en la barra lateral»**: al cambiarlo, el botón aparece o desaparece en el acto (antes daba un error y no cambiaba hasta más tarde).
+- **Olvidar la copia de sesión**: si el navegador no deja borrar (IndexedDB falla), ahora lo dice y no borra nada; antes avisaba «Datos de este navegador borrados» aunque los datos seguían ahí.
+- **Visor → Modo de lectura → «Girar la página N»**: el botón no hacía nada (daba un error); ahora gira la página.
+- Pruebas: al día con «Citado en tu trabajo» y «Typst (desde Word)»; `prueba_eventos.js` comprueba también que ningún `data-on` usa una `const`/`let` que no esté en `ON_VARS`; cada prueba del navegador usa su propio puerto (dos parejas compartían uno y fallaban si se pasaban a la vez).
+
 ## v40.38: orden, números y autor repetido en la bibliografía de Word
 - **Orden**: como manda el estilo, autor A→Z o Z→A, por aparición en el texto, por año (antiguo → reciente o al revés) o por título.
 - **Números**: como el estilo, numerada (1., 2., 3.…) o sin números.

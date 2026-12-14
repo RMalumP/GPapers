@@ -22,7 +22,7 @@ def openalex(r):
     u = r.request.url
     body = OA_DEEP if '/works/doi:' in u else {'results': [{'display_name': 'Something else entirely'}, OA_OLD] if 'Old' in u or 'Smith' in u else []}
     r.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(body))
-PORT = 8853
+PORT = 8854
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []
