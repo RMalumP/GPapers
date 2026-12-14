@@ -7,6 +7,14 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Archivo aparte**: la captura no ocupa los dos PDF del paper. En la ficha, el botón **🖼 Captura** abre un menú con cada captura: ver la imagen, ver el PDF, abrir la web o quitarla del paper. Una miniatura queda como imagen del paper. Con la copia en el Drive normal activada, el PDF y el PNG se copian también a la carpeta «GPapers».
 - **Enlazar la captura a un paper que ya tienes**: en la extensión, «🔗 O enlaza solo la captura a un paper de GPapers» (eliges el título de la lista). Entonces la web no se guarda como referencia: solo va la captura a ese paper.
 - **Se puede quitar**: casilla «📸 Guardar también una captura» en la ventana de la extensión y ajuste en ⚙.
+- **Pestaña «Guardar» más clara** (extensión): tres bloques (Qué es, Qué guardar, Dónde); «Copiar cita», «Solo apuntar» y «Con la biblioteca» en una fila aparte; en una web, elegir entre **Nueva referencia** o **Solo la captura**; el proyecto pasa al bloque «Dónde»; el botón «Guardar» siempre a la vista; el aviso de «ya está en tu biblioteca» dice qué pasará; ✎ junto al título.
+- **Varias etiquetas al guardar** (extensión), con autocompletado de las tuyas y etiquetas nuevas, que GPapers crea al recogerlas.
+- **Subrayados en la lista**: botón **🖍 Subrayados (N)** en cada tarjeta, que despliega los subrayados y comentarios de sus PDF/EPUB; clic abre el documento en esa página.
+- **Versión para leer de una web** (extensión): el texto del artículo, sin menús ni anuncios, en un EPUB que GPapers abre en su lector para buscar, subrayar y comentar. Es el documento de la web en GPapers (se quita en la ventana o en ⚙).
+- **La captura se ve dentro de GPapers** (ajustada al ancho o a tamaño real, con «Descargar») y sale en la ficha, en «Enlaces y archivos».
+- **Atajo Alt+Mayús+S** para guardar la página sin abrir la ventana, y el icono dice el tipo (ART, LIB, CAP, TES…) con la lectura automática.
+- **Proxy de la biblioteca automático**: si entras a una revista por el proxy de tu universidad (EZproxy y parecidos, también con el nombre reescrito), la extensión lo reconoce y pregunta si usarlo.
+- **Ficha**: ▲▼ en cada apartado para ordenarlos a tu gusto, y **📌 Arriba** para ver la cita al principio de la ficha.
 - **Apuntado automático** (activado de entrada, se quita en ⚙): lo que abres desde los resultados de Google Scholar y de los otros buscadores de la extensión, y desde la web de Google Scholar, se apunta solo en el registro de consultas. El botón «📒 Solo apuntar» sigue para apuntar a mano cualquier otra página.
 
 ## v40.40: secciones de bibliografía (GPapers y Word)

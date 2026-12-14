@@ -429,3 +429,6 @@ html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot 
 .shotdlg .shb{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--bd,#ddd)}.shotdlg .shb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .shotdlg .shs{flex:1;overflow:auto;background:#e9ecef;text-align:center}.shotdlg .shs img{width:100%;height:auto;display:block}.shotdlg.real .shs img{width:auto;max-width:none;margin:0 auto}
 .shotrow{flex-wrap:wrap}.shotrow .shi{display:inline-flex;gap:4px;align-items:center;margin-right:10px}
+/* v40.41: ficha: mover apartados y cita arriba */
+.dg>summary .dgmv{float:right;display:inline-flex;gap:2px;opacity:0;transition:opacity .15s}.dg>summary:hover .dgmv,.dg>summary:focus-within .dgmv{opacity:1}.dgmv button{padding:0 4px;font-size:.8em}
+.dprev.top{margin:0 0 10px}
