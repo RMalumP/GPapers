@@ -414,3 +414,10 @@ html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot 
 #cfg .vfrs{gap:8px;flex-wrap:wrap;margin:10px 0 2px}
 @media (max-width:420px){#cfg .vfrow.vfhd small,#cfg .vfc{min-width:3.9em}#cfg .vfrow.vfhd small{font-size:calc(10.5px * var(--fz,1))}}
 .vwmenu .vfseg button{flex:1}
+/* v40.40: secciones de bibliografía (siempre grises) */
+#mg .mgr .mgcb{display:inline-block;flex:none;width:14px;height:14px;padding:0;margin:0 12px;border-radius:50%;background:#8a8a8a}
+.bibch{display:flex;flex-wrap:wrap;gap:4px}.bibch>span[role=radio]{display:inline-flex;border-radius:999px}.bibch>span[role=radio]:focus-visible{outline:2px solid var(--pri,#2457c5);outline-offset:1px}
+.card .bibt .chip,.c-bib .chip{font-size:.85em}.c-bib{cursor:pointer;max-width:140px}
+.bibdocs{margin-top:8px;display:grid;gap:6px}.bibdoc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.92em}.bibdoc select{width:auto;max-width:100%}
+#mg .mgtpl{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 8px}#mg .mgrules{margin:0 0 8px}#mg .mgrule{align-items:center;gap:6px;margin:4px 0}#mg .mgrule select{width:auto;max-width:45%}#mg .mgbib[draggable=true]{cursor:grab}
+.tbl thead th.c-bib{width:11%}.tbl :is(td,div).c-bib .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;white-space:nowrap}html:not(.mv) .tbl td.c-bib:hover{background:color-mix(in srgb,var(--pri) 7%,transparent)}

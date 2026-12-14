@@ -5,7 +5,9 @@
   papers:[{id,title,authors[],year,url,type,venue,doi,accessed,general,
            tagIds[]            <- relación Paper–Etiqueta
            notes:[{id,sectionId,content}]   <- notas (paper_id implícito)
-           cites:{apa:"..."}}]}   <- solo citas editadas a mano; el resto se genera */
+           cites:{apa:"..."}}]}   <- solo citas editadas a mano; el resto se genera
+ v40.40: bibSecs:[{id,name}] secciones de bibliografía (apartados: fuentes primarias, secundarias…), aparte de las secciones de tema;
+  cada paper lleva como mucho una en p.bibIds[] (lista para admitir grupos más adelante). Siempre en gris. Apagadas de entrada (settings.bibSecs). */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const xesc = s => esc(String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ''));   // para XML (Word): además, sin los caracteres de control que XML no admite (el archivo no se abría)
@@ -44,9 +46,9 @@ const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustitu
   {id: 't_cit', name: 'Cita textual', text: '**Cita:** \n**Página:** \n**Comentario:** '},
   {id: 't_ide', name: 'Idea propia', text: '**Idea:** \n**Relación con mi tema:** \n**Siguiente paso:** '}];
 const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // v40.11: formato de «Copiar como cita» (js/citar.js)
-const defSettings = () => ({citeFmt: 'word', bibDrive: false, hideInstall: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
+const defSettings = () => ({citeFmt: 'word', bibDrive: false, hideInstall: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
 let db = {version: 1, sections: [], tags: [], papers: [], trash: [], inbox: [], settings: defSettings()}, path = null, dirty = false, auto = false, D, tab = 'data', MG, timer;
-const F = {cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), noTag: false, noSec: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
+const F = {cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
 const SEL = new Set();   // ids de papers seleccionados
 const READ = {por_leer: 'Por leer', leyendo: 'Leyendo', leido: 'Leído'};   // estado de lectura (único por paper)
 const READ_N = {por_leer: 0, leyendo: 1, leido: 2}, READ_C = {por_leer: '#888888', leyendo: '#2457c5', leido: '#27ae60'};
@@ -56,6 +58,8 @@ const SORTS = {created: 'Fecha de creación', modified: 'Última modificación',
 const ORD_FMT = {num: 'Números (1, 2, 3…)', alpha: 'Letras (A, B, C…)', roman: 'Números romanos (I, II, III…)', text: 'Texto libre (orden alfabético)'};
 const ORD_PH = {num: '1', alpha: 'A', roman: 'I', text: 'texto'};
 const ordOf = k => (db.orders || []).filter(o => o.of === k);
+const BIB_GRAY = '#8a8a8a', bibOn = () => !!db.settings.bibSecs, bibL = () => db.bibSecs || (db.bibSecs = []);
+const bibOf = p => p.bibIds?.length ? bibL().find(s => s.id === p.bibIds[0]) || null : null, bibVis = () => bibOn() && !!db.settings.bibShow;   // bibVis: la etiqueta 📚 en tarjetas y tabla (botón 📚 de la cabecera, propio de cada dispositivo)   // v40.40: secciones de bibliografía (siempre grises)
 function romanVal(s) {
   const V = {I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000}, u = s.toUpperCase(); if (!u || !/^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(u)) return null;   // solo bien escritos («IIII» no)
   let n = 0; for (let i = 0; i < u.length; i++) { const a = V[u[i]], b = V[u[i + 1]] || 0; n += a < b ? -a : a; } return n;
@@ -69,7 +73,7 @@ function ordVal(o, raw) {   // número para comparar (o texto, en «texto libre�
 }
 const KEY = {created: p => p.created || '', modified: p => p.modified || p.created || '', title: p => p.alias || p.title, author: p => p.authors[0] || '',
   year: p => +p.year || 0, venue: p => p.venue || '', accessed: p => p.accessed || '', reading: p => READ_N[p.reading] ?? 0, rating: p => p.rating || 0,
-  sections: p => listKey(p.sectionIds, db.sections), tags: p => listKey(p.tagIds, db.tags)};   // por su puesto en la lista de Gestionar (la primera que tenga, luego la siguiente…); sin ninguna, al final
+  sections: p => listKey(p.sectionIds, db.sections), tags: p => listKey(p.tagIds, db.tags), bib: p => listKey(p.bibIds || [], bibL())};   // por su puesto en la lista de Gestionar (la primera que tenga, luego la siguiente…); sin ninguna, al final
 function listKey(ids, L) { const n = ids.map(i => L.findIndex(x => x.id === i)).filter(i => i >= 0); return n.length ? n.sort((a, b) => a - b).map(i => String(i).padStart(5, '0')).join(' ') : null; }
 const TYPES = {articulo: 'Artículo de revista', libro: 'Libro', capitulo: 'Capítulo', congreso: 'Congreso', tesis: 'Tesis', web: 'Página web', prensa: 'Artículo de prensa', blog: 'Entrada de blog',
   informe: 'Informe', norma: 'Norma técnica', patente: 'Patente', mapa: 'Mapa', dataset: 'Conjunto de datos', software: 'Software o videojuego', basedatos: 'Base de datos', audiovisual: 'Audiovisual (película, serie, vídeo)',

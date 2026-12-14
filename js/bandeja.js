@@ -278,17 +278,27 @@ async function syBibVis(tok, pj = PJ.cur) {
    Un paper citado en Word pasa a «❝ citado» (v40.12) si aún no lo estaba. */
 const WC = {pj: null, docs: []};   // docs: [{id, name, at, cites: {pid: {n, at: [...], locs: [...]}}}]
 const wcPre = pj => pj === 'main' ? 'gpapers-word-' : `gpapers-p-${pj}-word-`;
-function wcOf(id) { if (WC.pj !== PJ.cur) wcCache(); return WC.docs.filter(d => d.cites[id]).map(d => ({doc: d.name, when: d.at, ...d.cites[id]})); }
+function wcOf(id) { if (WC.pj !== PJ.cur) wcCache(); return WC.docs.filter(d => d.cites[id]).map(d => ({doc: d.name, did: d.id, slots: d.slots, when: d.at, ...d.cites[id]})); }
+const WMV = new Map();   // v40.40: movimientos mandados a un documento y aún no aplicados (doc|paper → lista)
+async function wordMove(did, pid, slot) {   // v40.40: mover un paper solo en un documento (lo aplica el documento al abrirse)
+  const tok = syTokGet(); if (!tok) return say('Para mover un paper en un documento hace falta la sincronización con Google Drive conectada.');
+  const name = (PJ.cur === 'main' ? 'gpapers-word-m-' : `gpapers-p-${PJ.cur}-word-m-`) + did + '-' + uid() + '.json';
+  try { await syUpload(tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordmove', v: 1, pid, slot, at: new Date().toISOString()}), 'application/json'); }
+  catch (e) { return say('No se pudo mandar el cambio: ' + (e.message || e)); }
+  WMV.set(did + '|' + pid, slot); if ($('#dlg').open && D) drawD(); toast('Se aplicará la próxima vez que se abra ese documento.', [], 4000);
+}
 function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get('wc:' + PJ.cur)).then(v => { if (v && WC.pj === PJ.cur && !WC.docs.length && v.length) { WC.docs = v; render(); } }).catch(() => {}); }
 async function wordCitesLoad(tok, pj = PJ.cur) {
   if (PJ.cur !== pj) return;
   const pre = wcPre(pj), files = (await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
-  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [];
+  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [];
   for (const f of files) {
     const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
     if (prev) { docs.push(prev); continue; }
-    if (/-word-n-/.test(f.name)) { notes.push(f); continue; }   // v40.21: notas mandadas desde Word (un archivo por nota)
-    try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites}); } catch (e) { if (e.estado === 401) throw e; }
+    if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
+    if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
+    if (/-word-m-/.test(f.name)) continue;   // v40.40: los que manda GPapers a un documento (los lee Word)   // v40.40: órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // v40.21: notas mandadas desde Word (un archivo por nota)
+    try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
   }
   if (PJ.cur !== pj) return;
   WC.pj = pj; WC.docs = docs; await idb('readwrite', st => st.put(docs, 'wc:' + pj)).catch(() => {});
@@ -300,8 +310,20 @@ async function wordCitesLoad(tok, pj = PJ.cur) {
         const note = {id: typeof j.id === 'string' && j.id ? j.id.slice(0, 40) : uid(), sectionId: db.sections.some(s => s.id === j.sec) ? j.sec : p.sectionIds?.[0] || '', content: j.text.slice(0, 20000) + (j.doc ? `\n\n— Desde Word: ${String(j.doc).slice(0, 120)}` : '')};
         p.notes.push(note); if (D && D.id === p.id && D !== p && Array.isArray(D.notes)) D.notes.push({...note}); p.modified = new Date().toISOString(); logChange(p, 'Nota desde Word'); n++; }
       await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
+  const SJ = []; for (const f of secs) try { const j = await syGet(tok, f.id); SJ.push([f, syOk(j) && j.kind === 'wordsec' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
+  for (const [f, j] of SJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) {   // v40.40: en el orden en que se mandaron; cada archivo se aplica una vez y se borra
+    try { if (j && wordSecApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
+}
+function wordSecApply(j) {   // v40.40: {op: 'new', id, name} crea la sección de bibliografía (y enciende la función); {op: 'set', pid, sec} cambia la de un paper ('' = ninguna)
+  const L = bibL(), name = typeof j.name === 'string' ? j.name.trim().slice(0, 120) : '', id = typeof j.id === 'string' ? idFix(j.id) : '';
+  if (j.op === 'new') { if (!id || !name || L.some(s => s.id === id)) return false; L.push({id, name}); db.settings.bibSecs = true; return true; }
+  if (j.op === 'set') { const sec = typeof j.sec === 'string' ? j.sec : ''; if (sec && !L.some(s => s.id === sec)) return false;
+    const p = db.papers.find(x => x.id === j.pid); if (!p || (p.bibIds?.[0] || '') === sec) return false;
+    const a = bibOf(p)?.name || 'ninguna'; if (sec) p.bibIds = [sec]; else delete p.bibIds; p.modified = new Date().toISOString(); logChange(p, `Bibliografía (desde ${String(j.doc || 'Word').slice(0, 60)}): ${a} → ${bibOf(p)?.name || 'ninguna'}`);
+    if (D && D.id === p.id && D !== p) { if (sec) D.bibIds = [sec]; else delete D.bibIds; } return true; }
+  return false;
 }
 /* ---- v40.30: lo que guarda la extensión del navegador (navegador/LEEME.md) ----
    La extensión deja en la carpeta oculta de Drive un archivo por paper (gpapers-web-<id>.json; en los demás proyectos, gpapers-p-<proyecto>-web-<id>.json)

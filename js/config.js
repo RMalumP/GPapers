@@ -82,6 +82,7 @@ function uiFzSet(z) {
   if (VW.open && VW.fit) setTimeout(() => vwFitW(true), 60);   // las barras del visor cambian de alto
 }
 function uiFzStep(d) { const i = UI_FZ.indexOf(uiFz()), z = UI_FZ[Math.max(0, Math.min(UI_FZ.length - 1, i + d))]; uiFzSet(z); toast(`Texto de la interfaz: ${Math.round(z * 100)} %`, [], 1200); }
+function bibCfgSet(on) { setCfg('bibSecs', on); render(); if ($('#dlg').open && D) drawD(); }   // v40.40
 function setCfg(k, v) { db.settings[k] = v; applySettings(); markDirty(); }
 let CFG_TAB = 'ap';   // pestaña abierta de Configuración
 const CFG_TABS = [['ap', 'Apariencia'], ['no', 'Notas y citas'], ['sc', 'Atajos'], ['da', 'Datos y Drive']];
@@ -106,6 +107,7 @@ function cfgBodies() {
     + ci(cfgSec('pal', 'Paleta de colores', `<label class="thm">Tema <select data-onchange="setTheme(this.value)" aria-label="Tema">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${themeGet() === k ? 'selected' : ''}>${v}</option>`).join('')}</select> ${cDev}</label><div style="margin:6px 0 10px">${Object.entries(PAL).map(([k, p]) => chip({name: p.n, color: p.c}, c.palette === k, `setCfg('palette','${k}');drawCfg()`)).join('')}${chip({name: 'Personalizada', color: c.custom?.pri || '#888888'}, c.palette === 'custom', 'pickCustom()')}</div>${c.palette === 'custom' && c.custom ? `<div class="cpick">${LAB.map(([k, t]) => `<label class="row"><input type="color" value="${c.custom[k]}" data-oninput="setCustom('${k}', this.value)"> ${t}</label>`).join('')}<button data-onclick="resetPal()">Restablecer a Azul</button></div>` : ''}`))
     + ci(`<div class="row uifz"><span>Tamaño del texto de la interfaz ${cDev}${hlpB(`También con ${c.shortcuts.uiBig || '—'} y ${c.shortcuts.uiSmall || '—'}.`)}</span><span class="row" role="group" aria-label="Tamaño del texto de la interfaz">${UI_FZ.map(z => `<button class="${uiFz() === z ? 'pri' : ''}" aria-pressed="${uiFz() === z}" data-onclick="uiFzSet(${z})" style="font-size:${Math.round(13 * z)}px">${Math.round(z * 100)} %</button>`).join('')}</span>${hlpT(`También con ${c.shortcuts.uiBig || '—'} y ${c.shortcuts.uiSmall || '—'}.`)}</div>`))
     + cfgBlk('show', 'Qué se ve', cChk(c.showImg !== false, "setCfg('showImg', this.checked);render()", 'Imagen del paper en las tarjetas y la tabla', 'Si el paper no tiene imagen, sale la portada de su PDF.')
+    + cChk(c.bibSecs, "bibCfgSet(this.checked)", 'Secciones de bibliografía', 'Apartados de la bibliografía (fuentes primarias, secundarias…). Apagadas, la ficha sigue mostrando el botón para crearlas; lo ya asignado se conserva.')
     + cChk(c.showFile, "setCfg('showFile', this.checked)", 'Archivo abierto en la cabecera')
     + cChk(!c.hideInstall, "setCfg('hideInstall', !this.checked); instShow()", 'Botón «Instalar» en la barra lateral', 'Instala la aplicación y el complemento de Word. Se guarda con tus datos.')
     + cChk(c.showProgress, "setCfg('showProgress', this.checked)", 'Progreso de lectura junto al nombre del proyecto', 'Una barrita con los papers leídos.')
