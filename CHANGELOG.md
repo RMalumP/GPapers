@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.52: ocultar la línea de privacidad y condiciones
+- **Configuración → Apariencia → Qué se ve**: la línea del final de la barra lateral («Gestor papers…», política de privacidad y condiciones del servicio) se puede ocultar, después de marcar «He leído y entiendo la política de privacidad y las condiciones del servicio». «Mostrar de nuevo» la vuelve a poner. Se guarda con tus datos (`hideInfo`). De serie se ve, que es lo que comprueba Google.
+- Ayuda → Datos enlaza también las condiciones.
+
 ## v40.51: logotipo nuevo (extensión 1.5.1, app Android 1.2.3)
 - **Logotipo nuevo**: una «G» sobre una pila de papers, con una línea subrayada en amarillo, sobre azul marino. Es el mismo que el de la ficha de la app en Google.
 - **App para Android en «Instalar»**: botón para descargar la .apk desde Releases, con el aviso de que no hace falta (la aplicación instalada desde el navegador hace lo mismo y se actualiza sola).

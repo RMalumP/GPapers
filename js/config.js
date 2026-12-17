@@ -58,6 +58,7 @@ function applySettings() {
   $('#appName').textContent = c.appName || 'Papers';   // solo cambia la cabecera; el título «Gestor de papers» no se toca
   document.documentElement.classList.toggle('simple', c.uiMode === 'simple');   // modo Sencillo de toda la app (lo esconde movil/style.css)
   vfApply();   // funciones del visor (sigue al modo de la app mientras no se elige otro)
+  const si = $('.sbinfo'); if (si) si.hidden = !!c.hideInfo;   // la línea de qué es la app, privacidad y condiciones (se oculta en Configuración)
   hdr(); progDraw();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
@@ -83,6 +84,8 @@ function uiFzSet(z) {
 }
 function uiFzStep(d) { const i = UI_FZ.indexOf(uiFz()), z = UI_FZ[Math.max(0, Math.min(UI_FZ.length - 1, i + d))]; uiFzSet(z); toast(`Texto de la interfaz: ${Math.round(z * 100)} %`, [], 1200); }
 function bibCfgSet(on) { setCfg('bibSecs', on); render(); if ($('#dlg').open && D) drawD(); }   // v40.40
+function infoOkSet(on) { const b = $('#infoHide'); if (b) b.disabled = !on; }   // «Ocultar» la línea de privacidad y condiciones: solo tras marcar que se ha leído
+function infoHide() { if (!$('#infoOk')?.checked) return; setCfg('hideInfo', true); drawCfg(); }
 function setCfg(k, v) { db.settings[k] = v; applySettings(); markDirty(); }
 let CFG_TAB = 'ap';   // pestaña abierta de Configuración
 const CFG_TABS = [['ap', 'Apariencia'], ['no', 'Notas y citas'], ['sc', 'Atajos'], ['da', 'Datos y Drive']];
@@ -110,6 +113,11 @@ function cfgBodies() {
     + cChk(c.bibSecs, "bibCfgSet(this.checked)", 'Secciones de bibliografía', 'Apartados de la bibliografía (fuentes primarias, secundarias…). Apagadas, la ficha sigue mostrando el botón para crearlas; lo ya asignado se conserva.')
     + cChk(c.showFile, "setCfg('showFile', this.checked)", 'Archivo abierto en la cabecera')
     + cChk(!c.hideInstall, "setCfg('hideInstall', !this.checked); instShow()", 'Botón «Instalar» en la barra lateral', 'Instala la aplicación y el complemento de Word. Se guarda con tus datos.')
+    + ci(c.hideInfo
+      ? `<div class="row cchk"><span>Privacidad y condiciones en la barra lateral: <b>ocultas</b></span> <button data-onclick="setCfg('hideInfo', false);drawCfg()">Mostrar de nuevo</button></div>`
+      : `<div class="cinfo"><span>Ocultar la línea de la barra lateral con «Gestor papers…», la <a href="privacidad.html" data-onclick="event.preventDefault();openPriv()">política de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones del servicio</a>. Siguen aquí y en Ayuda.</span>
+        <label class="row cchk"><input type="checkbox" id="infoOk" data-onchange="infoOkSet(this.checked)"> <span>He leído y entiendo la política de privacidad y las condiciones del servicio</span></label>
+        <div class="row"><button id="infoHide" disabled data-onclick="infoHide()">Ocultar</button></div></div>`)
     + cChk(c.showProgress, "setCfg('showProgress', this.checked)", 'Progreso de lectura junto al nombre del proyecto', 'Una barrita con los papers leídos.')
     + ci(`<label><span class="lt">Botones 📄 PDF y 🖼 Captura de las tarjetas${hlpB('Solo salen en los papers que tienen PDF, EPUB o captura. «Arriba»: iconos pequeños en la barra de la tarjeta. «En el lateral»: una columna de iconos a la derecha de la tarjeta. Siguen en la ficha y en la tabla.')}</span><select data-onchange="setCfg('docBtns', this.value); render()">${[['top', 'Arriba, discretos'], ['side', 'En el lateral'], ['both', 'Arriba y en el lateral'], ['none', 'Ocultos']].map(([v, t]) => `<option value="${v}" ${(c.docBtns || 'top') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`)
     + cChk(c.webBtn, "setCfg('webBtn', this.checked);render()", 'Botón «🌐 Webs» en la cabecera', 'Muestra u oculta en la lista las páginas web guardadas con la extensión del navegador. También se cambia desde la extensión (⚙).')
