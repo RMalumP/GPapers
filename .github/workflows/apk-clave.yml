@@ -1,0 +1,42 @@
+# Crea, una sola vez, la clave con la que se firma la app Android (TWA). Se lanza a mano: Actions → «APK crear clave» → Run workflow.
+# Antes hay que poner el secret GPAPERS_KEYSTORE_PASSWORD (una contraseña larga inventada): la clave se cifra con ella.
+# Deja la clave como artefacto durante 1 día: «gpapers.jks» (guárdalo en lugar seguro, con la contraseña) y «gpapers.jks.base64.txt»
+# (su contenido va al secret GPAPERS_KEYSTORE_BASE64). Después conviene borrar el artefacto. Si ya hay clave, no hace nada:
+# una clave nueva impediría actualizar la app en los móviles que ya la tengan.
+name: APK crear clave
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clave:
+    runs-on: ubuntu-latest
+    env:
+      YA_HAY: ${{ secrets.GPAPERS_KEYSTORE_BASE64 != '' }}
+      HAY_PASS: ${{ secrets.GPAPERS_KEYSTORE_PASSWORD != '' }}
+    steps:
+      - if: env.YA_HAY == 'true'
+        run: |
+          echo "::error::Ya hay una clave (GPAPERS_KEYSTORE_BASE64). No se crea otra: con una nueva no se podría actualizar la app instalada."
+          exit 1
+      - if: env.HAY_PASS != 'true'
+        run: |
+          echo "::error::Falta el secret GPAPERS_KEYSTORE_PASSWORD. Ponlo primero (Settings → Secrets and variables → Actions)."
+          exit 1
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Crear la clave
+        env:
+          PASS: ${{ secrets.GPAPERS_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir clave
+          keytool -genkeypair -v -storetype PKCS12 -keystore clave/gpapers.jks -alias gpapers -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass:env PASS -keypass:env PASS -dname "CN=GPaper, O=GPaper, C=ES"
+          base64 -w0 clave/gpapers.jks > clave/gpapers.jks.base64.txt
+          echo "Huella SHA-256 (para assetlinks.json):"
+          keytool -list -v -keystore clave/gpapers.jks -alias gpapers -storepass:env PASS | grep -m1 'SHA256:'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clave-apk
+          path: clave/
+          retention-days: 1
