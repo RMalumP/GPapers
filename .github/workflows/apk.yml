@@ -41,4 +41,5 @@ jobs:
       - if: env.HAY_CLAVE == 'true'
         name: Publicar en Releases
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "apk-$V" "$RUNNER_TEMP/gpapers-$V.apk" --title "App Android $V" --notes "Instalar en Android: descargar el .apk y abrirlo (hay que permitir «instalar apps de origen desconocido»)." || gh release upload "apk-$V" "$RUNNER_TEMP/gpapers-$V.apk" --clobber
+        run: |
+          gh release create "apk-$V" "$RUNNER_TEMP/gpapers-$V.apk" --title "App Android $V" --notes "Instalar en Android: descargar el .apk y abrirlo (hay que permitir «instalar apps de origen desconocido»)." || gh release upload "apk-$V" "$RUNNER_TEMP/gpapers-$V.apk" --clobber

@@ -13,6 +13,9 @@ function appInstall() {
   const app = INSTALLED || isInstalled() ? '<p>✔ La aplicación ya está instalada en este dispositivo.</p>'
     : `<p>Instalada, se abre en su propia ventana, desde tu escritorio o tu pantalla de inicio, y funciona sin conexión.</p><div class="row"><button class="pri" data-onclick="pwaInstall()">⬇️ Instalar la aplicación</button></div>`;
   syDlg('Instalar', `<h4>📱 La aplicación</h4>${app}
+    <h4>🤖 App para Android (.apk, opcional)</h4><p><b>No hace falta</b>: en Android, la aplicación instalada desde el navegador (botón de arriba, o en Chrome ⋮ → «Instalar aplicación») funciona igual y se actualiza sola. La .apk es la misma aplicación empaquetada para quien prefiera instalarla como una app más.</p>
+    <ol><li>Descarga el archivo <b>.apk</b> desde la página de descargas.</li><li>Ábrelo en el móvil. Si Android avisa, permite «Instalar apps de origen desconocido» para tu navegador.</li></ol>
+    <div class="row"><button class="pri" data-onclick="apkBaja()">⬇️ Descargar la app para Android (.apk)</button></div>
     <h4>📄 GPaper para Word (Windows)</h4><p>Un panel en Word para citar desde tu biblioteca, con bibliografía, subrayados y notas. Lee tus datos de Google Drive, así que necesita la sincronización activada.</p>
     <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: aparece la pestaña <b>GPaper</b> en la cinta (y el botón GPaper en Inicio). Si ya lo tenías, vuelve a ejecutar <b>instalar.cmd</b> para ver la pestaña nueva.</li></ol>
     <div class="row"><button class="pri" data-onclick="wordZip()">⬇️ Descargar el complemento (.zip)</button></div>
@@ -32,6 +35,7 @@ function appInstall() {
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
 }
+function apkBaja() { window.open('https://github.com/RMalumP/GPapers/releases/latest', '_blank', 'noopener'); }   // la .apk la publica .github/workflows/apk.yml en Releases
 function extBaja() {   // la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)
   const k = $('#extSel')?.value || 'chrome.zip', f = 'gpapers-' + k, a = document.createElement('a'); a.href = 'navegador/dist/' + f; a.download = f; a.click();
   toast({'chrome.zip': 'Descargado ' + f + ': descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', 'chrome-crx.zip': 'Descargado ' + f + ': dentro está gpapers-chrome.crx.', 'firefox.xpi': 'Descargado ' + f + ': cárgalo en about:debugging → Este Firefox, o súbelo a addons.mozilla.org para que lo firmen y arrástralo firmado a Firefox.'}[k], [], 7000);

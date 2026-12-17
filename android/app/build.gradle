@@ -12,15 +12,15 @@ android {
         applicationId 'io.github.rmalump.gpapers'
         minSdk 24
         targetSdk 35
-        versionCode 5
-        versionName '1.2.2'
+        versionCode 6
+        versionName '1.2.3'
         manifestPlaceholders = [hostName: host, launchUrl: startUrl]
         resValue 'string', 'appName', 'GPaper'
         resValue 'string', 'launcherName', 'GPaper'
         resValue 'string', 'assetStatements', """[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "web", "site": "https://${host}"} }]"""
         resValue 'color', 'colorPrimary', '#2457c5'
         resValue 'color', 'backgroundColor', '#f7f8fa'
-        resValue 'color', 'iconBackground', '#2457c5'
+        resValue 'color', 'iconBackground', '#13294b'
         // «Compartir → GPaper»: lo mismo que share_target en manifest.json (las comillas van escapadas para el XML de recursos)
         resValue 'string', 'shareTarget', '{\\"action\\": \\"https://' + host + '/GPapers/compartir\\", \\"method\\": \\"POST\\", \\"enctype\\": \\"multipart/form-data\\", \\"params\\": {\\"title\\": \\"title\\", \\"text\\": \\"text\\", \\"url\\": \\"url\\", \\"files\\": [{\\"name\\": \\"docs\\", \\"accept\\": [\\"application/pdf\\", \\"application/epub+zip\\", \\".pdf\\", \\".epub\\"]}]}}'
     }

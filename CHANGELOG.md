@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.51: logotipo nuevo (extensión 1.5.1, app Android 1.2.3)
+- **Logotipo nuevo**: una «G» sobre una pila de papers, con una línea subrayada en amarillo, sobre azul marino. Es el mismo que el de la ficha de la app en Google.
+- **App para Android en «Instalar»**: botón para descargar la .apk desde Releases, con el aviso de que no hace falta (la aplicación instalada desde el navegador hace lo mismo y se actualiza sola).
+- **Arreglado el flujo que compila la .apk** (`.github/workflows/apk.yml`): una línea con «: » rompía el YAML y fallaba en cada subida sin llegar a compilar.
+- Cambia en la pestaña del navegador, la app instalada (también el icono adaptable), el complemento de Word (usa `icon-192.png`), la extensión del navegador (1.5.1) y la app Android (1.2.3, con el fondo del icono adaptable en `#13294b`).
+
 ## v40.50: condiciones del servicio
 - **Página nueva `condiciones.html`** (enlazada al final de la barra lateral, junto a la política de privacidad), para la ficha de la app en Google.
 
