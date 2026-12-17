@@ -29,7 +29,7 @@ def servidor(route, req):   # el servidor de sesión simulado
         SRV['token'] += 1
         return js(200, {'access_token': 'tok', 'expires_in': 3600, 'scope': APPDATA}) if SRV['valida'] and b.get('sid') == 'SID1' else js(401, {'error': 'sesion'})
     return js(404, {})
-SRV_URL = 'https://rmalump-sesion.raul110082.workers.dev'   # la dirección real (simulada): también comprueba que la CSP de index.html la deja pasar
+SRV_URL = 'https://supuestosc1-sesion.raul110082.workers.dev'   # la dirección real (simulada): también comprueba que la CSP de index.html la deja pasar
 INIT = """window.__gis = 0; window.google = {accounts: {oauth2: {initTokenClient: () => ({requestAccessToken: () => { window.__gis++; }}), revoke: (t, cb) => cb && cb()}}};"""
 
 with sync_playwright() as pw:

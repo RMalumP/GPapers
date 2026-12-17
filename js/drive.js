@@ -16,7 +16,7 @@ const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.go
   file: 'gpapers-snap.json', legacy: 'gpapers-sync.json', big: 4 * 1024 * 1024, maxDeltas: 25, pdfMax: 100 * 1048576,
   // servidor de sesión (Cloudflare, el mismo que Supuestos C1; código en RMalumP/SupuestosC1 → servidor/): guarda cifrado el permiso duradero de Google
   // y da un acceso nuevo cada hora sin ventanas, así la sesión no se corta. Vacío = como antes (ventana de Google cada hora). SY_SERVER lo cambia (pruebas).
-  server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://rmalump-sesion.raul110082.workers.dev'};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
+  server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://supuestosc1-sesion.raul110082.workers.dev'};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
 const SY_LOCALSET = ['view', 'tblCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
 const SY_IDX = 'gpapers-projects.json';   // índice: lista de proyectos y ajustes comunes
 const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy, d: 'gpapers-d-', img: 'gpapers-img-', pdf: 'gpapers-pdf-', key: ''}   // el primer proyecto conserva los nombres de antes (las versiones anteriores lo siguen viendo)
