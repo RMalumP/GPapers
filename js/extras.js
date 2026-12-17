@@ -33,7 +33,7 @@ function appInstall() {
     <h4>📐 GPaper para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
     <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
-    <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);
+    <p><small>Puedes ocultar el botón «Instalar» en Configuración → Apariencia → Qué se ve; desde ahí se sigue abriendo esta ventana.</small></p>`, [['Cerrar', null, false]]);
 }
 function apkBaja() { window.open('https://github.com/RMalumP/GPapers/releases/latest', '_blank', 'noopener'); }   // la .apk la publica .github/workflows/apk.yml en Releases
 function extBaja() {   // la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)

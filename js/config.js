@@ -112,7 +112,8 @@ function cfgBodies() {
     + cfgBlk('show', 'Qué se ve', cChk(c.showImg !== false, "setCfg('showImg', this.checked);render()", 'Imagen del paper en las tarjetas y la tabla', 'Si el paper no tiene imagen, sale la portada de su PDF.')
     + cChk(c.bibSecs, "bibCfgSet(this.checked)", 'Secciones de bibliografía', 'Apartados de la bibliografía (fuentes primarias, secundarias…). Apagadas, la ficha sigue mostrando el botón para crearlas; lo ya asignado se conserva.')
     + cChk(c.showFile, "setCfg('showFile', this.checked)", 'Archivo abierto en la cabecera')
-    + cChk(!c.hideInstall, "setCfg('hideInstall', !this.checked); instShow()", 'Botón «Instalar» en la barra lateral', 'Instala la aplicación y el complemento de Word. Se guarda con tus datos.')
+    + cChk(!c.hideInstall, "setCfg('hideInstall', !this.checked); instShow()", 'Botón «Instalar» en la barra lateral', 'Instala la aplicación, la app para Android, el complemento de Word, la extensión del navegador y GPaper para Typst. Se guarda con tus datos. Aunque lo ocultes, se abre con el botón de aquí al lado.')
+    + ci(`<div class="row"><button data-onclick="appInstall()">⬇️ Abrir «Instalar»</button><small>La aplicación, Android, Word, el navegador y Typst, también con el botón oculto.</small></div>`)
     + ci(c.hideInfo
       ? `<div class="row cchk"><span>Privacidad y condiciones en la barra lateral: <b>ocultas</b></span> <button data-onclick="setCfg('hideInfo', false);drawCfg()">Mostrar de nuevo</button></div>`
       : `<div class="cinfo"><span>Ocultar la línea de la barra lateral con «Gestor papers…», la <a href="privacidad.html" data-onclick="event.preventDefault();openPriv()">política de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones del servicio</a>. Siguen aquí y en Ayuda.</span>
