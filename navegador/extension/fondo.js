@@ -213,11 +213,11 @@ async function colaPara(pj, max = 30) {   // para la pestaña de GPaper: los arc
   return out;
 }
 async function colaEntrega() {   // avisa a las pestañas de GPaper abiertas de que hay algo para recoger
-  const T = await B.tabs.query({url: 'https://rmalump.github.io/GPapers/*'}).catch(() => []);
+  const T = await B.tabs.query({url: GP.apps}).catch(() => []);
   for (const t of T) B.tabs.sendMessage(t.id, {tipo: 'appRecoge'}).catch(() => {});
 }
 async function deApp(m) {   // pregunta a una pestaña de GPaper abierta (resumen de la biblioteca, proyectos)
-  const T = await B.tabs.query({url: 'https://rmalump.github.io/GPapers/*'}).catch(() => []);
+  const T = await B.tabs.query({url: GP.apps}).catch(() => []);
   for (const t of T) { try { const r = await B.tabs.sendMessage(t.id, m); if (r) return r; } catch (e) {} }
   return null;
 }

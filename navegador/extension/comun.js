@@ -4,11 +4,12 @@
    y GPaper lo añade a la biblioteca al sincronizar (js/bandeja.js → webLoad). */
 const B = globalThis.browser ?? globalThis.chrome;
 const GP = {
-  web: 'https://rmalump.github.io/GPapers/',   // dónde está GPaper (la página para entrar con Google es <web>navegador/conectar.html)
+  web: 'https://gpaper.es/',   // dónde está GPaper (la página para entrar con Google es <web>navegador/conectar.html)
+  apps: ['https://gpaper.es/*', 'https://rmalump.github.io/GPapers/*'],   // pestañas de GPaper: la dirección nueva y la antigua (v1.5.0)
   clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com',   // el mismo ID de cliente que la app: así se ve la misma carpeta privada
   scope: 'https://www.googleapis.com/auth/drive.appdata',
   // servidor de sesión (el mismo que la app, js/drive.js → SY_CFG.server): entrar una vez y el acceso se renueva solo, sin ventanas. '' = sin servidor
-  server: 'https://supuestosc1-sesion.raul110082.workers.dev',
+  server: 'https://sesion.gpaper.es',
   idx: 'gpapers-projects.json', pdfMax: 100 * 1048576,
 };
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);

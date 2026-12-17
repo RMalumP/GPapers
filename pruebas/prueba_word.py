@@ -533,7 +533,7 @@ with sync_playwright() as pw:
             for t in ['cite', 'hl', 'doc', 'exp', 'cfg']:
                 A.click(f'.tabs button[data-tab={t}]'); A.wait_for_timeout(400); A.screenshot(path=f'{SHOTS}/v4027_{t}.png')
         # ---- Servidor de sesión: entrar una vez con la ventana de Office (sesion.html) y el acceso se renueva solo
-        SRVU = 'https://supuestosc1-sesion.raul110082.workers.dev'; SR = {'token': 0, 'valida': True, 'entrar': [], 'caido': False}
+        SRVU = 'https://sesion.gpaper.es'; SR = {'token': 0, 'valida': True, 'entrar': [], 'caido': False}
         CORS_S = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
         def sesion(route, req):
             import urllib.parse as up

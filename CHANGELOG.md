@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.49: gpaper.es (extensión 1.5.0)
+- **GPaper también en gpaper.es** (servida por Cloudflare Pages desde este mismo repositorio). La dirección de GitHub sigue funcionando y las dos se actualizan con cada versión.
+- **Mudanza de datos**: en la dirección antigua sale un aviso «GPaper se ha mudado a gpaper.es» con **Llevar mis datos**. Abre gpaper.es y le pasa, de ventana a ventana (`js/mudanza.js`), todo lo que GPaper guarda en ese navegador: proyectos, copias de trabajo, PDF guardados, copias de seguridad, preferencias y la sesión de Google Drive. Los PDF enlazados desde el ordenador se copian si se pueden leer sin preguntar; si no, se vuelven a enlazar en gpaper.es. Si gpaper.es ya tenía datos, pregunta antes de sustituirlos. No se borra nada de la dirección antigua.
+- **Servidor de sesión en `sesion.gpaper.es`** (web, Word y extensión): la página de Google dice «Ir a gpaper.es». Las llaves de sesión siguen valiendo.
+- **El service worker guarda copias limpias de las respuestas redirigidas**: Cloudflare Pages manda `index.html` a `/`, y sin esto la app no abría sin conexión.
+- **Extensión 1.5.0**: abre GPaper en gpaper.es y trabaja con las pestañas de las dos direcciones.
+- **Pruebas**: `prueba_mudanza.py` (dos direcciones de verdad distintas) y `prueba_sw_redireccion.py` (un servidor que se comporta como Cloudflare Pages).
+
 ## v40.48: la app se llama GPaper (extensión 1.4.2)
 - **Nombre visible: GPaper** en la web, la ayuda, la privacidad, el complemento de Word, la extensión del navegador, la extensión de VS Code (Typst), la app de Android y las guías.
 - **No cambian los nombres técnicos**, para no perder nada: los archivos de la carpeta oculta de Drive (`gpapers-…`), lo guardado en cada navegador, el ID de la extensión, el código `gpapers` del servidor de sesión, los comandos de VS Code (`gpapers.…`), el paquete de Typst (`@local/gpapers`), la dirección de la web (`/GPapers/`) y el repositorio.

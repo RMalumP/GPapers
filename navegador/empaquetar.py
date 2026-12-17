@@ -14,7 +14,7 @@ import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
 
 AQUI = pathlib.Path(__file__).resolve().parent
 EXT = AQUI / 'extension'
-VERSION = '1.4.2'
+VERSION = '1.5.0'
 SCHOLAR = ['com', 'es', 'co.uk', 'de', 'fr', 'it', 'pt', 'nl', 'be', 'ch', 'at', 'ca', 'com.mx', 'com.ar', 'cl', 'com.co', 'com.pe', 'com.br', 'com.au', 'co.in', 'co.jp']
 GECKO_ID = 'gpapers@rmalump.github.io'
 
@@ -32,8 +32,9 @@ def manifiesto(destino, clave_publica):
         'host_permissions': ['<all_urls>'],
         'content_scripts': [
             {'matches': ['http://*/*', 'https://*/*'], 'js': ['leer.js'], 'run_at': 'document_idle'},
-            {'matches': ['https://rmalump.github.io/GPapers/navegador/conectar.html*'], 'js': ['puente.js'], 'run_at': 'document_idle'},
-            {'matches': ['https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
+            # las dos direcciones de GPaper: gpaper.es (Cloudflare Pages, sin «.html» en las direcciones) y la antigua de GitHub
+            {'matches': ['https://gpaper.es/navegador/conectar*', 'https://rmalump.github.io/GPapers/navegador/conectar.html*'], 'js': ['puente.js'], 'run_at': 'document_idle'},
+            {'matches': ['https://gpaper.es/*', 'https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://gpaper.es/navegador/*', 'https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
             {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
         ],
         'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPaper'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPaper (sin abrir la ventana)'}},

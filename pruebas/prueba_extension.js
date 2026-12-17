@@ -65,6 +65,7 @@ async function rutas(ctx) {
   await ctx.route('https://www.googleapis.com/**', drive);
   await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({contentType: 'text/javascript', body: GIS}));
   await ctx.route('https://rmalump.github.io/GPapers/**', r => { const f = path.join(RAIZ, decodeURIComponent(new URL(r.request().url()).pathname.replace('/GPapers/', '')) || 'index.html'); try { r.fulfill({status: 200, contentType: tipos[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(fs.statSync(f).isDirectory() ? path.join(f, 'index.html') : f)}); } catch (e) { r.fulfill({status: 404, body: ''}); } });
+  await ctx.route('https://gpaper.es/**', r => { const f = path.join(RAIZ, decodeURIComponent(new URL(r.request().url()).pathname.replace(/^\//, '')) || 'index.html'); try { r.fulfill({status: 200, contentType: tipos[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(fs.statSync(f).isDirectory() ? path.join(f, 'index.html') : f)}); } catch (e) { r.fulfill({status: 404, body: ''}); } });
   await ctx.route('https://revista.ejemplo.org/**', r => { const p = new URL(r.request().url()).pathname; r.fulfill(p.endsWith('.pdf') ? {contentType: 'application/pdf', body: PDF} : p.endsWith('.bib') ? {contentType: 'text/plain', body: BIB2} : p.endsWith('.ris') ? {contentType: 'text/plain', body: RIS} : {contentType: 'text/html', body: {'/lista': LISTA, '/sinpdf': SINPDF, '/retractado': RETR, '/blog/dormir': BLOG}[p] || ARTICULO}); });
   await ctx.route('https://repo.ejemplo.org/**', r => r.fulfill({contentType: 'application/pdf', body: PDF}));
   await ctx.route('https://doi.org/**', r => { const d = decodeURIComponent(new URL(r.request().url()).pathname.slice(1)).toLowerCase(), ac = r.request().headers().accept || '';
@@ -132,7 +133,7 @@ async function rutas(ctx) {
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])');
   const [ven] = await Promise.all([ctx.waitForEvent('page'), pop.click('#bCon')]);
   await ven.waitForLoadState(); await ven.waitForSelector('#entrar', {state: 'visible'});
-  eq('«Conectar» abre la ventanita de GPaper para entrar con Google', [new URL(ven.url()).pathname, await ven.textContent('#entrar')], ['/GPapers/navegador/conectar.html', 'Entrar con Google']);
+  eq('«Conectar» abre la ventanita de GPaper para entrar con Google', [new URL(ven.url()).pathname, await ven.textContent('#entrar')], ['/navegador/conectar.html', 'Entrar con Google']);
   if (CAP) { await ven.setViewportSize({width: 440, height: 520}); await ven.screenshot({path: path.join(CAP, '2_entrar_con_google.png')}); }
   await ven.click('#entrar');
   await ven.waitForFunction(() => /Listo/.test(document.getElementById('est').textContent), null, {timeout: 8000}).catch(() => {});
@@ -309,7 +310,7 @@ async function rutas(ctx) {
   eq('… y lo importa', nombres('gpapers-web-').length - w1, 7); await ris.close();
   const abiertas = await sw.evaluate(async t => { const L = [], o = chrome.tabs.create; chrome.tabs.create = x => (L.push(x.url), Promise.resolve({}));
     await alMenu({menuItemId: 'abrir'}, {id: t, index: 0}); await alMenu({menuItemId: 'b:pubmed', selectionText: 'sleep'}, {id: t, index: 0}); await alMenu({menuItemId: 'b:dialnet', selectionText: 'sueño'}, {id: t, index: 0}); chrome.tabs.create = o; return L; }, tabId);
-  eq('«Abrir GPaper» y «Buscar en… PubMed / Dialnet» lo seleccionado', abiertas, ['https://rmalump.github.io/GPapers/', 'https://pubmed.ncbi.nlm.nih.gov/?term=sleep', 'https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=sue%C3%B1o']);
+  eq('«Abrir GPaper» y «Buscar en… PubMed / Dialnet» lo seleccionado', abiertas, ['https://gpaper.es/', 'https://pubmed.ncbi.nlm.nih.gov/?term=sleep', 'https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=sue%C3%B1o']);
 
   // ---- 4. Botón «＋ GPaper» en la página de resultados de Scholar
   const gsp = await ctx.newPage(); await gsp.goto('https://scholar.google.com/scholar?hl=es&q=memory'); await gsp.waitForSelector('.gp-bt');
@@ -426,7 +427,7 @@ async function rutas(ctx) {
   eq('«Desconectar» borra la llave', await sw.evaluate(async () => { await ORDENES.conectar(); const a = (await chrome.storage.local.get('sid')).sid; await ORDENES.desconectar(); return [a, (await chrome.storage.local.get('sid')).sid || null]; }), ['SID1', null]);
   SR.caido = true;
   const [venC] = await Promise.all([ctx.waitForEvent('page', {timeout: 8000}).catch(() => null), sw.evaluate(async () => { await chrome.storage.local.remove('sid'); await chrome.storage.session.remove(['tok', 'ventana']); globalThis.__n = __waf.length; return ORDENES.conectar(); })]);
-  eq('servidor caído: «Conectar» abre la ventanita de antes y no la página del servidor', [venC && new URL(venC.url()).pathname, await sw.evaluate(() => __waf.slice(__n).filter(x => x.inter).length)], ['/GPapers/navegador/conectar.html', 0]);
+  eq('servidor caído: «Conectar» abre la ventanita de antes y no la página del servidor', [venC && (await venC.waitForURL(/conectar/, {timeout: 8000}).catch(() => {}), new URL(venC.url()).pathname), await sw.evaluate(() => __waf.slice(__n).filter(x => x.inter).length)], ['/navegador/conectar.html', 0]);
   if (venC) await venC.close().catch(() => {});
   SR.caido = false;
   await sw.evaluate(() => chrome.storage.local.set({srv: ''}));
