@@ -2,8 +2,8 @@
 	<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
 		<Metadata>
 			<Identity Language="en-US" Id="gpapers" Version="0.2.0" Publisher="gpapers" />
-			<DisplayName>GPapers para Typst</DisplayName>
-			<Description xml:space="preserve">Cita desde tu biblioteca de GPapers mientras escribes en Typst: sugerencias al escribir @, buscador, página, referencia al pasar el ratón y varias bibliografías y apartados como en Word.</Description>
+			<DisplayName>GPaper para Typst</DisplayName>
+			<Description xml:space="preserve">Cita desde tu biblioteca de GPaper mientras escribes en Typst: sugerencias al escribir @, buscador, página, referencia al pasar el ratón y varias bibliografías y apartados como en Word.</Description>
 			<Tags>typst,citas,bibliografía,gpapers,keybindings</Tags>
 			<Categories>Other</Categories>
 			<GalleryFlags>Public</GalleryFlags>

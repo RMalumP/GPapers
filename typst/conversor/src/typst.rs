@@ -318,7 +318,7 @@ impl<'a> E<'a> {
                 In::Enlace(u, c) => { let c = self.inl(c); s.push_str(&format!("#link(\"{}\")[{}]", esc_str(u), c)); codigo_fin(&mut s); }
                 In::Imagen { parte, ancho_cm } => { let i = self.imagen(parte, *ancho_cm); s.push_str(&format!("#box({i})")); codigo_fin(&mut s); }
                 In::Nota(b) => {
-                    // una nota que solo tiene una cita de GPapers con estilo de notas: la nota la pone Typst
+                    // una nota que solo tiene una cita de GPaper con estilo de notas: la nota la pone Typst
                     if self.nota_estilo {
                         if let [Bl::P { ins, .. }] = b.as_slice() {
                             let c: Vec<&In> = ins.iter().filter(|x| !matches!(x, In::T(t, _) if t.trim().is_empty() || t.trim() == "·")).collect();

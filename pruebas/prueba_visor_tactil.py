@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     x, y = A.evaluate(WORD, ['linea 756', 'palabras'])
     touch(cdp, 'touchStart', x, y); A.wait_for_timeout(700); touch(cdp, 'touchEnd'); A.wait_for_timeout(400)
     eq('pulsación larga: selecciona la palabra y sale nuestra barra', A.evaluate("[getSelection().rangeCount ? getSelection().getRangeAt(0).toString() : '', !$('#vwSel').hidden]"), ['palabras', True])
-    eq('GPapers pinta la selección y sus dos tiradores', A.evaluate("[document.querySelectorAll('#vw .tsov i').length >= 1, [...document.querySelectorAll('#vw .tsh')].filter(h => !h.hidden).length]"), [True, 2])
+    eq('GPaper pinta la selección y sus dos tiradores', A.evaluate("[document.querySelectorAll('#vw .tsov i').length >= 1, [...document.querySelectorAll('#vw .tsh')].filter(h => !h.hidden).length]"), [True, 2])
     eq('y no subraya nada todavía', A.evaluate("db.papers[0].pdf.ann?.length || 0"), 0)
     A.wait_for_timeout(800); touch(cdp, 'touchStart', 300, 700); touch(cdp, 'touchEnd'); A.wait_for_timeout(300)
     eq('tocar fuera quita la selección y la barra', A.evaluate("[getSelection().isCollapsed || !getSelection().rangeCount, $('#vwSel').hidden, document.querySelector('#vw .tsov').hidden]"), [True, True, True])

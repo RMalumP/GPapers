@@ -1,4 +1,4 @@
-//! GPapers: del documento de Word a Typst.
+//! GPaper: del documento de Word a Typst.
 //! El mismo .wasm sirve al complemento de Word (lo carga panel.js) y a Typst como plugin (paquete «gpapers»):
 //! las dos funciones siguen el protocolo de plugins de Typst (wasm-minimal-protocol).
 //!   convertir(docx, opciones_json) → json {typ, titulo, subtitulo, autor, estilo, imagenes: [{parte, archivo}], avisos}
@@ -13,7 +13,7 @@ pub mod xml;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-/// estilo de GPapers → estilo que Typst trae de serie (None: no hay equivalente; se usa el texto de Word)
+/// estilo de GPaper → estilo que Typst trae de serie (None: no hay equivalente; se usa el texto de Word)
 pub fn estilo_typst(gp: &str) -> Option<&'static str> {
     Some(match gp {
         "apa" | "apa2" => "apa",

@@ -1,5 +1,5 @@
 # Pruebas (v40.33): el visor de PDF como lector de papers, solo en el visor completo. Tarjeta de la referencia al pasar el ratón por una cita
-# (con enlace o «[1]» en el texto), índice sacado del texto en un PDF sin índice y pestaña Referencias para añadirlas a GPapers.
+# (con enlace o «[1]» en el texto), índice sacado del texto en un PDF sin índice y pestaña Referencias para añadirlas a GPaper.
 # Reutiliza el «paper» de prueba de prueba_visor_v408.py. Uso: python3 pruebas/prueba_visor_lector.py .   (LECTOR_SHOTS=carpeta para capturas)
 import sys, json, os, pathlib, subprocess, time, re
 from playwright.sync_api import sync_playwright
@@ -53,7 +53,7 @@ with sync_playwright() as pw:
         t = A.evaluate(card)
         eq('[2]: tarjeta con el título, autores, año y revista de OpenAlex', all(s in t for s in ['❝ Referencia [2]', 'Deep models of attention in reading', 'Lucía García · 2019 · Cognitive Science']), True)
         eq('… el principio del resumen, las citas y el acceso abierto', all(s in t for s in ['We model attention while reading.', 'Citado 42 veces', '🔓 Acceso abierto']), True)
-        eq('… y «➕ Añadir a GPapers» y «➜ Ir»', ['➕ Añadir a GPapers' in t, '➜ Ir' in t, '✓ Ya en tu biblioteca' in t], [True, True, False])
+        eq('… y «➕ Añadir a GPaper» y «➜ Ir»', ['➕ Añadir a GPaper' in t, '➜ Ir' in t, '✓ Ya en tu biblioteca' in t], [True, True, False])
         eq('no se abre la vista previa grande (solo con un clic)', A.evaluate("!$('#vwLk') || $('#vwLk').hidden"), True)
         if SHOTS: A.screenshot(path=f'{SHOTS}/1_tarjeta_cita.png')
         A.mouse.move(1200, 700); A.wait_for_timeout(700)

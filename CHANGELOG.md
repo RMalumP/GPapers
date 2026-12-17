@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.48: la app se llama GPaper (extensión 1.4.2)
+- **Nombre visible: GPaper** en la web, la ayuda, la privacidad, el complemento de Word, la extensión del navegador, la extensión de VS Code (Typst), la app de Android y las guías.
+- **No cambian los nombres técnicos**, para no perder nada: los archivos de la carpeta oculta de Drive (`gpapers-…`), lo guardado en cada navegador, el ID de la extensión, el código `gpapers` del servidor de sesión, los comandos de VS Code (`gpapers.…`), el paquete de Typst (`@local/gpapers`), la dirección de la web (`/GPapers/`) y el repositorio.
+- **También se quedan**: la carpeta «GPapers» del Drive normal (la app la busca por su nombre) y el autor «GPapers» de las anotaciones de los PDF (así reconoce las suyas en los PDF ya anotados).
+- El conversor de Typst (`conversor.wasm`) se ha recompilado con el nombre nuevo.
+
 ## v40.47: sincronizar sin cambios, más rápido
 - **Menos idas y vueltas a Google Drive**: después de cada sincronización se miraba lo que llega de Word, Typst y la extensión con cuatro listados, uno detrás de otro; ahora es uno solo para los cuatro. Una vuelta sin cambios pasa de 5 listados a 2.
 - **El icono deja de girar en cuanto termina lo principal**: lo de los PDF, Word y la extensión sigue después sin hacer esperar.

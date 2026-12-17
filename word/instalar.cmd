@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem GPapers para Word: copia el manifiesto a tu carpeta de usuario y lo registra en Word (solo para tu usuario, sin permisos de administrador).
+rem GPaper para Word: copia el manifiesto a tu carpeta de usuario y lo registra en Word (solo para tu usuario, sin permisos de administrador).
 set "D=%LOCALAPPDATA%\GPapersWord"
 if not exist "%D%" mkdir "%D%"
 copy /y "%~dp0manifest.xml" "%D%\manifest.xml" >nul
@@ -16,10 +16,10 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo  GPapers para Word esta instalado.
+echo  GPaper para Word esta instalado.
 echo.
 echo  1. Cierra Word del todo y vuelve a abrirlo.
-echo  2. Pulsa el boton GPapers de la pestana Inicio.
-echo     Si no lo ves: Inicio - Complementos - Mas complementos - Mis complementos - Complementos de desarrollador - GPapers.
+echo  2. Pulsa el boton GPaper de la pestana Inicio.
+echo     Si no lo ves: Inicio - Complementos - Mas complementos - Mis complementos - Complementos de desarrollador - GPaper.
 echo.
 pause

@@ -1,4 +1,4 @@
-// GPapers para Typst (v40.25; v40.41: varias bibliografías y apartados, como en Word). Lee tu documento de Word (.docx) con las citas del complemento GPapers para Word
+// GPaper para Typst (v40.25; v40.41: varias bibliografías y apartados, como en Word). Lee tu documento de Word (.docx) con las citas del complemento GPaper para Word
 // y lo maqueta con Typst: guarda en Word y la vista previa se rehace sola.
 //
 //   #import "@local/gpapers:0.1.0": *
@@ -32,8 +32,8 @@
 
 /// El documento de Word convertido a Typst.
 /// - datos: `read("Tesis.docx", encoding: none)`
-/// - bib: `read("refs.bib")` (el que escribe GPapers). Sin él, las citas se copian tal como salen en Word.
-/// - estilo: `auto` (el del documento), `"texto"` (copiar las citas de Word) o un estilo de GPapers (`"apa"`, `"ieee"`…).
+/// - bib: `read("refs.bib")` (el que escribe GPaper). Sin él, las citas se copian tal como salen en Word.
+/// - estilo: `auto` (el del documento), `"texto"` (copiar las citas de Word) o un estilo de GPaper (`"apa"`, `"ieee"`…).
 /// - en: textos en inglés (p./pp.).
 #let docx(datos, bib: none, estilo: auto, en: false) = {
   let o = (plugin: true, en: en)

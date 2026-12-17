@@ -63,7 +63,7 @@ with sync_playwright() as pw:
         eq('el estilo se guarda en el documento', A.evaluate("DOCSET.gp_style"), 'ieee')
         A.select_option('#cSty', 'apa'); A.wait_for_timeout(300)
         A.evaluate("db.papers.find(p => p.id === 'p2').authors = ['Lozano, Marta']; GPW.lib = new Map(db.papers.map(p => [p.id, p])); updateAll()"); A.wait_for_timeout(300)
-        eq('un cambio en GPapers llega al documento al actualizar', A.evaluate(cc)[1], 'Lozano (2019)')
+        eq('un cambio en GPaper llega al documento al actualizar', A.evaluate(cc)[1], 'Lozano (2019)')
         eq('las citas viajan en el documento', A.evaluate("[Object.keys(DOCSET.gpc).length, !!DOCSET.gp_doc]"), [4, True])
         # ---- v40.16: subrayados, documento e informe
         A.evaluate("DOC.push({kind: 'h', lv: 1, text: 'Capítulo 3'})")
@@ -100,7 +100,7 @@ with sync_playwright() as pw:
         eq('documento: «Solo en la bibliografía» y sin aviso por ella', ['Solo en la bibliografía' in d, 'sin cita en el texto:' in d.replace('(a propósito, sin cita en el texto):', '')], [True, False])
         A.evaluate("DOCSET.gpn = []; DOC.push({kind: 'h', lv: 1, text: 'Referencias'}, {kind: 'p', text: 'Pérez, J. (2020). Un libro que no está en la biblioteca de nadie. Editorial.'}, {kind: 'p', text: 'García, A., y López, L. (2021). Carga cognitiva en el aula. Pirámide.'}); drawDoc()"); A.wait_for_timeout(300)
         d = A.evaluate("$('#docInfo').textContent")
-        eq('aviso: obras en la bibliografía sin cita en el texto (la de GPapers y la escrita a mano)', ['sin cita en el texto: Wolf (2018), García (2021)' in d, '1 referencia escrita a mano no está en GPapers' in d], [True, True])
+        eq('aviso: obras en la bibliografía sin cita en el texto (la de GPaper y la escrita a mano)', ['sin cita en el texto: Wolf (2018), García (2021)' in d, '1 referencia escrita a mano no está en GPaper' in d], [True, True])
         A.click('#docInfo .warn a[data-cite=p3]'); A.wait_for_timeout(300); A.evaluate("drawDoc()"); A.wait_for_timeout(300)
         eq('clic en el aviso la cita y deja de avisar', ['García (2021)' in A.evaluate("$('#docInfo .warn')?.textContent || ''"), A.evaluate(cc)[-1]], [False, '(García y López, 2021)'])
         A.evaluate("window.SELPARA = 'Wolf, M. (2018). Lectura profunda en pantallas. Deusto.'"); A.click('.tabs button[data-tab=cite]'); A.click('#bSel'); A.wait_for_timeout(300)
@@ -145,7 +145,7 @@ with sync_playwright() as pw:
         # ---- v40.21: PDF, revisar, notas, tabla, notas al pie, esquema y progreso
         A.evaluate("window.OPEN = []; window.open = u => OPEN.push(u)")
         u = A.evaluate("OPEN.length = 0, openPdf('p2', '45')")
-        eq('📄 abre GPapers con el PDF en la página citada', [u.split('?')[0].endswith('/index.html'), A.evaluate("JSON.parse(new URL(OPEN[0]).searchParams.get('vw'))")], [True, {'pj': 'main', 'kind': 'paper', 'id': 'p2', 'n': 1, 'pg': 45}])
+        eq('📄 abre GPaper con el PDF en la página citada', [u.split('?')[0].endswith('/index.html'), A.evaluate("JSON.parse(new URL(OPEN[0]).searchParams.get('vw'))")], [True, {'pj': 'main', 'kind': 'paper', 'id': 'p2', 'n': 1, 'pg': 45}])
         eq('sin PDF, avisa', [A.evaluate("openPdf('p1', '3')"), A.evaluate("OPEN.length")], [None, 1])
         A.evaluate("window.CURCC = DOC.find(x => x.kind === 'cc' && DOCSET.gpc[x.tag.slice(3)]?.ids[0] === 'p4'); pdfAtCursor()")
         eq('la cita del cursor: sin PDF en ese paper', A.evaluate("OPEN.length"), 1)
@@ -250,7 +250,7 @@ with sync_playwright() as pw:
         eq('copia para entregar: mismas partes del .docx', ['word/document.xml' in r, '[Content_Types].xml' in r], [True, True])
         zb = bytes(A.evaluate("""(async () => { const F = await exportClean(); return [...zipStore(F)]; })()"""))
         ZC = zipfile.ZipFile(io.BytesIO(zb)); dx = ZC.read('word/document.xml').decode()
-        eq('copia para entregar: sin controles de GPapers y con el texto de las citas', ['gp:c1' in dx, 'gp:bib' in dx, '<w:sdtContent' in dx and 'gp:' in dx, len(dx) > 500], [False, False, False, True])
+        eq('copia para entregar: sin controles de GPaper y con el texto de las citas', ['gp:c1' in dx, 'gp:bib' in dx, '<w:sdtContent' in dx and 'gp:' in dx, len(dx) > 500], [False, False, False, True])
         A.evaluate("DOC.length = 0; DOCSET.gpc = {}; DOCSET.gpn = []; DOCSET.gp_autob = null; GPW.only = ''")
         A.click('.tabs button[data-tab=cite]'); A.evaluate("$('#q').value = ''; docIdsLoad().then(drawCite)"); A.fill('#loc', '9'); A.wait_for_timeout(100)
         eq('vista previa de la cita', A.evaluate("$('#prev').textContent"), 'Se insertará: (García y López, 2021, p. 9)')
@@ -325,10 +325,10 @@ with sync_playwright() as pw:
         eq('«Mantener mi texto»: Actualizar ya no la toca ni avisa', [A.evaluate(cc), A.evaluate("$('#modb').hidden")], [['Lozano (2019) y otros'], True])
         A.evaluate("DOC.find(x => x.kind === 'cc' && x.tag !== 'gp:bib').segs = [{t: 'otra cosa'}]; GPW.ed = null; updateAll(true)"); A.wait_for_timeout(500)
         A.evaluate("const C = DOCSET.gpc; for (const k in C) delete C[k].keep; GPW.mods = [{tag: DOC.find(x => x.kind === 'cc').tag, cur: 'otra cosa', nt: ''}]; drawMods()"); A.click('#modb [data-mod=redo]'); A.wait_for_timeout(600)
-        eq('«Volver a la de GPapers» la rehace', A.evaluate(cc), ['García y López (2021); Lozano (2019, p. 12)'])
+        eq('«Volver a la de GPaper» la rehace', A.evaluate(cc), ['García y López (2021); Lozano (2019, p. 12)'])
         A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); $('#q').value = ''; drawCite()")
 
-        # ---- v40.39: la bibliografía no pisa texto que no escribió GPapers
+        # ---- v40.39: la bibliografía no pisa texto que no escribió GPaper
         BT = "(DOC.find(x => x.tag === 'gp:bib')?.text || '')"
         A.evaluate("updateAll(true, 'end')"); A.wait_for_timeout(500)
         A.evaluate("const B = DOC.find(x => x.tag === 'gp:bib'); B.html += '<p>Mi párrafo escrito a mano</p>'; updateAll(true)"); A.wait_for_timeout(500)
@@ -347,7 +347,7 @@ with sync_playwright() as pw:
         A.evaluate("insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(500)
         eq('idioma del documento: inglés (& y References)', [A.evaluate(cc), A.evaluate("DOC.find(x => x.tag === 'gp:bib').html.includes('References')")], [['(García & López, 2021)'], True])
         A.select_option('#cLang', ''); A.wait_for_timeout(400)
-        eq('y vuelve al de GPapers', A.evaluate(cc), ['(García y López, 2021)'])
+        eq('y vuelve al de GPaper', A.evaluate(cc), ['(García y López, 2021)'])
         A.click('.tabs button[data-tab=cite]'); A.fill('#q', 'ibid'); A.wait_for_timeout(150)
         eq('«ibid» en el buscador: lo último que citaste', A.evaluate("[...document.querySelectorAll('#list .it')].map(e => e.dataset.id)"), ['p1'])
         A.fill('#q', ''); eq('@ibi sugiere lo último citado', A.evaluate("sugFind('ibi').map(p => p.id)"), ['p1'])
@@ -393,7 +393,7 @@ with sync_playwright() as pw:
         # ---- v40.34: título de la bibliografía (en español, quitarlo o cambiarlo) y varias bibliografías
         bt = "DOC.filter(x => /^gp:bib/.test(x.tag)).map(x => x.tag + '=' + x.text)"
         A.evaluate("db.settings.export.lang = 'en'; DOCSET.gp_lang = ''; DOCSET.gp_autob = true; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(600)
-        eq('el título sale en español aunque GPapers exporte en inglés', A.evaluate("DOC.find(x => x.tag === 'gp:bib').text.startsWith('Referencias')"), True)
+        eq('el título sale en español aunque GPaper exporte en inglés', A.evaluate("DOC.find(x => x.tag === 'gp:bib').text.startsWith('Referencias')"), True)
         A.evaluate("db.settings.export.lang = 'es'; bibSet('gp:bib', 'h', 'Bibliografía consultada')"); A.wait_for_timeout(500)
         eq('título propio', A.evaluate("DOC.find(x => x.tag === 'gp:bib').text.startsWith('Bibliografía consultada')"), True)
         A.evaluate("bibSet('gp:bib', 'h', '')"); A.wait_for_timeout(500)
@@ -455,32 +455,32 @@ with sync_playwright() as pw:
         A.evaluate(f"bibDrop('{sub}')"); A.wait_for_timeout(600)
         eq('quitar el apartado', [A.evaluate(mb).endswith('Fuentes primarias'), A.evaluate(f"'{sub}' in DOCSET.gpb")], [False, False])
         A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
-        # ---- v40.40: secciones de bibliografía de GPapers: usarlas como apartados, crearlas desde Word y mover una cita también allí
+        # ---- v40.40: secciones de bibliografía de GPaper: usarlas como apartados, crearlas desde Word y mover una cita también allí
         A.evaluate("db.bibSecs = [{id: 'bA', name: 'Primarias'}, {id: 'bB', name: 'Secundarias'}]; GPW.lib.get('p2').bibIds = ['bA']; DOCSET.gp_autob = true; insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(600)
         A.evaluate("insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(600)
         A.evaluate("bibUseSecs('gp:bib')"); A.wait_for_timeout(700)
         t = A.evaluate(mb)
-        eq('«Usar las secciones de GPapers»: un apartado enlazado por cada una, con su nombre', [sorted(c.get('f') for k, c in A.evaluate("DOCSET.gpb").items() if '#' in k), A.evaluate("DOCSET.gpb['gp:bib'].f"), t.index('Memoria') < t.index('Primarias') < t.index('Atención') < t.index('Secundarias')], [['b:bA', 'b:bB'], 'rest', True])
+        eq('«Usar las secciones de GPaper»: un apartado enlazado por cada una, con su nombre', [sorted(c.get('f') for k, c in A.evaluate("DOCSET.gpb").items() if '#' in k), A.evaluate("DOCSET.gpb['gp:bib'].f"), t.index('Memoria') < t.index('Primarias') < t.index('Atención') < t.index('Secundarias')], [['b:bA', 'b:bB'], 'rest', True])
         A.evaluate("bibUseSecs('gp:bib')"); A.wait_for_timeout(300)
         eq('otra vez: no los repite', A.evaluate("Object.keys(DOCSET.gpb).filter(k => k.includes('#')).length"), 2)
         A.evaluate("GPW.lib.get('p2').bibIds = ['bB']; db.bibSecs[1].name = 'Fuentes secundarias'; updateAll(true)"); A.wait_for_timeout(600)
         t = A.evaluate(mb)
-        eq('mover el paper de sección en GPapers lo mueve aquí, y el apartado sigue su nombre', [t.index('Fuentes secundarias') < t.index('Atención'), 'Primarias' in t], [True, True])
+        eq('mover el paper de sección en GPaper lo mueve aquí, y el apartado sigue su nombre', [t.index('Fuentes secundarias') < t.index('Atención'), 'Primarias' in t], [True, True])
         A.evaluate("window.SENT = []; window.syUpload = async (tok, id, name, body) => { SENT.push([name, JSON.parse(body)]); return {id: 'x'}; }; GPW.tok = 'tok'")
         A.evaluate("bibSub('gp:bib', 'Doctrina', true)"); A.wait_for_timeout(600)
         o = A.evaluate("SENT.at(-1)")
-        eq('apartado «también en GPapers»: manda la sección nueva y la enlaza', [o[0].startswith('gpapers-word-s-'), o[1]['kind'], o[1]['op'], o[1]['name'], A.evaluate("Object.values(DOCSET.gpb).some(c => c.sec === '%s' && c.f === 'b:%s')" % (o[1]['id'], o[1]['id'])), A.evaluate(mb).endswith('Doctrina')], [True, 'wordsec', 'new', 'Doctrina', True, True])
+        eq('apartado «también en GPaper»: manda la sección nueva y la enlaza', [o[0].startswith('gpapers-word-s-'), o[1]['kind'], o[1]['op'], o[1]['name'], A.evaluate("Object.values(DOCSET.gpb).some(c => c.sec === '%s' && c.f === 'b:%s')" % (o[1]['id'], o[1]['id'])), A.evaluate(mb).endswith('Doctrina')], [True, 'wordsec', 'new', 'Doctrina', True, True])
         A.evaluate("bibSub('gp:bib', 'primarias', true)"); A.wait_for_timeout(500)
         eq('con el nombre de una que ya existe: se enlaza a ella sin mandar otra', [A.evaluate("SENT.length"), A.evaluate("Object.values(DOCSET.gpb).filter(c => c.sec === 'bA').length")], [1, 2])
         A.evaluate("window.CURCC = DOC.filter(x => x.kind === 'cc' && !/^gp:bib/.test(x.tag)).at(-1); edCheck()"); A.wait_for_timeout(400)
         k = A.evaluate("Object.keys(DOCSET.gpb).find(k => DOCSET.gpb[k].sec === 'bA')")
         A.select_option('#edit [data-edf=bl]', k); A.wait_for_timeout(200); A.check('#edit [data-edf=blg]'); A.click('#edit [data-ed=ok]'); A.wait_for_timeout(700)
         o = A.evaluate("SENT.at(-1)")
-        eq('mover la cita con «También en GPapers»: manda el cambio de sección', [o[1]['op'], o[1]['pid'], o[1]['sec'], A.evaluate("GPW.lib.get('p2').bibIds[0]")], ['set', 'p2', 'bA', 'bA'])
+        eq('mover la cita con «También en GPaper»: manda el cambio de sección', [o[1]['op'], o[1]['pid'], o[1]['sec'], A.evaluate("GPW.lib.get('p2').bibIds[0]")], ['set', 'p2', 'bA', 'bA'])
         A.evaluate("window.syLs = async () => [{id: 'm1', name: 'gpapers-word-m-' + docId() + '-z.json'}]; window.syGet = async () => ({app: 'gpapers', kind: 'wordmove', v: 1, pid: 'p1', slot: 'gp:bib', at: '2026-01-01'}); window.syDel = async () => {}; docMoves()"); A.wait_for_timeout(600)
-        eq('lo movido desde GPapers en este documento pasa a sus obras asignadas', A.evaluate("DOCSET.gpbm.p1"), 'gp:bib')
+        eq('lo movido desde GPaper en este documento pasa a sus obras asignadas', A.evaluate("DOCSET.gpbm.p1"), 'gp:bib')
         A.evaluate("db.bibSecs = []; GPW.ed = null; drawEd(); GPW.bbOpen = true; drawDoc()"); A.wait_for_timeout(500)
-        eq('sección borrada en GPapers: el panel avisa', A.evaluate("[...document.querySelectorAll('#bibBox .warn')].some(w => w.textContent.includes('ya no está en GPapers'))"), True)
+        eq('sección borrada en GPaper: el panel avisa', A.evaluate("[...document.querySelectorAll('#bibBox .warn')].some(w => w.textContent.includes('ya no está en GPaper'))"), True)
         A.evaluate("delete GPW.lib.get('p2').bibIds; GPW.tok = null; window.CURCC = null; DOCSET.gp_autob = false; DOCSET.gpb = {}; DOCSET.gpbm = {}; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
 
         # ---- v40.37: lo nuevo de la bibliografía y las herramientas, en la cinta
@@ -551,7 +551,7 @@ with sync_playwright() as pw:
         D = c.new_page(); D.on('pageerror', lambda e: errs.append(str(e)))
         D.goto(f'http://localhost:{PORT}/word/sesion.html?estado=abcdefgh12'); D.wait_for_timeout(1500)
         e0 = SR['entrar'][-1] if SR['entrar'] else {}
-        eq('la ventana de Word entra por el servidor como GPapers y vuelve a sí misma', [e0.get('app'), e0.get('volver')], [['gpapers'], [f'http://localhost:{PORT}/word/sesion.html']])
+        eq('la ventana de Word entra por el servidor como GPaper y vuelve a sí misma', [e0.get('app'), e0.get('volver')], [['gpapers'], [f'http://localhost:{PORT}/word/sesion.html']])
         eq('… y devuelve al panel el código con su estado', D.evaluate("(window.MSG || []).map(m => JSON.parse(m))"), [{'estado': 'abcdefgh12', 'codigo': 'COD', 'error': None}])
         D.close()
         # el panel: abre la ventana, recibe el código, guarda la llave y luego renueva sin ventana

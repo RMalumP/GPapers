@@ -1,5 +1,5 @@
 # v40.11 a v40.17: «Copiar como cita» papers citados , borrador en Word, .bib en Drive y «Citado en Word» (js/citar.js): subrayados del visor y notas del paper, en los cuatro formatos; el archivo solo se carga al usarlo.
-# v40.25: zip de GPapers para Typst. v40.24: refs.bib de Typst rehecho y escrito en la carpeta elegida.
+# v40.25: zip de GPaper para Typst. v40.24: refs.bib de Typst rehecho y escrito en la carpeta elegida.
 # Uso: python3 pruebas/prueba_citar.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -113,7 +113,7 @@ with sync_playwright() as pw:
           const p = db.papers[1], n0 = p.notes.length; await wordCitesLoad('t'); await wordCitesLoad('t');
           const nn = p.notes.filter(x => x.id === 'zz9'); return [p.notes.length - n0, nn[0]?.content, DEL]; })()""")
         eq('nota mandada desde Word: entra en las notas del paper una vez y su archivo se borra', r, [1, 'Escrito en Word\n\n— Desde Word: Tesis.docx', ['n9', 'n9']])
-        # ---- v40.24: Typst. El complemento deja en Drive las claves y los papers de cada documento exportado; GPapers rehace refs.bib y lo escribe en la carpeta elegida
+        # ---- v40.24: Typst. El complemento deja en Drive las claves y los papers de cada documento exportado; GPaper rehace refs.bib y lo escribe en la carpeta elegida
         r = A.evaluate("""(async () => { const F = [{id: 'y1', name: 'gpapers-typst-abc.json', md5Checksum: 't1'}, {id: 'y2', name: 'gpapers-p-otro-typst-q.json', md5Checksum: 't2'}];
           window.syLs = async () => F; let gets = 0; window.syGet = async (tok, id) => { gets++; return {app: 'gpapers', kind: 'typst', v: 1, doc: {id: 'abc', name: 'Tesis.docx', dir: 'Tesis'}, keys: {p1: 'clavefija2021', p2: 'otra2021'}, ids: ['p1', 'p2'], bib: '@misc{viejo}'}; };
           const root = await navigator.storage.getDirectory(); window.tyDirH0 = tyDirH; window.tyDirH = async () => root;   // la carpeta, sin pasarla por IndexedDB: guardar ahí la de OPFS tira Chromium headless en GitHub
@@ -153,14 +153,14 @@ with sync_playwright() as pw:
         eq('el botón Instalar se ve desde la web', A.evaluate("!$('#instBtn').hidden && $('#instBtn').textContent.includes('Instalar')"), True)
         A.evaluate("appInstall()"); A.wait_for_timeout(200)
         t = A.evaluate("$('#sy').textContent")
-        eq('la ventana ofrece la aplicación y el complemento de Word', ['La aplicación' in t, 'GPapers para Word' in t, 'instalar.cmd' in t], [True, True, True])
+        eq('la ventana ofrece la aplicación y el complemento de Word', ['La aplicación' in t, 'GPaper para Word' in t, 'instalar.cmd' in t], [True, True, True])
         with A.expect_download() as dl: A.click('#sy button[data-onclick="wordZip()"]')
         import zipfile, io
         z = zipfile.ZipFile(dl.value.path()); names = sorted(z.namelist()); cmd = z.read('GPapersWord/instalar.cmd').decode()
         eq('el zip lleva el manifiesto, el instalador y las instrucciones', [names, '\r\n' in cmd, 'WEF\\Developer' in cmd, '6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10' in cmd, b'<OfficeApp' in z.read('GPapersWord/manifest.xml')],
            [['GPapersWord/LEEME.txt', 'GPapersWord/desinstalar.cmd', 'GPapersWord/instalar.cmd', 'GPapersWord/manifest-basico.xml', 'GPapersWord/manifest.xml'], True, True, True, True])
-        # ---- v40.25: GPapers para Typst (paquete, extensión de VS Code e instalador)
-        eq('la ventana ofrece también GPapers para Typst', 'GPapers para Typst' in A.evaluate("$('#sy').textContent"), True)
+        # ---- v40.25: GPaper para Typst (paquete, extensión de VS Code e instalador)
+        eq('la ventana ofrece también GPaper para Typst', 'GPaper para Typst' in A.evaluate("$('#sy').textContent"), True)
         with A.expect_download() as dl: A.click('#sy button[data-onclick="typstZip()"]')
         z = zipfile.ZipFile(dl.value.path()); names = sorted(z.namelist())
         eq('el zip de Typst: paquete, .vsix, instalador e instrucciones', names, ['GPapersTypst/LEEME.txt', 'GPapersTypst/desinstalar.cmd', 'GPapersTypst/gpapers-typst.vsix', 'GPapersTypst/gpapers/0.1.0/conversor.wasm', 'GPapersTypst/gpapers/0.1.0/lib.typ', 'GPapersTypst/gpapers/0.1.0/plantilla.typ', 'GPapersTypst/gpapers/0.1.0/typst.toml', 'GPapersTypst/instalar.cmd'])

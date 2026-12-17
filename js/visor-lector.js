@@ -2,7 +2,7 @@
 /* ===== Visor de PDF como lector de papers (solo en el visor completo, de serie apagadas en el sencillo) =====
    1 · 🪪 Tarjeta de la referencia al pasar el ratón por una cita: «[12]», «[3, 5]» o un enlace a la bibliografía. Enseña la referencia y, si
        OpenAlex la reconoce (por su DOI o porque su título está en la referencia), el título, los autores, el año, la revista, las veces que se ha
-       citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPapers»; «➜ Ir» lleva a la bibliografía.
+       citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPaper»; «➜ Ir» lleva a la bibliografía.
    2 · 📑 Índice sacado del texto: si el PDF no trae índice, se arma con los títulos de sección (numerados, más grandes o los de siempre:
        Introducción, Métodos, Resultados…). Tocar uno lleva a su sitio.
    3 · 📚 Pestaña Referencias: la bibliografía del PDF, una a una, con «✓» si ya está en tu biblioteca y «➕» para añadirla.
@@ -117,7 +117,7 @@ function lcShow(s, go, R, lbl) {
   const body = `<p class="lcraw">${esc(s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</p>`;
   c.innerHTML = `<div class="vwpoph"><span class="vwk">❝ Referencia ${esc(lbl)}</span><button class="vwib" data-onclick="lcHide()" aria-label="Cerrar">✕</button></div>
     <div class="lcb">${body}</div><div class="row vwpopb">${have ? `<span class="vxrefok" title="${esc(have.title || '')}">✓ Ya en tu biblioteca</span><button data-onclick="lcOpen()">📝 Abrir</button>`
-      : vfOn('refadd') ? `<button data-onclick="lcAdd()">➕ Añadir a GPapers</button>` : ''}<button data-onclick="lcGo()" title="Ir a la referencia en la bibliografía">➜ Ir</button></div>`;
+      : vfOn('refadd') ? `<button data-onclick="lcAdd()">➕ Añadir a GPaper</button>` : ''}<button data-onclick="lcGo()" title="Ir a la referencia en la bibliografía">➜ Ir</button></div>`;
   c.hidden = false; lnPlace(c, R, $('#vw'));
   lcMeta(s).then(m => {
     if (!m || LC.key !== key || c.hidden) return; LC.cur.doi = m.doi;
@@ -174,7 +174,7 @@ async function lcRefsDraw(s, head) {
   const H = L.map(r => vxRefHave(r.s)), nH = H.filter(Boolean).length;
   box.innerHTML = `<p class="lcnote">${L.length} referencias · ${nH} ya en tu biblioteca</p>` + L.map((r, k) => `<div class="vwi lcref" style="--c:${H[k] ? '#5fd068' : 'var(--bd)'}">
       <button class="lcrt" data-onclick="lcRefGo(${k})" title="Ir a la referencia"><small>${r.n != null ? `[${r.n}] · ` : ''}p. ${r.i + 1}</small><span class="vwit">${esc(r.s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</span></button>
-      ${H[k] ? `<button class="lcra ok" data-onclick="lcRefOpen(${k})" title="${esc(H[k].title || '')}">✓ Abrir</button>` : vfOn('refadd') ? `<button class="lcra" data-onclick="lcRefAdd(${k})" title="Buscarla y añadirla a GPapers">➕</button>` : ''}</div>`).join('');
+      ${H[k] ? `<button class="lcra ok" data-onclick="lcRefOpen(${k})" title="${esc(H[k].title || '')}">✓ Abrir</button>` : vfOn('refadd') ? `<button class="lcra" data-onclick="lcRefAdd(${k})" title="Buscarla y añadirla a GPaper">➕</button>` : ''}</div>`).join('');
 }
 function lcRefGo(k) { const r = LC.bib?.[k]; if (!r) return; vxShowH(r.i, Math.max(0, r.y - 4)); if (vwMv()) vwSide(false); }
 function lcRefOpen(k) { const r = LC.bib?.[k], p = r && vxRefHave(r.s); if (p) openPaper(p.id); }

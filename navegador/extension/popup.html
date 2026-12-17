@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><title>GPapers</title><link rel="stylesheet" href="popup.css"></head>
+<html lang="es"><head><meta charset="utf-8"><title>GPaper</title><link rel="stylesheet" href="popup.css"></head>
 <body>
 <header>
-  <img src="iconos/icono-32.png" alt="" width="22" height="22"><b>GPapers</b>
-  <button id="bAbrir" class="abrir" type="button" title="Abrir tu biblioteca de GPapers en una pestaña">Abrir GPapers ↗</button>
+  <img src="iconos/icono-32.png" alt="" width="22" height="22"><b>GPaper</b>
+  <button id="bAbrir" class="abrir" type="button" title="Abrir tu biblioteca de GPaper en una pestaña">Abrir GPaper ↗</button>
   <label class="pj" title="Proyecto donde se guarda"><span class="vh">Proyecto</span><select id="pj"></select></label>
   <button id="bAjustes" class="ico" type="button" title="Ajustes" aria-label="Ajustes">⚙</button>
 </header>
@@ -36,7 +36,7 @@
     <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> 📄 El PDF <small id="fPdfN"></small></label>
     <label id="fLegF" class="fila" hidden><input type="checkbox" id="fLeg" checked> 📖 La versión para leer <small>(texto: se busca y se subraya)</small></label>
     <label id="fCapF" class="fila" hidden><input type="checkbox" id="fCap" checked> 📸 Guardar también una captura de la página (PDF y PNG)</label>
-    <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 ¿A qué paper de GPapers va la captura?</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
+    <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 ¿A qué paper de GPaper va la captura?</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
     <p id="qgNada" class="nota">Solo los datos de la referencia.</p>
     <h3 class="blk" id="dondeT">Dónde</h3>
     <div id="dondePj"></div>
@@ -57,7 +57,7 @@
     <div class="otrosBar"><label><input type="checkbox" id="oTodos"> Todos</label><button id="bOtros" type="button" class="pri peq" disabled>Guardar los marcados</button></div>
     <ul id="otrosL"></ul>
   </details>
-  <div class="pie"><div id="fYa" class="ya" hidden>✓ Ya está en tu biblioteca</div><button id="bGuardar" class="pri" type="button">Guardar en GPapers</button>
+  <div class="pie"><div id="fYa" class="ya" hidden>✓ Ya está en tu biblioteca</div><button id="bGuardar" class="pri" type="button">Guardar en GPaper</button>
   <div id="estado" class="estado" role="status" aria-live="polite"></div></div>
 </section>
 
@@ -74,7 +74,7 @@
   <button type="button" id="gsAnt" title="Resultados anteriores" aria-label="Resultados anteriores" disabled>‹</button>
   <button type="button" id="gsSig" title="Más resultados" aria-label="Más resultados" disabled>›</button>
   <button type="button" id="gsAbrir" title="Ver estos resultados en Google Scholar" aria-label="Ver en Google Scholar">⛶</button>
-  <button type="button" id="gsBib" title="Abrir tu biblioteca de GPapers" aria-label="Abrir GPapers">★</button>
+  <button type="button" id="gsBib" title="Abrir tu biblioteca de GPaper" aria-label="Abrir GPaper">★</button>
   <button type="button" id="gsAj" title="Ajustes de Google Scholar" aria-label="Ajustes de Google Scholar">⚙</button>
 </div>
 
@@ -83,7 +83,7 @@
   <div id="cuenta" class="cuenta"></div>
   <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
   <label class="fila"><input type="checkbox" id="aCap" checked> Al guardar una página web, guardar también una captura de la página entera (PDF y PNG)</label>
-  <label class="fila"><input type="checkbox" id="aLeg" checked> Al guardar una página web, guardar también la versión para leer (el texto del artículo, para buscarlo y subrayarlo en GPapers)</label>
+  <label class="fila"><input type="checkbox" id="aLeg" checked> Al guardar una página web, guardar también la versión para leer (el texto del artículo, para buscarlo y subrayarlo en GPaper)</label>
   <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre (y, si la página no lo da, buscar uno gratuito)</label>
   <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
   <label class="campo">Proxy de la biblioteca de tu universidad<input id="aProxy" placeholder="https://proxy.tu-universidad.es/login?url="></label>
@@ -92,22 +92,22 @@
   <label class="fila"><input type="checkbox" id="aAuto"> Leer la página sin pulsar «Leer esta página» (al abrir esta ventana y al cargar cada página, para encender el icono)</label>
   <label class="fila"><input type="checkbox" id="aReg" checked> Apuntar en un registro de consultas (en tu Google Drive) lo que guardo, lo que apunto y lo que busco, con fecha y hora</label>
   <label class="fila"><input type="checkbox" id="aApAuto" checked> Apuntar también, sin pulsar nada, las páginas que abro desde los resultados de los buscadores de la extensión y desde la web de Google Scholar</label>
-  <p class="small">GPapers lo enseña en Ajustes → Instalar → «GPapers para el navegador» y, si copias los PDF a tu Drive normal, lo deja también en la carpeta «GPapers». <button type="button" id="aRegB" class="peq">⬇ Descargar el registro (.txt)</button></p>
+  <p class="small">GPaper lo enseña en Ajustes → Instalar → «GPaper para el navegador» y, si copias los PDF a tu Drive normal, lo deja también en la carpeta «GPapers». <button type="button" id="aRegB" class="peq">⬇ Descargar el registro (.txt)</button></p>
   <label class="fila"><input type="checkbox" id="aSel" checked> En Scholar, buscar primero el texto seleccionado</label>
-  <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Con el clic derecho: «Abrir GPapers», guardar la página, copiar su DOI, guardar un enlace a un PDF o a un DOI, y con un texto seleccionado, guardarlo (DOI o título) o buscarlo en Scholar, PubMed, Dialnet y otros.</p>
-  <h3>En GPapers</h3>
-  <label class="fila"><input type="checkbox" id="aWebBtn"> Botón «🌐 Webs» en la cabecera de GPapers</label>
-  <label class="fila"><input type="checkbox" id="aWebs"> Mostrar en la lista de GPapers las páginas web que guardo</label>
-  <p class="small">Apagado, las webs no salen en la lista pero siguen en tu biblioteca y se pueden citar. Se aplica al sincronizar GPapers. <span id="aGpEst"></span></p>
+  <p class="small">Atajo de teclado para abrir esta ventana: <kbd id="aAtajo">Alt+Mayús+G</kbd>. Con el clic derecho: «Abrir GPaper», guardar la página, copiar su DOI, guardar un enlace a un PDF o a un DOI, y con un texto seleccionado, guardarlo (DOI o título) o buscarlo en Scholar, PubMed, Dialnet y otros.</p>
+  <h3>En GPaper</h3>
+  <label class="fila"><input type="checkbox" id="aWebBtn"> Botón «🌐 Webs» en la cabecera de GPaper</label>
+  <label class="fila"><input type="checkbox" id="aWebs"> Mostrar en la lista de GPaper las páginas web que guardo</label>
+  <p class="small">Apagado, las webs no salen en la lista pero siguen en tu biblioteca y se pueden citar. Se aplica al sincronizar GPaper. <span id="aGpEst"></span></p>
   <h3 id="aGs">Google Scholar</h3>
   <div class="dos"><label>Idioma<select id="aHl"><option value="es">Español</option><option value="en">English</option><option value="ca">Català</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label>
     <label>Resultados por página<select id="aNum"><option value="10">10</option><option value="20">20</option></select></label></div>
   <label class="campo">Enlace para importar cada resultado a<select id="aImp"><option value="">No mostrarlo</option><option>BibTeX</option><option>EndNote</option><option>RefMan</option><option>RefWorks</option></select></label>
   <p class="small">Enlaces de tu biblioteca («Texto completo en…», «Find it@…»): se eligen en Google Scholar y la extensión los muestra igual. <button type="button" id="aLib" class="peq">Elegir mi biblioteca ↗</button></p>
   <h3>Guardados hace poco</h3><ul id="aHechos" class="hechos"></ul>
-  <details><summary>Avanzado</summary><label class="campo">Dirección de GPapers<input id="aWeb" placeholder="https://rmalump.github.io/GPapers/"></label>
+  <details><summary>Avanzado</summary><label class="campo">Dirección de GPaper<input id="aWeb" placeholder="https://rmalump.github.io/GPapers/"></label>
     <p class="small">Dirección para Google Cloud (opcional, para no tener que entrar cada hora): <code id="aRedir"></code></p></details>
-  <div class="pieAj"><a id="aAbrir" href="#">Abrir GPapers ↗</a><button id="bVolver" type="button" class="pri peq">Hecho</button></div>
+  <div class="pieAj"><a id="aAbrir" href="#">Abrir GPaper ↗</a><button id="bVolver" type="button" class="pri peq">Hecho</button></div>
 </section>
 <script src="comun.js"></script><script src="scholar.js"></script><script src="fuentes.js"></script><script src="popup.js"></script>
 </body></html>

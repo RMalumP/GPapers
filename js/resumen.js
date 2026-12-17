@@ -131,7 +131,7 @@ async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): 
       }
     }
   }
-  doc.setTitle('Resumen de anotaciones'); doc.setCreator('GPapers');
+  doc.setTitle('Resumen de anotaciones'); doc.setCreator('GPaper');
   return await doc.save();
 }
 /* ---- Repaso de subrayados (F7): cada día unos pocos subrayados al azar, para no olvidar lo leído ----
@@ -207,7 +207,7 @@ function obsZip(L) {
 }
 function obsSave() {
   const L = exList(); if (!L.length) return say('No hay papers que exportar.');
-  download(obsZip(L), `GPapers ${pjCur().name} ${new Date().toISOString().slice(0, 10)} (Markdown).zip`.replace(/[\\/:*?"<>|]+/g, ' '), 'application/zip');
+  download(obsZip(L), `GPaper ${pjCur().name} ${new Date().toISOString().slice(0, 10)} (Markdown).zip`.replace(/[\\/:*?"<>|]+/g, ' '), 'application/zip');
   toast(`${L.length === 1 ? '1 paper exportado' : L.length + ' papers exportados'}: un .md por paper, listo para Obsidian, Logseq o Notion.`, [], 5000);
 }
 

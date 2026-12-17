@@ -25,7 +25,7 @@
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
             <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="io.github.rmalump.gpapers.fileprovider" />
             <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="any" />
-            <!-- v1.2: «Compartir → GPapers» desde otras apps (PDF, EPUB o un enlace). Se pasa a la web como el share_target de manifest.json. -->
+            <!-- v1.2: «Compartir → GPaper» desde otras apps (PDF, EPUB o un enlace). Se pasa a la web como el share_target de manifest.json. -->
             <meta-data android:name="android.support.customtabs.trusted.METADATA_SHARE_TARGET" android:resource="@string/shareTarget" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -1,6 +1,6 @@
-/* GPapers para el navegador: lee los datos del paper de la página abierta.
+/* GPaper para el navegador: lee los datos del paper de la página abierta.
    Se carga en cada página (para encender el icono cuando hay un paper) y la ventana de la extensión llama a GPLeer() al abrirse.
-   Devuelve una referencia en CSL-JSON (el formato que GPapers ya sabe importar), el DOI, el PDF si lo hay y los demás DOI de la página. */
+   Devuelve una referencia en CSL-JSON (el formato que GPaper ya sabe importar), el DOI, el PDF si lo hay y los demás DOI de la página. */
 var GPLeer = GPLeer || function () {
   const DOI_RX = /\b10\.\d{4,9}\/[^\s"'<>]+/g;
   const limpiaDoi = d => {

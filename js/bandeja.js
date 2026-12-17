@@ -6,7 +6,7 @@
    activa, copia en la carpeta oculta de Drive (gpapers-pdf-in-<id>).
    Drive normal: con «Guardar también en mi Drive normal» (Configuración, o en cada PDF), cada PDF se copia ya anotado a la carpeta «GPapers»
    del Drive de la persona, para abrirlo desde Drive, Acrobat o Foxit. Usa el permiso drive.file (no sensible: la app solo ve los archivos que
-   ella crea), que se pide la primera vez que se activa. La copia del Drive normal es solo de salida: GPapers nunca la lee ni la borra. */
+   ella crea), que se pide la primera vez que se activa. La copia del Drive normal es solo de salida: GPaper nunca la lee ni la borra. */
 const inKey = id => 'in-' + id;
 const pdfVisOf = pf => !!pf && (pf.vis === 'si' || pf.vis !== 'no' && !!db.settings.pdfVis);
 const IB = {i: 0};
@@ -297,7 +297,7 @@ async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hech
     if (prev) { docs.push(prev); continue; }
     if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
     if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
-    if (/-word-m-/.test(f.name)) continue;   // los que manda GPapers a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
+    if (/-word-m-/.test(f.name)) continue;   // los que manda GPaper a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
     try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
   }
   if (PJ.cur !== pj) return;
@@ -345,7 +345,7 @@ function webBtnDraw() {
   b.title = (s.showWebs ? 'Ocultar' : 'Mostrar') + ` en la lista las páginas web guardadas con la extensión (${n})`;
 }
 function webToggle() { setCfg('showWebs', !db.settings.showWebs); render(); toast(db.settings.showWebs ? 'Se ven las páginas web guardadas con la extensión.' : 'Ocultas las páginas web guardadas con la extensión (siguen en tu biblioteca).', [], 3000); }
-async function extAjLoad(tok, pj = PJ.cur, ls) {   // lo que cambias en la extensión (⚙ → En GPapers): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
+async function extAjLoad(tok, pj = PJ.cur, ls) {   // lo que cambias en la extensión (⚙ → En GPaper): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
   try {
     const [f] = (ls || await syLs(tok, "name = 'gpapers-ext-ajustes.json'")).filter(x => x.name === 'gpapers-ext-ajustes.json'); if (!f || PJ.cur !== pj) return;
     const j = await syGet(tok, f.id), k = 'gp-extaj-' + pj; let ya = ''; try { ya = localStorage.getItem(k) || ''; } catch (e) {}
@@ -355,7 +355,7 @@ async function extAjLoad(tok, pj = PJ.cur, ls) {   // lo que cambias en la exten
   } catch (e) { if (e.estado === 401) throw e; }
 }
 /* ---- v40.32: el registro de consultas de la extensión (gpapers-consultas.txt en la carpeta oculta: lo que guardas, apuntas y buscas, con fecha y hora).
-   Se baja desde Instalar → «GPapers para el navegador» y, con la copia en el Drive normal activada, se copia a la carpeta «GPapers» al sincronizar ---- */
+   Se baja desde Instalar → «GPaper para el navegador» y, con la copia en el Drive normal activada, se copia a la carpeta «GPapers» al sincronizar ---- */
 const REG_TXT = 'gpapers-consultas.txt', REG_VIS = 'Registro de consultas web.txt';
 async function regVis(tok) {
   if (!syP().fileScope) return;
@@ -378,7 +378,7 @@ function shotMenu(e, id) {
     + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
     + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
 }
-async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPapers (ajustada al ancho o a tamaño real); el PDF, en otra pestaña
+async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPaper (ajustada al ancho o a tamaño real); el PDF, en otra pestaña
   const s = db.papers.find(x => x.id === id)?.shots?.[i]; if (!s) return;
   const w = ext === 'pdf' ? window.open('', '_blank') : null; if (w) w.document.title = 'Captura…';
   const loc = await shotLocal(s.key, ext);   // guardada sin Drive, en este navegador
@@ -394,7 +394,7 @@ async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPap
     setTimeout(() => URL.revokeObjectURL(u), 120000);
   } catch (e) { w?.close(); $('#shotDlg')?.close(); toast('No se pudo abrir la captura de Google Drive.', [], 6000); }
 }
-function shotView(s, u) {   // visor de la captura dentro de GPapers
+function shotView(s, u) {   // visor de la captura dentro de GPaper
   let d = $('#shotDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'shotDlg'; d.className = 'shotdlg'; document.body.appendChild(d); d.addEventListener('close', () => { const im = d.querySelector('img'); if (im?.src.startsWith('blob:')) URL.revokeObjectURL(im.src); d.innerHTML = ''; }); }
   d.innerHTML = `<div class="shb"><b title="${esc(s.name)}">🖼 ${esc(s.name)}</b><button data-onclick="shotZoom()" title="Ajustar al ancho o ver a tamaño real">🔍 Tamaño real</button>${u ? `<a class="btn" href="${u}" download="${esc(s.name)}.png">⬇ Descargar</a>` : ''}<button data-onclick="$('#shotDlg').close()" aria-label="Cerrar">✕</button></div><div class="shs">${u ? `<img src="${u}" alt="Captura de la página">` : '<p class="empty">Bajando la captura de Google Drive…</p>'}</div>`;
   if (!d.open) d.showModal();
@@ -429,7 +429,7 @@ async function regBaja() {
     const tok = await syToken(true), [f] = await syLs(tok, `name = '${REG_TXT}'`);
     if (!f) return toast('Aún no hay registro: la extensión lo empieza al guardar, apuntar o buscar algo.', [], 6000);
     const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/plain;charset=utf-8'})); a.download = 'GPaper - registro de consultas.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
   } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
 }
@@ -500,7 +500,7 @@ async function webFin(C) {
   toast('Desde el navegador: ' + t.join(', ') + '.', [{t: 'Deshacer', fn: undo}], 7000);
   for (const it of inb) if (vwCan()) try { const file = await pdfFile(inKey(it.id), it, false); if (file) await inboxScan(it.id, file); } catch (e) {}   // busca el DOI dentro del PDF
 }
-/* ---- v40.41: la extensión también funciona sin Google Drive: con GPapers abierto en este navegador, le entrega lo guardado directamente
+/* ---- v40.41: la extensión también funciona sin Google Drive: con GPaper abierto en este navegador, le entrega lo guardado directamente
    (por navegador/extension/app-puente.js, con window.postMessage). Lo de otro proyecto espera en la extensión hasta que abras ese proyecto ---- */
 const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.shotPng, 'shotb:' + key + '.png'); if (f.shotPdf) st.put(f.shotPdf, 'shotb:' + key + '.pdf'); }).catch(() => {});
 const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
@@ -521,7 +521,7 @@ window.addEventListener('message', async e => {
   if (m.q === 'entrega') return di({r: await extLocal(Array.isArray(m.items) ? m.items : [])});
 });
 /* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento
-   (gpapers-typst-<id>.json: las claves de cita y los papers del documento). En cada sincronización GPapers rehace su refs.bib con la biblioteca
+   (gpapers-typst-<id>.json: las claves de cita y los papers del documento). En cada sincronización GPaper rehace su refs.bib con la biblioteca
    al día y las mismas claves, y si elegiste una carpeta del ordenador (para VS Code) lo escribe en <carpeta>/<documento>/refs.bib
    (v40.25: o en <carpeta>/refs.bib si el .docx está en esa misma carpeta, para el paquete gpapers que lee el .docx en vivo).
    La carpeta se recuerda en este dispositivo (no va en el JSON); para typst.app, el botón «refs.bib» lo descarga. */
@@ -559,7 +559,7 @@ async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; a
   if (n) TY.note = ''; return n;
 }
 async function tyPick() {
-  if (!window.showDirectoryPicker) return toast('Este navegador no deja elegir carpetas. Usa Chrome o Edge (mejor con GPapers instalado) o baja el refs.bib con su botón.', [], 6000);
+  if (!window.showDirectoryPicker) return toast('Este navegador no deja elegir carpetas. Usa Chrome o Edge (mejor con GPaper instalado) o baja el refs.bib con su botón.', [], 6000);
   let h; try { h = await showDirectoryPicker({id: 'gpapers-typst', mode: 'readwrite'}); } catch (e) { return; }
   await idb('readwrite', st => st.put(h, 'tyDir')).catch(() => {});
   const n = await tyWrite(true); toast(`Carpeta «${h.name}»: ${n} refs.bib escritos. Se actualizan solos al sincronizar.`, [], 5000); tyDraw();
@@ -579,7 +579,7 @@ async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
 function wcHTML(id) {
   return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString('es-ES'))})</small>` : ''}</p>`
     + (x.at?.length || x.locs?.length ? `<ul class="wcl">${(Array.isArray(x.at) ? x.at : []).map(h => `<li>${esc(h)}</li>`).join('')}${x.locs?.length ? `<li><small>Páginas citadas: ${esc([...new Set(x.locs)].join(', '))}</small></li>` : ''}</ul>` : '')).join('')
-    + '<p><small>Lo cuenta el complemento GPapers para Word al actualizar el documento.</small></p>';
+    + '<p><small>Lo cuenta el complemento GPaper para Word al actualizar el documento.</small></p>';
 }
 function setPdfVis(on) { setCfg('pdfVis', on); if (on) pdfVisAsk(); }
 function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }

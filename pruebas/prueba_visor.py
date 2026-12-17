@@ -123,7 +123,7 @@ with sync_playwright() as pw:
         (1, 'Highlight', '', 'GPapers', '77,171,247', True, 8), (1, 'Highlight', '', 'GPapers', '77,171,247', True, 8), (1, 'Highlight', 'Idea clave', 'GPapers', '255,107,107', True, 8),
         (1, 'Popup', 'Idea clave', 'GPapers', '255,107,107', False, 0), (1, 'Popup', 'Revisar esta tabla', 'GPapers', '77,171,247', False, 0), (1, 'Text', 'Revisar esta tabla', 'GPapers', '77,171,247', True, 0),
         (2, 'Highlight', 'Comentario de Acrobat', 'Ana', '0,255,0', False, 8)]))
-    eq('volver a escribirlo cambia solo las de GPapers y respeta las que traía', out['n2'], ['Highlight+Popup', 'Highlight', ''])
+    eq('volver a escribirlo cambia solo las de GPaper y respeta las que traía', out['n2'], ['Highlight+Popup', 'Highlight', ''])
     # ---- reabrir: página recordada, «Hacerlas editables» y sin duplicados
     A.evaluate("pdfOpen('p1')"); A.wait_for_timeout(1800)
     eq('vuelve a abrir en la página donde lo dejaste', A.evaluate("[VW.cur, $('#vwPg').value]"), [2, '3'])

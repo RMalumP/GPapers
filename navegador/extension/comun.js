@@ -1,10 +1,10 @@
-/* GPapers para el navegador: lo que comparten la ventana de la extensión (popup.js) y el proceso de fondo (fondo.js).
-   La extensión guarda en la misma carpeta privada de Google Drive que GPapers (appDataFolder, permiso drive.appdata),
+/* GPaper para el navegador: lo que comparten la ventana de la extensión (popup.js) y el proceso de fondo (fondo.js).
+   La extensión guarda en la misma carpeta privada de Google Drive que GPaper (appDataFolder, permiso drive.appdata),
    igual que el complemento de Word: deja un archivo por paper (gpapers-web-<id>.json, y el PDF en gpapers-pdf-w-<id>)
-   y GPapers lo añade a la biblioteca al sincronizar (js/bandeja.js → webLoad). */
+   y GPaper lo añade a la biblioteca al sincronizar (js/bandeja.js → webLoad). */
 const B = globalThis.browser ?? globalThis.chrome;
 const GP = {
-  web: 'https://rmalump.github.io/GPapers/',   // dónde está GPapers (la página para entrar con Google es <web>navegador/conectar.html)
+  web: 'https://rmalump.github.io/GPapers/',   // dónde está GPaper (la página para entrar con Google es <web>navegador/conectar.html)
   clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com',   // el mismo ID de cliente que la app: así se ve la misma carpeta privada
   scope: 'https://www.googleapis.com/auth/drive.appdata',
   // servidor de sesión (el mismo que la app, js/drive.js → SY_CFG.server): entrar una vez y el acceso se renueva solo, sin ventanas. '' = sin servidor

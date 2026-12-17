@@ -1,6 +1,6 @@
-/* GPapers para el navegador: Google Scholar. Busca y lee los resultados como la extensión de Google Scholar (la misma página de resultados,
+/* GPaper para el navegador: Google Scholar. Busca y lee los resultados como la extensión de Google Scholar (la misma página de resultados,
    leída aquí), y saca las citas (APA, MLA…) y el BibTeX de cada resultado. Lo usan la ventana de la extensión (popup.js)
-   y los botones «＋ GPapers» de la página de resultados de Scholar (scholar-pagina.js). Las descargas pasan por fondo.js. */
+   y los botones «＋ GPaper» de la página de resultados de Scholar (scholar-pagina.js). Las descargas pasan por fondo.js. */
 const GS = {
   base: 'https://scholar.google.com', hl: 'es', num: 10,   // idioma y resultados por página (Ajustes)
   pide: m => (globalThis.browser ?? globalThis.chrome).runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; }),
@@ -52,7 +52,7 @@ const GS = {
     const r = await GS.pide({tipo: 'texto', url: l.url}); if (!/@\w+\s*\{/.test(r.texto)) { const e = Error('robot'); e.robot = true; throw e; }
     return r.texto.trim();
   },
-  /* Lo que se guarda en GPapers de un resultado: si CrossRef encuentra su DOI, los datos del DOI; si no, el BibTeX de Scholar */
+  /* Lo que se guarda en GPaper de un resultado: si CrossRef encuentra su DOI, los datos del DOI; si no, el BibTeX de Scholar */
   async aGuardar(it, conPdf) {
     const ap = (it.autores.split(',')[0] || '').trim().split(/\s+/).pop() || '';
     let doi = ''; try { doi = await GS.pide({tipo: 'doiDeTitulo', titulo: it.titulo, autor: ap, anio: it.anio}); } catch (e) {}

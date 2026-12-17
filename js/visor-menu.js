@@ -86,16 +86,16 @@ async function vwOut() {   // el PDF con las anotaciones dentro, para Acrobat, F
 /* ---- El PDF anotado: las anotaciones como anotaciones estándar del PDF ----
    Subrayados y zonas: Highlight con QuadPoints (una por línea), su color y su aspecto dibujado (/AP, en modo multiplicar: el texto se sigue leyendo),
    el comentario en /Contents y una ventana /Popup, como las que hace Acrobat. Notas: Text (nota adhesiva) con su icono.
-   Cada una lleva /NM «gpapers-<id>»: al volver a escribirlo se cambian solo las de GPapers y se respetan las que ya traía el PDF. */
+   Cada una lleva /NM «gpapers-<id>»: al volver a escribirlo se cambian solo las de GPaper y se respetan las que ya traía el PDF. */
 const VW_AUTHOR = 'GPapers';
 async function vwPdfOut(file, anns) {
   const L = await vwPdfLib(), {PDFDocument, PDFName, PDFHexString, PDFString, PDFArray} = L;
   let doc; try { doc = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()), {updateMetadata: false}); }
-  catch (e) { throw Error(/encrypt/i.test(e.message) ? 'Este PDF está protegido (cifrado) y no se le pueden añadir las anotaciones. Siguen guardadas en GPapers.' : 'No se pudo preparar el PDF: ' + e.message); }
+  catch (e) { throw Error(/encrypt/i.test(e.message) ? 'Este PDF está protegido (cifrado) y no se le pueden añadir las anotaciones. Siguen guardadas en GPaper.' : 'No se pudo preparar el PDF: ' + e.message); }
   const ctx = doc.context, pages = doc.getPages(), N = n => PDFName.of(n), T = s => PDFHexString.fromText(String(s));
   const pdfDate = iso => { const d = iso ? new Date(iso) : new Date(), z = n => String(n).padStart(2, '0'); return PDFString.of(`D:${d.getUTCFullYear()}${z(d.getUTCMonth() + 1)}${z(d.getUTCDate())}${z(d.getUTCHours())}${z(d.getUTCMinutes())}${z(d.getUTCSeconds())}Z`); };
   const nm = d => { const v = d?.get?.(N('NM')); try { return v ? v.decodeText() : ''; } catch (e) { return ''; } };
-  for (const pg of pages) {   // fuera las que escribió GPapers la vez anterior (y sus ventanas)
+  for (const pg of pages) {   // fuera las que escribió GPaper la vez anterior (y sus ventanas)
     const arr = pg.node.lookup(N('Annots')); if (!(arr instanceof PDFArray)) continue;
     for (let k = arr.size() - 1; k >= 0; k--) { const d = ctx.lookup(arr.get(k)); if (/^gpapers-/.test(nm(d)) || /^gpapers-/.test(nm(ctx.lookup(d?.get?.(N('Parent')))))) arr.remove(k); }
   }

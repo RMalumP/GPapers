@@ -1,13 +1,13 @@
-/* GPapers para el navegador: esta página consigue el acceso a la carpeta privada de Google Drive para la extensión.
-   Vive en la web de GPapers porque Google solo da el acceso a las direcciones autorizadas (las de la app y el complemento de Word).
-   Si GPapers ya está conectado en este navegador, usa ese acceso sin preguntar; si no, pide «Entrar con Google» (un clic).
+/* GPaper para el navegador: esta página consigue el acceso a la carpeta privada de Google Drive para la extensión.
+   Vive en la web de GPaper porque Google solo da el acceso a las direcciones autorizadas (las de la app y el complemento de Word).
+   Si GPaper ya está conectado en este navegador, usa ese acceso sin preguntar; si no, pide «Entrar con Google» (un clic).
    La extensión (puente.js) recoge el acceso, guarda lo que estaba pendiente y cierra esta ventana. */
 (() => {
   const CLIENT = '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com', SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
   const $ = id => document.getElementById(id), est = (t, c = '') => { $('est').className = 'est ' + c; $('est').innerHTML = t; };
   let ext = !!document.documentElement.dataset.gpapersExt, enviado = false;
   const leer = (k, cl) => { try { const t = JSON.parse(localStorage.getItem(k)); if (t && t.t && t.exp > Date.now() + 5 * 60000 && (!cl || t.c === CLIENT)) return t; } catch (e) {} return null; };
-  const guardado = () => leer('gp-sync-token', true) || leer('gpw-tok');   // el de GPapers o el del complemento de Word (mismo sitio, mismo permiso)
+  const guardado = () => leer('gp-sync-token', true) || leer('gpw-tok');   // el de GPaper o el del complemento de Word (mismo sitio, mismo permiso)
   function mandar(t) {
     enviado = true; $('btn').hidden = true;
     $('txt').textContent = 'Conectado con tu Google Drive.';
@@ -36,12 +36,12 @@
   function empezar() {
     if (empezado) return; empezado = true;
     const t = guardado(); if (t) return mandar(t);
-    $('txt').textContent = 'Entra con la misma cuenta de Google que usas en GPapers. Solo hace falta una vez cada hora.';
+    $('txt').textContent = 'Entra con la misma cuenta de Google que usas en GPaper. Solo hace falta una vez cada hora.';
     $('btn').hidden = false; $('entrar').focus();
   }
   $('entrar').onclick = pedir;
   setTimeout(() => { if (ext) return empezar();
-    $('tit').textContent = 'GPapers para el navegador';
-    $('txt').innerHTML = 'Esta página la abre la extensión de GPapers para conectarse con tu Google Drive. Instala la extensión desde GPapers (⬇️ Instalar) o abre su ventana con el icono de GPapers del navegador.'; }, 800);
+    $('tit').textContent = 'GPaper para el navegador';
+    $('txt').innerHTML = 'Esta página la abre la extensión de GPaper para conectarse con tu Google Drive. Instala la extensión desde GPaper (⬇️ Instalar) o abre su ventana con el icono de GPaper del navegador.'; }, 800);
   if (ext) empezar();
 })();

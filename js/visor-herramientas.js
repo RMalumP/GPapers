@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Visor de PDF: herramientas del visor completo (el mapa de los archivos del visor está en js/visor.js) =====
-   1 · ➕ Añadir a GPapers desde una cita: en la vista previa de «[12]» (o de cualquier enlace a la bibliografía) se lee la referencia; si ya está en la
-       biblioteca (mismo DOI o el título dentro de la referencia), «✓ Ya en tu biblioteca» con «Abrir»; si no, «➕ Añadir a GPapers» la busca en CrossRef
+   1 · ➕ Añadir a GPaper desde una cita: en la vista previa de «[12]» (o de cualquier enlace a la bibliografía) se lee la referencia; si ya está en la
+       biblioteca (mismo DOI o el título dentro de la referencia), «✓ Ya en tu biblioteca» con «Abrir»; si no, «➕ Añadir a GPaper» la busca en CrossRef
        (por DOI si lo trae) y abre la ventana de importar. El paper nuevo queda en Relaciones como citado por el que lees.
    2 · ▥ Columna a columna (📖 Modo de lectura, con página a página): en un PDF a dos columnas, cada toque enseña la columna siguiente ampliada al ancho
        (arriba a la izquierda, abajo a la izquierda, arriba a la derecha…); en una sola columna, el bloque de texto sin márgenes, de arriba abajo.
@@ -75,7 +75,7 @@ async function vxPageStr(i) {   // el texto de una página, tal cual (con mayús
 function vxGoH(i) { if (!VW.pages[i]) return; if (i !== VW.cur) lnPush(); vwGo(i); }   // ir a una página dejando «atrás»
 function vxShowH(i, y) { const p = VW.pages[i]; if (!p) return; lnPush(); vwShowAt(p, y); if (VW.flip) vwFlipShow(); }
 
-/* ===== 1 · ➕ Añadir a GPapers desde una cita ===== */
+/* ===== 1 · ➕ Añadir a GPaper desde una cita ===== */
 const VX_REFNUM = /^\s*(\[\d{1,4}\]|\d{1,4}\.\s|\(\d{1,4}\)\s)/;
 async function vxRefText(p, t) {   // la referencia a la que lleva un enlace: desde el destino hacia abajo, hasta la siguiente referencia
   const B = await vxCols(p); if (!B.length) return '';
@@ -97,13 +97,13 @@ function vxRefHave(s) {   // ¿ya está en la biblioteca? Mismo DOI, o su títul
   const d = vxDoiIn(s); if (d) { const p = db.papers.find(q => normDoi(q.doi) === d); if (p) return p; }
   const n = ' ' + normTitle(s) + ' '; return db.papers.find(q => { const t = normTitle(q.title); return t.length >= 15 && n.includes(' ' + t + ' '); }) || null;
 }
-async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la referencia, con «Abrir» o «➕ Añadir a GPapers»
+async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la referencia, con «Abrir» o «➕ Añadir a GPaper»
   const p = VW.pages[t.i]; if (!p) return; let s = ''; try { s = await vxRefText(p, t); } catch (e) { return; }
   if (LN.t !== t || pp.hidden || !vxIsRef(s) || !vfOn('refadd')) return;
   const have = vxRefHave(s); VX.ref = {s, have: have?.id || null};
   pp.querySelector('.vwpopb')?.insertAdjacentHTML('beforeend', have
     ? `<span class="vxrefok" title="${esc(have.title || '')}">✓ Ya en tu biblioteca</span><button data-onclick="vxRefOpen()" title="Abrir su ficha">📝 Abrir</button>`
-    : `<button data-onclick="vxRefAdd()" title="Buscar esta referencia en CrossRef y añadirla a la biblioteca">➕ Añadir a GPapers</button>`);
+    : `<button data-onclick="vxRefAdd()" title="Buscar esta referencia en CrossRef y añadirla a la biblioteca">➕ Añadir a GPaper</button>`);
   if (R) lnPlace(pp, R, $('#vw'));
 }
 function vxRefOpen() { const id = VX.ref?.have; lnClose(); if (id && db.papers.some(p => p.id === id)) openPaper(id); }

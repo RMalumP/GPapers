@@ -2,7 +2,7 @@
 name = "gpapers-conversor"
 version = "0.1.0"
 edition = "2021"
-description = "GPapers: lee un .docx (o el OOXML que da Word) y lo pasa a Typst, con las citas de GPapers"
+description = "GPaper: lee un .docx (o el OOXML que da Word) y lo pasa a Typst, con las citas de GPaper"
 license = "MIT"
 
 [lib]

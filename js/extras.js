@@ -1,8 +1,8 @@
 'use strict';
-/* ===== Instalar: la aplicación (PWA), el complemento de Word, GPapers para Typst y la extensión del navegador =====
+/* ===== Instalar: la aplicación (PWA), el complemento de Word, GPaper para Typst y la extensión del navegador =====
    «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
    (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
-   beforeinstallprompt; en los demás navegadores se explica cómo) y GPapers para Word (un .zip con el manifiesto e instalar.cmd). */
+   beforeinstallprompt; en los demás navegadores se explica cómo) y GPaper para Word (un .zip con el manifiesto e instalar.cmd). */
 let INST = null, INSTALLED = false;   // instalación ofrecida por el navegador · instalada en esta sesión
 const isInstalled = () => ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
 function instShow() { const b = $('#instBtn'); if (b) b.hidden = !location.protocol.startsWith('http') || !!db?.settings?.hideInstall; }   // función normal: la llama un data-on (Configuración)
@@ -13,13 +13,13 @@ function appInstall() {
   const app = INSTALLED || isInstalled() ? '<p>✔ La aplicación ya está instalada en este dispositivo.</p>'
     : `<p>Instalada, se abre en su propia ventana, desde tu escritorio o tu pantalla de inicio, y funciona sin conexión.</p><div class="row"><button class="pri" data-onclick="pwaInstall()">⬇️ Instalar la aplicación</button></div>`;
   syDlg('Instalar', `<h4>📱 La aplicación</h4>${app}
-    <h4>📄 GPapers para Word (Windows)</h4><p>Un panel en Word para citar desde tu biblioteca, con bibliografía, subrayados y notas. Lee tus datos de Google Drive, así que necesita la sincronización activada.</p>
-    <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: aparece la pestaña <b>GPapers</b> en la cinta (y el botón GPapers en Inicio). Si ya lo tenías, vuelve a ejecutar <b>instalar.cmd</b> para ver la pestaña nueva.</li></ol>
+    <h4>📄 GPaper para Word (Windows)</h4><p>Un panel en Word para citar desde tu biblioteca, con bibliografía, subrayados y notas. Lee tus datos de Google Drive, así que necesita la sincronización activada.</p>
+    <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: aparece la pestaña <b>GPaper</b> en la cinta (y el botón GPaper en Inicio). Si ya lo tenías, vuelve a ejecutar <b>instalar.cmd</b> para ver la pestaña nueva.</li></ol>
     <div class="row"><button class="pri" data-onclick="wordZip()">⬇️ Descargar el complemento (.zip)</button></div>
     <p><small>Necesita Word de Microsoft 365, 2016 o posterior. Para quitarlo, <b>desinstalar.cmd</b>.</small></p>
-    <h4>🧩 GPapers para el navegador (Chrome, Edge, Brave y Firefox)</h4><p>Como el conector de Zotero: guarda con un clic el paper de la página que lees (sus datos, el DOI y el PDF si lo encuentra) y busca en Google Scholar sin salir de la página. Lo guardado llega a GPapers al sincronizar con Google Drive.</p>
+    <h4>🧩 GPaper para el navegador (Chrome, Edge, Brave y Firefox)</h4><p>Como el conector de Zotero: guarda con un clic el paper de la página que lees (sus datos, el DOI y el PDF si lo encuentra) y busca en Google Scholar sin salir de la página. Lo guardado llega a GPaper al sincronizar con Google Drive.</p>
     <ol><li><b>Chrome, Edge o Brave</b>: descarga el zip y descomprímelo en una carpeta que no vayas a borrar. Abre <code>chrome://extensions</code>, activa «Modo de desarrollador» (arriba a la derecha), pulsa «Cargar descomprimida» y elige esa carpeta.</li>
-      <li><b>Firefox</b>: descarga el .xpi. Mientras no esté firmado por Mozilla, se carga en <code>about:debugging</code> → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).</li><li>Fija el icono de GPapers en la barra (🧩 → 📌). La primera vez te pedirá entrar con tu cuenta de Google.</li></ol>
+      <li><b>Firefox</b>: descarga el .xpi. Mientras no esté firmado por Mozilla, se carga en <code>about:debugging</code> → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).</li><li>Fija el icono de GPaper en la barra (🧩 → 📌). La primera vez te pedirá entrar con tu cuenta de Google.</li></ol>
     <div class="row"><label>Navegador y archivo <select id="extSel" aria-label="Qué archivo de la extensión descargar">
       <option value="chrome.zip">Chrome, Edge, Brave u Opera (.zip, para «Cargar descomprimida»)</option>
       <option value="chrome-crx.zip">Chrome firmado (.crx dentro de un .zip, solo con política de empresa)</option>
@@ -27,7 +27,7 @@ function appInstall() {
       <button class="pri" data-onclick="extBaja()">⬇️ Descargar</button></div>
     <p>📒 <b>Registro de consultas</b>: la extensión apunta, con fecha y hora, lo que guardas, lo que buscas y las páginas que marcas con «Solo apuntar». <button data-onclick="regBaja()">⬇️ Descargar el registro (.txt)</button><br><small>Si copias los PDF a tu Drive normal, también está en la carpeta «GPapers» como «Registro de consultas web.txt».</small></p>
     <p><small>Más detalles en <a href="https://github.com/rmalump/gpapers/blob/main/navegador/LEEME.md" target="_blank" rel="noopener">navegador/LEEME.md</a>.</small></p>
-    <h4>📐 GPapers para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
+    <h4>📐 GPaper para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
     <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar este botón en Configuración → Apariencia.</small></p>`, [['Cerrar', null, false]]);

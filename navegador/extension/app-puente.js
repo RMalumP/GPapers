@@ -1,4 +1,4 @@
-/* GPapers para el navegador (v1.3): puente con GPapers abierto en este navegador. Le entrega lo guardado con la extensión directamente
+/* GPaper para el navegador (v1.3): puente con GPaper abierto en este navegador. Le entrega lo guardado con la extensión directamente
    (además de Drive, o en lugar de Drive si no está conectado), y le pregunta sus proyectos, secciones, etiquetas y papers para la ventana.
    Habla con la página por window.postMessage (js/bandeja.js: extLocal, extResumen) y con la extensión por runtime.sendMessage. */
 (() => {

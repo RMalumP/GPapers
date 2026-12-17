@@ -1,4 +1,4 @@
-/* GPapers para el navegador: en la página de resultados de Google Scholar, un botón «＋ GPapers» en cada resultado
+/* GPaper para el navegador: en la página de resultados de Google Scholar, un botón «＋ GPaper» en cada resultado
    (junto a «Citar» y «Citado por»). Guarda con los datos del DOI si CrossRef lo encuentra, o con el BibTeX de Scholar, y el PDF si Scholar lo enlaza. */
 (() => {
   const B = globalThis.browser ?? globalThis.chrome;
@@ -8,14 +8,14 @@
   function pon(r) {
     if (r.querySelector('.gp-bt')) return;
     const fl = r.querySelector('.gs_ri .gs_fl.gs_flb, .gs_ri .gs_fl'); if (!fl) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'gp-bt'; b.textContent = '＋ GPapers'; b.title = 'Guardar en GPapers';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gp-bt'; b.textContent = '＋ GPaper'; b.title = 'Guardar en GPaper';
     b.onclick = async e => {
       e.preventDefault(); e.stopPropagation(); b.disabled = true; b.textContent = 'Buscando datos…';
       try {
         const it = GS.item(r, location.href), {pj = 'main', lectura = 'por_leer', aPdf = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf']);
         const item = await GS.aGuardar(it, aPdf); b.textContent = item.pdf ? 'Guardando con PDF…' : 'Guardando…';
         const r2 = await GS.pide({tipo: 'guardar', trabajo: {pj, lectura, items: [item]}});
-        b.textContent = r2.esperando ? 'Entra con Google en la ventana nueva' : r2.avisos?.length ? '✓ En GPapers (sin PDF)' : '✓ En GPapers'; b.title = r2.texto || ''; b.classList.add('gp-ok');
+        b.textContent = r2.esperando ? 'Entra con Google en la ventana nueva' : r2.avisos?.length ? '✓ En GPaper (sin PDF)' : '✓ En GPaper'; b.title = r2.texto || ''; b.classList.add('gp-ok');
       } catch (err) { b.disabled = false; b.classList.add('gp-mal'); b.textContent = err.robot ? 'Scholar pide comprobar que no eres un robot' : '⚠ ' + err.message; }
     };
     fl.appendChild(b);

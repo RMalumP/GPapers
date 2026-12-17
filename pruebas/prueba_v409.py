@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     pg.tap('#list .card a[href^="https://doi.org"]'); pg.wait_for_url('https://doi.org/**', timeout=5000)
     eq('TWA: el DOI se abre en la misma ventana, sin pestaña nueva (antes: pantalla negra)', [pg.url, len(pages)], ['https://doi.org/10.1038/nature14539', 0])
     pg.go_back(); pg.wait_for_timeout(500)
-    eq('TWA: «Atrás» vuelve a GPapers', pg.url.startswith('file:'), True)
+    eq('TWA: «Atrás» vuelve a GPaper', pg.url.startswith('file:'), True)
     pg.evaluate(SEED); pg.evaluate("window.open('https://doi.org/10.1/x', '_blank', 'noopener')"); pg.wait_for_url('https://doi.org/**', timeout=5000)
     eq('TWA: window.open a otra web también va en la misma ventana', [pg.url, len(pages)], ['https://doi.org/10.1/x', 0])
     eq('TWA: sin errores', errs, []); ctx.close()

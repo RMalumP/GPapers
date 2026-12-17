@@ -1,4 +1,4 @@
-# Pruebas (v40.8): doce mejoras del visor de PDF. Añadir a GPapers desde una cita, columna a columna, zona → imagen, atrás y adelante, marcas junto
+# Pruebas (v40.8): doce mejoras del visor de PDF. Añadir a GPaper desde una cita, columna a columna, zona → imagen, atrás y adelante, marcas junto
 # a la barra, figuras y tablas, siglas, regla de lectura, texto adaptado, OCR (Tesseract en lib/), Anki y diferencias entre el PDF 1 y el PDF 2.
 # Uso: python3 pruebas/prueba_visor_v408.py .   (V408_SHOTS=carpeta para guardar capturas; V408_NO_OCR=1 para saltar el OCR, que tarda)
 import sys, json, os, pathlib, subprocess, time
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
         eq('ir al marcador también deja «atrás»', A.evaluate("[VW.cur, LN.back.at(-1).i]"), [2, 1])
         A.evaluate("lnBackClear(); vwGo(0, true)")
 
-        # ---- 1 · añadir a GPapers desde una cita
+        # ---- 1 · añadir a GPaper desde una cita
         def tapLink(sub):
             r = A.evaluate(f"""(async () => {{ const p = VW.pages[0]; const tc = await p.proxy.getTextContent(); const it = tc.items.find(i => i.str.includes('{sub}')); const v = vwVp(p);
               const w = it.width / it.str.length, x = it.transform[4] + w * (it.str.indexOf('{sub}') + 1), [vx, vy] = v.convertToViewportPoint(x, it.transform[5] + 3); const R = p.el.getBoundingClientRect(), k = R.width / p.w; return [R.left + vx * k, R.top + vy * k]; }})()""")
@@ -114,7 +114,7 @@ with sync_playwright() as pw:
         eq('la referencia leída es la [3] entera', A.evaluate("VX.ref.s"), '[3] Rayner, K. (1998). Eye movements in reading and information processing. Psychological Bulletin, 124(3), 372-422.')
         if SHOTS: A.screenshot(path=f'{SHOTS}/01a_cita_ya_en_la_biblioteca.png')
         A.evaluate("lnClose()"); tapLink('[2]')
-        eq('vista previa de [2]: ➕ Añadir a GPapers', A.evaluate("[$('#vwLk').textContent.includes('Añadir a GPapers'), VX.ref.s.includes('10.1234/abcd.5678')]"), [True, True])
+        eq('vista previa de [2]: ➕ Añadir a GPaper', A.evaluate("[$('#vwLk').textContent.includes('Añadir a GPaper'), VX.ref.s.includes('10.1234/abcd.5678')]"), [True, True])
         if SHOTS: A.screenshot(path=f'{SHOTS}/01b_cita_anadir.png')
         A.evaluate("vxRefAdd()"); A.wait_for_timeout(1200)
         eq('con DOI: la ventana de importar con ese trabajo', A.evaluate("[$('#imp').open, IMP.mode, IMP.refs[0]?.title, IMP.from]"), [True, 'prev', 'Deep models of attention in reading', 'p1'])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GPapers para el navegador: hace los archivos instalables a partir de la carpeta extension/.
+"""GPaper para el navegador: hace los archivos instalables a partir de la carpeta extension/.
 
   python3 navegador/empaquetar.py [--clave gpapers-extension.pem] [--salida dist]
 
@@ -14,7 +14,7 @@ import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
 
 AQUI = pathlib.Path(__file__).resolve().parent
 EXT = AQUI / 'extension'
-VERSION = '1.4.1'
+VERSION = '1.4.2'
 SCHOLAR = ['com', 'es', 'co.uk', 'de', 'fr', 'it', 'pt', 'nl', 'be', 'ch', 'at', 'ca', 'com.mx', 'com.ar', 'cl', 'com.co', 'com.pe', 'com.br', 'com.au', 'co.in', 'co.jp']
 GECKO_ID = 'gpapers@rmalump.github.io'
 
@@ -22,12 +22,12 @@ GECKO_ID = 'gpapers@rmalump.github.io'
 def manifiesto(destino, clave_publica):
     m = {
         'manifest_version': 3,
-        'name': 'GPapers para el navegador',
-        'short_name': 'GPapers',
+        'name': 'GPaper para el navegador',
+        'short_name': 'GPaper',
         'version': VERSION,
-        'description': 'Guarda en tu biblioteca de GPapers el paper de la página (datos, DOI y PDF) y busca en Google Scholar.',
+        'description': 'Guarda en tu biblioteca de GPaper el paper de la página (datos, DOI y PDF) y busca en Google Scholar.',
         'icons': {s: f'iconos/icono-{s}.png' for s in ('16', '32', '48', '128')},
-        'action': {'default_popup': 'popup.html', 'default_title': 'GPapers', 'default_icon': {s: f'iconos/icono-{s}.png' for s in ('16', '32')}},
+        'action': {'default_popup': 'popup.html', 'default_title': 'GPaper', 'default_icon': {s: f'iconos/icono-{s}.png' for s in ('16', '32')}},
         'permissions': ['activeTab', 'scripting', 'storage', 'contextMenus', 'identity'],
         'host_permissions': ['<all_urls>'],
         'content_scripts': [
@@ -36,7 +36,7 @@ def manifiesto(destino, clave_publica):
             {'matches': ['https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
             {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
         ],
-        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPapers'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPapers (sin abrir la ventana)'}},
+        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPaper'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPaper (sin abrir la ventana)'}},
         'homepage_url': 'https://github.com/rmalump/gpapers/tree/main/navegador',
     }
     if destino == 'chrome':

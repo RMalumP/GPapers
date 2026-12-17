@@ -50,7 +50,7 @@ with sync_playwright() as pw:
         eq('la explicación dice que se va a la página de Google y que la sesión no se corta', ('irás a la página de Google' in A.inner_text('#sy'), 'no se corta' in A.inner_text('#sy')), (True, True))
         A.click('#sy button:has-text("Continuar")'); A.wait_for_url('**/index.html', timeout=8000); A.wait_for_timeout(2500)
         e = SRV['entrar'][-1] if SRV['entrar'] else {}
-        eq('va al servidor como GPapers, con la vuelta a esta página y sin pedir drive.file', (e.get('app'), e.get('volver'), 'alcance' in e), (['gpapers'], ['http://localhost:8793/index.html'], False))
+        eq('va al servidor como GPaper, con la vuelta a esta página y sin pedir drive.file', (e.get('app'), e.get('volver'), 'alcance' in e), (['gpapers'], ['http://localhost:8793/index.html'], False))
         eq('vuelve, guarda la llave y sincroniza', ('Sincronizado' in A.inner_text('#sy'), A.evaluate("[syP().sid, syOn(), syAuto(), location.hash]")), (True, ['SID1', True, True, '']))
         eq('la copia está en Drive y no se ha usado la ventana de Google', ('gpapers-snap.json' in names() or bool(names()), A.evaluate("window.__gis")), (True, 0))
         A.click('#sy button:has-text("Aceptar")')

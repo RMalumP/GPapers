@@ -1,5 +1,5 @@
 'use strict';
-/* GPapers para Word: pestañas Subrayados, Documento y Exportar (Typst, LaTeX, .bib), ir al PDF, revisar, síntesis, esquema y lo citado a Drive.
+/* GPaper para Word: pestañas Subrayados, Documento y Exportar (Typst, LaTeX, .bib), ir al PDF, revisar, síntesis, esquema y lo citado a Drive.
    Se carga justo después de panel.js (el mapa está en su cabecera). */
 /* ---- Pestaña Subrayados ---- */
 const annsOf = p => PDF_N.map(pdfF).flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
@@ -20,7 +20,7 @@ function drawHl() {   // buscar en todos los subrayados y notas, filtrar por col
   $('#hlP').hidden = !!W.length;
   $('#hlC').innerHTML = C.length > 1 ? `<button class="all${col ? '' : ' on'}" data-col="">Todos</button>` + C.map(c => `<button style="--c:${esc(c)}" class="${c === col ? 'on' : ''}" data-col="${esc(c)}" title="Solo los de este color"></button>`).join('') : '';
   const h = W.length ? P.map(p => one(p, true)).join('') : cur ? one(cur, false) : '';
-  $('#hlList').innerHTML = h || (W.length || col ? '<p class="small">Nada con esa búsqueda.</p>' : P.length ? '' : '<p class="small">Cuando subrayes PDF o escribas notas en GPapers, salen aquí para insertarlos con su cita.</p>');
+  $('#hlList').innerHTML = h || (W.length || col ? '<p class="small">Nada con esa búsqueda.</p>' : P.length ? '' : '<p class="small">Cuando subrayes PDF o escribas notas en GPaper, salen aquí para insertarlos con su cita.</p>');
   $('#bSendN').hidden = !cur || !!W.length;
 }
 const shortTxtW = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
@@ -28,13 +28,13 @@ async function insertNoteW(nid, pid) {   // una nota del paper como borrador, co
   const p = GPW.lib.get(pid || GPW.hlPid), n = notesOf(p).find(x => x.id === nid); if (!n) return;
   await WD.insertQuote(n.t.replace(/[.\s]+$/, '') + ' ', false); await insertCite([p.id], [''], 'p');
 }
-async function sendNote() {   // lo seleccionado en Word, como nota del paper en GPapers (un archivo por nota; GPapers lo recoge al sincronizar y lo borra)
+async function sendNote() {   // lo seleccionado en Word, como nota del paper en GPaper (un archivo por nota; GPaper lo recoge al sincronizar y lo borra)
   const p = GPW.lib?.get(GPW.hlPid); if (!p) return toast('Elige primero el paper.');
   const t = await WD.selection(); if (!t) return toast('Selecciona en Word el texto que quieres mandar.');
   if (!GPW.tok) return toast('Conecta con Google para mandar notas.', 4000);
   const id = uid(), name = (GPW.pj === 'main' ? 'gpapers-word-n-' : `gpapers-p-${GPW.pj}-word-n-`) + id + '.json';
   await syUpload(GPW.tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordnote', v: 1, id, pid: p.id, text: t.slice(0, 20000), doc: docName(), at: new Date().toISOString()}), 'application/json');
-  toast(`Mandado a las notas de ${pName(p)} (${p.year || 's. f.'}). GPapers lo añade al sincronizar.`, 4000);
+  toast(`Mandado a las notas de ${pName(p)} (${p.year || 's. f.'}). GPaper lo añade al sincronizar.`, 4000);
 }
 async function insertHl(aid, pid) {
   const p = GPW.lib.get(pid || GPW.hlPid), a = annsOf(p).find(x => x.id === aid); if (!a) return;
@@ -67,7 +67,7 @@ async function exportTypst() {
   const o = {gpc: C, gpk, gpn: docNoCite(), gpbs: DS.get('gpbs'), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
   const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
   const nom = docName().replace(/\.docx?$/i, '') || 'documento', lang = o.en ? 'en' : 'es';
-  const head = `// Exportado de Word con GPapers (${new Date().toLocaleDateString('es-ES')}). El diseño está en plantilla.typ.\n#import "plantilla.typ": ${pl}\n#show: ${pl}.with(\n  titulo: [${j.titulo || typEsc(nom)}],\n` + (j.subtitulo ? `  subtitulo: [${j.subtitulo}],\n` : '') + (j.autor ? `  autor: [${typEsc(j.autor)}],\n` : '') + (pl === 'tesis' ? `  indice: ${!j.typ.includes('#outline()')},\n` : '') + `  lang: "${lang}",\n)\n\n`;
+  const head = `// Exportado de Word con GPaper (${new Date().toLocaleDateString('es-ES')}). El diseño está en plantilla.typ.\n#import "plantilla.typ": ${pl}\n#show: ${pl}.with(\n  titulo: [${j.titulo || typEsc(nom)}],\n` + (j.subtitulo ? `  subtitulo: [${j.subtitulo}],\n` : '') + (j.autor ? `  autor: [${typEsc(j.autor)}],\n` : '') + (pl === 'tesis' ? `  indice: ${!j.typ.includes('#outline()')},\n` : '') + `  lang: "${lang}",\n)\n\n`;
   const files = [[nom + '/main.typ', head + j.typ + '\n'], [nom + '/plantilla.typ', plant]];
   files.push([nom + '/LEEME.txt', TY_LEEME.replace(/\n/g, '\r\n')]);
   if (bib) files.push([nom + '/refs.bib', bib + '\n']);
@@ -98,12 +98,12 @@ async function exportLatex() {
   if ($('#t-exp').classList.contains('on')) drawExp();
   return {files: files.map(f => f[0]), j};
 }
-const TX_LEEME = `Exportado de Word con GPapers. main.tex es tu documento, refs.bib las referencias e imagenes/ las figuras.
+const TX_LEEME = `Exportado de Word con GPaper. main.tex es tu documento, refs.bib las referencias e imagenes/ las figuras.
 
 EN OVERLEAF (en el navegador)
 1. Entra en overleaf.com > New Project > Upload Project y sube este .zip tal cual.
 2. Abre main.tex y pulsa Recompile. Overleaf ya usa Biber para la bibliografía.
-Si cambias datos de un paper en GPapers, vuelve a exportar y sustituye refs.bib.
+Si cambias datos de un paper en GPaper, vuelve a exportar y sustituye refs.bib.
 
 EN TU ORDENADOR (TeX Live o MiKTeX)
 pdflatex main
@@ -111,11 +111,11 @@ biber main
 pdflatex main
 pdflatex main
 
-Las citas usan biblatex con el estilo más parecido al de GPapers (se cambia en la línea \\usepackage[style=...]{biblatex}).
+Las citas usan biblatex con el estilo más parecido al de GPaper (se cambia en la línea \\usepackage[style=...]{biblatex}).
 Con «Igual que en Word», las citas y la bibliografía se copian como texto y no hace falta Biber.
 `;
 
-/* ---- v40.24: el .bib de cada documento exportado, en la carpeta privada de Drive (solo lo ve GPapers). GPapers lo rehace con la biblioteca
+/* ---- v40.24: el .bib de cada documento exportado, en la carpeta privada de Drive (solo lo ve GPaper). GPaper lo rehace con la biblioteca
    al día (mismas claves) y lo escribe en la carpeta del ordenador que elijas para VS Code, o lo baja para typst.app. ---- */
 async function tyKeys() {   // los papers del documento (citados y solo en la bibliografía), su BibTeX y sus claves; las claves ya usadas se mantienen
   const C = docCites(), L = await WD.list().catch(() => []), ids = new Set(docNoCite());
@@ -133,8 +133,8 @@ async function tySync(force) {
   return true;
 }
 async function tyLive() {
-  if (!GPW.tok) return toast('Conecta primero con Google (arriba): el .bib va a tu Drive y GPapers lo escribe en tu carpeta.', 5000);
-  await tySync(true); toast('Listo: GPapers mantendrá refs.bib al día. En main.typ: #docx(read("' + docName() + '", encoding: none), bib: read("refs.bib")).', 8000);
+  if (!GPW.tok) return toast('Conecta primero con Google (arriba): el .bib va a tu Drive y GPaper lo escribe en tu carpeta.', 5000);
+  await tySync(true); toast('Listo: GPaper mantendrá refs.bib al día. En main.typ: #docx(read("' + docName() + '", encoding: none), bib: read("refs.bib")).', 8000);
 }
 const tyName = () => (GPW.pj === 'main' ? 'gpapers-typst-' : `gpapers-p-${GPW.pj}-typst-`) + docId() + '.json';
 async function tyDrive(o) {
@@ -142,19 +142,19 @@ async function tyDrive(o) {
   const f = (GPW.files || []).find(x => x.name === name) || (await syLs(GPW.tok, `name = '${name}'`))[0];
   const r = await syUpload(GPW.tok, f?.id, name, body, 'application/json'); if (!f && r?.id) (GPW.files ||= []).push({id: r.id, name});
 }
-const TY_LEEME = `Exportado de Word con GPapers. main.typ es tu texto, plantilla.typ el diseño y refs.bib las referencias.
+const TY_LEEME = `Exportado de Word con GPaper. main.typ es tu texto, plantilla.typ el diseño y refs.bib las referencias.
 
 EN TYPST.APP (en el navegador)
 1. Entra en typst.app y crea un proyecto vacío.
 2. Arrastra todos los archivos de esta carpeta al panel de archivos (izquierda).
 3. Abre main.typ: la vista previa sale a la derecha.
-Si cambias datos de un paper en GPapers: GPapers > Configuración > Citas > Typst > «refs.bib» y sube el archivo otra vez (sustituye al anterior).
+Si cambias datos de un paper en GPaper: GPaper > Configuración > Citas > Typst > «refs.bib» y sube el archivo otra vez (sustituye al anterior).
 
 EN VS CODE (en tu ordenador)
 1. Descomprime esta carpeta donde quieras (por ejemplo, en Documentos).
 2. En VS Code instala la extensión «Tinymist Typst».
 3. Archivo > Abrir carpeta, abre main.typ y pulsa el icono de vista previa (arriba a la derecha).
-Para que refs.bib se actualice solo: GPapers > Configuración > Citas > Typst > «Carpeta para VS Code» y elige la carpeta que CONTIENE esta (GPapers escribe <esta carpeta>/refs.bib al sincronizar).
+Para que refs.bib se actualice solo: GPaper > Configuración > Citas > Typst > «Carpeta para VS Code» y elige la carpeta que CONTIENE esta (GPaper escribe <esta carpeta>/refs.bib al sincronizar).
 
 Los datos de la portada (universidad, director, fecha...) se escriben en la cabecera de main.typ.
 `;
@@ -162,14 +162,14 @@ Los datos de la portada (universidad, director, fecha...) se escriben en la cabe
 /* ---- v40.21: ir al PDF en la página citada ---- */
 function openPdf(pid, loc) {
   const p = GPW.lib?.get(pid); if (!p) return;
-  const n = p.pdf ? 1 : p.pdf2 ? 2 : 0; if (!n) return toast('Este paper no tiene PDF en GPapers.');
+  const n = p.pdf ? 1 : p.pdf2 ? 2 : 0; if (!n) return toast('Este paper no tiene PDF en GPaper.');
   const pg = /cap|párr|sec|fig|tabla/i.test(loc || '') ? 0 : +(/\d+/.exec(loc || '') || [0])[0];
   const u = new URL('../index.html', location.href); u.searchParams.set('vw', JSON.stringify({pj: GPW.pj, kind: 'paper', id: pid, n, ...(pg ? {pg} : {})}));
   window.open(u.href, '_blank'); return u.href;
 }
 async function pdfAtCursor() {
   const tag = await WD.citeAtCursor().catch(() => ''), c = tag && docCites()[tag.slice(3)];
-  if (!c) return toast('Pon el cursor dentro de una cita de GPapers.');
+  if (!c) return toast('Pon el cursor dentro de una cita de GPaper.');
   return openPdf(c.ids[0], c.locs?.[0] || '');
 }
 
@@ -217,7 +217,7 @@ async function insertTable() {
 
 /* ---- v40.21: esquema desde las secciones y progreso de escritura ---- */
 async function insertOutline() {
-  if (!db.sections.length) return toast('No tienes secciones en GPapers.');
+  if (!db.sections.length) return toast('No tienes secciones en GPaper.');
   await WD.insertHeadings(db.sections.map(s => s.name)); toast(`${db.sections.length} títulos insertados (Título 1).`); afterChange();
 }
 const today = () => new Date().toISOString().slice(0, 10);
@@ -244,12 +244,12 @@ async function drawDoc() {   // revisión con botones, cifras, avisos, lo citado
   const G = await progress(), nC = new Set([...by.values()].flat().map(x => x.tag)).size;
   h += `<h5>Resumen</h5><div class="stats" id="dStats"><div><b>${ok.length}</b><small>${ok.length === 1 ? 'paper citado' : 'papers citados'}</small></div><div><b>${nC}</b><small>${nC === 1 ? 'cita' : 'citas'}</small></div><div><b>${G.tot.toLocaleString('es-ES')}</b><small>palabras</small></div></div>`;
   h += `<div class="prog" style="margin-top:8px"><small>Hoy: <b>${G.hoy.toLocaleString('es-ES')}</b> palabras${G.goal ? ` de ${G.goal.toLocaleString('es-ES')}` : ' (pon un objetivo diario en Ajustes)'}</small>${G.goal ? `<div class="bar"><i style="width:${Math.min(100, Math.round(G.hoy / G.goal * 100))}%"></i></div>` : ''}</div>`;
-  if (gone.length) h += `<div class="err">⛔ ${gone.length} ${gone.length === 1 ? 'cita es de un paper que ya no está' : 'citas son de papers que ya no están'} en GPapers (borrados o fusionados). Salen como «[paper que ya no está en GPapers]».</div>`;
+  if (gone.length) h += `<div class="err">⛔ ${gone.length} ${gone.length === 1 ? 'cita es de un paper que ya no está' : 'citas son de papers que ya no están'} en GPaper (borrados o fusionados). Salen como «[paper que ya no está en GPaper]».</div>`;
   if (retr.length) h += `<div class="err">⛔ Retractado según OpenAlex: ${retr.map(p => esc(lb(p))).join(', ')}.</div>`;
   const BP = await WD.bibParas().catch(() => []), NCs = new Set(docNoCite()), stale = [], unk = [];   // obras de la bibliografía sin cita en el texto
   for (const x of BP) { const p = paperFromText(x.t); if (p) { if (!by.has(p.id) && !NCs.has(p.id) && !stale.includes(p)) stale.push(p); } else if (!x.gp) unk.push(x.t); }
-  if (stale.length) h += `<div class="warn">⚠ En la bibliografía pero <b>sin cita en el texto</b>: ${stale.map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ')}. Cítalos (clic) o pulsa «Actualizar» para quitarlos de la bibliografía de GPapers.</div>`;
-  if (unk.length) h += `<div class="warn">⚠ ${unk.length} ${unk.length === 1 ? 'referencia escrita a mano no está' : 'referencias escritas a mano no están'} en GPapers, así que no puedo comprobar si se citan: ${unk.slice(0, 3).map(t => '«' + esc(shortT(t, 8)) + '»').join(', ')}${unk.length > 3 ? '…' : ''}</div>`;
+  if (stale.length) h += `<div class="warn">⚠ En la bibliografía pero <b>sin cita en el texto</b>: ${stale.map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ')}. Cítalos (clic) o pulsa «Actualizar» para quitarlos de la bibliografía de GPaper.</div>`;
+  if (unk.length) h += `<div class="warn">⚠ ${unk.length} ${unk.length === 1 ? 'referencia escrita a mano no está' : 'referencias escritas a mano no están'} en GPaper, así que no puedo comprobar si se citan: ${unk.slice(0, 3).map(t => '«' + esc(shortT(t, 8)) + '»').join(', ')}${unk.length > 3 ? '…' : ''}</div>`;
   if (ok.length) h += `<details class="tbf" id="citBox"${GPW.citOpen !== false ? ' open' : ''}><summary>❝ Papers citados (${ok.length})</summary>` + ok.map(p => { const L = by.get(p.id); return `<div class="dl"><button class="add" data-cite="${esc(p.id)}" title="Citarlo otra vez donde está el cursor">❝</button> <b data-go="${esc(L[0].tag)}" title="Ir a la primera cita">${esc(lb(p))}</b> · ${L.length} ${L.length === 1 ? 'vez' : 'veces'}${nolc.includes(p) ? ' · <small>sin página</small>' : ''}<br><small>${L.map((x, i) => `<a href="#" data-go="${esc(x.tag)}" data-n="${i}">${esc(x.h || 'Sin título')}${x.loc ? ', ' + esc(locLbl(x.loc)) : ''}</a>${x.loc ? ` <a href="#" class="pdfl" data-pdf="${esc(p.id)}" data-loc="${esc(x.loc)}" title="Abrir el PDF en esta página">📄</a>` : ''}`).join(' · ')}</small></div>`; }).join('') + '</details>';
   else h += '<p class="small">Aún no hay citas. Ve a <b>❝ Citar</b> o escribe <b>@</b> y el autor en el texto.</p>';
   const NC = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));
@@ -271,9 +271,9 @@ async function drawDoc() {   // revisión con botones, cifras, avisos, lo citado
         + ordBox(t)
         + `<small>${cnt(t)} · <a href="#" data-bgo="${esc(t)}">Ir</a>${BT.length > 1 ? ` · <a href="#" data-bdel="${esc(t)}">Quitarla</a>` : ''}</small>`
         + bibKids(t).map(k => `<div class="bbs"><label>Apartado <input data-bh="${esc(k)}" value="${esc(bibHead(k))}" placeholder="Sin título" autocomplete="off"></label>${lleva(k)}${ordBox(k)}<small>${cnt(k)} · <a href="#" data-bdel="${esc(k)}">Quitar el apartado</a></small></div>`).join('')
-        + `<div class="bbs bbn"><input data-bsn="${esc(t)}" placeholder="Apartado dentro, p. ej. Fuentes primarias" autocomplete="off"><button class="mini" data-bsa="${esc(t)}">＋ Apartado</button><label class="small" title="Crea también la sección de bibliografía en GPapers y enlaza el apartado a ella"><input type="checkbox" data-bsg="${esc(t)}"> también en GPapers</label></div>`
-        + (bibL().length ? `<div class="bbs bbn"><button class="mini" data-bus="${esc(t)}" title="Un apartado por cada sección de bibliografía de GPapers; mover un paper de sección allí lo mueve aquí">📚 Usar las secciones de GPapers</button></div>` : '') + '</div>').join('')
-      + (bibGone().length ? `<div class="warn">⚠ ${bibGone().map(k => '«' + esc(bibHead(k)) + '»').join(', ')}: su sección de bibliografía ya no está en GPapers. Lleva solo las obras que le asignes; cámbialo en «Lleva» o quita el apartado.</div>` : '')
+        + `<div class="bbs bbn"><input data-bsn="${esc(t)}" placeholder="Apartado dentro, p. ej. Fuentes primarias" autocomplete="off"><button class="mini" data-bsa="${esc(t)}">＋ Apartado</button><label class="small" title="Crea también la sección de bibliografía en GPaper y enlaza el apartado a ella"><input type="checkbox" data-bsg="${esc(t)}"> también en GPaper</label></div>`
+        + (bibL().length ? `<div class="bbs bbn"><button class="mini" data-bus="${esc(t)}" title="Un apartado por cada sección de bibliografía de GPaper; mover un paper de sección allí lo mueve aquí">📚 Usar las secciones de GPaper</button></div>` : '') + '</div>').join('')
+      + (bibGone().length ? `<div class="warn">⚠ ${bibGone().map(k => '«' + esc(bibHead(k)) + '»').join(', ')}: su sección de bibliografía ya no está en GPaper. Lleva solo las obras que le asignes; cámbialo en «Lleva» o quita el apartado.</div>` : '')
       + `<p class="small">Déjalo vacío si ya tienes tu propio título encima. Con 📍 en un título del documento, se usa ese y no se pone otro. Los <b>apartados</b> van dentro, con su subtítulo.</p>`
       + `<div class="bbl"><label>Otra bibliografía donde está el cursor <input id="bbNew" placeholder="Su título, p. ej. Fuentes primarias" autocomplete="off"></label><button class="mini" id="bbAdd">＋ Añadir aquí</button></div>`
       + (SP.lost.length ? `<div class="warn">⚠ No salen en ninguna bibliografía: ${SP.lost.map(p => esc(lb(p))).join(', ')}. Asígnalas abajo o pon una lista con «Las que no van en ninguna otra».</div>` : '')
@@ -298,7 +298,7 @@ function drawExp() {
   if (!GPW.lib) { $('#expInfo').innerHTML = ''; return; }
   const tySt = ({apa: 'APA', apa2: 'APA', ieee: 'IEEE', chicago_af: 'Chicago autor-fecha', chicago_nb: 'Chicago notas', mla: 'MLA', vancouver: 'Vancouver', vancouver2: 'Vancouver', une_nf: 'ISO 690 autor-fecha', une_num: 'ISO 690 numérico'})[docStyle()], txSt = TEX_ST[docStyle()], O = GPW.expO || {};
   const sel = (id, v) => (O[id] === v ? ' selected' : '');
-  let h = `<div class="xc"><div class="xh"><i>📝</i><div><b>Copia para entregar</b><small>Un .docx con las citas y la bibliografía como texto normal, para quien no tiene GPapers. Tu documento sigue vivo.</small></div><button class="pri" id="bCopy">Crear</button></div></div>`;
+  let h = `<div class="xc"><div class="xh"><i>📝</i><div><b>Copia para entregar</b><small>Un .docx con las citas y la bibliografía como texto normal, para quien no tiene GPaper. Tu documento sigue vivo.</small></div><button class="pri" id="bCopy">Crear</button></div></div>`;
   h += `<details class="xc tyf" id="tyBox"${GPW.tyOpen ? ' open' : ''}><summary><i>T</i><div><b>Typst</b><small>Un .zip para typst.app o VS Code</small></div></summary><p class="small"><code>main.typ</code> (el texto, con títulos, listas, tablas, notas, figuras y citas), <code>plantilla.typ</code> (el diseño), <code>refs.bib</code> y las imágenes.</p>
     <label>Plantilla <select id="tyPl"><option value="tesis">Tesis o TFG (portada, índice, capítulos)</option><option value="articulo"${sel('tyPl', 'articulo')}>Artículo</option></select></label>
     <label>Citas <select id="tyCit">${tySt ? `<option value="typst">De Typst (@clave), estilo ${tySt}</option>` : ''}<option value="texto"${sel('tyCit', 'texto')}>Igual que en Word (texto fijo)</option></select></label>
@@ -328,7 +328,7 @@ function zipNames(b) {   // los nombres de las partes de un .docx (directorio ce
   for (let k = 0; k < n; k++) { const nl = u16(p + 28), xl = u16(p + 30), cl = u16(p + 32); out.push(dec.decode(b.subarray(p + 46, p + 46 + nl))); p += 46 + nl + xl + cl; }
   return out.filter(x => !x.endsWith('/'));
 }
-function unwrapGp(xml) {   // quita los controles de contenido de GPapers (w:sdt con etiqueta gp:…) y deja su contenido como texto normal
+function unwrapGp(xml) {   // quita los controles de contenido de GPaper (w:sdt con etiqueta gp:…) y deja su contenido como texto normal
   const decl = (/^<\?xml[^>]*\?>/.exec(xml) || [''])[0], d = new DOMParser().parseFromString(xml, 'application/xml'), W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   if (d.getElementsByTagName('parsererror').length) return xml;
   const L = [...d.getElementsByTagNameNS(W, 'sdt')].reverse(); let n = 0;   // de dentro afuera
@@ -337,7 +337,7 @@ function unwrapGp(xml) {   // quita los controles de contenido de GPapers (w:sdt
     if (c) while (c.firstChild) s.parentNode.insertBefore(c.firstChild, s); s.remove(); n++; }
   return n ? decl + new XMLSerializer().serializeToString(d).replace(/^<\?xml[^>]*\?>/, '') : xml;
 }
-async function exportClean() {   // copia para entregar: el .docx de ahora, sin controles de GPapers ni el complemento; el documento abierto no cambia
+async function exportClean() {   // copia para entregar: el .docx de ahora, sin controles de GPaper ni el complemento; el documento abierto no cambia
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
   if (autoBib()) await updateAll(true).catch(() => {});
   const [docx, cv] = await Promise.all([WD.docx(), conv()]);
@@ -366,21 +366,21 @@ async function bibOnly(copy) {   // solo la bibliografía de este documento: tex
   dlFile('﻿' + txt + '\r\n', nom + ' - bibliografía.txt', 'text/plain;charset=utf-8'); expDone('bibliografía en texto'); return txt;
 }
 
-/* ---- Lo citado, a Drive: GPapers lo enseña en la ficha de cada paper («Citado en…») ---- */
+/* ---- Lo citado, a Drive: GPaper lo enseña en la ficha de cada paper («Citado en…») ---- */
 const repName = () => (GPW.pj === 'main' ? 'gpapers-word-' : `gpapers-p-${GPW.pj}-word-`) + docId() + '.json';
 function docName() { try { const u = Office.context.document.url || ''; return decodeURIComponent(u.split(/[\\/]/).pop() || '') || 'Documento de Word'; } catch (e) { return 'Documento de Word'; } }
-async function docMoves() {   // lo que se movió desde GPapers solo en este documento (gpapers-word-m-<doc>-…): pasa a las obras asignadas a mano (gpbm) y el archivo se borra
+async function docMoves() {   // lo que se movió desde GPaper solo en este documento (gpapers-word-m-<doc>-…): pasa a las obras asignadas a mano (gpbm) y el archivo se borra
   const pre = (GPW.pj === 'main' ? 'gpapers-word-m-' : `gpapers-p-${GPW.pj}-word-m-`) + docId() + '-', F = (await syLs(GPW.tok, `name contains '${pre}'`)).filter(f => f.name.startsWith(pre)); if (!F.length) return;
   const M = DS.get('gpbm') || {}, J = []; for (const f of F) { try { const j = await syGet(GPW.tok, f.id); if (syOk(j) && j.kind === 'wordmove' && typeof j.pid === 'string') J.push(j); await syDel(GPW.tok, f.id); } catch (e) { console.debug('[move]', e); } }
   let n = 0; for (const j of J.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')))) { const t = typeof j.slot === 'string' ? j.slot : ''; if (t && !(t === 'gp:bib' || isBibTag(t) || bibCfg()[t])) continue; if (t) M[j.pid] = t; else delete M[j.pid]; n++; }
-  if (!n) return; DS.put('gpbm', M); await DS.save(); await updateAll(true); toast(`${n === 1 ? 'Una obra cambiada' : n + ' obras cambiadas'} de lista desde GPapers.`, 4000); drawDoc();
+  if (!n) return; DS.put('gpbm', M); await DS.save(); await updateAll(true); toast(`${n === 1 ? 'Una obra cambiada' : n + ' obras cambiadas'} de lista desde GPaper.`, 4000); drawDoc();
 }
 async function docReport() {
   if (!GPW.tok || !GPW.lib) return;
   await docMoves().catch(e => console.debug('[move]', e));   // v40.40
   const by = await docState(), cites = {};
   for (const [id, L] of by) if (GPW.lib.has(id)) cites[id] = {n: L.length, at: [...new Set(L.map(x => x.h).filter(Boolean))].slice(0, 30), locs: L.map(x => x.loc).filter(Boolean).slice(0, 30)};
-  let slots;   // con varias listas, en cuál va cada obra (para moverla desde la ficha de GPapers solo en este documento)
+  let slots;   // con varias listas, en cuál va cada obra (para moverla desde la ficha de GPaper solo en este documento)
   try { const L0 = await WD.list(), C = docCites(), on = L0.filter(x => !isBibTag(x.tag) && C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)])), SP = bibSplit(X, L0), M = DS.get('gpbm') || {};
     if (SP.slots.length > 1) { slots = SP.slots.map(k => ({k, n: bibLbl(k)})); for (const t of SP.slots) for (const p of SP.get(t)) if (cites[p.id]) (cites[p.id].bl ||= []).push(t); for (const id of Object.keys(cites)) if (M[id]) cites[id].bm = M[id]; } } catch (e) { console.debug('[rep]', e); }
   const body = JSON.stringify({app: 'gpapers', kind: 'word', v: 1, doc: {id: docId(), name: docName()}, pj: GPW.pj, at: new Date().toISOString(), cites, ...slots ? {slots} : {}}), sig = syHash(body.replace(/"at":"[^"]*"/, ''));

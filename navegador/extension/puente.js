@@ -1,5 +1,5 @@
-/* GPapers para el navegador: puente con la página para entrar con Google (navegador/conectar.html en la web de GPapers).
-   La página consigue el acceso a Drive (como GPapers y el complemento de Word) y lo pasa aquí; la extensión lo usa durante una hora. */
+/* GPaper para el navegador: puente con la página para entrar con Google (navegador/conectar.html en la web de GPaper).
+   La página consigue el acceso a Drive (como GPaper y el complemento de Word) y lo pasa aquí; la extensión lo usa durante una hora. */
 (() => {
   const B = globalThis.browser ?? globalThis.chrome;
   addEventListener('message', e => {

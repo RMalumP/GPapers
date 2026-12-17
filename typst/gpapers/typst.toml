@@ -2,7 +2,7 @@
 name = "gpapers"
 version = "0.1.0"
 entrypoint = "lib.typ"
-authors = ["GPapers"]
+authors = ["GPaper"]
 license = "MIT"
-description = "Lee un .docx de Word con las citas de GPapers y lo maqueta con Typst (plantillas de tesis y artículo)."
+description = "Lee un .docx de Word con las citas de GPaper y lo maqueta con Typst (plantillas de tesis y artículo)."
 compiler = "0.13.0"

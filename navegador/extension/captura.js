@@ -1,7 +1,7 @@
-/* GPapers para el navegador: captura de la página entera (versión simplificada de la de OneTab Drive, del mismo autor).
+/* GPaper para el navegador: captura de la página entera (versión simplificada de la de OneTab Drive, del mismo autor).
    Se desplaza sola por la página, hace una foto de cada tramo (tabs.captureVisibleTab) y las une; desde el segundo tramo esconde lo fijo
    (cabeceras, menús, avisos de cookies) para que no se repita. Sale un PNG con la página entera, un PDF con ella en páginas de proporción A4
-   (para leerla y subrayarla en GPapers) y una miniatura para la ficha. Hasta 20 000 px de alto: lo que pase se corta (y se dice). */
+   (para leerla y subrayarla en GPaper) y una miniatura para la ficha. Hasta 20 000 px de alto: lo que pase se corta (y se dice). */
 const CAP_MAX_H = 20000, CAP_GAP = 560;   // Chrome deja hacer dos capturas por segundo
 let capUlt = 0;
 const capDuerme = ms => new Promise(r => setTimeout(r, ms));
@@ -64,7 +64,7 @@ async function capturaPagina(tabId, progreso = () => {}) {
     hojas.push({w: pw, h: ph, images: [{jpeg, pxW: W, pxH: h, x: 0, y: 0, dw: pw, dh: ph}]});
   }
   const pdf = new Blob([capPdf(hojas)], {type: 'application/pdf'});
-  /* Miniatura para la ficha de GPapers: lo de arriba de la página, 480 px de ancho, en JPEG */
+  /* Miniatura para la ficha de GPaper: lo de arriba de la página, 480 px de ancho, en JPEG */
   const mw = 480, mh = Math.round(Math.min(lienzo.height, W * .75) * mw / W), mc = new OffscreenCanvas(mw, mh);
   mc.getContext('2d').drawImage(lienzo, 0, 0, W, Math.round(mh * W / mw), 0, 0, mw, mh);
   const mb = await mc.convertToBlob({type: 'image/jpeg', quality: .8}), mini = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(mb); });
@@ -90,7 +90,7 @@ function capPdf(pages) {
 }
 
 /* ---- v1.3: la versión para leer de una web (como el «modo lectura» de las instantáneas de Zotero): el texto del artículo, sin menús ni anuncios,
-   en un EPUB pequeño que GPapers abre en su lector de EPUB (se busca, se subraya y se comenta). Las imágenes del artículo van dentro (hasta 30). ---- */
+   en un EPUB pequeño que GPaper abre en su lector de EPUB (se busca, se subraya y se comenta). Las imágenes del artículo van dentro (hasta 30). ---- */
 function capLegible() {   // en la página: los bloques de texto del artículo, en orden
   const malo = 'nav,header,footer,aside,form,script,style,noscript,button,iframe,svg,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true],.share,.social,.comments,#comments,.advert,.ads,.cookie,.newsletter';
   const largo = el => [...el.querySelectorAll('p')].filter(p => !p.closest(malo)).reduce((n, p) => n + p.textContent.trim().length, 0);

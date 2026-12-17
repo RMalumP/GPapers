@@ -1,10 +1,10 @@
 'use strict';
-/* GPapers para Word: citar (pestaña Citar, localizador, prefijo y sufijo), solo en la bibliografía, @claves, sugerencias al escribir @ y la ventana de búsqueda.
+/* GPaper para Word: citar (pestaña Citar, localizador, prefijo y sufijo), solo en la bibliografía, @claves, sugerencias al escribir @ y la ventana de búsqueda.
    Se carga después de panel-documento.js (el mapa está en la cabecera de panel.js). */
 /* ---- v40.19: solo en la bibliografía, lo seleccionado y @claves ---- */
 async function editAtCursor() {   // «Editar cita» de la cinta
   const tag = await WD.citeAtCursor().catch(() => '');
-  if (!tag || isBibTag(tag) || !docCites()[tag.slice(3)]) return toast('Pon el cursor dentro de una cita de GPapers y pulsa otra vez «Editar cita».', 4000);
+  if (!tag || isBibTag(tag) || !docCites()[tag.slice(3)]) return toast('Pon el cursor dentro de una cita de GPaper y pulsa otra vez «Editar cita».', 4000);
   edOpen(tag);
 }
 async function addBib(ids) {   // obras a la bibliografía sin citarlas (las que ya están, se quedan como están)
@@ -58,7 +58,7 @@ async function fromSelection() {
   GPW.only = ''; $('#q').value = t.split(/\s+/).slice(0, 6).join(' '); drawCite(); return '';
 }
 const keyGuess = p => { const a = pAuthP(p)[0]?.l || 'anon'; return nrm(a).replace(/ /g, '') + (p.year || '') + (nrm(p.title).split(' ').find(w => w.length > 3 && !['the', 'and', 'for', 'del', 'los', 'las', 'una', 'con', 'por', 'que'].includes(w)) || ''); };
-function keyResolve(k) {   // la clave escrita → su paper: la clave fija de GPapers; si no tiene, la que le daría GPapers; o el principio, si solo hay uno
+function keyResolve(k) {   // la clave escrita → su paper: la clave fija de GPaper; si no tiene, la que le daría GPaper; o el principio, si solo hay uno
   const q = String(k).toLowerCase(), P = db.papers;
   const ex = P.filter(p => (p.key || '').toLowerCase() === q); if (ex.length === 1) return ex[0];
   const g = P.filter(p => !p.key && keyGuess(p) === q); if (g.length === 1) return g[0];
@@ -195,7 +195,7 @@ async function scSave(M) {   // M = {acción: 'Alt+1'}; los atajos 2…5 siguen 
   await A.replaceShortcuts(all); prefSet('atajos', JSON.stringify(S)); return all;
 }
 const RIB_ST = {apa: 'apa', ieee: 'ieee', chicago_af: 'chicago_af', chicago_nb: 'chicago_nb', mla: 'mla', vancouver: 'vancouver', une_nf: 'une_nf'};   // el menú Estilo de la cinta
-function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los botones de la pestaña GPapers de la cinta: solo con el panel en «tiempo de ejecución compartido» (Word 2408 o posterior)
+function wireShortcuts() {   // atajos de teclado (atajos.json) y, v40.27, los botones de la pestaña GPaper de la cinta: solo con el panel en «tiempo de ejecución compartido» (Word 2408 o posterior)
   const A = Office.actions; if (!A?.associate) return false;
   const act = (id, fn) => A.associate(id, async ev => { try { await fn(); } catch (e) { toast(e.message, 4000); } finally { try { ev?.completed?.(); } catch (e) {} } });   // un botón de la cinta espera completed()
   const show = tab => { try { Office.addin?.showAsTaskpane?.(); } catch (e) {} if (tab) tabGo(tab); };
@@ -294,7 +294,7 @@ const locJoin = (t, v) => { v = String(v || '').trim(); return v ? (t ? t + ' ' 
 const locSplit = loc => { const m = /^(cap\.|sec\.|párr\.|fig\.|tabla|vol\.|art\.)\s*(.*)$/i.exec(String(loc || '').trim()); return m ? [m[1].toLowerCase(), m[2]] : ['', String(loc || '').trim()]; };
 const locNow = () => locJoin($('#locT').value, $('#loc').value);
 function locClear() { $('#loc').value = ''; $('#pre').value = ''; $('#suf').value = ''; }
-async function edCheck() {   // el cursor está dentro de una cita de GPapers: el panel la ofrece para editarla
+async function edCheck() {   // el cursor está dentro de una cita de GPaper: el panel la ofrece para editarla
   if (!GPW.lib || GPW.edAdd) return;
   const tag = await WD.citeAtCursor().catch(() => ''), c = tag && docCites()[tag.slice(3)];
   if (!c || !/^gp:/.test(tag) || isBibTag(tag)) { if (GPW.ed && !GPW.edDirty) { GPW.ed = null; drawEd(); } return; }
@@ -308,12 +308,12 @@ function drawEd() {
   const b = $('#edit'), E = GPW.ed; b.hidden = !E; $('#citeMain').hidden = !!E && !GPW.edAdd; if (!E) return;
   const c = E.c, X = citeCtx([...GPW.docAll.filter(x => x !== docCites()[E.tag.slice(3)]), c]), pv = citeTxt(citeText(c, X)), mod = c.keep || (c.tx && GPW.mods?.some(m => m.tag === E.tag));
   b.innerHTML = `<div class="edh"><b>✎ Cita donde está el cursor</b><button class="ico x" data-ed="close" aria-label="Cerrar">✕</button></div><div class="prev">Quedará así: <b>${esc(pv)}</b></div>`
-    + (mod ? '<p class="small">✎ Esta cita la cambiaste a mano. Al guardar, GPapers la vuelve a hacer.</p>' : '')
-    + c.ids.map((id, i) => { const p = GPW.lib.get(id), [t, v] = locSplit(c.locs?.[i]); return `<div class="edi"><div class="ch"><b>${p ? esc(pName(p)) + ' (' + esc(p.year || 's. f.') + ')' : '[ya no está en GPapers]'}</b>${c.ids.length > 1 ? `<button class="lnk" data-ed="rm" data-i="${i}" title="Quitar esta obra de la cita">✕ quitar</button>` : ''}</div>
+    + (mod ? '<p class="small">✎ Esta cita la cambiaste a mano. Al guardar, GPaper la vuelve a hacer.</p>' : '')
+    + c.ids.map((id, i) => { const p = GPW.lib.get(id), [t, v] = locSplit(c.locs?.[i]); return `<div class="edi"><div class="ch"><b>${p ? esc(pName(p)) + ' (' + esc(p.year || 's. f.') + ')' : '[ya no está en GPaper]'}</b>${c.ids.length > 1 ? `<button class="lnk" data-ed="rm" data-i="${i}" title="Quitar esta obra de la cita">✕ quitar</button>` : ''}</div>
       <div class="row"><select data-edf="lt" data-i="${i}" aria-label="Tipo">${locOpts(t)}</select><input data-edf="loc" data-i="${i}" value="${esc(v)}" placeholder="45" size="6" aria-label="Número"></div>
       <div class="row"><input data-edf="pre" data-i="${i}" value="${esc(c.pre?.[i] || '')}" placeholder="Prefijo (véase…)"><input data-edf="suf" data-i="${i}" value="${esc(c.suf?.[i] || '')}" placeholder="Sufijo (cursiva añadida…)"></div></div>`; }).join('')
     + (c.fn ? '<p class="small">Va como nota al pie.</p>' : `<div class="seg">${[['p', '(Autor, año)'], ['n', 'Autor (año)'], ['y', '(año)']].map(([k, n]) => `<label><input type="radio" name="edm" value="${k}"${c.m === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>`)
-    + (() => { const SL = bibSlots(GPW.bibL || []); return SL.length > 1 ? `<label class="bbt">Va en la bibliografía <select data-edf="bl"><option value="">Según lo que lleve cada lista</option>${SL.map(t => `<option value="${esc(t)}"${c.bl === t ? ' selected' : ''}>${esc(bibLbl(t))}</option>`).join('')}</select></label>${c.bl && (bibCfg()[c.bl]?.sec || SL.some(k => bibCfg()[k]?.sec)) ? `<label class="small" title="Cambia también la sección de bibliografía de sus obras en GPapers (para todos los documentos)"><input type="checkbox" data-edf="blg"${GPW.ed?.blg ? ' checked' : ''}> También en GPapers</label>` : ''}` : ''; })()   // mover esta cita a otra lista
+    + (() => { const SL = bibSlots(GPW.bibL || []); return SL.length > 1 ? `<label class="bbt">Va en la bibliografía <select data-edf="bl"><option value="">Según lo que lleve cada lista</option>${SL.map(t => `<option value="${esc(t)}"${c.bl === t ? ' selected' : ''}>${esc(bibLbl(t))}</option>`).join('')}</select></label>${c.bl && (bibCfg()[c.bl]?.sec || SL.some(k => bibCfg()[k]?.sec)) ? `<label class="small" title="Cambia también la sección de bibliografía de sus obras en GPaper (para todos los documentos)"><input type="checkbox" data-edf="blg"${GPW.ed?.blg ? ' checked' : ''}> También en GPaper</label>` : ''}` : ''; })()   // mover esta cita a otra lista
     + `<p>${GPW.edAdd ? '<b>Haz clic en el paper que quieres añadir (abajo).</b> <button class="lnk" data-ed="addno">Cancelar</button>' : '<button class="lnk" data-ed="add">＋ Añadir otra obra a esta cita</button>'}</p>`
     + `<div class="acts2"><button class="pri" data-ed="ok">Guardar</button><button data-ed="close">Cancelar</button><button class="danger" data-ed="del">Quitar la cita</button></div>`;
 }
@@ -339,6 +339,6 @@ async function edDo(a, i) {
     toast('Cita quitada.', 3000, async () => { await insertCite(old.ids, old.locs || [], old.m, {pre: old.pre, suf: old.suf}); }); return afterChange(); }
   if (a === 'ok') { const c = {...E.c}; delete c.tx; delete c.keep; for (const k of ['pre', 'suf']) if (c[k] && !c[k].some(Boolean)) delete c[k];
     const old = C[cid]; C[cid] = c; DS.set('gpc')(C); await DS.save(); const blg = E.blg && c.bl; GPW.ed = null; GPW.edDirty = false; drawEd();
-    if (blg) { const n = await secMove(c.ids, bibCfg()[c.bl]?.sec || ''); if (n) toast(`${n === 1 ? 'Su obra cambia' : n + ' obras cambian'} también de sección de bibliografía en GPapers.`, 4000); }   // v40.40
+    if (blg) { const n = await secMove(c.ids, bibCfg()[c.bl]?.sec || ''); if (n) toast(`${n === 1 ? 'Su obra cambia' : n + ' obras cambian'} también de sección de bibliografía en GPaper.`, 4000); }   // v40.40
     await updateAll(true, autoBib() ? 'end' : false); toast('Cita cambiada.', 3000, async () => { const D = docCites(); D[cid] = {...old}; delete D[cid].tx; DS.set('gpc')(D); await DS.save(); await updateAll(true); }); }
 }

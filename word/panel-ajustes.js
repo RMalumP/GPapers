@@ -1,11 +1,11 @@
 'use strict';
-/* GPapers para Word: ajustes del panel y arranque. Es el último archivo del panel (el mapa está en la cabecera de panel.js). */
+/* GPaper para Word: ajustes del panel y arranque. Es el último archivo del panel (el mapa está en la cabecera de panel.js). */
 /* ---- Ajustes ---- */
 function drawCfg() {
   const P = GPW.idx?.projects?.length ? GPW.idx.projects : [{id: 'main', name: 'Proyecto principal'}];
   $('#cPj').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.pj ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const st = docStyle(), O = Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(s.name)}</option>`).join(''); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O;
-  $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPapers para Word ' + GPW.v;
+  $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPaper para Word ' + GPW.v;
   $('#cTheme').value = themeGet();
   $('#cBo').innerHTML = `<b>Bibliografía</b> (regla general; cada lista puede cambiarla en Documento)<label>Orden ${ordSel('*', 'o', true)}</label><label>Números ${ordSel('*', 'n', true)}</label><label>Varias obras del mismo autor ${ordSel('*', 'd', true)}</label>`;   // v40.38
   $('#cLang').value = ['es', 'en'].includes(DS.get('gp_lang')) ? DS.get('gp_lang') : ''; $('#cFnK').value = DS.get('gp_fnk') === 'end' ? 'end' : ''; $('#cIbid').checked = ibidOn(); $('#cSort').checked = keepSorted(); $('#cMan').checked = manualUpd();

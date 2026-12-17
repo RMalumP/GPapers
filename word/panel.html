@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GPapers para Word</title>
+<title>GPaper para Word</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -28,9 +28,9 @@
   <div id="modb" class="warn" hidden></div>
 </header>
 <section id="wel" class="wel" hidden>
-  <h3>Bienvenido a GPapers</h3>
+  <h3>Bienvenido a GPaper</h3>
   <p class="small">Tres pasos y a citar.</p>
-  <div class="step" id="w1"><span class="n">1</span><div><b>Conecta con Google</b><br><small>La misma cuenta que usas en GPapers. Así el panel lee tu biblioteca.</small><div id="wConn"></div></div></div>
+  <div class="step" id="w1"><span class="n">1</span><div><b>Conecta con Google</b><br><small>La misma cuenta que usas en GPaper. Así el panel lee tu biblioteca.</small><div id="wConn"></div></div></div>
   <div class="step off"><span class="n">2</span><div><b>Elige proyecto y estilo</b><br><small>Arriba del todo. Se guardan dentro de este documento.</small></div></div>
   <div class="step off"><span class="n">3</span><div><b>Cita tu primer paper</b><br><small>Búscalo y haz clic, o escribe <b>@</b> y el autor en el texto.</small></div></div>
 </section>
@@ -64,7 +64,7 @@
     <select id="hlP" aria-label="Paper"></select>
     <div id="hlC" class="cols" aria-label="Filtrar por color"></div>
     <div id="hlList" class="list"></div>
-    <button class="sec" id="bSendN" title="Lo que tengas seleccionado en Word pasa a las notas de este paper en GPapers (al sincronizar)">➕ Mandar lo seleccionado en Word a las notas de este paper</button>
+    <button class="sec" id="bSendN" title="Lo que tengas seleccionado en Word pasa a las notas de este paper en GPaper (al sincronizar)">➕ Mandar lo seleccionado en Word a las notas de este paper</button>
   </section>
   <section id="t-doc" class="tab">
     <div class="grid">
@@ -74,7 +74,7 @@
       <button class="tile" id="bTblO"><b>▦ Tabla de síntesis</b><small>De una sección o etiqueta</small></button>
       <button class="tile" id="bBibE" title="Qué obras salen en la bibliografía: quita alguna citada o añade otras sin citarlas"><b>✎ Editar bibliografía</b><small>Quitar o añadir obras</small></button>
     </div>
-    <div class="links"><button class="lnk" id="bMark" title="Pon el cursor donde quieres la bibliografía (por ejemplo, debajo del título «Referencias») y pulsa: la bibliografía se pone o se mueve ahí">📍 La bibliografía va aquí</button><button class="lnk" id="bPdfC" title="Abre en GPapers el PDF de la cita donde está el cursor, en la página citada (Ctrl+Alt+Mayús+P)">📄 PDF de la cita del cursor</button><button class="lnk" id="bOut" title="Inserta un Título 1 por cada sección de GPapers, en su orden">▤ Títulos desde mis secciones</button></div>
+    <div class="links"><button class="lnk" id="bMark" title="Pon el cursor donde quieres la bibliografía (por ejemplo, debajo del título «Referencias») y pulsa: la bibliografía se pone o se mueve ahí">📍 La bibliografía va aquí</button><button class="lnk" id="bPdfC" title="Abre en GPaper el PDF de la cita donde está el cursor, en la página citada (Ctrl+Alt+Mayús+P)">📄 PDF de la cita del cursor</button><button class="lnk" id="bOut" title="Inserta un Título 1 por cada sección de GPaper, en su orden">▤ Títulos desde mis secciones</button></div>
     <div id="docInfo"></div>
   </section>
   <section id="t-exp" class="tab">
@@ -82,10 +82,10 @@
   </section>
   <section id="t-cfg" class="tab">
     <div id="acct"></div>
-    <label>Proyecto de GPapers <select id="cPj"></select></label>
+    <label>Proyecto de GPaper <select id="cPj"></select></label>
     <label>Estilo de cita de este documento <select id="cSty"></select></label>
     <label class="chk"><input type="checkbox" id="cAutoB"> Bibliografía automática: cada obra que cites entra sola en la bibliografía (si no hay, se crea al final del documento)</label>
-    <label>Idioma de citas y bibliografía <select id="cLang"><option value="">Como en GPapers</option><option value="es">Español (y, s. f., Referencias)</option><option value="en">Inglés (&amp;, n.d., References)</option></select></label>
+    <label>Idioma de citas y bibliografía <select id="cLang"><option value="">Como en GPaper</option><option value="es">Español (y, s. f., Referencias)</option><option value="en">Inglés (&amp;, n.d., References)</option></select></label>
     <div id="cBo" class="cbo"></div>
     <label class="chk"><input type="checkbox" id="cFn"> Citas como notas (Chicago notas: completa la primera vez y abreviada después)</label>
     <label>Las notas van <select id="cFnK"><option value="">Al pie de la página</option><option value="end">Al final del documento</option></select></label>
@@ -107,7 +107,7 @@
     <label>Tema <select id="cTheme"><option value="">Automático (como Word)</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
     <p class="small">El proyecto, el estilo y estas opciones se guardan dentro del documento: lo abras donde lo abras, el panel los recuerda.</p>
     <hr>
-    <p class="small">Para mandar el documento a quien no tiene GPapers, mejor <b>Exportar → Copia para entregar</b>: tu documento sigue vivo.</p>
+    <p class="small">Para mandar el documento a quien no tiene GPaper, mejor <b>Exportar → Copia para entregar</b>: tu documento sigue vivo.</p>
     <button id="bUnlink" class="danger">Quitar el complemento de este documento…</button>
     <p class="small">Deja todas las citas y la bibliografía de este documento como texto normal. No se puede deshacer desde aquí (sí con Ctrl+Z en Word).</p>
     <p class="small"><button class="lnk" id="bHelp2">? Ayuda y atajos</button> · <span id="ver"></span></p>
@@ -125,7 +125,7 @@
     <p><b>Bibliografía</b>: con la bibliografía automática (en Ajustes), cada obra que citas entra sola. Para elegir dónde va, pon el cursor y pulsa <b>📍 La bibliografía va aquí</b> (en Documento). <b>✎ Editar bibliografía</b> quita una obra o añade otras sin citarlas. En la cinta, <b>Añadir a bibliografía</b> pone el paper cuyo título tienes seleccionado (o el que busques) sin citarlo. Si pones 📍 sobre tu propio título («Bibliografía»), se usa ese y no se añade otro. En <b>Editar bibliografía</b> cambias el título o lo quitas, y con <b>＋ Añadir aquí</b> haces otra bibliografía con su nombre (por ejemplo «Fuentes primarias») y eliges qué obras lleva. Con <b>＋ Apartado</b> pones subapartados dentro de una bibliografía, y con <b>Las citas nuevas van a</b> eliges a qué lista van las citas desde ese momento; una cita ya puesta se mueve en Editar cita.</p>
     <h3>Atajos de teclado</h3>
     <table class="kb"><tr><td><kbd>Ctrl+Alt+Mayús+C</kbd></td><td>Ventana de búsqueda</td></tr><tr><td><kbd>Ctrl+Alt+Mayús+1…5</kbd></td><td>Citar la sugerencia 1…5 al escribir @</td></tr><tr><td><kbd>Ctrl+Alt+Mayús+P</kbd></td><td>Abrir el PDF de la cita del cursor</td></tr><tr><td><kbd>Ctrl+Alt+Mayús+G</kbd></td><td>Mostrar este panel</td></tr><tr><td><kbd>Enter</kbd> en el buscador</td><td>Citar el primero</td></tr></table>
-    <p class="small">Los atajos y la pestaña <b>GPapers</b> de la cinta necesitan Word de Microsoft 365 (versión 2408 o posterior).</p>
+    <p class="small">Los atajos y la pestaña <b>GPaper</b> de la cinta necesitan Word de Microsoft 365 (versión 2408 o posterior).</p>
   </div>
 </div>
 <div id="toastBox" class="toastb" hidden><span id="toast" class="toast"></span><button id="toastU" class="undo" hidden>Deshacer</button></div>

@@ -246,7 +246,7 @@ html.mv #epSel{position:fixed;gap:8px}html.mv #epSel .vwc{width:32px;height:32px
 .card.fover,.rw.fover{outline:3px dashed var(--pri);outline-offset:2px;background:color-mix(in srgb,var(--pri) 8%,var(--card))}
 #dlg.fover .pdfrow,#dlg .pdfrow.fover{outline:2px dashed var(--pri);outline-offset:3px;border-radius:6px;background:color-mix(in srgb,var(--pri) 8%,transparent)}
 .pdfrow .pdfdz{opacity:.65}
-/* v39.45: selección propia en táctil (js/visor.js, TS): el navegador no selecciona (ni saca su menú) y GPapers pinta la selección */
+/* v39.45: selección propia en táctil (js/visor.js, TS): el navegador no selecciona (ni saca su menú) y GPaper pinta la selección */
 #vw.tsel .textLayer,#vw.tsel .textLayer *,#ep.tsel #epDoc,#ep.tsel #epDoc *{-webkit-user-select:none;user-select:none}
 #vw,#ep{-webkit-touch-callout:none}
 #vw>:first-child,#ep>:first-child{margin-top:0}   /* v40.7: sin la franja de 16 px que los diálogos dejan encima de su primer elemento */

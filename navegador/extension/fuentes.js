@@ -1,4 +1,4 @@
-/* GPapers para el navegador: buscadores especializados con resultados dentro de la extensión (además de Google Scholar).
+/* GPaper para el navegador: buscadores especializados con resultados dentro de la extensión (además de Google Scholar).
    Todos tienen API abierta y sin clave: PubMed, Europe PMC, Semantic Scholar, OpenAlex, CrossRef, arXiv y DOAJ.
    Cada uno devuelve {items, total, hayMas, web}; cada item: {titulo, autores, fuente, anio, resumen, url, doi, pmid, pdf, citadoPor, docs}. */
 const txtL = s => String(s ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();

@@ -1,4 +1,4 @@
-/* GPapers para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
+/* GPaper para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
 const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, apAuto: true, autoLeer: false, aCap: true, aLeg: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: '', proxyAuto: true};
@@ -51,12 +51,12 @@ function libDibuja() {
   $('fSec').parentElement.parentElement.hidden = !L || !L.sections.length; $('fTagsF').hidden = !L; tagsDibuja();
   yaDibuja(); otrosDibuja(); enlDibuja();
 }
-/* v1.3: varias etiquetas al guardar, con autocompletado de las tuyas y nuevas (GPapers las crea al recogerlo) */
+/* v1.3: varias etiquetas al guardar, con autocompletado de las tuyas y nuevas (GPaper las crea al recogerlo) */
 S.tags = [];
 const tagBusca = n => (S.lib?.tags || []).find(t => t.name.toLowerCase() === n.trim().toLowerCase());
 function tagsDibuja() {
   $('fTags').querySelectorAll('.tg').forEach(x => x.remove());
-  S.tags.forEach((n, i) => { const t = tagBusca(n), e = document.createElement('span'); e.className = 'tg' + (t ? '' : ' nueva'); e.title = t ? 'Etiqueta de tu biblioteca' : 'Etiqueta nueva: GPapers la creará';
+  S.tags.forEach((n, i) => { const t = tagBusca(n), e = document.createElement('span'); e.className = 'tg' + (t ? '' : ' nueva'); e.title = t ? 'Etiqueta de tu biblioteca' : 'Etiqueta nueva: GPaper la creará';
     e.innerHTML = `${esc(t ? t.name : n)}${t ? '' : '<small>&nbsp;(nueva)</small>'}<button type="button" aria-label="Quitar">×</button>`; e.querySelector('button').onclick = () => { S.tags.splice(i, 1); tagsDibuja(); }; $('fTagI').before(e); });
 }
 function tagAnade() { const v = $('fTagI').value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); if (v && !S.tags.some(x => x.toLowerCase() === v.toLowerCase())) S.tags.push(v); $('fTagI').value = ''; tagsDibuja(); }
@@ -73,7 +73,7 @@ function yaDibuja() {
 /* ---- Conexión con Google ---- */
 function conDibuja() {
   const a = $('aviso');
-  a.hidden = S.con; if (!S.con) a.innerHTML = '<span>Sin Google Drive: lo que guardes irá a GPapers en este navegador (lo recoge al abrirlo aquí). Conecta Drive para tenerlo en todos tus dispositivos.</span><button type="button" id="bCon" class="pri peq">Conectar</button>';
+  a.hidden = S.con; if (!S.con) a.innerHTML = '<span>Sin Google Drive: lo que guardes irá a GPaper en este navegador (lo recoge al abrirlo aquí). Conecta Drive para tenerlo en todos tus dispositivos.</span><button type="button" id="bCon" class="pri peq">Conectar</button>';
   if (!S.con) $('bCon').onclick = () => pide({tipo: 'conectar'}).then(() => window.close());
   $('cuenta').innerHTML = S.con ? '<span>✓ Conectado con tu Google Drive</span><button type="button" id="bDes">Desconectar</button>' : '<span>Sin conectar con Google Drive</span><button type="button" id="bCon2" class="pri peq">Conectar</button>';
   if (S.con) $('bDes').onclick = async () => { await pide({tipo: 'desconectar'}); S.con = false; AJ.proyectos = []; S.lib = null; pjDibuja(); libDibuja(); conDibuja(); };
@@ -84,7 +84,7 @@ function conDibuja() {
 const esScholar = () => /^https:\/\/scholar\.google\.[a-z.]+\//.test(S.tab?.url || '');
 async function leerBoton() {
   $('cargando').hidden = true; $('leerB').hidden = false; $('ficha').hidden = $('nada').hidden = true;
-  if (esScholar()) $('leerTxt').textContent = 'Estás en Google Scholar: guarda cada resultado con su botón «＋ GPapers» de la página, o búscalo en la pestaña G Scholar. Si aun así quieres leer esta página, pulsa el botón.';
+  if (esScholar()) $('leerTxt').textContent = 'Estás en Google Scholar: guarda cada resultado con su botón «＋ GPaper» de la página, o búscalo en la pestaña G Scholar. Si aun así quieres leer esta página, pulsa el botón.';
   if (AJ.aSel) try {   // lo seleccionado sí se mira (es inmediato): con texto seleccionado, se busca en Scholar como en la extensión oficial
     const [{result}] = await Promise.race([B.scripting.executeScript({target: {tabId: S.tab.id}, func: () => String(getSelection?.() || '').replace(/\s+/g, ' ').trim().slice(0, 2000)}), new Promise((_, ko) => setTimeout(ko, 1500))]);
     if (result) { $('iGs').value = result; tab('Scholar'); }
@@ -144,11 +144,11 @@ function pdfDibuja() {
   $('fPdf').checked = AJ.aPdf; let n = ''; try { const x = new URL(u); n = (S.pag.pdfOa ? 'gratuito · ' : '') + x.hostname.replace(/^www\./, '') + (S.pag.esPdf ? ' · esta pestaña' : ''); } catch (e) {}
   $('fPdfN').textContent = n; $('fPdfN').title = u;
 }
-function fichaPdf() {   // un PDF sin datos: va a la bandeja «PDF por citar» de GPapers, que busca el DOI dentro
+function fichaPdf() {   // un PDF sin datos: va a la bandeja «PDF por citar» de GPaper, que busca el DOI dentro
   $('ficha').hidden = false; $('nada').hidden = true;
   $('fTipo').textContent = 'PDF'; let n = ''; try { n = decodeURIComponent(new URL(S.pag.url).pathname.split('/').pop()); } catch (e) {}
   $('fTit').textContent = S.pag.titulo && !/^https?:/.test(S.pag.titulo) ? S.pag.titulo : n || 'Documento PDF'; $('fTit').contentEditable = 'false';
-  $('fAut').textContent = 'No he encontrado el DOI en la página.'; $('fRev').textContent = 'Se guardará en la bandeja «PDF por citar» de GPapers, que busca el DOI dentro del PDF.';
+  $('fAut').textContent = 'No he encontrado el DOI en la página.'; $('fRev').textContent = 'Se guardará en la bandeja «PDF por citar» de GPaper, que busca el DOI dentro del PDF.';
   $('fDoi').textContent = ''; $('fPdfF').hidden = true; $('fSec').parentElement.parentElement.hidden = true;
   $('fCapF').hidden = $('fModo').hidden = $('fEnlF').hidden = $('fLegF').hidden = true; $('qgNada').textContent = '📄 El PDF de esta pestaña.'; $('qgNada').hidden = false;
 }
@@ -158,7 +158,7 @@ function nadaDibuja() {
   $('bWeb').hidden = !!S.pag.sinAcceso || !S.pag.csl || !!S.pag.fichero;
   if (S.pag.fichero) {   // un .bib o un .ris abierto en la pestaña
     const L = trocear(S.pag.texto, S.pag.fichero); $('nadaTxt').textContent = `Es un archivo ${S.pag.fichero === 'bib' ? 'BibTeX' : 'RIS'} con ${L.length} ${L.length === 1 ? 'referencia' : 'referencias'}.`;
-    $('fBus').hidden = true; $('bFich').hidden = !L.length; $('bFich').textContent = `Importar ${L.length === 1 ? 'la referencia' : 'las ' + L.length + ' referencias'} a GPapers`;
+    $('fBus').hidden = true; $('bFich').hidden = !L.length; $('bFich').textContent = `Importar ${L.length === 1 ? 'la referencia' : 'las ' + L.length + ' referencias'} a GPaper`;
     $('bFich').onclick = () => mandar(L.slice(0, 500).map(x => ({ref: {[S.pag.fichero]: x}, url: S.pag.url, titulo: ''})), $('bFich'));
   }
 }
@@ -186,7 +186,7 @@ async function mandar(items, boton) {
     boton.textContent = '✓ Guardado'; return r;
   } catch (e) { estado('⚠ ' + esc(e.message), 'mal'); boton.disabled = false; }
 }
-/* ---- v1.3: la captura, como archivo aparte (no cuenta como PDF); se puede enlazar a un paper que ya está en GPapers ---- */
+/* ---- v1.3: la captura, como archivo aparte (no cuenta como PDF); se puede enlazar a un paper que ya está en GPaper ---- */
 function enlDibuja() {
   const L = S.lib?.papers?.filter(p => p.title) || [], puede = !!S.esWeb && L.length > 0, cap = puede && $('mCaptura').checked;
   $('fModo').hidden = !puede; if (!puede) $('mNueva').checked = true;
@@ -202,7 +202,7 @@ function enlElige() {
   S.enlace = p ? {id: p.id, title: p.title} : null;
   $('fEnlN').textContent = p ? '✓ La captura irá a este paper; la página no se guarda como referencia.' : $('fEnl').value.trim() ? 'Elige un título de la lista.' : '';
   const cap = !$('fEnlF').hidden; if (cap) $('fYa').hidden = true; else $('fYa').hidden = !S.ya;
-  $('bGuardar').textContent = cap ? '📸 Enlazar la captura al paper' : 'Guardar en GPapers'; $('bGuardar').disabled = cap && !p;
+  $('bGuardar').textContent = cap ? '📸 Enlazar la captura al paper' : 'Guardar en GPaper'; $('bGuardar').disabled = cap && !p;
   $('fSec').disabled = cap; $('fTagsF').classList.toggle('apagado', cap);
 }
 $('fEnl').oninput = enlElige;
@@ -320,7 +320,7 @@ function gsItem(it) {
   return `<li><a class="gsT" href="${esc(it.url || GS.url(it.titulo))}" target="_blank">${it.tipo ? `<span class="gsTipo">[${esc(it.tipo)}]</span>` : ''}${esc(it.titulo)}</a>
     <div class="gsA">${esc(it.autores)}${it.fuente ? ' - ' + esc(it.fuente) : ''}${it.anio ? ', ' + esc(it.anio) : ''}</div>
     ${it.resumen ? `<div class="gsR">${esc(it.resumen)}</div>` : ''}
-    <div class="gsAcc">${ya ? '<span class="est si" title="Ya está en tu biblioteca de GPapers">★</span>' : `<button type="button" class="est" data-a="g" title="${it.pdf ? 'Guardar en GPapers con el PDF' : 'Guardar en GPapers'}" aria-label="Guardar en GPapers">☆</button>`}
+    <div class="gsAcc">${ya ? '<span class="est si" title="Ya está en tu biblioteca de GPaper">★</span>' : `<button type="button" class="est" data-a="g" title="${it.pdf ? 'Guardar en GPaper con el PDF' : 'Guardar en GPaper'}" aria-label="Guardar en GPaper">☆</button>`}
       ${it.cid ? '<button type="button" data-a="c">❝ Citar</button>' : ''}
       ${it.citadoPor ? (it.citadoUrl ? `<button type="button" data-a="p">Citado por ${it.citadoPor}</button>` : `<span class="small">Citado por ${it.citadoPor}</span>`) : ''}
       ${it.relUrl ? '<button type="button" data-a="r">Artículos relacionados</button>' : ''}
@@ -378,7 +378,7 @@ $('aLect').onchange = () => { AJ.lectura = $('aLect').value; B.storage.local.set
 $('aPdf').onchange = () => { AJ.aPdf = $('aPdf').checked; B.storage.local.set({aPdf: AJ.aPdf}); };
 $('aWebBtn').onchange = $('aWebs').onchange = async () => {
   AJ.webBtn = $('aWebBtn').checked; AJ.showWebs = $('aWebs').checked; B.storage.local.set({webBtn: AJ.webBtn, showWebs: AJ.showWebs});
-  $('aGpEst').textContent = '…'; try { await pide({tipo: 'ajGp', webBtn: AJ.webBtn, showWebs: AJ.showWebs}); $('aGpEst').textContent = '✓ Guardado: GPapers lo aplica al sincronizar.'; } catch (e) { $('aGpEst').textContent = '⚠ ' + e.message; }
+  $('aGpEst').textContent = '…'; try { await pide({tipo: 'ajGp', webBtn: AJ.webBtn, showWebs: AJ.showWebs}); $('aGpEst').textContent = '✓ Guardado: GPaper lo aplica al sincronizar.'; } catch (e) { $('aGpEst').textContent = '⚠ ' + e.message; }
 };
 $('aCap').onchange = () => { AJ.aCap = $('aCap').checked; B.storage.local.set({aCap: AJ.aCap}); };
 $('aLeg').onchange = () => { AJ.aLeg = $('aLeg').checked; B.storage.local.set({aLeg: AJ.aLeg}); };
@@ -386,7 +386,7 @@ $('aAuto').onchange = () => { AJ.autoLeer = $('aAuto').checked; B.storage.local.
 $('aReg').onchange = () => { AJ.registro = $('aReg').checked; B.storage.local.set({registro: AJ.registro}); };
 $('aApAuto').onchange = () => { AJ.apAuto = $('aApAuto').checked; B.storage.local.set({apAuto: AJ.apAuto}); };
 $('aRegB').onclick = async () => { const b = $('aRegB'); b.disabled = true;
-  try { const {texto} = await pide({tipo: 'registro'}); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + texto], {type: 'text/plain;charset=utf-8'})); a.download = 'GPapers - registro de consultas.txt'; document.body.appendChild(a); a.click(); a.remove(); }
+  try { const {texto} = await pide({tipo: 'registro'}); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + texto], {type: 'text/plain;charset=utf-8'})); a.download = 'GPaper - registro de consultas.txt'; document.body.appendChild(a); a.click(); a.remove(); }
   catch (e) { estado('⚠ No se pudo leer el registro: ' + esc(e.message), 'mal'); } b.disabled = false; };
 $('aSel').onchange = () => { AJ.aSel = $('aSel').checked; B.storage.local.set({aSel: AJ.aSel}); };
 $('aWeb').onchange = () => { let v = $('aWeb').value.trim(); if (v && !v.endsWith('/')) v += '/'; if (v && !/^https:\/\//.test(v)) return; AJ.web = v; B.storage.local.set({web: v}); };

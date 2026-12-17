@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem GPapers para Typst: instala el paquete gpapers (Typst) y la extensión de VS Code, solo para tu usuario y sin permisos de administrador.
+rem GPaper para Typst: instala el paquete gpapers (Typst) y la extensión de VS Code, solo para tu usuario y sin permisos de administrador.
 set "P=%APPDATA%\typst\packages\local\gpapers\0.1.0"
 if not exist "%~dp0gpapers\0.1.0\lib.typ" (
   echo No encuentro la carpeta gpapers. Descomprime el zip entero y ejecuta este archivo desde la carpeta descomprimida.
@@ -23,11 +23,11 @@ if errorlevel 1 (
 ) else (
   call code --install-extension "%~dp0gpapers-typst.vsix" --force >nul
   call code --install-extension myriad-dreamin.tinymist >nul
-  echo  Extensiones de VS Code instaladas: GPapers para Typst y Tinymist (Typst con vista previa).
+  echo  Extensiones de VS Code instaladas: GPaper para Typst y Tinymist (Typst con vista previa).
 )
 echo.
 echo  Para empezar: en VS Code, Archivo - Abrir carpeta (la de tu documento de Word),
-echo  Ctrl+Mayus+P - "GPapers: nuevo main.typ desde un documento de Word".
+echo  Ctrl+Mayus+P - "GPaper: nuevo main.typ desde un documento de Word".
 echo  Mas detalles en LEEME.txt.
 echo.
 pause

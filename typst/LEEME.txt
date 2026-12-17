@@ -1,36 +1,36 @@
-GPapers para Typst
+GPaper para Typst
 ==================
 
-Escribes en Word con el complemento GPapers y Typst maqueta tu documento con las plantillas de tesis o de artículo.
+Escribes en Word con el complemento GPaper y Typst maqueta tu documento con las plantillas de tesis o de artículo.
 Guardas en Word y la vista previa se rehace sola, con las citas y la bibliografía.
 
 INSTALAR (Windows, una vez)
 1. Descomprime este zip entero.
 2. Doble clic en instalar.cmd. Instala:
    - el paquete de Typst «gpapers» (lee el .docx), en tu carpeta de usuario;
-   - en VS Code, la extensión GPapers para Typst y Tinymist (Typst con vista previa).
+   - en VS Code, la extensión GPaper para Typst y Tinymist (Typst con vista previa).
    desinstalar.cmd lo quita.
 
 EMPEZAR
-1. En Word, pestaña Documento del panel GPapers: «⬇ Exportar a Typst» → «🔗 En vivo con Typst».
-   Así GPapers mantiene el refs.bib de ese documento en tu Drive privado.
-2. En GPapers: Configuración → Notas y citas → Typst (desde Word) → «Carpeta para VS Code»: elige la carpeta donde está tu .docx.
-   GPapers escribe ahí refs.bib y lo pone al día en cada sincronización.
-3. En VS Code: Archivo → Abrir carpeta (la del .docx). Ctrl+Mayús+P → «GPapers: nuevo main.typ desde un documento de Word».
+1. En Word, pestaña Documento del panel GPaper: «⬇ Exportar a Typst» → «🔗 En vivo con Typst».
+   Así GPaper mantiene el refs.bib de ese documento en tu Drive privado.
+2. En GPaper: Configuración → Notas y citas → Typst (desde Word) → «Carpeta para VS Code»: elige la carpeta donde está tu .docx.
+   GPaper escribe ahí refs.bib y lo pone al día en cada sincronización.
+3. En VS Code: Archivo → Abrir carpeta (la del .docx). Ctrl+Mayús+P → «GPaper: nuevo main.typ desde un documento de Word».
    Elige la plantilla. Se abre main.typ: pulsa el icono de vista previa (arriba a la derecha).
 4. Rellena en main.typ los datos de la portada (universidad, director…).
 
 ESCRIBIR DIRECTAMENTE EN TYPST
 - Al escribir @ salen tus referencias (autor, año, título). Ctrl+Alt+Mayús+C abre el buscador y pregunta la página.
-- Las referencias se leen de los .bib de la carpeta abierta. Para tener toda la biblioteca, activa en GPapers
-  «Mantener mis referencias (.bib) en mi Drive» y añade ese archivo en VS Code: Ajustes → GPapers → Archivos Bib.
+- Las referencias se leen de los .bib de la carpeta abierta. Para tener toda la biblioteca, activa en GPaper
+  «Mantener mis referencias (.bib) en mi Drive» y añade ese archivo en VS Code: Ajustes → GPaper → Archivos Bib.
 
 VARIAS BIBLIOGRAFÍAS Y APARTADOS (como en Word; hace falta Typst 0.15 o posterior, el de Tinymist al día)
 - Desde Word: las bibliografías y apartados del documento (con título o sin él, cada una con sus obras) salen igual en Typst.
   Si en Word elegiste otro orden, números o la raya para el autor repetido, Typst copia la lista tal como está en Word.
 - Escribiendo en Typst, en VS Code (Ctrl+Mayús+P):
-  «GPapers: nueva bibliografía», «GPapers: añadir apartado a la bibliografía»,
-  «GPapers: las citas nuevas van a…» (también en la barra de abajo) y «GPapers: mover la cita a otra lista» (clic derecho sobre @clave).
+  «GPaper: nueva bibliografía», «GPaper: añadir apartado a la bibliografía»,
+  «GPaper: las citas nuevas van a…» (también en la barra de abajo) y «GPaper: mover la cita a otra lista» (clic derecho sobre @clave).
 
 TYPST.APP (en el navegador)
 - Sube a tu proyecto los cuatro archivos de la carpeta gpapers\0.1.0, tu .docx y refs.bib.

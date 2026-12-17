@@ -1,6 +1,6 @@
 'use strict';
-/* GPapers para Typst (v40.26; v40.41: varias bibliografías y apartados como en Word, «las citas nuevas van a…» y mover citas de lista): citas desde los .bib que escribe GPapers (refs.bib de cada documento, gpapers-biblioteca.bib con toda la
-   biblioteca, o los que pongas en Ajustes → GPapers). Sin dependencias ni compilación: se instala tal cual (.vsix). */
+/* GPaper para Typst (v40.26; v40.41: varias bibliografías y apartados como en Word, «las citas nuevas van a…» y mover citas de lista): citas desde los .bib que escribe GPaper (refs.bib de cada documento, gpapers-biblioteca.bib con toda la
+   biblioteca, o los que pongas en Ajustes → GPaper). Sin dependencias ni compilación: se instala tal cual (.vsix). */
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
@@ -68,14 +68,14 @@ const hover = {
   async provideHover(doc, pos) {
     const r = doc.getWordRangeAtPosition(pos, /@[\w:.-]+|<[\w:.-]+>/); if (!r) return;
     await refs(); const k = doc.getText(r).replace(/^[@<]|>$/g, ''), e = REFS.get(k) || REFS.get(k.replace(/[.:]+$/, ''));
-    return e ? new vscode.Hover(new vscode.MarkdownString(`**GPapers** · ${ref(e)}`), r) : undefined;
+    return e ? new vscode.Hover(new vscode.MarkdownString(`**GPaper** · ${ref(e)}`), r) : undefined;
   }
 };
 
-/* ---- GPapers: citar (buscador) ---- */
+/* ---- GPaper: citar (buscador) ---- */
 async function citar() {
   const ed = vscode.window.activeTextEditor; if (!ed) return;
-  await refs(); if (!REFS.size) return vscode.window.showWarningMessage('No hay referencias: pon el refs.bib de GPapers en la carpeta, o añade tu .bib en Ajustes → GPapers.');
+  await refs(); if (!REFS.size) return vscode.window.showWarningMessage('No hay referencias: pon el refs.bib de GPaper en la carpeta, o añade tu .bib en Ajustes → GPaper.');
   const items = [...REFS.values()].map(e => ({label: etq(e), description: e.key, detail: e.title || '', e}));
   const sel = await vscode.window.showQuickPick(items, {canPickMany: true, matchOnDescription: true, matchOnDetail: true, placeHolder: 'Busca por autor, año, título o clave (puedes marcar varias)'});
   if (!sel || !sel.length) return;
@@ -93,10 +93,10 @@ function textoCita(keys, pag) {
   return keys.map((k, i) => '@' + k + (i === keys.length - 1 && loc ? `[${loc.replace(/[\[\]\\]/g, '\\$&')}]` : '')).join(' ');
 }
 
-/* ---- GPapers: nuevo main.typ desde un documento de Word (paquete gpapers, en vivo) ---- */
+/* ---- GPaper: nuevo main.typ desde un documento de Word (paquete gpapers, en vivo) ---- */
 function mainTyp(docx, plantilla) {
   return `// Tu documento de Word maquetado con Typst. Guarda en Word y la vista previa se rehace.
-// refs.bib lo escribe GPapers (Configuración → Notas y citas → Typst): las citas salen con el estilo del documento.
+// refs.bib lo escribe GPaper (Configuración → Notas y citas → Typst): las citas salen con el estilo del documento.
 #import "@local/gpapers:0.1.0": *
 #let doc = read("${docx.replace(/"/g, '\\"')}", encoding: none)
 #show: ${plantilla}.with(
@@ -116,7 +116,7 @@ async function nuevo() {
   try { await vscode.workspace.fs.stat(dest); const ok = await vscode.window.showWarningMessage('Ya hay un main.typ en esa carpeta. ¿Sustituirlo?', {modal: true}, 'Sustituir'); if (ok !== 'Sustituir') return; } catch (e) {}
   await vscode.workspace.fs.writeFile(dest, Buffer.from(mainTyp(name, pl.label), 'utf8'));
   await vscode.window.showTextDocument(dest);
-  try { await vscode.workspace.fs.stat(vscode.Uri.joinPath(dir, 'refs.bib')); } catch (e) { vscode.window.showInformationMessage('Falta refs.bib: en Word pulsa «🔗 En vivo con Typst» y en GPapers elige esta carpeta en Configuración → Notas y citas → Typst.'); }
+  try { await vscode.workspace.fs.stat(vscode.Uri.joinPath(dir, 'refs.bib')); } catch (e) { vscode.window.showInformationMessage('Falta refs.bib: en Word pulsa «🔗 En vivo con Typst» y en GPaper elige esta carpeta en Configuración → Notas y citas → Typst.'); }
 }
 
 /* ---- v40.26: avisos de citas cuya clave no está en ningún .bib (ni es una etiqueta <…> del propio documento) ---- */
@@ -140,8 +140,8 @@ async function revisar(doc) {
   await refs();
   if (!REFS.size) return DIAG.set(doc.uri, []);
   DIAG.set(doc.uri, faltan(doc.getText()).map(f => {
-    const d = new vscode.Diagnostic(new vscode.Range(f.linea, f.ini, f.linea, f.fin), `GPapers: «${f.k}» no está en tus .bib. Cítalo desde GPapers o revisa la clave.`, vscode.DiagnosticSeverity.Warning);
-    d.source = 'GPapers'; return d; }));
+    const d = new vscode.Diagnostic(new vscode.Range(f.linea, f.ini, f.linea, f.fin), `GPaper: «${f.k}» no está en tus .bib. Cítalo desde GPaper o revisa la clave.`, vscode.DiagnosticSeverity.Warning);
+    d.source = 'GPaper'; return d; }));
 }
 const revisarTodo = () => (vscode.workspace.textDocuments || []).forEach(d => revisar(d).catch(() => {}));
 
@@ -199,7 +199,7 @@ async function alDestino(key) {   // la cita recién puesta va a la lista elegid
 async function elegirDestino() {
   const ed = vscode.window.activeTextEditor; if (!ed) return;
   const L = listas(ed.document.getText()).filter(l => l.claves);
-  if (!L.length) return vscode.window.showInformationMessage('Este documento no tiene listas con obras propias. Crea una con «GPapers: nueva bibliografía» o «GPapers: añadir apartado».');
+  if (!L.length) return vscode.window.showInformationMessage('Este documento no tiene listas con obras propias. Crea una con «GPaper: nueva bibliografía» o «GPaper: añadir apartado».');
   const sel = await vscode.window.showQuickPick([{label: 'Según cada lista', description: 'Las citas nuevas van a la bibliografía general', l: null}, ...L.map(l => ({label: nombreLista(l), description: `${l.claves.length} obras`, l}))], {placeHolder: 'Las citas nuevas van a…'});
   if (!sel) return;
   await ESTADO?.update(destinoKey(ed.document), sel.l ? {linea: sel.l.linea, titulo: sel.l.titulo} : undefined); pintarBarra();
@@ -212,7 +212,7 @@ async function mover() {   // la cita bajo el cursor (o las claves seleccionadas
   const keys = r ? [doc.getText(r).replace(/^[@<]|>$/g, '').replace(/[.:]+$/, '')] : [...new Set([...sel.matchAll(/@([\w:.-]*\w)/g)].map(m => m[1]))];
   if (!keys.length) return vscode.window.showInformationMessage('Pon el cursor en una cita (@clave) o selecciona varias.');
   const L = listas(doc.getText()), con = L.filter(l => l.claves);
-  if (!L.length) return vscode.window.showInformationMessage('Este documento no tiene bibliografías del paquete gpapers. Crea una con «GPapers: nueva bibliografía».');
+  if (!L.length) return vscode.window.showInformationMessage('Este documento no tiene bibliografías del paquete gpapers. Crea una con «GPaper: nueva bibliografía».');
   const aqui = con.filter(l => keys.some(k => l.claves.includes(k)));
   const ops = [...con.map(l => ({label: (aqui.includes(l) ? '$(check) ' : '') + nombreLista(l), description: `${l.claves.length} obras`, l})), {label: 'Ninguna en concreto', description: 'Sale en la lista general (la que no tiene claves)', l: null}];
   const s = await vscode.window.showQuickPick(ops, {placeHolder: `Mover ${keys.length === 1 ? '«' + keys[0] + '»' : keys.length + ' citas'} a…`});
@@ -244,12 +244,12 @@ async function nuevaBib() {
   if (!q) return;
   let ks = [];
   if (q.v === 'elegir') { const s = await vscode.window.showQuickPick([...REFS.values()].map(e => ({label: etq(e), description: e.key, detail: e.title || '', e})), {canPickMany: true, matchOnDescription: true, matchOnDetail: true, placeHolder: 'Marca las obras de esta lista (citadas o no)'}); if (!s) return; ks = s.map(x => x.e.key); }
-  const st = L.length ? null : await vscode.window.showQuickPick(ESTILOS.map(([v, label]) => ({label, description: v, v})), {placeHolder: 'Estilo (el de tu documento en GPapers)'});
+  const st = L.length ? null : await vscode.window.showQuickPick(ESTILOS.map(([v, label]) => ({label, description: v, v})), {placeHolder: 'Estilo (el de tu documento en GPaper)'});
   if (!L.length && !st) return;
   const tt = titulo ? `[${titulo.replace(/[\[\]\\#]/g, '\\$&')}]` : 'none';
   const txt = `#referencias(read("${rutaBib(doc)}")${q.v === 'resto' ? '' : `, claves: ${tupla(ks)}`}, title: ${tt})`;
   await insertar(ed, (st ? `#set bibliography(style: "${st.v}")\n` : '') + txt + '\n');
-  if (q.v === 'man') vscode.window.showInformationMessage('Lista creada. Para llenarla: «GPapers: las citas nuevas van a…», o pon el cursor en una cita y «GPapers: mover la cita a otra lista».');
+  if (q.v === 'man') vscode.window.showInformationMessage('Lista creada. Para llenarla: «GPaper: las citas nuevas van a…», o pon el cursor en una cita y «GPaper: mover la cita a otra lista».');
   pintarBarra();
 }
 async function apartado() {
@@ -275,10 +275,10 @@ function activate(ctx) {
     vscode.commands.registerCommand('gpapers.destino', elegirDestino),
     vscode.commands.registerCommand('gpapers.mover', mover),
     vscode.commands.registerCommand('gpapers.alDestino', k => alDestino(k)),
-    vscode.commands.registerCommand('gpapers.recargar', async () => { CARGA = null; const M = await refs(); vscode.window.showInformationMessage(`GPapers: ${M.size} referencias.`); }));
+    vscode.commands.registerCommand('gpapers.recargar', async () => { CARGA = null; const M = await refs(); vscode.window.showInformationMessage(`GPaper: ${M.size} referencias.`); }));
   DIAG = vscode.languages.createDiagnosticCollection('gpapers'); ctx.subscriptions.push(DIAG);
   ESTADO = ctx.workspaceState || null;
-  if (vscode.window.createStatusBarItem) { BARRA = vscode.window.createStatusBarItem(vscode.StatusBarAlignment?.Right, 100); BARRA.command = 'gpapers.destino'; BARRA.tooltip = 'GPapers: a qué lista van las citas nuevas'; ctx.subscriptions.push(BARRA);
+  if (vscode.window.createStatusBarItem) { BARRA = vscode.window.createStatusBarItem(vscode.StatusBarAlignment?.Right, 100); BARRA.command = 'gpapers.destino'; BARRA.tooltip = 'GPaper: a qué lista van las citas nuevas'; ctx.subscriptions.push(BARRA);
     if (vscode.window.onDidChangeActiveTextEditor) ctx.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(pintarBarra)); }
   let espera = null;
   ctx.subscriptions.push(vscode.workspace.onDidOpenTextDocument(d => revisar(d).catch(() => {})),

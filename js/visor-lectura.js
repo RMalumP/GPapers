@@ -114,7 +114,7 @@ async function lnPrev(t, R) {   // la vista previa del destino: el trozo de la p
     await p.proxy.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp, pageColors: vwPC()}).promise;
     if (gen !== VW.gen || LN.t !== t) return; box.replaceChildren(cv); lnPlace(pp, R, $('#vw'));
   } catch (e) { if (LN.t === t) pp.querySelector('.lncv').innerHTML = '<p class="empty">No se pudo pintar la vista previa.</p>'; }
-  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // «➕ Añadir a GPapers» o «✓ Ya en tu biblioteca»
+  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // «➕ Añadir a GPaper» o «✓ Ya en tu biblioteca»
 }
 async function lnCol(p, t) {   // qué trozo enseñar: desde el destino hacia abajo y, en un PDF a dos columnas, solo su columna (si no, la letra sale diminuta)
   const v = vwVp(p), c = vwCropOn(), L = c ? c.l : 0, Rr = p.w - (c ? c.r : 0), y0 = Math.max(0, t.y - 6);

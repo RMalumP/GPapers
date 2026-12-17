@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Complemento de Word de GPapers. Se instala desde una carpeta compartida: ver word/LEEME.md.
-     v1.2: pestaña GPapers en la cinta (citar, actualizar, bibliografía, revisar, PDF, exportar y estilo). v1.1: botón en la pestaña Inicio, panel en tiempo de ejecución compartido y atajos de teclado (atajos.json; Word 2408 o posterior).
+<!-- Complemento de Word de GPaper. Se instala desde una carpeta compartida: ver word/LEEME.md.
+     v1.2: pestaña GPaper en la cinta (citar, actualizar, bibliografía, revisar, PDF, exportar y estilo). v1.1: botón en la pestaña Inicio, panel en tiempo de ejecución compartido y atajos de teclado (atajos.json; Word 2408 o posterior).
      Si tu Word no lo carga, usa manifest-basico.xml (el mismo complemento, sin botón ni atajos). -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10</Id>
   <Version>1.4.0.0</Version>
-  <ProviderName>GPapers</ProviderName>
+  <ProviderName>GPaper</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
-  <DisplayName DefaultValue="GPapers"/>
-  <Description DefaultValue="Cita desde tu biblioteca de GPapers: citas y bibliografía que se actualizan solas, en tus estilos."/>
+  <DisplayName DefaultValue="GPaper"/>
+  <Description DefaultValue="Cita desde tu biblioteca de GPaper: citas y bibliografía que se actualizan solas, en tus estilos."/>
   <IconUrl DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
   <HighResolutionIconUrl DefaultValue="https://rmalump.github.io/GPapers/icon-512.png"/>
   <SupportUrl DefaultValue="https://github.com/rmalump/gpapers"/>
@@ -342,9 +342,9 @@
         <bt:Url id="Taskpane.Url" DefaultValue="https://rmalump.github.io/GPapers/word/panel.html"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="GetStarted.Title" DefaultValue="GPapers está listo"/>
-        <bt:String id="Group.Label" DefaultValue="GPapers"/>
-        <bt:String id="Button.Label" DefaultValue="GPapers"/>
+        <bt:String id="GetStarted.Title" DefaultValue="GPaper está listo"/>
+        <bt:String id="Group.Label" DefaultValue="GPaper"/>
+        <bt:String id="Button.Label" DefaultValue="GPaper"/>
         <bt:String id="L.gpCitar" DefaultValue="Citar"/>
         <bt:String id="L.gpBuscarB" DefaultValue="Buscar y citar"/>
         <bt:String id="L.gpUpdB" DefaultValue="Actualizar todo"/>
@@ -362,7 +362,7 @@
         <bt:String id="L.gpGLect" DefaultValue="Lectura"/>
         <bt:String id="L.gpGSal" DefaultValue="Salida"/>
         <bt:String id="L.gpEstilo" DefaultValue="Estilo"/>
-        <bt:String id="L.tab" DefaultValue="GPapers"/>
+        <bt:String id="L.tab" DefaultValue="GPaper"/>
         <bt:String id="L.gpOrdM" DefaultValue="Ordenar"/>
         <bt:String id="L.gpNumM" DefaultValue="Números y autor"/>
         <bt:String id="L.gpO_az" DefaultValue="Autor A → Z"/>
@@ -401,9 +401,9 @@
         <bt:String id="L.st_une_nf" DefaultValue="ISO 690 autor-fecha"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="GetStarted.Description" DefaultValue="En la pestaña GPapers (o en Inicio → GPapers) tienes el panel para citar desde tu biblioteca."/>
-        <bt:String id="Button.Tooltip" DefaultValue="Abre el panel de GPapers: citar, subrayados, documento y bibliografía."/>
-        <bt:String id="T.gpCitar" DefaultValue="Abre el panel de GPapers para buscar un paper y citarlo donde está el cursor."/>
+        <bt:String id="GetStarted.Description" DefaultValue="En la pestaña GPaper (o en Inicio → GPaper) tienes el panel para citar desde tu biblioteca."/>
+        <bt:String id="Button.Tooltip" DefaultValue="Abre el panel de GPaper: citar, subrayados, documento y bibliografía."/>
+        <bt:String id="T.gpCitar" DefaultValue="Abre el panel de GPaper para buscar un paper y citarlo donde está el cursor."/>
         <bt:String id="T.gpBuscarB" DefaultValue="Una ventanita para buscar con el teclado: escribe, elige con las flechas y Enter (Ctrl+Alt+Mayús+C)."/>
         <bt:String id="T.gpUpdB" DefaultValue="Vuelve a leer tu biblioteca, convierte las @claves y rehace todas las citas y la bibliografía."/>
         <bt:String id="T.gpBibB" DefaultValue="Inserta la bibliografía donde está el cursor, o la rehace si ya está."/>
@@ -412,7 +412,7 @@
         <bt:String id="T.gpEditB" DefaultValue="Abre en el panel la cita donde está el cursor: página, prefijo, sufijo, forma, añadir o quitar obras."/>
         <bt:String id="T.gpAddB" DefaultValue="Busca una obra y la pone en la bibliografía sin citarla en el texto. Si lo seleccionado en Word es el título de un paper, lo añade directamente."/>
         <bt:String id="T.gpBibEB" DefaultValue="Elige qué obras salen en la bibliografía: quita alguna citada o añade otras."/>
-        <bt:String id="T.gpPdfB" DefaultValue="Abre en GPapers el PDF de la cita donde está el cursor, en su página (Ctrl+Alt+Mayús+P)."/>
+        <bt:String id="T.gpPdfB" DefaultValue="Abre en GPaper el PDF de la cita donde está el cursor, en su página (Ctrl+Alt+Mayús+P)."/>
         <bt:String id="T.gpHlB" DefaultValue="Tus subrayados y notas, para insertarlos con su cita."/>
         <bt:String id="T.gpExpB" DefaultValue="Copia para entregar, Typst, LaTeX o solo la bibliografía."/>
         <bt:String id="T.gpEstilo" DefaultValue="Cambia el estilo de cita de este documento y rehace citas y bibliografía."/>
@@ -441,7 +441,7 @@
         <bt:String id="T.gpDestPick" DefaultValue="Abre el panel para elegir la lista o el apartado al que irán las citas nuevas."/>
         <bt:String id="T.gpDestAll" DefaultValue="Las citas nuevas vuelven a ir según lo que lleve cada lista."/>
         <bt:String id="T.gpTblB" DefaultValue="Una tabla donde está el cursor con los papers de una sección o etiqueta y su cita viva."/>
-        <bt:String id="T.gpOutB" DefaultValue="Inserta un Título 1 por cada sección de GPapers, en su orden."/>
+        <bt:String id="T.gpOutB" DefaultValue="Inserta un Título 1 por cada sección de GPaper, en su orden."/>
         <bt:String id="T.gpCopyB" DefaultValue="Descarga un .docx con las citas y la bibliografía como texto normal, para entregar. Tu documento sigue vivo."/>
         <bt:String id="T.gpCfgB" DefaultValue="Ajustes de este documento: proyecto, estilo, idioma, notas al pie, bibliografía automática…"/>
       </bt:LongStrings>

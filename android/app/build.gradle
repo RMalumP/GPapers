@@ -1,4 +1,4 @@
-// App Android de GPapers: una «Trusted Web Activity» que abre la web https://rmalump.github.io/GPapers/ a pantalla completa con Chrome.
+// App Android de GPaper: una «Trusted Web Activity» que abre la web https://rmalump.github.io/GPapers/ a pantalla completa con Chrome.
 // La app no lleva copia de la web: cada versión nueva de la web llega sola. Solo hay que volver a compilar si cambia el nombre, el icono o la dirección.
 plugins { id 'com.android.application' }
 
@@ -15,13 +15,13 @@ android {
         versionCode 5
         versionName '1.2.2'
         manifestPlaceholders = [hostName: host, launchUrl: startUrl]
-        resValue 'string', 'appName', 'GPapers'
-        resValue 'string', 'launcherName', 'GPapers'
+        resValue 'string', 'appName', 'GPaper'
+        resValue 'string', 'launcherName', 'GPaper'
         resValue 'string', 'assetStatements', """[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "web", "site": "https://${host}"} }]"""
         resValue 'color', 'colorPrimary', '#2457c5'
         resValue 'color', 'backgroundColor', '#f7f8fa'
         resValue 'color', 'iconBackground', '#2457c5'
-        // «Compartir → GPapers»: lo mismo que share_target en manifest.json (las comillas van escapadas para el XML de recursos)
+        // «Compartir → GPaper»: lo mismo que share_target en manifest.json (las comillas van escapadas para el XML de recursos)
         resValue 'string', 'shareTarget', '{\\"action\\": \\"https://' + host + '/GPapers/compartir\\", \\"method\\": \\"POST\\", \\"enctype\\": \\"multipart/form-data\\", \\"params\\": {\\"title\\": \\"title\\", \\"text\\": \\"text\\", \\"url\\": \\"url\\", \\"files\\": [{\\"name\\": \\"docs\\", \\"accept\\": [\\"application/pdf\\", \\"application/epub+zip\\", \\".pdf\\", \\".epub\\"]}]}}'
     }
     // Firma: la clave no está en el repositorio. Se lee de variables de entorno (en GitHub, de los «secrets» del repositorio).

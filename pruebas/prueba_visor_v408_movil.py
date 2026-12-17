@@ -53,7 +53,7 @@ with sync_playwright() as pw:
             eq(f'{T} 5 · las marcas se ven, dentro de la pantalla', [fits('#vxMap'), M.evaluate("document.querySelectorAll('#vxMap .vxmk').length")], [True, 3])
             shot('05_marcas')
 
-            # 1 · cita → GPapers, con el dedo
+            # 1 · cita → GPaper, con el dedo
             def tapLink(sub):
                 r = M.evaluate(f"""(async () => {{ const p = VW.pages[0]; const tc = await p.proxy.getTextContent(); const it = tc.items.find(i => i.str.includes('{sub}')); const v = vwVp(p);
                   const w = it.width / it.str.length, x = it.transform[4] + w * (it.str.indexOf('{sub}') + 1), [vx, vy] = v.convertToViewportPoint(x, it.transform[5] + 3);
@@ -61,7 +61,7 @@ with sync_playwright() as pw:
                   const R2 = p.el.getBoundingClientRect(); return [R2.left + vx * k, R2.top + vy * k]; }})()""")
                 M.wait_for_timeout(300); M.touchscreen.tap(r[0], r[1]); M.wait_for_timeout(1400)
             tapLink('[2]')
-            eq(f'{T} 1 · tocar [2] enseña la referencia con «Añadir a GPapers»', M.evaluate("[!$('#vwLk').hidden, $('#vwLk').textContent.includes('Añadir a GPapers')]"), [True, True])
+            eq(f'{T} 1 · tocar [2] enseña la referencia con «Añadir a GPaper»', M.evaluate("[!$('#vwLk').hidden, $('#vwLk').textContent.includes('Añadir a GPaper')]"), [True, True])
             eq(f'{T} 1 · la vista previa cabe y sus botones también', [fits('#vwLk'), M.evaluate(BTNS, '#vwLk')], [True, True])
             shot('01_cita')
             M.evaluate("vxRefAdd()"); M.wait_for_timeout(1300)

@@ -1,5 +1,5 @@
 //! Del OOXML de Word a una estructura propia: títulos, párrafos, formato, listas, tablas, notas al pie, imágenes,
-//! enlaces y las citas de GPapers (controles de contenido con la etiqueta «gp:<id>»; la bibliografía, «gp:bib»).
+//! enlaces y las citas de GPaper (controles de contenido con la etiqueta «gp:<id>»; la bibliografía, «gp:bib»).
 use crate::paquete::Partes;
 use crate::xml::{leer as xml, El, Nodo};
 use std::collections::HashMap;
@@ -24,7 +24,7 @@ pub enum In {
 pub enum Bl {
     P { tipo: Tipo, lista: Option<(u8, bool)>, centro: Option<&'static str>, ins: Vec<In> },
     Tabla { filas: Vec<Vec<(usize, Vec<Bl>)>>, cabecera: bool },
-    /// una bibliografía de GPapers: su etiqueta («gp:bib» o «gp:bib:<id>», v40.41) y lo que hay dentro en Word
+    /// una bibliografía de GPaper: su etiqueta («gp:bib» o «gp:bib:<id>», v40.41) y lo que hay dentro en Word
     Bib(String, Vec<Bl>),
     Indice,
     SaltoPag,

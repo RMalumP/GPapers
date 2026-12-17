@@ -1,4 +1,4 @@
-# v40.41: de Word a Typst de punta a punta, con todos los estilos de GPapers y todos los tipos de obra.
+# v40.41: de Word a Typst de punta a punta, con todos los estilos de GPaper y todos los tipos de obra.
 # El complemento (word/panel.html, con el Word falso) escribe un documento con citas de todas las formas (Autor, año; Autor (año); (año);
 # páginas; grupos; prefijo y sufijo; notas al pie con Chicago notas) y su bibliografía (una, o varias con apartados, sin título y con orden propio).
 # Ese documento se pasa a un .docx de verdad, «⬇ Typst (.zip)» lo exporta y Typst lo compila. Se comprueba que compila sin avisos,
@@ -133,7 +133,7 @@ with sync_playwright() as pw:
             return j, zipfile.ZipFile(io.BytesIO(zb))
 
         STY = A.evaluate("Object.keys(STYLES)")
-        eq('todos los estilos de GPapers', len(STY) >= 11, True)
+        eq('todos los estilos de GPaper', len(STY) >= 11, True)
         for st in STY:
             for listas in (False, True):
                 nom = f'{st}{" (varias listas)" if listas else ""}'
@@ -172,7 +172,7 @@ with sync_playwright() as pw:
                 eq(f'{nom}: cada obra de la bibliografía de Word sale en el PDF', [p['title'] for p in en_bib if p['title'][:18] not in t], [])
                 if listas:
                     eq(f'{nom}: los títulos de las listas', ['Bibliografía' in t, 'Obras de Wolf' in t, 'Fuentes legales' in t, t.count('Anexo: fuentes de internet') >= 1], [True] * 4)
-                # el mismo documento leído en vivo con el paquete gpapers (#docx), como lo deja «GPapers: nuevo main.typ»
+                # el mismo documento leído en vivo con el paquete gpapers (#docx), como lo deja «GPaper: nuevo main.typ»
                 with tempfile.TemporaryDirectory() as td:
                     td = pathlib.Path(td); ver = re.search(r'version = "([^"]+)"', (folder / 'typst/gpapers/typst.toml').read_text()).group(1)
                     shutil.copytree(folder / 'typst/gpapers', td / 'pk/local/gpapers' / ver)

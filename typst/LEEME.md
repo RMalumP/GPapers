@@ -1,9 +1,9 @@
-# GPapers → Typst
+# GPaper → Typst
 
 ## Qué hay aquí
 - `conversor/`: el lector de `.docx` en Rust. Lee el documento de Word con las citas del complemento y escribe Typst. Se compila a WebAssembly y se copia a `gpapers/conversor.wasm`, que usan el complemento de Word y el paquete.
 - `gpapers/`: el **paquete de Typst** (`lib.typ`, `plantilla.typ` con `tesis(...)` y `articulo(...)`, `conversor.wasm`, `typst.toml`).
-- `vscode/`: la **extensión de VS Code** (sin compilación). GPapers monta el `.vsix` al descargarla. Avisa de las citas `@clave` que no están en ningún `.bib`.
+- `vscode/`: la **extensión de VS Code** (sin compilación). GPaper monta el `.vsix` al descargarla. Avisa de las citas `@clave` que no están en ningún `.bib`.
 - `instalar.cmd`, `desinstalar.cmd`, `LEEME.txt`: lo que va en «Instalar → Descargar para Typst (.zip)».
 
 ## En vivo: el paquete gpapers
@@ -15,8 +15,8 @@
 ```
 - `docx(datos, bib: none, estilo: auto, en: false)`: el documento convertido. Sin `bib`, o con `estilo: "texto"`, las citas se copian de Word.
 - `metadatos(datos)`: título, subtítulo y autor para la portada. `avisos(datos)`: lo que no se pudo convertir.
-- En Word, «🔗 En vivo con Typst» guarda las claves en el documento y mantiene el `.bib` en Drive; GPapers escribe `refs.bib` junto al `.docx` (Configuración → Notas y citas → Typst → carpeta).
-- La extensión de VS Code crea este `main.typ` con «GPapers: nuevo main.typ desde un documento de Word».
+- En Word, «🔗 En vivo con Typst» guarda las claves en el documento y mantiene el `.bib` en Drive; GPaper escribe `refs.bib` junto al `.docx` (Configuración → Notas y citas → Typst → carpeta).
+- La extensión de VS Code crea este `main.typ` con «GPaper: nuevo main.typ desde un documento de Word».
 
 ## Varias bibliografías y apartados (v40.41)
 Hace falta **Typst 0.15** o posterior (varias bibliografías en un documento). El complemento de Word guarda en el documento (ajuste `gpbs`) cada lista tal como la hace: su etiqueta (`gp:bib`, `gp:bib:<id>` o un apartado `gp:bib#<id>` con su bibliografía en `p`), su título (`h`, `''` = sin título) y sus obras (`ids`). El conversor escribe una lista de Typst por cada una:
@@ -47,7 +47,7 @@ El botón **⬇ Exportar a Typst** del complemento baja `<documento>-typst.zip`.
 ## Exportar a LaTeX
 El botón **⬇ Exportar a LaTeX** del complemento baja `<documento>-latex.zip` con `main.tex` (documento completo), `refs.bib` y las imágenes. Mismo lector que Typst (`"formato": "latex"` en las opciones de `convertir`; `src/latex.rs`). En Overleaf: New Project → Upload Project. En el ordenador: `pdflatex main`, `biber main` y dos veces `pdflatex main`.
 
-| GPapers | biblatex |
+| GPaper | biblatex |
 |---|---|
 | APA | `apa` |
 | IEEE | `ieee` |
@@ -59,18 +59,18 @@ El botón **⬇ Exportar a LaTeX** del complemento baja `<documento>-latex.zip` 
 | UNE/ISO 690 numérico | `iso-numeric` |
 
 ## El .bib al día (Drive y los dos editores)
-Al exportar con Google conectado, el complemento guarda en la carpeta privada de Drive (la de la sincronización) un archivo por documento con sus claves de cita y sus papers. En cada sincronización GPapers rehace ese `refs.bib` con los datos al día y las mismas claves. En **Configuración → Notas y citas → Typst (desde Word)**:
+Al exportar con Google conectado, el complemento guarda en la carpeta privada de Drive (la de la sincronización) un archivo por documento con sus claves de cita y sus papers. En cada sincronización GPaper rehace ese `refs.bib` con los datos al día y las mismas claves. En **Configuración → Notas y citas → Typst (desde Word)**:
 - **typst.app**: «⬇ refs.bib» lo baja; súbelo al proyecto (sustituye al anterior).
-- **VS Code**: «📁 Carpeta para VS Code» → elige la carpeta donde descomprimes los zip. GPapers escribe `<documento>/refs.bib` solo al sincronizar. Funciona en Chrome o Edge (mejor con GPapers instalado como app); la carpeta se recuerda en ese ordenador y, si el navegador vuelve a pedir permiso, basta con «Escribir ahora».
+- **VS Code**: «📁 Carpeta para VS Code» → elige la carpeta donde descomprimes los zip. GPaper escribe `<documento>/refs.bib` solo al sincronizar. Funciona en Chrome o Edge (mejor con GPaper instalado como app); la carpeta se recuerda en ese ordenador y, si el navegador vuelve a pedir permiso, basta con «Escribir ahora».
 
 Los datos de la portada (universidad, director, fecha…) se rellenan en la cabecera de `main.typ`, con los nombres de los parámetros de `plantilla.typ`.
 
 ## Qué se convierte
-Títulos, título y subtítulo, negrita, cursiva, subrayado, superíndice y subíndice, listas con viñetas y numeradas, párrafos centrados, citas en bloque, saltos de página, tablas, notas al pie, imágenes con su pie, índice, enlaces, citas de GPapers y bibliografía.
+Títulos, título y subtítulo, negrita, cursiva, subrayado, superíndice y subíndice, listas con viñetas y numeradas, párrafos centrados, citas en bloque, saltos de página, tablas, notas al pie, imágenes con su pie, índice, enlaces, citas de GPaper y bibliografía.
 
-Las citas usan el estilo de Typst equivalente al de GPapers:
+Las citas usan el estilo de Typst equivalente al de GPaper:
 
-| GPapers | Typst |
+| GPaper | Typst |
 |---|---|
 | APA | `apa` |
 | IEEE | `ieee` |
@@ -81,7 +81,7 @@ Las citas usan el estilo de Typst equivalente al de GPapers:
 | UNE/ISO 690 autor-fecha | `iso-690-author-date` |
 | UNE/ISO 690 numérico | `iso-690-numeric` |
 
-Con otro estilo, o eligiendo «Texto fijo», las citas y la bibliografía se copian tal como están en Word. Una diferencia conocida: el estilo APA de Typst pone «&» entre autores, mientras que GPapers pone «y».
+Con otro estilo, o eligiendo «Texto fijo», las citas y la bibliografía se copian tal como están en Word. Una diferencia conocida: el estilo APA de Typst pone «&» entre autores, mientras que GPaper pone «y».
 
 ## Compilar el conversor
 ```

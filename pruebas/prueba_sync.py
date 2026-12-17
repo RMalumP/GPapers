@@ -102,7 +102,7 @@ with sync_playwright() as pw:
     eq('al pulsarla aparecen Ayuda, Instalar y Créditos', A.evaluate("[...document.querySelectorAll('#sg-more .smb .lbl')].map(e => e.offsetParent ? e.textContent : '')"), ['Ayuda', 'Instalar', 'Créditos'])
     eq('Instalar tiene el mismo estilo que Ayuda', A.evaluate("(a, b) => [a.className === b.className, a.offsetHeight === b.offsetHeight, getComputedStyle(a).fontSize === getComputedStyle(b).fontSize]" if False else "((a, b) => [a.className === b.className, a.offsetHeight === b.offsetHeight, getComputedStyle(a).fontSize === getComputedStyle(b).fontSize])($('#instBtn'), $('#side .smb .shs'))"), [True, True, True])
     A.click('#instBtn'); A.wait_for_timeout(200)
-    eq('Instalar abre una ventana con la aplicación y el complemento de Word', (A.evaluate("$('#sy').open"), 'La aplicación' in A.inner_text('#sy'), 'GPapers para Word' in A.inner_text('#sy')), (True, True, True))
+    eq('Instalar abre una ventana con la aplicación y el complemento de Word', (A.evaluate("$('#sy').open"), 'La aplicación' in A.inner_text('#sy'), 'GPaper para Word' in A.inner_text('#sy')), (True, True, True))
     A.click('#sy button[data-onclick="pwaInstall()"]'); A.wait_for_timeout(200)
     eq('en un navegador sin instalación directa explica cómo añadirla', (A.evaluate("$('#sy').open"), 'Añadir la aplicación' in A.inner_text('#sy'), 'Chrome o Edge' in A.inner_text('#sy')), (True, True, True))
     A.evaluate("$('#sy').close()")

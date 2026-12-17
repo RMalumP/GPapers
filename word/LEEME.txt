@@ -1,10 +1,10 @@
-GPapers para Word - instalacion
+GPaper para Word - instalacion
 
 1. Descomprime este zip (clic derecho - Extraer todo).
 2. Doble clic en "instalar.cmd".
    Si Windows avisa ("Windows protegio tu PC"), pulsa "Mas informacion" y "Ejecutar de todas formas".
-3. Cierra Word y vuelve a abrirlo. En la pestana Inicio aparece el boton GPapers.
-   Si no lo ves: Inicio - Complementos - Mas complementos - Mis complementos - Complementos de desarrollador - GPapers.
+3. Cierra Word y vuelve a abrirlo. En la pestana Inicio aparece el boton GPaper.
+   Si no lo ves: Inicio - Complementos - Mas complementos - Mis complementos - Complementos de desarrollador - GPaper.
 
 Necesita Word de Microsoft 365 o Word 2016 o posterior, en Windows.
 Los atajos de teclado (Ctrl+Alt+Mayus+1...5, C, P y G) necesitan Word 2408 o posterior.

@@ -1,4 +1,4 @@
-// Plantillas de GPapers para Typst: «tesis» y «articulo».
+// Plantillas de GPaper para Typst: «tesis» y «articulo».
 // main.typ (el texto que viene de Word) solo las usa: retoca aquí márgenes, letra o portada y no se pierde al volver a exportar.
 
 // v40.41: el APA de Typst pone «(2006,)» en webs, audios, leyes… cuando solo hay año: fuera la coma

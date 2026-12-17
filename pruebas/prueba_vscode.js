@@ -53,7 +53,7 @@ const doc = line => ({lineAt: () => ({text: line}), getWordRangeAtPosition: (p, 
   L = await REG.comp.provideCompletionItems(doc('lo dice @memoria'), {line: 0, character: 16});
   eq('busca también por título', L.map(i => i.insertText), ['garcia2021memoria']);
   const h = await REG.hover.provideHover(doc('ver @garcia2021memoria[p. 4].'), {line: 0, character: 8});
-  eq('ratón sobre @clave: la referencia', h.c.value.startsWith('**GPapers** · García y López (2021)'), true);
+  eq('ratón sobre @clave: la referencia', h.c.value.startsWith('**GPaper** · García y López (2021)'), true);
   let txt = ''; vscode.window.activeTextEditor = {selections: [0], edit: async f => f({replace: (s, t) => { txt = t; }})};
   Q.pick.push(items => [items.find(i => i.description === 'wolf2018lectura')]); Q.input.push('45-47');
   await REG.cmd['gpapers.citar'](); eq('buscador: una referencia y su página', txt, '@wolf2018lectura[pp. 45–47]');

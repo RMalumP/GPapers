@@ -457,7 +457,7 @@ function fillGo() {
   D.doi = r.doi; $('#imp').close(); drawD();
 }
 function openMenu(e) { ctxShow(e, `<div class="ctxh">Importar referencias</div><button data-onclick="openImport('file')">📄 Desde archivo (.bib, .ris, .txt o CSL-JSON)</button><button data-onclick="openImport('text')">📋 Pegar BibTeX, RIS o citas de Google Scholar</button><button data-onclick="openImport('doi')">🔎 Buscar por DOI, ISBN o título</button><button data-onclick="ctxClose();inboxPick()">🗃️ PDF o EPUB sin cita (bandeja «PDF por citar»)</button>`); }
-/* ---- Compartir con GPapers (Android: «Compartir» desde el navegador o la app de la revista; ver share_target en manifest.json) ----
+/* ---- Compartir con GPaper (Android: «Compartir» desde el navegador o la app de la revista; ver share_target en manifest.json) ----
    Llega como index.html?title=…&text=…&url=…: se busca un DOI (o un ISBN) en lo compartido y, si no hay, el título de la página. */
 const DOI_RE = /\b10\.\d{4,9}\/[^\s"<>]+/;
 function shareIn() {
@@ -494,7 +494,7 @@ function appAction(a) {
   if (a === 'leer') { contRead(); return true; }
   return false;
 }
-/* Abrir con GPapers (ordenador: manifest.json → file_handlers): PDF y EPUB a la bandeja, .bib y .ris a Importar, .json como proyecto */
+/* Abrir con GPaper (ordenador: manifest.json → file_handlers): PDF y EPUB a la bandeja, .bib y .ris a Importar, .json como proyecto */
 if ('launchQueue' in window) launchQueue.setConsumer(async lp => {
   if (!lp.files?.length) return;
   const docs = [], other = [];

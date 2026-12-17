@@ -5,7 +5,7 @@ use crate::typst::{loc_lbl, plano, Lista, Opc, Salida};
 
 pub struct E<'a> { o: &'a Opc, s: Salida, nota_estilo: bool, bib_dada: bool, tesis: bool }
 
-/// estilo de GPapers → estilo de biblatex (None: sin equivalente; las citas quedan como en Word)
+/// estilo de GPaper → estilo de biblatex (None: sin equivalente; las citas quedan como en Word)
 pub fn estilo_biblatex(gp: &str) -> Option<&'static str> {
     Some(match gp {
         "apa" | "apa2" => "apa",
@@ -337,7 +337,7 @@ fn leyenda_tabla_antes(bl: &[Bl], i: usize) -> bool {
 pub fn documento(cuerpo: &str, s: &Salida, autor: &str, estilo: Option<&str>, tesis: bool, en: bool, bib: &str) -> String {
     let clase = if tesis { "report" } else { "article" };
     let idioma = if en { "english" } else { "spanish,es-noshorthands,es-tabla" };
-    let mut p = format!("% Exportado de Word con GPapers. Compila con pdfLaTeX + Biber (Overleaf lo hace solo).\n\\documentclass[12pt,a4paper]{{{clase}}}\n\\usepackage[utf8]{{inputenc}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{lmodern}}\n\\usepackage[{idioma}]{{babel}}\n\\usepackage{{csquotes}}\n\\usepackage[margin=2.5cm]{{geometry}}\n\\usepackage{{graphicx}}\n\\usepackage[export]{{adjustbox}}\n\\usepackage{{booktabs,tabularx}}\n");
+    let mut p = format!("% Exportado de Word con GPaper. Compila con pdfLaTeX + Biber (Overleaf lo hace solo).\n\\documentclass[12pt,a4paper]{{{clase}}}\n\\usepackage[utf8]{{inputenc}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{lmodern}}\n\\usepackage[{idioma}]{{babel}}\n\\usepackage{{csquotes}}\n\\usepackage[margin=2.5cm]{{geometry}}\n\\usepackage{{graphicx}}\n\\usepackage[export]{{adjustbox}}\n\\usepackage{{booktabs,tabularx}}\n");
     if let Some(st) = estilo {
         p.push_str(&format!("\\usepackage[style={st},backend=biber]{{biblatex}}\n\\addbibresource{{{bib}}}\n{}", s.pre));
     }
