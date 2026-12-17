@@ -403,8 +403,8 @@ async function rutas(ctx) {
   eq('Instalar ofrece la extensión para Chrome y Firefox', await app.evaluate(() => [$('#sy').textContent.includes('GPapers para el navegador'), [...document.querySelectorAll('#sy button')].filter(b => /extBaja/.test(b.dataset.onclick || '')).length, [...document.querySelectorAll('#extSel option')].map(o => o.value)]), [true, 1, ['chrome.zip', 'chrome-crx.zip', 'firefox.xpi']]);
   for (const k of ['chrome.zip', 'firefox.xpi', 'chrome-crx.zip']) { await app.selectOption('#extSel', k); const [dl] = await Promise.all([app.waitForEvent('download'), app.click('#sy button[data-onclick="extBaja()"]')]); eq('descarga el elegido: ' + k, [dl.suggestedFilename(), dl.url()], ['gpapers-' + k, 'https://rmalump.github.io/GPapers/navegador/dist/gpapers-' + k]); eq('… y el archivo existe', fs.existsSync(path.join(RAIZ, 'navegador/dist/gpapers-' + k)), true); }
   // ---- Servidor de sesión: entrar una vez (launchWebAuthFlow a través del servidor) y el acceso se renueva solo
-  const SRVU = 'https://sesion.ejemplo.org', SR = {entrar: [], token: 0, valida: true};
-  await ctx.route(SRVU + '/**', r => { const u = new URL(r.request().url()), b = JSON.parse(r.request().postData() || '{}'), js = (st, j) => r.fulfill({status: st, headers: CORS, contentType: 'application/json', body: JSON.stringify(j)});
+  const SRVU = 'https://sesion.ejemplo.org', SR = {entrar: [], token: 0, valida: true, caido: false};
+  await ctx.route(SRVU + '/**', r => { if (SR.caido) return r.abort('connectionrefused'); const u = new URL(r.request().url()), b = JSON.parse(r.request().postData() || '{}'), js = (st, j) => r.fulfill({status: st, headers: CORS, contentType: 'application/json', body: JSON.stringify(j)});
     if (r.request().method() === 'OPTIONS') return r.fulfill({status: 204, headers: CORS});
     if (u.pathname === '/canjear') return b.codigo === 'COD' ? js(200, {sid: 'SID1', access_token: 'tok', expires_in: 3600}) : js(400, {error: 'codigo'});
     if (u.pathname === '/token') { SR.token++; return SR.valida && b.sid === 'SID1' ? js(200, {access_token: 'tok', expires_in: 3600}) : js(401, {error: 'sesion'}); }
@@ -424,6 +424,11 @@ async function rutas(ctx) {
     return [t, (await chrome.storage.local.get('sid')).sid || null, __waf.slice(n).filter(x => x.inter).length]; }), [null, null, 0]);
   SR.valida = true;
   eq('«Desconectar» borra la llave', await sw.evaluate(async () => { await ORDENES.conectar(); const a = (await chrome.storage.local.get('sid')).sid; await ORDENES.desconectar(); return [a, (await chrome.storage.local.get('sid')).sid || null]; }), ['SID1', null]);
+  SR.caido = true;
+  const [venC] = await Promise.all([ctx.waitForEvent('page', {timeout: 8000}).catch(() => null), sw.evaluate(async () => { await chrome.storage.local.remove('sid'); await chrome.storage.session.remove(['tok', 'ventana']); globalThis.__n = __waf.length; return ORDENES.conectar(); })]);
+  eq('servidor caído: «Conectar» abre la ventanita de antes y no la página del servidor', [venC && new URL(venC.url()).pathname, await sw.evaluate(() => __waf.slice(__n).filter(x => x.inter).length)], ['/GPapers/navegador/conectar.html', 0]);
+  if (venC) await venC.close().catch(() => {});
+  SR.caido = false;
   await sw.evaluate(() => chrome.storage.local.set({srv: ''}));
   eq('sin errores en las páginas', errs.filter(e => !/favicon|ResizeObserver/.test(e)), []);
   await ctx.close();

@@ -287,7 +287,7 @@ function syToken(inter) {   // inter = false: renueva el acceso sin ventana (sol
   const p = SY.tokP = syTokAsk(inter); p.finally(() => { if (SY.tokP === p) SY.tokP = null; }).catch(() => {}); return p;
 }
 function syTokAsk(inter) {
-  if (sySrv()) return sySrvTok();   // con servidor: sin ventana, con la llave de sesión
+  if (sySrv()) return sySrvTok().catch(e => { if (!e.caido) throw e; return syTokAsk(inter); });   // con servidor: sin ventana, con la llave; caído: la ventana de antes
   return syGis().then(() => new Promise((ok, ko) => {
     const lim = inter ? 0 : setTimeout(() => ko(Error('silencio')), 15000), fin = () => clearTimeout(lim);
     google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: syScopes(), ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
@@ -299,12 +299,23 @@ function syTokAsk(inter) {
    por la «llave de sesión» (el permiso duradero, cifrado: solo el servidor lo entiende; se guarda en gp-sync.sid). Con ella, cada acceso nuevo se pide
    al servidor sin ventanas ni clics. Si Google retira el permiso, la llave deja de valer y hay que volver a «Conectar». */
 const SY_FILE = 'https://www.googleapis.com/auth/drive.file';
-const sySrv = () => !!SY_CFG.server, sySid = () => syP().sid || null;
+/* Plan B: si el servidor no responde (red o error suyo), durante 5 minutos se usa la ventana de Google de antes (acceso de una hora) y después se
+   vuelve a probar. Una llave que ya no vale NO es una caída: eso pide «Conectar». */
+const SY_CAIDA = 5 * 60000;
+const sySrv = () => !!SY_CFG.server && Date.now() > (SY.srvDown || 0), sySid = () => syP().sid || null;
+const sySrvDown = () => { SY.srvDown = Date.now() + SY_CAIDA; };
 async function sySrvPost(ruta, datos) {
-  const r = await fetch(SY_CFG.server.replace(/\/+$/, '') + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'});
+  const caido = m => { sySrvDown(); const e = Error(m); e.caido = true; return e; };
+  let r; try { r = await fetch(SY_CFG.server.replace(/\/+$/, '') + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'}); }
+  catch (e) { throw caido('Failed to fetch'); }
   let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status >= 500) throw caido('servidor ' + (j.error || r.status));
   if (!r.ok) { const e = Error(j.error === 'sesion' ? 'login' : 'servidor ' + (j.error || r.status)); e.sesion = j.error === 'sesion'; throw e; }
   return j;
+}
+async function syAlive() {   // ¿responde el servidor? (sin CORS: basta con que conteste algo). Si no, se marca caído
+  const ok = await Promise.race([fetch(SY_CFG.server.replace(/\/+$/, '') + '/', {mode: 'no-cors', cache: 'no-store'}).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 4000))]);
+  if (!ok) sySrvDown(); return ok;
 }
 const syScopeSeen = sc => { if (String(sc || '').includes('drive.file') && !syP().fileScope) sySet({fileScope: true}); };
 async function sySrvTok() {
@@ -646,7 +657,7 @@ function syErr(e) {
   return 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: ' + m.slice(0, 80) + ')';
 }
 async function syConnect() {
-  if (sySrv() && !sySid()) return syGo();   // con servidor: a la página de Google y vuelta (syBack)
+  if (sySrv() && !sySid() && await syAlive()) return syGo();   // con servidor: a la página de Google y vuelta (syBack); caído: la ventana de antes
   syDlg('Conectando con Google…', sySrv() ? '<p>Un momento…</p>' : '<p>Sigue las indicaciones de la ventana de Google que se ha abierto. Si no aparece, permite las ventanas emergentes para esta página.</p>', [['Cerrar']]);
   try {
     const r = await syRun(true);

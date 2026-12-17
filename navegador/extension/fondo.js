@@ -53,9 +53,18 @@ async function tokFlujo(interactivo) {
 /* Con servidor de sesión: «Conectar» abre la página de Google a través del servidor (launchWebAuthFlow) y vuelve con un código de un solo uso, que se
    canjea por la llave de sesión (el permiso duradero, cifrado; se guarda en storage.local.sid). Con ella, cada acceso nuevo se pide al servidor, sin ventanas.
    storage.local.srv cambia la dirección del servidor ('' = sin servidor; lo usan las pruebas). */
-async function srvUrl() { const {srv} = await B.storage.local.get('srv'); return (typeof srv === 'string' ? srv : GP.server).replace(/\/+$/, ''); }
+// Plan B: si el servidor no responde (red o error suyo), durante 5 minutos se usa lo de antes (la ventanita conectar.html, acceso de una hora).
+let srvCaidoHasta = 0;
+async function srvUrl() { if (Date.now() < srvCaidoHasta) return ''; const {srv} = await B.storage.local.get('srv'); return (typeof srv === 'string' ? srv : GP.server).replace(/\/+$/, ''); }
+const srvCaido = () => { srvCaidoHasta = Date.now() + 5 * 60000; };
+async function srvVivo(u) {   // ¿responde? Si no, se marca caído
+  const ok = await Promise.race([fetch(u + '/', {cache: 'no-store'}).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 4000))]);
+  if (!ok) srvCaido(); return ok;
+}
 async function srvPost(ruta, datos) {
-  const r = await fetch(await srvUrl() + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'});
+  let r; try { r = await fetch(await srvUrl() + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'}); }
+  catch (e) { srvCaido(); throw Error('El servidor de sesión no responde.'); }
+  if (r.status >= 500) srvCaido();
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (!r.ok) { const e = Error(j.error === 'sesion' ? 'Hay que volver a conectar con Google.' : 'El servidor de sesión respondió con un error (' + (j.error || r.status) + ').'); e.sesion = j.error === 'sesion'; throw e; }
   return j;
@@ -78,9 +87,11 @@ async function entrarServidor() {   // null si no hay servidor o el navegador no
 async function token() { return await tokGuardado() || await tokServidor() || await tokFlujo(false); }
 async function conectar(trabajo) {   // abre la ventanita para entrar; el trabajo pendiente se hace en cuanto llegue el acceso
   if (trabajo) await ses.set({pendiente: trabajo});
-  if (await srvUrl() && B.identity?.launchWebAuthFlow) {   // con servidor: una vez y ya no se corta
+  const srv = await srvUrl();
+  if (srv && B.identity?.launchWebAuthFlow && await srvVivo(srv)) {   // con servidor: una vez y ya no se corta
     try { if (await entrarServidor()) { await hacerPendiente(); return {ok: true}; } }
-    catch (e) { if (/did not approve|cancel|closed|cerr/i.test(e.message || '')) return {cancelado: true}; throw e; }   // cerraste la ventana de Google
+    catch (e) { if (/did not approve|cancel|closed|cerr/i.test(e.message || '')) return {cancelado: true};   // cerraste la ventana de Google
+      if (!/servidor de sesión|could not be loaded/i.test(e.message || '')) throw e; srvCaido(); }   // el servidor falló a mitad: lo de antes
   }
   const {waf} = await B.storage.local.get('waf');
   if (waf === 'si') { const t = await tokFlujo(true); if (t) { await hacerPendiente(); return {ok: true}; } }

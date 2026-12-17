@@ -219,6 +219,7 @@ async function srvTok(inter) {
   if (sid) try { const j = await sySrvPost('/token', {sid}); tokPut(j.access_token, j.expires_in); return j.access_token; }
     catch (e) { if (!e.sesion) throw e; localStorage.removeItem(SID_K); }   // la llave ya no vale: hay que volver a entrar
   if (!inter) throw Error('interaction_required');
+  if (!await syAlive()) { const e = Error('servidor caído'); e.caido = true; throw e; }   // no se abre una ventana que no cargaría
   const j = await sySrvPost('/canjear', {codigo: await srvDialog()});
   try { localStorage.setItem(SID_K, j.sid); } catch (e) {}
   tokPut(j.access_token, j.expires_in); return j.access_token;
@@ -239,7 +240,7 @@ function srvDialog() {   // la ventana de Office: va a Google por el servidor y 
 }
 function tokAsk(inter) {
   const t = tokGet(); if (t) return Promise.resolve(t);
-  if (sySrv()) return srvTok(inter);
+  if (sySrv()) return srvTok(inter).catch(e => { if (!e.caido) throw e; return tokAsk(inter); });   // servidor caído: la ventana de Google de antes (js/drive.js → sySrv)
   return syGis().then(() => new Promise((ok, ko) => google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: 'https://www.googleapis.com/auth/drive.appdata',
     callback: r => { if (r && r.access_token) { try { localStorage.setItem(TOK_K, JSON.stringify({t: r.access_token, exp: Date.now() + (+r.expires_in - 60) * 1000})); } catch (e) {} ok(r.access_token); } else ko(Error((r && r.error) || 'denegado')); },
     error_callback: e => ko(Error((e && e.type) || 'cerrada'))}).requestAccessToken({prompt: inter ? '' : 'none'})));

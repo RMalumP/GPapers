@@ -14,10 +14,11 @@ def eq(name, got, want):
 from drive_falso import *   # Drive simulado (STORE, CALLS, drive, names)
 CID = '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com'
 APPDATA, FILE = 'https://www.googleapis.com/auth/drive.appdata', 'https://www.googleapis.com/auth/drive.file'
-SRV = {'entrar': [], 'token': 0, 'valida': True, 'alcance': ''}
+SRV = {'entrar': [], 'token': 0, 'valida': True, 'alcance': '', 'caido': False}
 CORS_S = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
 def servidor(route, req):   # el servidor de sesión simulado
     u = urllib.parse.urlparse(req.url); q = urllib.parse.parse_qs(u.query)
+    if SRV['caido']: return route.abort('connectionrefused')   # servidor caído: no contesta nada
     if req.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS_S)
     js = lambda st, j: route.fulfill(status=st, headers={**CORS_S, 'content-type': 'application/json'}, body=json.dumps(j))
     if u.path == '/entrar':
@@ -76,6 +77,18 @@ with sync_playwright() as pw:
         B.evaluate("syLogout(true)"); B.wait_for_timeout(400)
         eq('cerrar sesión borra la llave', B.evaluate("[syOn(), syP().sid || null, syTokGet()]"), [False, None, None])
         cB.close()
+        # ---- Servidor caído: la ventana de Google de antes (acceso de una hora), sin perder nada
+        GIS_OK = "window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => { window.__gis++; setTimeout(() => c.callback({access_token: 'tok', expires_in: 3600, scope: c.scope}), 5); }}), revoke: (t, cb) => cb && cb()}}};"
+        SRV['caido'] = True
+        cE, E = device("localStorage.setItem('gp-sync', JSON.stringify({on: true, auto: true, cid: '%s', sid: 'SID1'}));" % CID + GIS_OK); E.wait_for_timeout(1500)
+        E.evaluate("syTokDel(); syRun(false, true)"); E.wait_for_timeout(1500)
+        eq('servidor caído con llave: sincroniza con la ventana de Google de antes y conserva la llave', E.evaluate("[!!syTokGet(), $('#syncBtn').dataset.st, window.__gis > 0, syP().sid]"), [True, 'ok', True, 'SID1'])
+        cE.close()
+        n0 = len(SRV['entrar']); cF, F = device(GIS_OK)
+        F.click('#syncBtn'); F.wait_for_timeout(300); F.click('#sy button:has-text("Continuar")'); F.wait_for_timeout(2500)
+        eq('servidor caído sin llave: «Conectar» usa la ventana de Google y no va a una página que no carga', ('Sincronizado' in F.inner_text('#sy'), F.url, len(SRV['entrar']) - n0, F.evaluate("[syOn(), window.__gis > 0]")),
+           (True, 'http://localhost:8793/index.html', 0, [True, True]))
+        cF.close(); SRV['caido'] = False
         # ---- Una vuelta que no corresponde (sin estado guardado) no conecta
         cC, C = device(); C.goto('about:blank'); C.goto('http://localhost:8793/index.html#gpsync=COD&estado=otro'); C.wait_for_timeout(1500)
         eq('una vuelta ajena no conecta', ('no corresponde' in C.inner_text('#sy'), C.evaluate("[syOn(), syP().sid || null]")), (True, [False, None]))

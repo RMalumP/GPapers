@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.46: plan B si el servidor de sesión no responde (extensión 1.4.1)
+- **Si el servidor de sesión está caído**, la web, el complemento de Word y la extensión vuelven solos, durante 5 minutos, a la forma de antes: la ventana de Google con acceso de una hora. Antes de mandar a Google por el servidor se comprueba que responde (4 s como mucho); un fallo de red o un error 5xx del servidor también activa el plan B. La llave de sesión no se borra: cuando el servidor vuelve, se sigue usando.
+- **Pruebas**: `prueba_servidor_sesion.py`, `prueba_word.py` y `prueba_extension.js` simulan el servidor caído.
+
 ## v40.45: Word y la extensión del navegador, también sin cortes cada hora (extensión 1.4.0)
 - **Extensión del navegador**: «Conectar» abre la página de Google a través del servidor de sesión (`identity.launchWebAuthFlow`) y vuelve a la extensión con un código de un solo uso, que se canjea por la llave de sesión (`storage.local.sid`). Después, cada acceso nuevo se pide al servidor, sin ventanas. «Desconectar» borra la llave. Sin servidor (`GP.server` vacío) sigue la ventanita `navegador/conectar.html` de antes. El servidor solo acepta volver a la dirección de esta extensión (Chrome/Edge/Brave y Firefox).
 - **Complemento de Word**: «Entrar con Google» abre una ventana de Word (`word/sesion.html`, con `displayDialogAsync`) que va a Google por el servidor y devuelve el código al panel; la llave se guarda en `gpw-sid` y el acceso se renueva solo. Hay que entrar una vez en Word (guarda sus datos aparte del navegador). Los manifiestos añaden el servidor a `AppDomains` (al reinstalar el complemento; sin reinstalar, también funciona).

@@ -194,7 +194,7 @@ function pdfVisAsk() {   // al activar la copia en el Drive normal: el permiso d
   toast('Google te pedirá permiso para crear la carpeta «GPapers» en tu Drive (la app solo verá lo que ella crea).', [{t: 'Dar permiso', fn: syGrantFile}], 0, 'vis');
 }
 function syGrantFile() {
-  if (sySrv()) return syGo(true);   // con servidor: a la página de permiso de Google y vuelta (syBack)
+  if (sySrv()) return syAlive().then(ok => ok ? syGo(true) : syGrantFile());   // con servidor: a la página de permiso de Google y vuelta (syBack); caído: la ventana de antes
   return syGis().then(() => new Promise((ok, ko) => google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: syScopes(true), include_granted_scopes: true,
     callback: r => { if (r && r.access_token && String(r.scope || '').includes('drive.file')) { sySet({fileScope: true}); syTokPut(r.access_token, +r.expires_in); toast('Permiso concedido: los PDF se copiarán a la carpeta «GPapers» de tu Drive.', [], 4000); if (syAuto()) sySoon(500); ok(); }
       else { toast('Sin ese permiso los PDF se quedan solo en la carpeta oculta.', [], 5000); ko(Error('denegado')); } },

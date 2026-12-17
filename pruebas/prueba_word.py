@@ -533,11 +533,12 @@ with sync_playwright() as pw:
             for t in ['cite', 'hl', 'doc', 'exp', 'cfg']:
                 A.click(f'.tabs button[data-tab={t}]'); A.wait_for_timeout(400); A.screenshot(path=f'{SHOTS}/v4027_{t}.png')
         # ---- Servidor de sesión: entrar una vez con la ventana de Office (sesion.html) y el acceso se renueva solo
-        SRVU = 'https://supuestosc1-sesion.raul110082.workers.dev'; SR = {'token': 0, 'valida': True, 'entrar': []}
+        SRVU = 'https://supuestosc1-sesion.raul110082.workers.dev'; SR = {'token': 0, 'valida': True, 'entrar': [], 'caido': False}
         CORS_S = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
         def sesion(route, req):
             import urllib.parse as up
             u = up.urlparse(req.url); q = up.parse_qs(u.query)
+            if SR['caido']: return route.abort('connectionrefused')   # servidor caído
             if req.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS_S)
             js = lambda st, j: route.fulfill(status=st, headers={**CORS_S, 'content-type': 'application/json'}, body=json.dumps(j))
             if u.path == '/entrar': SR['entrar'].append(q); return route.fulfill(status=302, headers={'location': q['volver'][0] + '#gpsync=COD&estado=' + q['estado'][0]})
@@ -569,6 +570,15 @@ with sync_playwright() as pw:
         r = A.evaluate("""(async () => { window.DLG = null; const p = tokAsk(true).catch(e => 'error: ' + e.message); await new Promise(r => setTimeout(r, 50));
           DLG.h({message: JSON.stringify({estado: 'otro', codigo: 'COD'})}); return [await p, localStorage.getItem('gpw-sid')]; })()""")
         eq('una vuelta que no corresponde no conecta', r, ['error: La vuelta desde Google no corresponde a esta conexión. Prueba otra vez.', None])
+        # servidor caído: la ventana de Google de antes (acceso de una hora)
+        SR['caido'] = True
+        r = A.evaluate("""(async () => { window.__gis = 0; const g0 = window.google;
+          window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => { window.__gis++; setTimeout(() => c.callback({access_token: 'gis', expires_in: 3600}), 5); }})}}};
+          localStorage.setItem('gpw-sid', 'SID1'); localStorage.removeItem('gpw-tok'); window.DLG = null;
+          const a = await tokAsk(false); localStorage.removeItem('gpw-tok'); localStorage.removeItem('gpw-sid'); SY.srvDown = 0;
+          const b = await tokAsk(true); const r = [a, b, window.__gis, window.DLG]; window.google = g0; SY.srvDown = 0; return r; })()""")
+        eq('servidor caído: Word usa la ventana de Google de antes, sin abrir la del servidor', r, ['gis', 'gis', 2, None])
+        SR['caido'] = False
     finally:
         srv.terminate()
     eq('sin errores', [e for e in errs], [])
