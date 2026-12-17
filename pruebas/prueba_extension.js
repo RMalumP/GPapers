@@ -94,6 +94,7 @@ async function rutas(ctx) {
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
   eq('la extensión se carga con el identificador fijo', id, 'agabhccdhabdhmoeifaigcphlpcjmooi');
+  await sw.evaluate(() => chrome.storage.local.set({srv: ''}));   // casi todo, sin servidor de sesión (la ventanita conectar.html); el servidor, en su apartado al final
 
   // ---- 1. Página de un artículo: datos, DOI y PDF
   const art = await ctx.newPage(); await art.goto('https://revista.ejemplo.org/articulo/77'); await art.waitForTimeout(600);
@@ -401,6 +402,29 @@ async function rutas(ctx) {
   await app.evaluate(() => appInstall()); await app.waitForTimeout(200);
   eq('Instalar ofrece la extensión para Chrome y Firefox', await app.evaluate(() => [$('#sy').textContent.includes('GPapers para el navegador'), [...document.querySelectorAll('#sy button')].filter(b => /extBaja/.test(b.dataset.onclick || '')).length, [...document.querySelectorAll('#extSel option')].map(o => o.value)]), [true, 1, ['chrome.zip', 'chrome-crx.zip', 'firefox.xpi']]);
   for (const k of ['chrome.zip', 'firefox.xpi', 'chrome-crx.zip']) { await app.selectOption('#extSel', k); const [dl] = await Promise.all([app.waitForEvent('download'), app.click('#sy button[data-onclick="extBaja()"]')]); eq('descarga el elegido: ' + k, [dl.suggestedFilename(), dl.url()], ['gpapers-' + k, 'https://rmalump.github.io/GPapers/navegador/dist/gpapers-' + k]); eq('… y el archivo existe', fs.existsSync(path.join(RAIZ, 'navegador/dist/gpapers-' + k)), true); }
+  // ---- Servidor de sesión: entrar una vez (launchWebAuthFlow a través del servidor) y el acceso se renueva solo
+  const SRVU = 'https://sesion.ejemplo.org', SR = {entrar: [], token: 0, valida: true};
+  await ctx.route(SRVU + '/**', r => { const u = new URL(r.request().url()), b = JSON.parse(r.request().postData() || '{}'), js = (st, j) => r.fulfill({status: st, headers: CORS, contentType: 'application/json', body: JSON.stringify(j)});
+    if (r.request().method() === 'OPTIONS') return r.fulfill({status: 204, headers: CORS});
+    if (u.pathname === '/canjear') return b.codigo === 'COD' ? js(200, {sid: 'SID1', access_token: 'tok', expires_in: 3600}) : js(400, {error: 'codigo'});
+    if (u.pathname === '/token') { SR.token++; return SR.valida && b.sid === 'SID1' ? js(200, {access_token: 'tok', expires_in: 3600}) : js(401, {error: 'sesion'}); }
+    js(404, {}); });
+  const fl = await sw.evaluate(async u => { await chrome.storage.local.set({srv: u}); await chrome.storage.local.remove(['sid', 'waf']); await chrome.storage.session.remove('tok');
+    // la ventana de Google, simulada: vuelve a la dirección de la extensión con el código (como haría el servidor)
+    globalThis.__waf = []; chrome.identity.launchWebAuthFlow = async o => { const q = new URL(o.url).searchParams; __waf.push({url: o.url, inter: !!o.interactive});
+      if (!o.interactive) throw Error('User interaction required.'); return chrome.identity.getRedirectURL() + '#gpsync=COD&estado=' + q.get('estado'); };
+    const r = await ORDENES.conectar(); const q = new URL(__waf[0].url);
+    return [r, q.origin + q.pathname, q.searchParams.get('app'), q.searchParams.get('volver'), (await chrome.storage.local.get('sid')).sid, !!(await tokGuardado())]; }, SRVU);
+  eq('con servidor, «Conectar» entra por el servidor y guarda la llave de sesión', fl, [{ok: true}, SRVU + '/entrar', 'gpapers', 'https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/', 'SID1', true]);
+  const t0 = SR.token;
+  eq('al caducar el acceso, se renueva con la llave, sin abrir Google', await sw.evaluate(async () => { const n = __waf.length; await chrome.storage.session.remove('tok'); return [await token(), __waf.length - n]; }), ['tok', 0]);
+  eq('… pidiéndolo al servidor', SR.token - t0, 1);
+  SR.valida = false;
+  eq('si la llave ya no vale, se olvida y no abre Google sola', await sw.evaluate(async () => { const n = __waf.length; await chrome.storage.session.remove('tok'); const t = await token();
+    return [t, (await chrome.storage.local.get('sid')).sid || null, __waf.slice(n).filter(x => x.inter).length]; }), [null, null, 0]);
+  SR.valida = true;
+  eq('«Desconectar» borra la llave', await sw.evaluate(async () => { await ORDENES.conectar(); const a = (await chrome.storage.local.get('sid')).sid; await ORDENES.desconectar(); return [a, (await chrome.storage.local.get('sid')).sid || null]; }), ['SID1', null]);
+  await sw.evaluate(() => chrome.storage.local.set({srv: ''}));
   eq('sin errores en las páginas', errs.filter(e => !/favicon|ResizeObserver/.test(e)), []);
   await ctx.close();
   console.log(`\n${n - fallos} de ${n} pruebas bien.`); process.exit(fallos ? 1 : 0);

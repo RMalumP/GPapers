@@ -7,6 +7,8 @@ const GP = {
   web: 'https://rmalump.github.io/GPapers/',   // dónde está GPapers (la página para entrar con Google es <web>navegador/conectar.html)
   clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com',   // el mismo ID de cliente que la app: así se ve la misma carpeta privada
   scope: 'https://www.googleapis.com/auth/drive.appdata',
+  // servidor de sesión (el mismo que la app, js/drive.js → SY_CFG.server): entrar una vez y el acceso se renueva solo, sin ventanas. '' = sin servidor
+  server: 'https://supuestosc1-sesion.raul110082.workers.dev',
   idx: 'gpapers-projects.json', pdfMax: 100 * 1048576,
 };
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);

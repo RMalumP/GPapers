@@ -1,6 +1,6 @@
 # GPapers para Word
 
-Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los datos de Google Drive con la misma cuenta y el mismo permiso que la app, así que no hay servidor aparte ni nada que configurar en Google Cloud. Todo se sirve desde GitHub Pages.
+Un panel a la derecha de Word que cita desde tu biblioteca de GPapers. Lee los datos de Google Drive con la misma cuenta y el mismo permiso que la app, y el mismo servidor de sesión (así la conexión no se corta cada hora), sin nada que configurar en Google Cloud. Todo se sirve desde GitHub Pages.
 
 ## Qué hace
 **Arriba, siempre**: el proyecto, el **estilo del documento** (cámbialo con un clic) y **↻ Actualizar**. Con Microsoft 365, además, la pestaña **GPapers** de la cinta de Word tiene lo de todos los días sin abrir el panel. **?** abre la ayuda con los atajos.
@@ -48,7 +48,7 @@ Si ya lo tenías instalado con la carpeta compartida, quita ese catálogo en Wor
 Otra forma (sin el .cmd): la carpeta compartida. Guarda `manifest.xml` en una carpeta, compártela y añade su ruta de red en **Archivo → Opciones → Centro de confianza → Configuración → Catálogos de complementos de confianza**; luego **Mis complementos → CARPETA COMPARTIDA**. Guía oficial: <https://learn.microsoft.com/es-es/office/dev/add-ins/testing/create-a-network-shared-folder-catalog-for-task-pane-and-content-add-ins>
 
 ## Primer uso
-1. Abre el panel y pulsa **Entrar con Google** (la misma cuenta que usas en GPapers).
+1. Abre el panel y pulsa **Entrar con Google** (la misma cuenta que usas en GPapers). Se abre una ventana de Word con la página de Google; al aceptar se cierra sola. Basta con hacerlo una vez: después la conexión se renueva sola.
 2. Elige el proyecto y el estilo en **⚙**. Se guardan en el documento.
 3. Cita desde **❝ Citar**. Al terminar, pulsa **Bibliografía**.
 

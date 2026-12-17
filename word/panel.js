@@ -210,8 +210,36 @@ const WD = {
 /* ---- Google y Drive ---- */
 const TOK_K = 'gpw-tok';
 function tokGet() { try { const t = JSON.parse(localStorage.getItem(TOK_K)); if (t && t.exp > Date.now()) return t.t; } catch (e) {} return null; }
+const tokPut = (t, s) => { try { localStorage.setItem(TOK_K, JSON.stringify({t, exp: Date.now() + (+s - 60) * 1000})); } catch (e) {} };
+/* Con servidor de sesión (SY_CFG.server, como la app): se entra una vez con la ventana de Office (sesion.html) y después cada acceso nuevo se pide al
+   servidor con la llave de sesión (gpw-sid), sin ventanas. Word guarda sus datos aparte del navegador: por eso hace falta entrar una vez aquí. */
+const SID_K = 'gpw-sid';
+async function srvTok(inter) {
+  const sid = localStorage.getItem(SID_K);
+  if (sid) try { const j = await sySrvPost('/token', {sid}); tokPut(j.access_token, j.expires_in); return j.access_token; }
+    catch (e) { if (!e.sesion) throw e; localStorage.removeItem(SID_K); }   // la llave ya no vale: hay que volver a entrar
+  if (!inter) throw Error('interaction_required');
+  const j = await sySrvPost('/canjear', {codigo: await srvDialog()});
+  try { localStorage.setItem(SID_K, j.sid); } catch (e) {}
+  tokPut(j.access_token, j.expires_in); return j.access_token;
+}
+function srvDialog() {   // la ventana de Office: va a Google por el servidor y devuelve el código de un solo uso
+  if (!Office.context?.ui?.displayDialogAsync) return Promise.reject(Error('Este Word no abre ventanas de complementos.'));
+  const est = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), u = new URL('sesion.html', location.href);
+  u.searchParams.set('estado', est);
+  return new Promise((ok, ko) => Office.context.ui.displayDialogAsync(u.href, {height: 60, width: 30, displayInIframe: false}, r => {
+    if (r.status !== 'succeeded') return ko(Error('No se pudo abrir la ventana de Google: ' + (r.error?.message || '')));
+    const d = r.value;
+    d.addEventHandler(Office.EventType.DialogEventReceived, () => ko(Error('cerrada')));   // la cerraste con la X
+    d.addEventHandler(Office.EventType.DialogMessageReceived, a => { let m = {}; try { m = JSON.parse(a.message); } catch (e) {} d.close();
+      if (m.estado !== est) return ko(Error('La vuelta desde Google no corresponde a esta conexión. Prueba otra vez.'));
+      if (m.error || !m.codigo) return ko(Error(m.error === 'access_denied' ? 'no se dio el permiso de Google' : m.error || 'cerrada'));
+      ok(m.codigo); });
+  }));
+}
 function tokAsk(inter) {
   const t = tokGet(); if (t) return Promise.resolve(t);
+  if (sySrv()) return srvTok(inter);
   return syGis().then(() => new Promise((ok, ko) => google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: 'https://www.googleapis.com/auth/drive.appdata',
     callback: r => { if (r && r.access_token) { try { localStorage.setItem(TOK_K, JSON.stringify({t: r.access_token, exp: Date.now() + (+r.expires_in - 60) * 1000})); } catch (e) {} ok(r.access_token); } else ko(Error((r && r.error) || 'denegado')); },
     error_callback: e => ko(Error((e && e.type) || 'cerrada'))}).requestAccessToken({prompt: inter ? '' : 'none'})));

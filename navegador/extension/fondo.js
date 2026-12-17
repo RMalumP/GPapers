@@ -50,9 +50,38 @@ async function tokFlujo(interactivo) {
   } catch (e) { const {waf: w} = await B.storage.local.get('waf'); if (w !== 'si') await B.storage.local.set({waf: 'no'}); }
   return null;
 }
-async function token() { return await tokGuardado() || await tokFlujo(false); }
+/* Con servidor de sesión: «Conectar» abre la página de Google a través del servidor (launchWebAuthFlow) y vuelve con un código de un solo uso, que se
+   canjea por la llave de sesión (el permiso duradero, cifrado; se guarda en storage.local.sid). Con ella, cada acceso nuevo se pide al servidor, sin ventanas.
+   storage.local.srv cambia la dirección del servidor ('' = sin servidor; lo usan las pruebas). */
+async function srvUrl() { const {srv} = await B.storage.local.get('srv'); return (typeof srv === 'string' ? srv : GP.server).replace(/\/+$/, ''); }
+async function srvPost(ruta, datos) {
+  const r = await fetch(await srvUrl() + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = Error(j.error === 'sesion' ? 'Hay que volver a conectar con Google.' : 'El servidor de sesión respondió con un error (' + (j.error || r.status) + ').'); e.sesion = j.error === 'sesion'; throw e; }
+  return j;
+}
+async function tokServidor() {   // un acceso nuevo con la llave de sesión, sin ventanas
+  const {sid} = await B.storage.local.get('sid'); if (!sid || !await srvUrl()) return null;
+  try { const j = await srvPost('/token', {sid}); await tokPon(j.access_token, j.expires_in); return j.access_token; }
+  catch (e) { if (e.sesion) await B.storage.local.remove('sid'); return null; }
+}
+async function entrarServidor() {   // null si no hay servidor o el navegador no puede; lanza un error si no se completó
+  const srv = await srvUrl(); if (!srv || !B.identity?.launchWebAuthFlow) return null;
+  const est = uid() + uid(), url = srv + '/entrar?' + new URLSearchParams({app: 'gpapers', estado: est, volver: B.identity.getRedirectURL()});
+  const r = await B.identity.launchWebAuthFlow({url, interactive: true});
+  const h = new URLSearchParams(new URL(r).hash.slice(1));
+  if (h.get('estado') !== est) throw Error('La vuelta desde Google no corresponde a esta conexión. Prueba otra vez.');
+  if (h.get('gpsync_error')) throw Error(h.get('gpsync_error') === 'access_denied' ? 'No se dio el permiso de Google.' : 'Google no completó la conexión (' + h.get('gpsync_error') + ').');
+  const j = await srvPost('/canjear', {codigo: h.get('gpsync')});
+  await B.storage.local.set({sid: j.sid}); await tokPon(j.access_token, j.expires_in); return j.access_token;
+}
+async function token() { return await tokGuardado() || await tokServidor() || await tokFlujo(false); }
 async function conectar(trabajo) {   // abre la ventanita para entrar; el trabajo pendiente se hace en cuanto llegue el acceso
   if (trabajo) await ses.set({pendiente: trabajo});
+  if (await srvUrl() && B.identity?.launchWebAuthFlow) {   // con servidor: una vez y ya no se corta
+    try { if (await entrarServidor()) { await hacerPendiente(); return {ok: true}; } }
+    catch (e) { if (/did not approve|cancel|closed|cerr/i.test(e.message || '')) return {cancelado: true}; throw e; }   // cerraste la ventana de Google
+  }
   const {waf} = await B.storage.local.get('waf');
   if (waf === 'si') { const t = await tokFlujo(true); if (t) { await hacerPendiente(); return {ok: true}; } }
   const {web} = await B.storage.local.get('web'), url = (web || GP.web) + 'navegador/conectar.html#extension';
@@ -268,7 +297,7 @@ const ORDENES = {
     setTimeout(async () => { const {ventana} = await ses.get('ventana'); if (ventana && s.tab?.windowId === ventana) B.windows.remove(ventana).catch(() => {}); }, r ? 2500 : 1200);
     return {pendiente: !!r};
   },
-  async desconectar() { await ses.remove(['tok', 'pendiente']); await B.storage.local.remove(['proyectos', 'cache']); return true; },
+  async desconectar() { await ses.remove(['tok', 'pendiente']); await B.storage.local.remove(['proyectos', 'cache', 'sid']); return true; },
 };
 
 /* ---- Menú del clic derecho ----

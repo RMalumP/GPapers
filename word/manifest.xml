@@ -15,6 +15,7 @@
   <AppDomains>
     <AppDomain>https://rmalump.github.io</AppDomain>
     <AppDomain>https://accounts.google.com</AppDomain>
+    <AppDomain>https://supuestosc1-sesion.raul110082.workers.dev</AppDomain>
   </AppDomains>
   <Hosts>
     <Host Name="Document"/>

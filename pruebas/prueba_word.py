@@ -532,6 +532,43 @@ with sync_playwright() as pw:
             A.evaluate("DOCSET.gp_style = 'apa'; drawCfg(); DOC.length = 0; DOCSET.gpc = {}; insertCite(['p1'], ['45'], 'p')"); A.wait_for_timeout(400)
             for t in ['cite', 'hl', 'doc', 'exp', 'cfg']:
                 A.click(f'.tabs button[data-tab={t}]'); A.wait_for_timeout(400); A.screenshot(path=f'{SHOTS}/v4027_{t}.png')
+        # ---- Servidor de sesión: entrar una vez con la ventana de Office (sesion.html) y el acceso se renueva solo
+        SRVU = 'https://supuestosc1-sesion.raul110082.workers.dev'; SR = {'token': 0, 'valida': True, 'entrar': []}
+        CORS_S = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
+        def sesion(route, req):
+            import urllib.parse as up
+            u = up.urlparse(req.url); q = up.parse_qs(u.query)
+            if req.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS_S)
+            js = lambda st, j: route.fulfill(status=st, headers={**CORS_S, 'content-type': 'application/json'}, body=json.dumps(j))
+            if u.path == '/entrar': SR['entrar'].append(q); return route.fulfill(status=302, headers={'location': q['volver'][0] + '#gpsync=COD&estado=' + q['estado'][0]})
+            bd = json.loads(req.post_data or '{}')
+            if u.path == '/canjear': return js(200, {'sid': 'SID1', 'access_token': 'tok', 'expires_in': 3600}) if bd.get('codigo') == 'COD' else js(400, {'error': 'codigo'})
+            if u.path == '/token': SR['token'] += 1; return js(200, {'access_token': 'tok2', 'expires_in': 3600}) if SR['valida'] and bd.get('sid') == 'SID1' else js(401, {'error': 'sesion'})
+            return js(404, {})
+        c.route(SRVU + '/**', sesion)
+        # la ventana: va al servidor con su estado y la vuelta, y devuelve el código al panel
+        D = c.new_page(); D.on('pageerror', lambda e: errs.append(str(e)))
+        D.goto(f'http://localhost:{PORT}/word/sesion.html?estado=abcdefgh12'); D.wait_for_timeout(1500)
+        e0 = SR['entrar'][-1] if SR['entrar'] else {}
+        eq('la ventana de Word entra por el servidor como GPapers y vuelve a sí misma', [e0.get('app'), e0.get('volver')], [['gpapers'], [f'http://localhost:{PORT}/word/sesion.html']])
+        eq('… y devuelve al panel el código con su estado', D.evaluate("(window.MSG || []).map(m => JSON.parse(m))"), [{'estado': 'abcdefgh12', 'codigo': 'COD', 'error': None}])
+        D.close()
+        # el panel: abre la ventana, recibe el código, guarda la llave y luego renueva sin ventana
+        r = A.evaluate("""(async () => { localStorage.removeItem('gpw-tok'); localStorage.removeItem('gpw-sid'); window.DLG = null;
+          const p = tokAsk(true); await new Promise(r => setTimeout(r, 50)); const u = new URL(DLG.url);
+          DLG.h({message: JSON.stringify({estado: u.searchParams.get('estado'), codigo: 'COD'})}); const t = await p;
+          return [u.pathname, t, localStorage.getItem('gpw-sid'), DLG.closed, !!tokGet()]; })()""")
+        eq('el panel entra con la ventana de Office y guarda la llave de sesión', r, ['/word/sesion.html', 'tok', 'SID1', True, True])
+        t0 = SR['token']
+        r = A.evaluate("(async () => { localStorage.removeItem('gpw-tok'); window.DLG = null; const t = await tokAsk(false); return [t, window.DLG]; })()")
+        eq('al caducar, se renueva con la llave y sin abrir ventanas', [r, SR['token'] - t0], [['tok2', None], 1])
+        SR['valida'] = False
+        r = A.evaluate("(async () => { localStorage.removeItem('gpw-tok'); try { await tokAsk(false); return 'sin error'; } catch (e) { return [e.message, localStorage.getItem('gpw-sid')]; } })()")
+        eq('si la llave ya no vale, se olvida y pide entrar (sin ventana sola)', r, ['interaction_required', None])
+        SR['valida'] = True
+        r = A.evaluate("""(async () => { window.DLG = null; const p = tokAsk(true).catch(e => 'error: ' + e.message); await new Promise(r => setTimeout(r, 50));
+          DLG.h({message: JSON.stringify({estado: 'otro', codigo: 'COD'})}); return [await p, localStorage.getItem('gpw-sid')]; })()""")
+        eq('una vuelta que no corresponde no conecta', r, ['error: La vuelta desde Google no corresponde a esta conexión. Prueba otra vez.', None])
     finally:
         srv.terminate()
     eq('sin errores', [e for e in errs], [])

@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.45: Word y la extensión del navegador, también sin cortes cada hora (extensión 1.4.0)
+- **Extensión del navegador**: «Conectar» abre la página de Google a través del servidor de sesión (`identity.launchWebAuthFlow`) y vuelve a la extensión con un código de un solo uso, que se canjea por la llave de sesión (`storage.local.sid`). Después, cada acceso nuevo se pide al servidor, sin ventanas. «Desconectar» borra la llave. Sin servidor (`GP.server` vacío) sigue la ventanita `navegador/conectar.html` de antes. El servidor solo acepta volver a la dirección de esta extensión (Chrome/Edge/Brave y Firefox).
+- **Complemento de Word**: «Entrar con Google» abre una ventana de Word (`word/sesion.html`, con `displayDialogAsync`) que va a Google por el servidor y devuelve el código al panel; la llave se guarda en `gpw-sid` y el acceso se renueva solo. Hay que entrar una vez en Word (guarda sus datos aparte del navegador). Los manifiestos añaden el servidor a `AppDomains` (al reinstalar el complemento; sin reinstalar, también funciona).
+- **Pruebas**: `prueba_extension.js` y `prueba_word.py` prueban la entrada por el servidor, la renovación sin ventanas, la llave retirada y la vuelta que no corresponde.
+- Los paquetes `gpapers-chrome.zip` y `gpapers-firefox.xpi` son de la 1.4.0. El `.crx` hay que rehacerlo con la clave (`python3 navegador/empaquetar.py --clave gpapers-extension.pem`).
+
 ## v40.44: Google Drive sin cortes cada hora (servidor de sesión)
 - **La sesión de Google Drive ya no se corta**: antes Google daba el acceso por una hora y había que reconectar (con un clic o con «Conectar»). Ahora un pequeño **servidor de sesión** (Cloudflare Workers, gratis, el mismo que usa Supuestos C1) guarda el permiso duradero de Google **cifrado dentro de una «llave de sesión»** que se queda en el navegador, y con ella pide a Google cada acceso nuevo, sin ventanas ni clics. El servidor no guarda nada y no ve los datos: la biblioteca sigue yendo directamente del navegador a Drive. Su código está en `RMalumP/SupuestosC1` → `servidor/`.
 - **Conectar va a la página de Google y vuelve** (en vez de una ventana emergente): antes se guarda la copia de trabajo, como al abrir una web desde la app de Android. Al volver, la dirección trae un código de un solo uso (`#gpsync=…`) que se canjea por la llave (`gp-sync.sid`).
