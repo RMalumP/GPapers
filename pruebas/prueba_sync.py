@@ -161,6 +161,8 @@ with sync_playwright() as pw:
     eq('y descarga las imágenes', B.evaluate("db.papers.map(p => p.image?.data?.length)"), [len(PNG), len(PNG)])
     n0 = len([c for c in CALLS if len(c) > 3 and c[3] == 'media']); B.evaluate("syRun(false)"); B.wait_for_timeout(600)
     eq('sin cambios nuevos no descarga nada (solo la lista)', len([c for c in CALLS if len(c) > 3 and c[3] == 'media']) - n0, 0)
+    k0 = len(CALLS); B.evaluate("syRun(false, true)"); B.wait_for_timeout(800)
+    eq('«Sincronizar ahora» sin cambios: dos listados (el proyecto y, en uno solo, lo de Word, Typst y la extensión), sin subir ni descargar nada', [c[:2] for c in CALLS[k0:]], [('GET', '/drive/v3/files')] * 2)
     B.click('#sy button:has-text("Aceptar")')
     pid = B.evaluate("db.papers[1].id")
     B.evaluate("db.papers[1].year = 1999; markDirty()"); B.wait_for_timeout(3800)

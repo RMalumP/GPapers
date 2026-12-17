@@ -234,9 +234,12 @@ async function syPool(items, fn, n = 6) {   // fn sobre cada elemento, hasta n a
   await Promise.all(Array.from({length: Math.min(n, items.length)}, work));
 }
 let SY_PDF = Promise.resolve();   // los PDF de cada vuelta, en cola y en segundo plano
+const SY_EXTRA = "name contains '-word-' or name contains '-typst-' or name contains '-web-' or name = 'gpapers-ext-ajustes.json'";
 function syPdfJob(j) {
   const run = SY_PDF.then(async () => { if (PJ.cur !== j.id || !syOn()) return;
-    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id); await wordCitesLoad(j.tok, j.id); await tyLoad(j.tok, j.id); await webLoad(j.tok, j.id); await extAjLoad(j.tok, j.id); await regVis(j.tok); await shotVis(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
+    try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id);
+      const ex = PJ.cur === j.id ? await syLs(j.tok, SY_EXTRA) : [];   // lo de Word, Typst y la extensión: un solo listado para los cuatro (antes, uno cada uno y uno detrás de otro)
+      await wordCitesLoad(j.tok, j.id, ex); await tyLoad(j.tok, j.id, ex); await webLoad(j.tok, j.id, ex); await extAjLoad(j.tok, j.id, ex); await regVis(j.tok); await shotVis(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
   SY_PDF = run.catch(() => {}); return run;
 }
 async function syUnwire(tok, w, files, N) {   // deja cada imagen como su huella (ver syTokS) y trae a SY.img las que este dispositivo no tiene
@@ -545,7 +548,7 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   if (gesture && !syTokGet()) syToken(false).catch(() => {});   // la ventana de Google se pide ya, dentro del clic; si se esperara a lo demás, el navegador la bloquearía
   try {
     let r; try { r = await syOnce(inter); } catch (e) { if (e.estado !== 401) throw e; syTokDel(); r = await syOnce(inter); }   // el acceso había caducado
-    SY.st = SY.wait ? 'wait' : 'idle'; syToastOff(); if (r && r.gone) setTimeout(() => pjGone(r.gone));
+    SY.st = SY.wait ? 'wait' : 'idle'; syIcon(); syToastOff(); if (r && r.gone) setTimeout(() => pjGone(r.gone));   // el icono deja de girar ya: lo de los PDF y Word sigue sin hacer esperar
     SY.ms = Date.now() - t0; if (r && r.pdf) { const job = syPdfJob(r.pdf); if (inter || gesture) await job; }   // a mano se espera a los PDF; en automático, no
     return r;
   } catch (e) {
@@ -687,5 +690,6 @@ async function syWipe() {
 }
 document.addEventListener('visibilitychange', () => { if (!syAuto()) return;
   if (document.hidden) { if (SY.tm || dirty) syRun(false); } else if (Date.now() - (syP().last || 0) > 6e4) syRun(false); });   // al salir se sube lo pendiente; al volver se traen los cambios
-setInterval(() => { if (syAuto() && !document.hidden && syTokGet()) syRun(false); }, 5 * 60 * 1000);   // trae los cambios de los otros dispositivos
+setInterval(() => { if (syAuto() && !document.hidden && syTokGet()) syRun(false); }, 5 * 60 * 1000);
+setInterval(() => { if (syOn() && !document.hidden && !SY.busy) syIcon(); }, 30000);   // «última vez hace X min» al día   // trae los cambios de los otros dispositivos
 document.addEventListener('close', e => { if (SY.wait && e.target.tagName === 'DIALOG') sySoon(300); }, true);

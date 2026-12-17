@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.47: sincronizar sin cambios, más rápido
+- **Menos idas y vueltas a Google Drive**: después de cada sincronización se miraba lo que llega de Word, Typst y la extensión con cuatro listados, uno detrás de otro; ahora es uno solo para los cuatro. Una vuelta sin cambios pasa de 5 listados a 2.
+- **El icono deja de girar en cuanto termina lo principal**: lo de los PDF, Word y la extensión sigue después sin hacer esperar.
+- **«Última vez hace X min»** se mantiene al día (se refresca cada 30 s).
+- **Pruebas**: `prueba_sync.py` comprueba que «Sincronizar ahora» sin cambios hace solo esos dos listados.
+
 ## v40.46: plan B si el servidor de sesión no responde (extensión 1.4.1)
 - **Si el servidor de sesión está caído**, la web, el complemento de Word y la extensión vuelven solos, durante 5 minutos, a la forma de antes: la ventana de Google con acceso de una hora. Antes de mandar a Google por el servidor se comprueba que responde (4 s como mucho); un fallo de red o un error 5xx del servidor también activa el plan B. La llave de sesión no se borra: cuando el servidor vuelve, se sigue usando.
 - **Pruebas**: `prueba_servidor_sesion.py`, `prueba_word.py` y `prueba_extension.js` simulan el servidor caído.

@@ -288,9 +288,9 @@ async function wordMove(did, pid, slot) {   // mover un paper solo en un documen
   WMV.set(did + '|' + pid, slot); if ($('#dlg').open && D) drawD(); toast('Se aplicará la próxima vez que se abra ese documento.', [], 4000);
 }
 function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get('wc:' + PJ.cur)).then(v => { if (v && WC.pj === PJ.cur && !WC.docs.length && v.length) { WC.docs = v; render(); } }).catch(() => {}); }
-async function wordCitesLoad(tok, pj = PJ.cur) {
+async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hecho (syPdfJob)
   if (PJ.cur !== pj) return;
-  const pre = wcPre(pj), files = (await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
+  const pre = wcPre(pj), files = (ls || await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
   const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [];
   for (const f of files) {
     const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
@@ -345,9 +345,9 @@ function webBtnDraw() {
   b.title = (s.showWebs ? 'Ocultar' : 'Mostrar') + ` en la lista las páginas web guardadas con la extensión (${n})`;
 }
 function webToggle() { setCfg('showWebs', !db.settings.showWebs); render(); toast(db.settings.showWebs ? 'Se ven las páginas web guardadas con la extensión.' : 'Ocultas las páginas web guardadas con la extensión (siguen en tu biblioteca).', [], 3000); }
-async function extAjLoad(tok, pj = PJ.cur) {   // lo que cambias en la extensión (⚙ → En GPapers): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
+async function extAjLoad(tok, pj = PJ.cur, ls) {   // lo que cambias en la extensión (⚙ → En GPapers): el botón 🌐 y mostrar las webs, en cada proyecto la primera vez que lo ve
   try {
-    const [f] = await syLs(tok, "name = 'gpapers-ext-ajustes.json'"); if (!f || PJ.cur !== pj) return;
+    const [f] = (ls || await syLs(tok, "name = 'gpapers-ext-ajustes.json'")).filter(x => x.name === 'gpapers-ext-ajustes.json'); if (!f || PJ.cur !== pj) return;
     const j = await syGet(tok, f.id), k = 'gp-extaj-' + pj; let ya = ''; try { ya = localStorage.getItem(k) || ''; } catch (e) {}
     if (!syOk(j) || j.kind !== 'extaj' || typeof j.at !== 'string' || j.at <= ya) return;
     let ch = false; for (const c of ['webBtn', 'showWebs']) if (typeof j[c] === 'boolean' && db.settings[c] !== j[c]) { db.settings[c] = j[c]; ch = true; }
@@ -443,9 +443,9 @@ function webTags(j) {
   }
   return [...new Set(ids)];
 }
-async function webLoad(tok, pj = PJ.cur) {
+async function webLoad(tok, pj = PJ.cur, ls) {
   if (PJ.cur !== pj) return;
-  const pre = webPre(pj), files = (await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))
+  const pre = webPre(pj), files = (ls || await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))
     .sort((a, b) => a.modifiedTime < b.modifiedTime ? -1 : 1);
   if (!files.length) return;
   const C = webCtx(pj);
@@ -529,9 +529,9 @@ const TY = {pj: null, docs: [], note: ''};
 const tyPre = pj => pj === 'main' ? 'gpapers-typst-' : `gpapers-p-${pj}-typst-`;
 const tyDirOk = s => String(s || '').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 120) || 'documento';
 function tyBib(d) { const P = d.ids.map(id => db.papers.find(p => p.id === id)).filter(Boolean); return P.length ? bibtex(P.map(p => d.keys[p.id] ? {...p, key: d.keys[p.id]} : p)) + '\n' : d.bib || ''; }
-async function tyLoad(tok, pj = PJ.cur) {
+async function tyLoad(tok, pj = PJ.cur, ls) {
   if (PJ.cur !== pj) return;
-  const pre = tyPre(pj), files = (await syLs(tok, `name contains '-typst-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
+  const pre = tyPre(pj), files = (ls || await syLs(tok, `name contains '-typst-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
   const old = await idb('readonly', st => st.get('ty:' + pj)).catch(() => null) || [], docs = [];
   for (const f of files) {
     const prev = old.find(d => d.fid === f.id && d.ver === syVer(f)); if (prev) { docs.push(prev); continue; }
