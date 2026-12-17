@@ -23,7 +23,7 @@ function langSet(v) {   // cambia el idioma y recarga (la copia de trabajo se gu
 }
 const I18N_SKIP = 'script,style,textarea,[contenteditable],.textLayer,#epDoc,[translate="no"]';   // su contenido no se toca (en los cuadros de texto, sí su placeholder y su title)
 const I18N_SKIPA = '.textLayer,#epDoc,[translate="no"],[contenteditable] *';   // aquí no se tocan ni los atributos
-const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
+const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt', 'data-short'];   // data-short: el nombre corto que pone el CSS en el móvil
 const I18N = {D: null, P: new Map(), cache: new Map(), miss: new Set()};
 const i18nMissing = () => [...I18N.miss];   // textos en español que se han visto sin traducción (pueden ser datos del usuario)
 const tr = s => I18N.D ? i18nTr(s) : s;   // para el código: traduce un texto suelto (en español no hace nada)
@@ -91,8 +91,15 @@ function i18nTree(root) {
   const w = document.createTreeWalker(root, 5, {acceptNode: n => n.nodeType === 1 && n.matches(I18N_SKIP) ? (n.matches(I18N_SKIPA) ? 2 : (i18nAttrs(n), 2)) : 1});
   for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? i18nText(n) : i18nAttrs(n);
 }
+const I18N_CSS = `body.fdoc::after{content:"Drop the PDF or EPUB onto a paper to link it, or elsewhere for the «PDFs to cite» tray"}
+body.fdrop::after{content:"Drop here to import (.bib, .ris, .txt, CSL-JSON) or open a project (.json)"}
+html.mv #mvHdrRow>button[data-onclick="save(false)"]::after{content:"Save"}
+html.mv #mvNav [data-mv=cfg] .mvl::after,html.mv #mvNav #mvIb:not([hidden])~[data-mv=cfg] .mvl::after{content:"Settings"}
+@media (max-width:339px){html.mv #mvNav [data-mv=cfg] .mvl::after{content:"Settings"}}
+html.mv #sg-search .sgh .sh::after{content:"Search"}`;   // los textos que pone el CSS (content:"…" en style.css y movil.css)
 function i18nStart() {
   document.documentElement.lang = 'en';
+  const st = document.createElement('style'); st.textContent = I18N_CSS; document.head.appendChild(st);
   const O = (proto, prop, after) => { const d = Object.getOwnPropertyDescriptor(proto, prop); if (!d?.set) return;
     Object.defineProperty(proto, prop, {...d, set(v) { d.set.call(this, v); if (this.isConnected) after(this); }}); };   // lo que aún no está en la página (p. ej. la capa de texto de PDF.js) se mira al insertarlo
   O(Element.prototype, 'innerHTML', el => i18nTree(el));

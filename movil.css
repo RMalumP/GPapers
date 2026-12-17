@@ -22,7 +22,7 @@ html.mv.mv-mo #mvHdrRow{display:flex}
 html.mv.mv-mo header{z-index:70}   /* el menú ⋯ vive dentro de la cabecera (su contexto de apilamiento): la cabecera tiene que quedar por encima de la sombra (#mvShade, 65) o la sombra se come los toques */
 html.mv #mvHdrRow>button,html.mv #mvHdrRow #fmenu button{justify-content:flex-start;text-align:left;border:0;background:none;color:inherit;padding:10px 12px;min-height:44px;display:flex;align-items:center;gap:8px;white-space:normal}
 html.mv #mvHdrRow>button.pri{background:var(--pri);color:var(--onpri);border-radius:8px}
-html.mv #mvHdrRow>button[title^="Guardar"]::after{content:"Guardar"}
+html.mv #mvHdrRow>button[data-onclick="save(false)"]::after{content:"Guardar"}
 html.mv #mvHdrRow #syncBtn[hidden]{display:none}html.mv #syncBtn .syl{display:inline}
 html.mv #mvHdrRow .fm{display:contents}html.mv #fmBtn{display:none}
 html.mv #fmenu,html.mv #fmenu[hidden]{display:flex;position:static;box-shadow:none;border:0;border-top:1px solid var(--bd);border-radius:0;padding:4px 0 0;margin-top:4px;min-width:0;background:none}

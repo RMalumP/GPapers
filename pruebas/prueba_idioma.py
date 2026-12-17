@@ -50,6 +50,12 @@ with sync_playwright() as pw:
     eq('elegir English en un sistema en español', E.evaluate(HEAD)[:4], ['en', 'en', 'en', '+ New paper'])
     E.evaluate("langSet('auto')"); E.wait_for_timeout(1800)
     eq('Automático vuelve al idioma del sistema', E.evaluate(HEAD)[:3], ['es', 'es', 'auto'])
+    # ---- móvil: los textos que pone el CSS
+    cM = b.new_context(locale='en-US', service_workers='block', **pw.devices['Pixel 7']); M = cM.new_page(); M.on('pageerror', lambda e: errs.append(str(e)))
+    M.goto('http://localhost:8798/index.html'); M.wait_for_timeout(1500)
+    eq('móvil en inglés: la barra de abajo y Guardar', M.evaluate("[getComputedStyle($('#mvNav [data-mv=cfg] .mvl'), '::after').content, getComputedStyle($('#mvHdrRow [data-onclick=\"save(false)\"]'), '::after').content]"), ['"Settings"', '"Save"'])
+    cM2 = b.new_context(locale='es-ES', service_workers='block', **pw.devices['Pixel 7']); M2 = cM2.new_page(); M2.goto('http://localhost:8798/index.html'); M2.wait_for_timeout(1500)
+    eq('móvil en español: como siempre', M2.evaluate("[getComputedStyle($('#mvNav [data-mv=cfg] .mvl'), '::after').content, getComputedStyle($('#mvHdrRow [data-onclick=\"save(false)\"]'), '::after').content]"), ['"Configuración"', '"Guardar"'])
     eq('sin errores', errs, [])
     srv.terminate(); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)
