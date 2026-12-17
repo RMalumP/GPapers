@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Sincronización con Google Drive =====
    Copia de la biblioteca en la carpeta oculta «appDataFolder» del propio Google Drive de cada persona (permiso drive.appdata:
-   la aplicación no ve el resto del Drive y no hay ningún servidor intermedio). Fusión a tres bandas: cada lado se compara con la
+   la aplicación no ve el resto del Drive; los datos van del navegador a Google sin intermediarios, y solo el permiso pasa por el servidor de sesión, ver SY_CFG.server). Fusión a tres bandas: cada lado se compara con la
    última versión sincronizada («base», en IndexedDB), así las altas, ediciones y borrados de cada dispositivo llegan al otro sin
    añadir marcas al JSON. Si los dos cambian el mismo campo de un paper gana el modificado más tarde (sin fecha, este dispositivo);
    un cambio gana a un borrado.
@@ -13,7 +13,10 @@
    (gpapers-projects.json) lleva la lista de proyectos y los ajustes comunes, que se combinan igual. Cada vuelta sincroniza el
    índice y el proyecto abierto; los demás se descargan al abrirlos. */
 const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com',   // ID de cliente OAuth del proyecto «Gestor de papers» (público, no es un secreto); vacío = sin sincronización
-  file: 'gpapers-snap.json', legacy: 'gpapers-sync.json', big: 4 * 1024 * 1024, maxDeltas: 25, pdfMax: 100 * 1048576};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
+  file: 'gpapers-snap.json', legacy: 'gpapers-sync.json', big: 4 * 1024 * 1024, maxDeltas: 25, pdfMax: 100 * 1048576,
+  // servidor de sesión (Cloudflare, el mismo que Supuestos C1; código en RMalumP/SupuestosC1 → servidor/): guarda cifrado el permiso duradero de Google
+  // y da un acceso nuevo cada hora sin ventanas, así la sesión no se corta. Vacío = como antes (ventana de Google cada hora). SY_SERVER lo cambia (pruebas).
+  server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://rmalump-sesion.raul110082.workers.dev'};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
 const SY_LOCALSET = ['view', 'tblCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
 const SY_IDX = 'gpapers-projects.json';   // índice: lista de proyectos y ajustes comunes
 const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy, d: 'gpapers-d-', img: 'gpapers-img-', pdf: 'gpapers-pdf-', key: ''}   // el primer proyecto conserva los nombres de antes (las versiones anteriores lo siguen viendo)
@@ -284,12 +287,56 @@ function syToken(inter) {   // inter = false: renueva el acceso sin ventana (sol
   const p = SY.tokP = syTokAsk(inter); p.finally(() => { if (SY.tokP === p) SY.tokP = null; }).catch(() => {}); return p;
 }
 function syTokAsk(inter) {
+  if (sySrv()) return sySrvTok();   // con servidor: sin ventana, con la llave de sesión
   return syGis().then(() => new Promise((ok, ko) => {
     const lim = inter ? 0 : setTimeout(() => ko(Error('silencio')), 15000), fin = () => clearTimeout(lim);
     google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: syScopes(), ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
       callback: r => { fin(); if (r && r.access_token) { syTokPut(r.access_token, +r.expires_in); ok(r.access_token); } else ko(Error(r && r.error || 'denegado')); },
       error_callback: e => { fin(); ko(Error(e && e.type || 'cerrada')); }}).requestAccessToken({prompt: inter ? '' : 'none'});
   }));
+}
+/* ---- Con servidor de sesión: entrar va a la página de permiso de Google y vuelve a la app con un código de un solo uso (#gpsync=…), que se canjea
+   por la «llave de sesión» (el permiso duradero, cifrado: solo el servidor lo entiende; se guarda en gp-sync.sid). Con ella, cada acceso nuevo se pide
+   al servidor sin ventanas ni clics. Si Google retira el permiso, la llave deja de valer y hay que volver a «Conectar». */
+const SY_FILE = 'https://www.googleapis.com/auth/drive.file';
+const sySrv = () => !!SY_CFG.server, sySid = () => syP().sid || null;
+async function sySrvPost(ruta, datos) {
+  const r = await fetch(SY_CFG.server.replace(/\/+$/, '') + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = Error(j.error === 'sesion' ? 'login' : 'servidor ' + (j.error || r.status)); e.sesion = j.error === 'sesion'; throw e; }
+  return j;
+}
+const syScopeSeen = sc => { if (String(sc || '').includes('drive.file') && !syP().fileScope) sySet({fileScope: true}); };
+async function sySrvTok() {
+  const sid = sySid(); if (!sid) throw Error('login');
+  try { const j = await sySrvPost('/token', {sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); return j.access_token; }
+  catch (e) { if (e.sesion) sySet({sid: null}); throw e; }
+}
+function syGo(file) {   // a la página de permiso de Google (file: también la carpeta «GPapers» del Drive normal); antes se guarda la copia de trabajo, como en twaGo
+  const est = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem('gp-sync-est', JSON.stringify({est, file: !!file})); } catch (e) {}
+  const q = new URLSearchParams({app: 'gpapers', estado: est, volver: location.href.split('#')[0]});
+  if (syP().who) q.set('cuenta', syP().who);
+  if (file || syP().fileScope) q.set('alcance', SY_FILE);
+  const u = SY_CFG.server.replace(/\/+$/, '') + '/entrar?' + q;
+  const go = () => { if (!document.querySelector('#dlg[open]')) window.onbeforeunload = null; location.assign(u); };
+  Promise.race([Promise.resolve(typeof sessionNow === 'function' && sessionNow()).catch(() => {}), new Promise(r => setTimeout(r, 800))]).then(go);
+}
+async function syBack() {   // al volver de Google: canjea el código y termina de conectar (true si venía de allí)
+  if (!sySrv() || !/(^#|&)gpsync/.test(location.hash)) return false;
+  const q = new URLSearchParams(location.hash.slice(1)); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  let st = null; try { st = JSON.parse(localStorage.getItem('gp-sync-est')); localStorage.removeItem('gp-sync-est'); } catch (e) {}
+  const fail = m => { syIcon(); syDlg('No se ha podido sincronizar', `<p>${esc(m)}</p>`, [['Cerrar']]); return true; };
+  if (!st || q.get('estado') !== st.est) return fail('La vuelta desde Google no corresponde a esta página. Pulsa otra vez «Conectar».');
+  if (q.get('gpsync_error')) return st.file ? (toast('Sin ese permiso los PDF se quedan solo en la carpeta oculta.', [], 5000), true) : fail(syErr(Error(q.get('gpsync_error'))));
+  try { const j = await sySrvPost('/canjear', {codigo: q.get('gpsync')}); sySet({sid: j.sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); }
+  catch (e) { return fail(syErr(e)); }
+  if (st.file && syOn()) {   // vuelta del permiso de la carpeta «GPapers»
+    if (syP().fileScope) { toast('Permiso concedido: los PDF se copiarán a la carpeta «GPapers» de tu Drive.', [], 4000); if (syAuto()) sySoon(500); }
+    else toast('Sin ese permiso los PDF se quedan solo en la carpeta oculta.', [], 5000);
+    return true;
+  }
+  await syConnect(); return true;
 }
 async function syDrive(tok, ruta, o = {}) {
   const r = await fetch('https://www.googleapis.com' + ruta, {...o, cache: 'no-store', headers: {Authorization: 'Bearer ' + tok, ...o.headers}});
@@ -476,7 +523,9 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   if (TAB.passive) return null;   // el proyecto se usa en otra pestaña
   if (!inter && !syOn()) return null;
   if (SY.busy) { SY.again = true; return null; }
-  if (!inter && !syTokGet()) {   // sin acceso: se renueva con el siguiente clic o tecla (o con «Conectar»)
+  if (!inter && !syTokGet() && sySrv()) {   // con servidor la llave renueva el acceso sin ventana; sin llave hay que volver a «Conectar»
+    if (!sySid()) { SY.st = 'reconnect'; SY.consent = true; syIcon(); return null; }
+  } else if (!inter && !syTokGet()) {   // sin acceso: se renueva con el siguiente clic o tecla (o con «Conectar»)
     // sin un clic o una tecla el navegador bloquea siempre la ventana de Google (en el ordenador, al abrir la app, fallaba siempre y acababa en «Conectar»):
     // no se intenta; se espera al siguiente clic o tecla en cualquier parte, que reconecta solo. consent: hace falta «Conectar»
     if (SY.consent || !gesture) { SY.st = 'reconnect'; if (!SY.consent) { syGesture(); syWarn(); } syIcon(); return null; }
@@ -491,7 +540,8 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   } catch (e) {
     SY.st = /silencio|interaction|login|consent|popup|cerrada|denegado|access_denied|immediate/i.test(e.message) ? 'reconnect' : 'error'; SY.err = e;
     if (inter) throw e;
-    if (SY.st === 'reconnect' && gesture) { SY.consent = true; toast('Google necesita que vuelvas a dar permiso a la aplicación. Tus datos siguen aquí.', [{t: 'Conectar', fn: syConnect}], 0, 'sy'); }   // ni con un clic se pudo sin su ventana de permiso
+    if (SY.st === 'reconnect' && sySrv()) { SY.consent = true; toast('Hay que volver a conectar con Google (se retiró el permiso o caducó). Tus datos siguen aquí.', [{t: 'Conectar', fn: syConnect}], 0, 'sy'); }
+    else if (SY.st === 'reconnect' && gesture) { SY.consent = true; toast('Google necesita que vuelvas a dar permiso a la aplicación. Tus datos siguen aquí.', [{t: 'Conectar', fn: syConnect}], 0, 'sy'); }   // ni con un clic se pudo sin su ventana de permiso
     else {
       if (SY.st === 'reconnect' || SY.st === 'error') syGesture();
       if (SY.st === 'reconnect') syWarn();
@@ -556,18 +606,18 @@ function syDlg(title, body, btns) {   // btns: [[texto, acción (sin acción: ce
   if (!d.open) d.showModal(); d.scrollTop = 0;   // el foco va al primer botón (abajo): se empieza a leer por arriba
 }
 function syIntro() {
-  if (!syOn()) syGis().catch(() => {});   // se carga ya, para que la ventana de Google se abra al pulsar «Continuar»
+  if (!syOn() && !sySrv()) syGis().catch(() => {});   // se carga ya, para que la ventana de Google se abra al pulsar «Continuar»
   syDlg('Sincronizar con Google Drive', `<p>Guarda tu biblioteca (papers, notas, secciones, etiquetas, papelera y ajustes) en tu Google Drive para tenerla igual en el ordenador, la tablet y el móvil.</p>
     <h4>¿Qué va a pasar?</h4><ul><li>Se guarda una copia en una <b>carpeta privada y oculta de tu propio Google Drive</b>. No aparece entre tus archivos y la aplicación no puede ver ni tocar nada más de tu Drive.</li>
-    <li><b>Nadie más puede verla</b>: ni quien mantiene la aplicación ni otras personas. No hay ningún servidor intermedio.</li>
+    <li><b>Nadie más puede verla</b>: ni quien mantiene la aplicación ni otras personas. Tus datos van directamente de tu navegador a tu Drive.</li>
     <li>Se guardan <b>todos tus proyectos</b>, y cambias entre ellos con ▾ en cualquier dispositivo.</li>
     <li>Es <b>gratis</b> y no hay que instalar nada. Necesitas una cuenta de Google (la de Gmail).</li></ul>
-    <h4>Pasos</h4><ol><li>Pulsa <b>«Continuar»</b>: se abrirá una ventana de Google.</li>
+    <h4>Pasos</h4><ol><li>Pulsa <b>«Continuar»</b>: ${sySrv() ? 'irás a la página de Google y, al terminar, volverás aquí' : 'se abrirá una ventana de Google'}.</li>
     <li>Elige tu cuenta y pulsa <b>«Permitir»</b> o «Continuar» cuando pida acceso a «sus propios datos de configuración en Google Drive»: es la carpeta oculta de esta aplicación.</li>
     <li>Si ya tenías una biblioteca en Drive de otro dispositivo, eliges si <b>combinarla</b> con la de aquí o quedarte con una de las dos.</li>
     <li>Listo: el icono 🔄 lleva un punto verde. Desde entonces <b>cada cambio se guarda solo en tu Drive</b> (autoguardado activado) y los cambios de tus otros dispositivos llegan al abrir la aplicación o volver a ella.</li>
     <li>En otro dispositivo: abre esta misma página, pulsa 🔄 y entra <b>con la misma cuenta de Google</b>.</li></ol>
-    <h4>Por si acaso</h4><ul><li>Si no se abre la ventana de Google, permite las ventanas emergentes para esta página y vuelve a intentarlo.</li>
+    <h4>Por si acaso</h4><ul>${sySrv() ? '<li>La sesión <b>no se corta</b>: no hace falta volver a conectar, hasta que cierres la sesión o quites el permiso en tu cuenta de Google.</li>' : '<li>Si no se abre la ventana de Google, permite las ventanas emergentes para esta página y vuelve a intentarlo.</li>'}
     <li>Los cambios de los dispositivos se <b>combinan</b> paper a paper y campo a campo; si cambias el mismo campo en dos sitios, gana el cambio más reciente. Un paper editado en un sitio no se pierde aunque lo borres en otro.</li>
     <li>Tu archivo JSON sigue funcionando igual: si tienes activo su autoguardado (Chrome/Edge), también se escribe en él.</li>
     <li>Pulsa el icono 🔄 para sincronizar al momento, desactivar el autoguardado o <b>cerrar la sesión</b>. Más detalles en la «Política de privacidad» (al final de la barra lateral).</li></ul>`,
@@ -586,6 +636,8 @@ const syAsk = (l, r) => new Promise(res => {   // primera vez con datos en los d
 function syErr(e) {
   const m = String(e && e.message || e);
   if (/red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No hay conexión con Google. Comprueba tu internet y vuelve a intentarlo.';
+  if (/sin_permiso_largo/.test(m)) return 'Google no ha dado el permiso duradero. Vuelve a intentarlo; si se repite, quita «GPapers» en tu cuenta de Google → Seguridad → «Conexiones con aplicaciones y servicios de terceros» y vuelve a conectar.';
+  if (/^servidor/.test(m)) return 'El servidor de sesión no responde. Vuelve a intentarlo en unos minutos.';
   if (/popup_failed_to_open|bloque/i.test(m)) return 'El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para esta página y vuelve a intentarlo.';
   if (/popup_closed|cerrada|access_denied|denegado|silencio/i.test(m)) return 'No se completó el permiso de Google. No ha pasado nada: puedes volver a intentarlo cuando quieras.';
   if (/formato/.test(m)) return 'El archivo de sincronización de Google Drive no es de esta aplicación.';
@@ -594,7 +646,8 @@ function syErr(e) {
   return 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: ' + m.slice(0, 80) + ')';
 }
 async function syConnect() {
-  syDlg('Conectando con Google…', '<p>Sigue las indicaciones de la ventana de Google que se ha abierto. Si no aparece, permite las ventanas emergentes para esta página.</p>', [['Cerrar']]);
+  if (sySrv() && !sySid()) return syGo();   // con servidor: a la página de Google y vuelta (syBack)
+  syDlg('Conectando con Google…', sySrv() ? '<p>Un momento…</p>' : '<p>Sigue las indicaciones de la ventana de Google que se ha abierto. Si no aparece, permite las ventanas emergentes para esta página.</p>', [['Cerrar']]);
   try {
     const r = await syRun(true);
     if (!r || r.cancel) { if ($('#sy').open) $('#sy').close(); syIcon(); return; }
@@ -603,7 +656,8 @@ async function syConnect() {
     if (r.again || r.wait) sySoon(1000);
     syDlg('✔ Sincronizado', `<p>${r.first ? 'Se ha creado tu copia en Google Drive. ' : r.news ? 'Este dispositivo ya tiene tu biblioteca de Google Drive. ' : 'Este dispositivo ya estaba al día. '}
       La sesión queda iniciada: desde ahora cada cambio se guarda solo en tu Drive (<b>autoguardado activado</b>) hasta que cierres la sesión desde el icono 🔄.</p>`, [['Aceptar', null, true]]);
-  } catch (e) { syDlg('No se ha podido sincronizar', `<p>${esc(syErr(e))}</p>`, [['Cerrar']]); }
+  } catch (e) { if (sySrv() && e.sesion) { if ($('#sy').open) $('#sy').close(); return syGo(); }   // la llave ya no vale: se vuelve a entrar
+    syDlg('No se ha podido sincronizar', `<p>${esc(syErr(e))}</p>`, [['Cerrar']]); }
 }
 async function syLogout(quiet) {
   if (!quiet && !await askOk('¿Cerrar la sesión de Google Drive en este dispositivo?\nTus datos se quedan aquí y en tu Drive; los demás dispositivos siguen sincronizando.')) return;

@@ -49,7 +49,8 @@ def drive(route, req):
         md = json.loads(parts[0].strip()); i = 'f%d' % next(SEQ); STORE[i] = {'name': md['name'], 'content': parts[1][:-2] if parts[1].endswith('\r\n') else parts[1], 'parents': md['parents'], 'mt': now()}; return ok(meta(i))
     if m == 'DELETE' and p.startswith('/drive/v3/files/'): STORE.pop(p.split('/')[-1], None); return route.fulfill(status=204, headers=CORS)
     return route.fulfill(status=404, headers=CORS, body='{}')
-GOOGLE = """// permiso del navegador para abrir ventanas, como en un móvil de verdad: lo da levantar el dedo (o pulsar con el ratón, o una tecla), no apoyarlo
+GOOGLE = """window.SY_SERVER = '';   // estas pruebas simulan la ventana de Google (sin servidor de sesión; ese modo, en prueba_servidor_sesion.py)
+// permiso del navegador para abrir ventanas, como en un móvil de verdad: lo da levantar el dedo (o pulsar con el ratón, o una tecla), no apoyarlo
 ['pointerdown', 'pointerup', 'keydown'].forEach(t => window.addEventListener(t, e => { if (t === 'pointerdown' && e.pointerType !== 'mouse') return; window.__act = true; setTimeout(() => window.__act = false, 1000); }, true));
 window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => { window.__tok = (window.__tok || 0) + 1; window.__cid = c.client_id; window.__hint = c.hint;
   const blocked = window.__needGesture && !window.__act; window.__blocked = (window.__blocked || 0) + (blocked ? 1 : 0);

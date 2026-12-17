@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.44: Google Drive sin cortes cada hora (servidor de sesión)
+- **La sesión de Google Drive ya no se corta**: antes Google daba el acceso por una hora y había que reconectar (con un clic o con «Conectar»). Ahora un pequeño **servidor de sesión** (Cloudflare Workers, gratis, el mismo que usa Supuestos C1) guarda el permiso duradero de Google **cifrado dentro de una «llave de sesión»** que se queda en el navegador, y con ella pide a Google cada acceso nuevo, sin ventanas ni clics. El servidor no guarda nada y no ve los datos: la biblioteca sigue yendo directamente del navegador a Drive. Su código está en `RMalumP/SupuestosC1` → `servidor/`.
+- **Conectar va a la página de Google y vuelve** (en vez de una ventana emergente): antes se guarda la copia de trabajo, como al abrir una web desde la app de Android. Al volver, la dirección trae un código de un solo uso (`#gpsync=…`) que se canjea por la llave (`gp-sync.sid`).
+- **El permiso de la carpeta «GPapers» del Drive normal** (`drive.file`) se pide igual, en la página de Google.
+- **Si Google retira el permiso**, la llave deja de valer: aparece «Conectar» y no se intenta abrir Google sola. **Cerrar sesión** borra la llave (los otros dispositivos siguen conectados).
+- `SY_CFG.server` vacío vuelve al funcionamiento anterior. La CSP de `index.html` deja conectar con el servidor. La política de privacidad lo explica.
+- **Sin cambios por ahora**: el complemento de Word y la extensión del navegador siguen con su forma de conectar.
+- **Pruebas**: `prueba_servidor_sesion.py` (nueva, con el servidor y Drive simulados); `prueba_sync.py` sigue probando el modo sin servidor.
+
 ## v40.43: limpieza del código (auditoría)
 Nada cambia para quien usa GPapers, salvo los dos arreglos del final. El código queda más ordenado y con más pruebas.
 - **Fuera lo que no se usaba**: 9 funciones y constantes (`noteDel`, `toggleST`, `noteVal`, `secChips`, `dpScore`, `LN_STY`, `txKnown`, `SY_FILE_SCOPE`, `syTried`), el menú antiguo de acciones en lote (`bulkMenu`), la clave `gp-sync-try` (se escribía y nunca se leía) y unas 25 reglas de CSS sin elemento (style.css y la ventana de la extensión).
