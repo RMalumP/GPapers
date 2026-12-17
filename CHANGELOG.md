@@ -2,6 +2,9 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.50: condiciones del servicio
+- **Página nueva `condiciones.html`** (enlazada al final de la barra lateral, junto a la política de privacidad), para la ficha de la app en Google.
+
 ## v40.49: gpaper.es (extensión 1.5.0)
 - **GPaper también en gpaper.es** (servida por Cloudflare Pages desde este mismo repositorio). La dirección de GitHub sigue funcionando y las dos se actualizan con cada versión.
 - **Mudanza de datos**: en la dirección antigua sale un aviso «GPaper se ha mudado a gpaper.es» con **Llevar mis datos**. Abre gpaper.es y le pasa, de ventana a ventana (`js/mudanza.js`), todo lo que GPaper guarda en ese navegador: proyectos, copias de trabajo, PDF guardados, copias de seguridad, preferencias y la sesión de Google Drive. Los PDF enlazados desde el ordenador se copian si se pueden leer sin preguntar; si no, se vuelven a enlazar en gpaper.es. Si gpaper.es ya tenía datos, pregunta antes de sustituirlos. No se borra nada de la dirección antigua.
