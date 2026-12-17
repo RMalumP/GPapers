@@ -19,7 +19,7 @@ order = "[...document.querySelectorAll('#list .gbox')].map(g => g.dataset.sec + 
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw)
-    c = b.new_context(viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page(); errs = []
+    c = b.new_context(locale='es-ES', viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(100)
     # ---------- varias secciones en el filtro

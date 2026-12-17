@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
-    c = b.new_context(viewport={'width': 1280, 'height': 900}, service_workers='block')
+    c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 900}, service_workers='block')
     A = c.new_page(); A.set_default_timeout(20000); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept';")
     A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(1000); A.evaluate(f"window.P = {PAPER}; 0"); A.evaluate(f"window.MKPDF = {MKPDF}; 0")
     A.evaluate("""async () => { db.settings.pdfTab = 'app'; db.papers.length = 0; db.papers.push(P('p1', 'Giro', {pdf: {name: 'giro.pdf'}})); PDF_FILES.set('p1', await MKPDF(3)); markDirty(); render(); }""")

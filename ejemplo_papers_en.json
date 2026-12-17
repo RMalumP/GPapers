@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "settings": {
+    "palette": "azul",
+    "appName": "Papers",
+    "showFile": true,
+    "shortcuts": {
+      "open": "Ctrl+O",
+      "save": "Ctrl+S",
+      "find": "Ctrl+F",
+      "newPaper": "Alt+N",
+      "undo": "Ctrl+Z",
+      "redo": "Ctrl+Shift+Z",
+      "exportCites": "Ctrl+Shift+E",
+      "import": "Alt+I",
+      "bold": "Ctrl+B",
+      "italic": "Ctrl+I"
+    },
+    "export": {
+      "fmt": "txt",
+      "style": "apa",
+      "order": "auto",
+      "num": false,
+      "notes": false,
+      "particles": false,
+      "title": "",
+      "lang": "en"
+    },
+    "templates": [
+      {
+        "id": "t_res",
+        "name": "Paper summary",
+        "text": "**Objective:** \n**Method:** \n**Results:** \n**Limitations:** "
+      },
+      {
+        "id": "t_cit",
+        "name": "Verbatim quote",
+        "text": "**Quote:** \n**Page:** \n**Comment:** "
+      },
+      {
+        "id": "t_ide",
+        "name": "Own idea",
+        "text": "**Idea:** \n**Relation to my topic:** \n**Next step:** "
+      }
+    ],
+    "fmtOpen": false,
+    "view": "cards"
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "Theoretical framework",
+      "description": "Conceptual basis",
+      "color": "#2457c5"
+    }
+  ],
+  "tags": [
+    {
+      "id": "t1",
+      "name": "Read again",
+      "color": "#e67e22"
+    },
+    {
+      "id": "t2",
+      "name": "Key",
+      "color": "#27ae60"
+    }
+  ],
+  "papers": [
+    {
+      "id": "p1",
+      "title": "Example paper title",
+      "authors": [
+        "Smith, John Charles",
+        "Brown, Lucy"
+      ],
+      "year": 2021,
+      "url": "https://example.org/paper",
+      "type": "articulo",
+      "venue": "Example Journal",
+      "doi": "10.1000/xyz123",
+      "accessed": "2026-10-20",
+      "general": "General notes on the paper.",
+      "tagIds": [
+        "t2"
+      ],
+      "sectionIds": [
+        "s1"
+      ],
+      "reading": "leyendo",
+      "rating": 4,
+      "related": [],
+      "history": [
+        {
+          "t": "2026-10-21T10:00:00.000Z",
+          "s": "Created"
+        }
+      ],
+      "notes": [
+        {
+          "id": "n1",
+          "sectionId": "s1",
+          "content": "**Key idea:** defines the central concept.\n- First point\n- Second point with *emphasis*"
+        }
+      ],
+      "cites": {
+        "vancouver": "Citation edited by hand (only saved if the user changes it)."
+      },
+      "refTo": []
+    },
+    {
+      "id": "p2",
+      "title": "Second example paper",
+      "authors": [
+        "Brown, Lucy"
+      ],
+      "year": 2022,
+      "url": "",
+      "type": "articulo",
+      "venue": "Another Journal",
+      "doi": "",
+      "accessed": "",
+      "general": "",
+      "tagIds": [],
+      "sectionIds": [
+        "s1"
+      ],
+      "reading": "por_leer",
+      "rating": 0,
+      "related": [],
+      "history": [
+        {
+          "t": "2026-10-21T10:05:00.000Z",
+          "s": "Created"
+        }
+      ],
+      "created": "2026-10-21T10:05:00.000Z",
+      "sortKey": "",
+      "alias": "",
+      "notes": [
+        {
+          "id": "n2",
+          "sectionId": "s1",
+          "content": "See also [[p:p1]] and the note [[n:n1]]."
+        }
+      ],
+      "cites": {},
+      "refTo": [
+        "p1"
+      ]
+    }
+  ],
+  "trash": []
+}

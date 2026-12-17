@@ -15,7 +15,7 @@ srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', '8796', '-d',
 try:
     with sync_playwright() as pw:
         kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-        b = pw.chromium.launch(**kw); c = b.new_context(service_workers='block'); c.add_init_script(INIT); errs = []
+        b = pw.chromium.launch(**kw); c = b.new_context(locale='es-ES', service_workers='block'); c.add_init_script(INIT); errs = []
         c.on('page', lambda p: p.on('pageerror', lambda e: errs.append(str(e))))
         A = c.new_page(); A.on('dialog', lambda d: d.accept()); A.goto(VIEJA + '/index.html'); A.wait_for_timeout(1500)
         # datos en la dirección antigua: un paper nuevo, una preferencia y un PDF guardado en el navegador

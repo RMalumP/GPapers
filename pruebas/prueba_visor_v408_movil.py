@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     try:
         for tag, dname in DEVS:
             errs = []; dev = {k: v for k, v in pw.devices[dname].items() if k != 'default_browser_type'}
-            c = b.new_context(**dev, service_workers='block')
+            c = b.new_context(locale='es-ES', **dev, service_workers='block')
             c.route('https://api.crossref.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'message': CR_WORK})))
             M = c.new_page(); M.on('pageerror', lambda e: errs.append(str(e))); M.on('console', lambda m: m.type == 'error' and errs.append('console: ' + m.text))
             M.add_init_script("window.ASK_AUTO = 'accept'"); M.goto(f'http://localhost:{PORT}/index.html'); M.wait_for_timeout(1200); M.evaluate(f"window.P = {PAPER}; {MAKE}; 0")

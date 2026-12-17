@@ -18,7 +18,7 @@ SEED = """() => { db.papers.length = 0; db.tags.length = 0; db.sections.length =
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw)
-    c = b.new_context(**pw.devices['Galaxy Tab S4 landscape'], service_workers='block'); pg = c.new_page(); errs = []
+    c = b.new_context(locale='es-ES', **pw.devices['Galaxy Tab S4 landscape'], service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(100)
     eq('tablet en horizontal: táctil pero sin el modo móvil', pg.evaluate("[document.documentElement.classList.contains('tb'), document.documentElement.classList.contains('mv')]"), [True, False])
@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     eq('la fila de secciones también va debajo', pg.evaluate("$('#secF2').getBoundingClientRect().top >= $('#tbSec').getBoundingClientRect().bottom - 1"), True)
     eq('sin errores (tablet)', errs, [])
     c.close()
-    c = b.new_context(viewport={'width': 1300, 'height': 800}, service_workers='block'); pg = c.new_page(); errs = []
+    c = b.new_context(locale='es-ES', viewport={'width': 1300, 'height': 800}, service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(100)
     eq('ordenador: sin la clase táctil', pg.evaluate("document.documentElement.classList.contains('tb')"), False)

@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     def page(**o):
-        c = b.new_context(service_workers='block', **o); c.route('https://**', lambda r: r.abort())
+        c = b.new_context(locale='es-ES', service_workers='block', **o); c.route('https://**', lambda r: r.abort())
         A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept'"); A.on('dialog', lambda d: d.accept())
         A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(900); A.evaluate(SEED); A.wait_for_timeout(200); return c, A
     try:
@@ -118,7 +118,7 @@ with sync_playwright() as pw:
         c.close()
         # ---- 10. Service worker: las consultas a las API no se guardan; las imágenes de fuera, en su caché
         PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000') + bytes.fromhex('1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082')
-        c = b.new_context(service_workers='allow')
+        c = b.new_context(locale='es-ES', service_workers='allow')
         c.route('https://api.crossref.org/**', lambda r: r.fulfill(json={'message': {}}, headers={'Access-Control-Allow-Origin': '*'}))
         c.route('https://img.example.org/**', lambda r: r.fulfill(body=PNG, content_type='image/png'))
         A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e))); A.goto(f'http://localhost:{PORT}/index.html')

@@ -18,13 +18,13 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw)
     # ---- Escritorio: no cambia nada
     for vp in ({'width': 1200, 'height': 800}, {'width': 600, 'height': 800}):
-        ctx = b.new_context(viewport=vp, service_workers='block'); pg = ctx.new_page(); errs = []
+        ctx = b.new_context(locale='es-ES', viewport=vp, service_workers='block'); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(300)
         eq(f'escritorio {vp["width"]} px: sin modo móvil', pg.evaluate(f"[{cls}('mv'), !!$('#mvNav'), !!$('#mvMenuBtn'), $('#q').parentElement.className]"), [False, False, False, 'sgh'])
         eq(f'escritorio {vp["width"]} px: sin errores', errs, []); ctx.close()
     # ---- Móvil
-    ctx = b.new_context(**pw.devices['Pixel 7'], service_workers='block'); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept()); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(300); pg.evaluate(SEED)
     eq('móvil: se activa', pg.evaluate(f"[{cls}('mv'), !!$('#mvNav'), !!$('#mvMenuBtn'), !!$('#mvMoreBtn')]"), [True, True, True, True])

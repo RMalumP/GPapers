@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     def device(mobile=False, google=False):
-        c = b.new_context(**pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block')
+        c = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block')
         if google: c.add_init_script(GOOGLE); c.route('https://www.googleapis.com/**', drive)
         p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); p.add_init_script("window.ASK_AUTO = 'accept'")
         p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1000); p.evaluate(f"window.P = {PAPER}; window.TSEL = {SEL}; 0"); return c, p
@@ -227,7 +227,7 @@ with sync_playwright() as pw:
     eq('PDF: se descarga con el resumen dentro', ('Resumen de anotaciones' in tx, 'Paper con PDF' in tx, 'p. 1' in tx), (True, True, True))
     A.evaluate("$('#sum').close(); $('#ex').close()")
     # ---- desde file:// se abre el visor del navegador, como antes
-    cF = b.new_context(service_workers='block'); F = cF.new_page(); F.goto('file://' + str(folder / 'index.html')); F.wait_for_timeout(500)
+    cF = b.new_context(locale='es-ES', service_workers='block'); F = cF.new_page(); F.goto('file://' + str(folder / 'index.html')); F.wait_for_timeout(500)
     eq('desde file:// no se usa el visor propio', F.evaluate("vwCan()"), False); cF.close()
     # ---- móvil
     cM, M2 = device(mobile=True)
@@ -281,7 +281,7 @@ with sync_playwright() as pw:
     eq('se apunta cuánto tardó la última vuelta', D1.evaluate("SY.ms > 0"), True)
     cD.close()
     # ---- v39.1: el visor en una pestaña aparte
-    cT = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block')
+    cT = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block')
     cT.on('page', lambda pg: pg.on('pageerror', lambda e: errs.append('pestaña: ' + str(e))))
     T1 = cT.new_page(); T1.on('pageerror', lambda e: errs.append(str(e))); T1.goto(f'http://localhost:{PORT}/index.html'); T1.wait_for_timeout(1000); T1.evaluate(f"window.P = {PAPER}; 0")
     seed(T1, 't1'); T1.evaluate("db.settings.pdfTab = 'tab'"); T1.wait_for_timeout(300)
@@ -310,7 +310,7 @@ with sync_playwright() as pw:
     eq('al volver a abrir la aplicación, esa es la principal (sin pausa) y tiene lo anotado', [T3.evaluate("[TAB.passive, !!document.querySelector('#tabLock:not([hidden])'), db.papers[0].pdf.ann.length]"), T2.evaluate("TAB.sat")], [[False, False, 2], True])
     cT.close()
     # ---- v39.1: abrir en otra app, y sacar los comentarios
-    cE = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', permissions=['clipboard-read', 'clipboard-write'])
+    cE = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block', permissions=['clipboard-read', 'clipboard-write'])
     E = cE.new_page(); E.on('pageerror', lambda e: errs.append(str(e))); E.add_init_script("window.ASK_AUTO = 'accept'"); E.goto(f'http://localhost:{PORT}/index.html'); E.wait_for_timeout(1000); E.evaluate(f"window.P = {PAPER}; 0")
     seed(E, 'e1'); E.evaluate("pdfOpen('e1')"); E.wait_for_timeout(1800)
     E.evaluate("""[['a1', 0, [60, 636, 454, 649], '#ffd400', 'Primera idea', 'Pagina 1, linea 3'], ['a2', 1, [60, 636, 454, 649], '#ff6b6b', '', 'Pagina 2, linea 3'], ['a3', 0, [60, 700, 454, 712], '#4dabf7', 'Arriba', 'Pagina 1, linea 1']]

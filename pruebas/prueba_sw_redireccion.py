@@ -26,7 +26,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as pw:
         kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-        b = pw.chromium.launch(**kw); c = b.new_context(); p = c.new_page(); errs = []
+        b = pw.chromium.launch(**kw); c = b.new_context(locale='es-ES'); p = c.new_page(); errs = []
         p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto('http://127.0.0.1:8794/'); p.evaluate("""() => new Promise(r => { if (navigator.serviceWorker.controller) r(); else navigator.serviceWorker.addEventListener('controllerchange', r); })""")
         p.wait_for_timeout(1500)

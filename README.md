@@ -12,6 +12,9 @@ Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **Lectura**: «Seguir leyendo», repaso diario de subrayados y estadísticas (tiempo, páginas, racha).
 - **Google Drive** (opcional, en la carpeta privada de la app) para usarla en varios dispositivos; funciona sin conexión como app instalada o como APK de Android.
 
+## Idioma
+La interfaz está en **español o en inglés**: Configuración → Apariencia → Idioma · Language. «Automático» (lo de serie) sigue al idioma del sistema. El código y los textos están en español; en inglés, `js/i18n.js` carga el diccionario `js/i18n-en.js` y traduce la página al vuelo (sin tocar los datos del usuario ni el texto de los PDF). **Al añadir un texto nuevo a la interfaz, añade su traducción a `js/i18n-en.js`** (con `#` donde va un número o un nombre); `i18nMissing()` en la consola, con la app en inglés, lista los que faltan.
+
 ## Usar en local
 Abre `index.html` en Chrome o Edge. Desde `file://` no se puede instalar como app (limitación de Chrome): para instalarla, publícala en GitHub Pages
 o usa ⋮ → Guardar y compartir → Crear acceso directo → «Abrir como ventana».

@@ -21,7 +21,7 @@ try:
   with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw)
-    c = b.new_context(viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page(); errs = []
+    c = b.new_context(locale='es-ES', viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto(f'http://localhost:{port}/index.html'); pg.wait_for_timeout(1200); pg.evaluate(SEED); pg.wait_for_timeout(100)
     # ---------- editar: Secciones va justo después de Cita y antes de Etiquetas

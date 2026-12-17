@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         def page(**ctx):
-            c = b.new_context(service_workers='block', **ctx); A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept'")
+            c = b.new_context(locale='es-ES', service_workers='block', **ctx); A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept'")
             A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(900); A.evaluate(SEED); A.evaluate("pdfOpen('p1', 1)"); A.wait_for_timeout(1500); return A
         # ---- ordenador
         A = page(viewport={'width': 1280, 'height': 800}, device_scale_factor=2 if SHOTS else 1)

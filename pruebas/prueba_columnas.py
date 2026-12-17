@@ -20,7 +20,7 @@ cells = "[...document.querySelector('.tbl tbody tr.rw').children].map(t => t.cla
 titles = "visible().map(p => p.title)"
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-    b = pw.chromium.launch(**kw); ctx = b.new_context(viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = ctx.new_page(); errs = []
+    b = pw.chromium.launch(**kw); ctx = b.new_context(locale='es-ES', viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(400); pg.evaluate(SEED)
     eq('columnas por defecto', pg.evaluate(heads), ['title', 'author', 'year', 'venue', 'reading', 'rating', 'sections', 'tags', 'notes'])
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
     eq('sin errores (escritorio)', errs, [])
     ctx.close()
     # ---- móvil: botón «Columnas» (toques normales, sin pulsación larga)
-    ctx = b.new_context(viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True, service_workers='block'); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(locale='es-ES', viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True, service_workers='block'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(400); pg.evaluate(SEED); pg.wait_for_timeout(100)
     eq('móvil: el botón ⚙ «Columnas», pequeño, en la barra de Tarjetas', pg.evaluate("(() => { const a = $('#tbCols').getBoundingClientRect(), v = $('#tbView').getBoundingClientRect(); return [a.width > 0, a.width < 60, Math.abs(a.top - v.top) < 3, a.left > v.left]; })()"), [True, True, True, True])

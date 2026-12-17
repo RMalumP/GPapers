@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw)
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
-        c = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block'); c.add_init_script(OLD)
+        c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block'); c.add_init_script(OLD)
         p = c.new_page(); errs = []
         p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type in ('error', 'debug') and 'favicon' not in m.text else None)
         p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1200)

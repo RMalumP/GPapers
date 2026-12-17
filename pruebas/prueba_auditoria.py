@@ -12,7 +12,7 @@ def eq(name, got, want):
 PAY = 'x"><img src="nada:" class="INJ" data-onerror="put(window,\'LEAK\',1)"><i x="'
 P = "(id, o = {}) => NEWF({id, title: 'T ' + id, authors: ['Autor, A.'], year: 2020, venue: '', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], history: [], reading: 'por_leer', rating: 0, sectionIds: [], created: '2024-01-01T00:00:00.000Z', ...o})"
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); ctx = b.new_context(); pg = ctx.new_page(); errs = []
+    b = pw.chromium.launch(); ctx = b.new_context(locale='es-ES'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('requestfailed', lambda r: errs.append(r.url)); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(400)
     pg.evaluate(f"window.P = {P}")

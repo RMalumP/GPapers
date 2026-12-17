@@ -50,7 +50,7 @@ with sync_playwright() as pw:
             errs = []
             if dname: dev = {k: v for k, v in pw.devices[dname].items() if k != 'default_browser_type'}; dev['device_scale_factor'] = 2 if SHOTS else dev.get('device_scale_factor', 1)
             else: dev = {'viewport': {'width': 1280, 'height': 800}, 'device_scale_factor': 2 if SHOTS else 1}
-            c = b.new_context(**dev, service_workers='block'); A = c.new_page()
+            c = b.new_context(locale='es-ES', **dev, service_workers='block'); A = c.new_page()
             A.on('pageerror', lambda e: errs.append(str(e))); A.on('console', lambda m: m.type == 'error' and errs.append('console: ' + m.text))
             A.add_init_script("window.ASK_AUTO = 'accept'"); A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(1200); A.evaluate(f"window.P = {PAPER}; 0")
             A.evaluate(f"""(async () => {{ db.settings.pdfTab = 'app'; db.papers.length = 0; db.papers.push(P('p1', 'Un paper', {{pdf: {{name: 'paper.pdf'}}}}), P('p2', 'Un libro', {{pdf: {{name: 'libro.epub'}}}}));
