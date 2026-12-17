@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## App Android 1.3.0: abre gpaper.es, a pantalla completa
+- La app Android abre **gpaper.es** en lugar de rmalump.github.io/GPapers. La verificación que quita la barra de dirección (`/.well-known/assetlinks.json`, con la huella de la clave de firma) tiene que estar en la raíz del dominio, y en gpaper.es la sirve este mismo repositorio.
+- «Compartir → GPaper» y los enlaces de gpaper.es también van a la app.
+
 ## v40.52: ocultar la línea de privacidad y condiciones; «Instalar» desde Configuración
 - **Configuración → Apariencia → Qué se ve**: la línea del final de la barra lateral («Gestor papers…», política de privacidad y condiciones del servicio) se puede ocultar, después de marcar «He leído y entiendo la política de privacidad y las condiciones del servicio». «Mostrar de nuevo» la vuelve a poner. Se guarda con tus datos (`hideInfo`). De serie se ve, que es lo que comprueba Google.
 - Ayuda → Datos enlaza también las condiciones.

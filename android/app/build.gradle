@@ -1,9 +1,10 @@
-// App Android de GPaper: una «Trusted Web Activity» que abre la web https://rmalump.github.io/GPapers/ a pantalla completa con Chrome.
+// App Android de GPaper: una «Trusted Web Activity» que abre la web https://gpaper.es/ a pantalla completa con Chrome.
+// v1.3.0: pasa de rmalump.github.io/GPapers a gpaper.es, porque la verificación (/.well-known/assetlinks.json) tiene que estar en la raíz del dominio.
 // La app no lleva copia de la web: cada versión nueva de la web llega sola. Solo hay que volver a compilar si cambia el nombre, el icono o la dirección.
 plugins { id 'com.android.application' }
 
-def host = 'rmalump.github.io'
-def startUrl = 'https://rmalump.github.io/GPapers/index.html'
+def host = 'gpaper.es'
+def startUrl = 'https://gpaper.es/'
 
 android {
     namespace 'io.github.rmalump.gpapers'
@@ -12,8 +13,8 @@ android {
         applicationId 'io.github.rmalump.gpapers'
         minSdk 24
         targetSdk 35
-        versionCode 6
-        versionName '1.2.3'
+        versionCode 7
+        versionName '1.3.0'
         manifestPlaceholders = [hostName: host, launchUrl: startUrl]
         resValue 'string', 'appName', 'GPaper'
         resValue 'string', 'launcherName', 'GPaper'
@@ -22,7 +23,7 @@ android {
         resValue 'color', 'backgroundColor', '#f7f8fa'
         resValue 'color', 'iconBackground', '#13294b'
         // «Compartir → GPaper»: lo mismo que share_target en manifest.json (las comillas van escapadas para el XML de recursos)
-        resValue 'string', 'shareTarget', '{\\"action\\": \\"https://' + host + '/GPapers/compartir\\", \\"method\\": \\"POST\\", \\"enctype\\": \\"multipart/form-data\\", \\"params\\": {\\"title\\": \\"title\\", \\"text\\": \\"text\\", \\"url\\": \\"url\\", \\"files\\": [{\\"name\\": \\"docs\\", \\"accept\\": [\\"application/pdf\\", \\"application/epub+zip\\", \\".pdf\\", \\".epub\\"]}]}}'
+        resValue 'string', 'shareTarget', '{\\"action\\": \\"https://' + host + '/compartir\\", \\"method\\": \\"POST\\", \\"enctype\\": \\"multipart/form-data\\", \\"params\\": {\\"title\\": \\"title\\", \\"text\\": \\"text\\", \\"url\\": \\"url\\", \\"files\\": [{\\"name\\": \\"docs\\", \\"accept\\": [\\"application/pdf\\", \\"application/epub+zip\\", \\".pdf\\", \\".epub\\"]}]}}'
     }
     // Firma: la clave no está en el repositorio. Se lee de variables de entorno (en GitHub, de los «secrets» del repositorio).
     signingConfigs {

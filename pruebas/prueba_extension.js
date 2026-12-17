@@ -133,7 +133,8 @@ async function rutas(ctx) {
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])');
   const [ven] = await Promise.all([ctx.waitForEvent('page'), pop.click('#bCon')]);
   await ven.waitForLoadState(); await ven.waitForSelector('#entrar', {state: 'visible'});
-  eq('«Conectar» abre la ventanita de GPaper para entrar con Google', [new URL(ven.url()).pathname, await ven.textContent('#entrar')], ['/navegador/conectar.html', 'Entrar con Google']);
+  // gpaper.es (Cloudflare) quita «.html» de la dirección; en GitHub Actions la ventana puede llegar a la web de verdad: se compara sin «.html»
+  eq('«Conectar» abre la ventanita de GPaper para entrar con Google', [new URL(ven.url()).pathname.replace(/\.html$/, ''), await ven.textContent('#entrar')], ['/navegador/conectar', 'Entrar con Google']);
   if (CAP) { await ven.setViewportSize({width: 440, height: 520}); await ven.screenshot({path: path.join(CAP, '2_entrar_con_google.png')}); }
   await ven.click('#entrar');
   await ven.waitForFunction(() => /Listo/.test(document.getElementById('est').textContent), null, {timeout: 8000}).catch(() => {});
@@ -427,7 +428,7 @@ async function rutas(ctx) {
   eq('«Desconectar» borra la llave', await sw.evaluate(async () => { await ORDENES.conectar(); const a = (await chrome.storage.local.get('sid')).sid; await ORDENES.desconectar(); return [a, (await chrome.storage.local.get('sid')).sid || null]; }), ['SID1', null]);
   SR.caido = true;
   const [venC] = await Promise.all([ctx.waitForEvent('page', {timeout: 8000}).catch(() => null), sw.evaluate(async () => { await chrome.storage.local.remove('sid'); await chrome.storage.session.remove(['tok', 'ventana']); globalThis.__n = __waf.length; return ORDENES.conectar(); })]);
-  eq('servidor caído: «Conectar» abre la ventanita de antes y no la página del servidor', [venC && (await venC.waitForURL(/conectar/, {timeout: 8000}).catch(() => {}), new URL(venC.url()).pathname), await sw.evaluate(() => __waf.slice(__n).filter(x => x.inter).length)], ['/navegador/conectar.html', 0]);
+  eq('servidor caído: «Conectar» abre la ventanita de antes y no la página del servidor', [venC && (await venC.waitForURL(/conectar/, {timeout: 8000}).catch(() => {}), new URL(venC.url()).pathname.replace(/\.html$/, '')), await sw.evaluate(() => __waf.slice(__n).filter(x => x.inter).length)], ['/navegador/conectar', 0]);
   if (venC) await venC.close().catch(() => {});
   SR.caido = false;
   await sw.evaluate(() => chrome.storage.local.set({srv: ''}));

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.rmalump.gpapers",
+      "sha256_cert_fingerprints": [
+        "81:54:42:58:98:45:D0:C8:6F:01:CC:D0:83:F9:D6:31:7D:75:79:87:FA:04:6E:5C:8C:13:59:1F:34:B5:85:95"
+      ]
+    }
+  }
+]
