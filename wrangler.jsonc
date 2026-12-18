@@ -1,0 +1,13 @@
+// La configuración que Cloudflare generaba sola para desplegar la web (sitio estático, todo el repositorio),
+// más "previews": las vistas previas de los PR («npx wrangler preview») no funcionan sin ese bloque.
+{
+  "name": "gpapers",
+  "compatibility_date": "2026-12-16",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "."
+  },
+  "previews": {}
+}
