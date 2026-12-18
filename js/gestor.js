@@ -49,7 +49,7 @@ function drawMg() {   // una fila por línea (color, nombre, descripción, cuán
   const B = MG === 'bibSecs', o = !B && !MGO_FORM && ordOf(MG).find(x => x.id === MGO), kv = x => x.rk?.[o.id] || '', T = MG === 'tags', w = T ? 'etiqueta' : B ? 'sección de bibliografía' : 'sección', fld = mgFld();   // B = secciones de bibliografía (grises, sin descripción ni clasificaciones)
   const cnt = id => db.papers.reduce((n, p) => n + ((p[fld] || []).includes(id) ? 1 : 0), 0);
   const ordOpen = !!(MGO || MGO_FORM || CFG_OPEN.has('mgo') || ordOf(MG).length), ordOn = !B && (!uiSimple() || MGO || MGO_FORM);
-  $('#mg').innerHTML = `<div class="dh"><h2>${T ? 'Etiquetas' : B ? '📚 Secciones de bibliografía' : 'Secciones'}</h2><div class="dbtn"><button data-onclick="mgClose()">Cerrar ✕</button></div></div>` + (B && !db[MG].length ? '<p class="empty">Aún no hay ninguna. Crea la primera (p. ej. «Fuentes primarias»).</p>' : '') + (T || B ? db[MG].map(x => ({s: x, d: 0})) : secTree()).map(({s: x, d}) => `<div class="mgr ${T || B ? 'mgt' : 'mgs'}${B ? ' mgbib' : ''}${o ? ' mgkon' : ''}${d ? ' mgsub' : ''}"${B ? ` draggable="true" data-mgid="${x.id}" title="Arrastra para cambiar el orden"` : ''}${T || B ? '' : ` data-secid="${x.id}" style="--d:${d}"`}>
+  $('#mg').innerHTML = `<div class="dh"><h2>${T ? 'Etiquetas' : B ? '📚 Secciones de bibliografía' : 'Secciones'}</h2><div class="dbtn"><button data-onclick="mgClose()">Cerrar ✕</button></div></div>` + (B && !db[MG].length ? '<p class="empty">Aún no hay ninguna. Crea la primera (p. ej. «Fuentes primarias»).</p>' : '') + (T || B ? db[MG].map(x => ({s: x, d: 0})) : secTree()).map(({s: x, d}) => `<div class="mgr ${T || B ? 'mgt' : 'mgs'}${B ? ' mgbib' : ''}${o ? ' mgkon' : ''}${d ? ' mgsub' : ''}${!T && !B && secHid(x.id) ? ' mgoff' : ''}"${B ? ` draggable="true" data-mgid="${x.id}" title="Arrastra para cambiar el orden"` : ''}${T || B ? '' : ` data-secid="${x.id}" style="--d:${d}"`}>
     ${o ? `<input class="mgk${kv(x) && ordVal(o, kv(x)) == null ? ' bad' : ''}" value="${esc(kv(x))}" placeholder="${ORD_PH[o.fmt]}" aria-label="Valor en «${esc(o.name)}»" title="Valor en «${esc(o.name)}»" data-oninput="mgRk('${x.id}',this)">` : ''}
     ${B ? '<span class="mgc mgcb" aria-hidden="true"></span>' : `<input class="mgc" type="color" value="${esc(x.color || '#888888')}" aria-label="Color" data-oninput="upd('${x.id}','color',this.value)">`}<input class="mgn" value="${esc(x.name)}" aria-label="Nombre" data-oninput="upd('${x.id}','name',this.value)">
     ${T || B ? '' : `<input class="mgd" placeholder="Descripción (opcional)" aria-label="Descripción" value="${esc(x.description || '')}" data-oninput="upd('${x.id}','description',this.value)">`}
@@ -122,9 +122,24 @@ function moveM(id, d) {   // sube o baja un puesto; una sección, entre sus herm
   if (MG === 'sections') { const sib = secKids(secParent(id)), k = sib.findIndex(x => x.id === id), o = sib[k + d]; if (!o) return; const j = a.indexOf(o); [a[i], a[j]] = [a[j], a[i]]; }
   else { const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; }
   markDirty(); drawMg(); }
+function secHideMenu(e, id) {   // v40.60: dónde se ve una sección (gestor y clic derecho en el árbol)
+  const s = secById(id); if (!s) return; const h = s.hide || '';
+  ctxShow(e, `<div class="ctxh">Dónde se ve «${esc(s.name)}»</div>` + Object.entries(SEC_HIDE).map(([k, t]) => `<button data-onclick="ctxClose();secHideSet('${id}','${k}')">${tick(h === k)}${k ? '⊘ ' : '◉ '}${t}${k === 'chips' ? ' <small>(en árbol, sí)</small>' : k === 'all' ? ' <small>(sigue en Gestionar)</small>' : ''}</button>`).join('')
+    + '<div class="ctxh ctxn">Lo que tiene dentro se oculta con ella. Sus papers no cambian.</div>');
+}
+function secHideSet(id, v) {
+  const s = secById(id); if (!s) return; if (v && SEC_HIDE[v]) s.hide = v; else delete s.hide;
+  if (v === 'side' || v === 'all' || v === 'chips' && secView() === 'chips') { let n = 0; secDesc(id).forEach(x => n += F.secs.delete(x)); if (n) toast('Se ha quitado del filtro de secciones.', [], 2500); }   // si estaba elegida, el filtro no se queda escondido
+  markDirty(); render(); if ($('#mg').open) drawMg();
+}
 function secSubSet(on) { setCfg('secSub', !!on); render(); if ($('#mg').open) drawMg(); }
 /* ---- v40.59: subsecciones en el gestor: → meter dentro de la de arriba, ← sacar un nivel, ＋ subsección ---- */
 function mgTreeBtns(id, d) {
+  const s = secById(id), h = s?.hide || '', anc = secAnc(id).map(secById).find(a => a?.hide);   // v40.60: ⊘ oculta (también si lo está una de sus madres)
+  const hb = `<button class="mgh${h ? ' on' : ''}" title="${h ? esc(SEC_HIDE[h]) : anc ? `Oculta con «${esc(anc.name)}» (${esc(SEC_HIDE[anc.hide].toLowerCase())})` : 'Visible'}. Clic: dónde se ve" aria-label="Dónde se ve: ${h ? esc(SEC_HIDE[h]) : 'visible'}" data-onclick="secHideMenu(event,'${id}')">${h || anc ? '⊘' : '◉'}</button>`;
+  return hb + mgTreeBtns2(id, d);
+}
+function mgTreeBtns2(id, d) {
   const sib = secKids(secParent(id)), k = sib.findIndex(x => x.id === id), up = sib[k - 1], canIn = up && secCanIn(id, up.id);
   return (d < SEC_MAX - 1 ? `<button class="mgsa" title="Añadir una subsección dentro" aria-label="Añadir una subsección dentro" data-onclick="mgAdd('${uid()}','${id}')">＋</button>` : '')
     + `<button class="mgout" title="Sacar un nivel" aria-label="Sacar un nivel" data-onclick="secMove('${id}','out')"${d ? '' : ' disabled'}>←</button>`

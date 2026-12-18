@@ -9,7 +9,7 @@ const ST = {focus: '', fold: new Set((() => { try { return JSON.parse(localStora
 const stFoldSave = () => { try { localStorage.setItem('gp-stfold', JSON.stringify([...ST.fold])); } catch (e) {} };
 function stDraw(cS, nS, N) {   // cS: papers de cada sección (con sus subsecciones); nS: sin sección; N: todos
   const el = $('#secF'); if (!el) return; const had = el.contains(document.activeElement);
-  const vis = secTree().filter(({s}) => !secAnc(s.id).some(a => ST.fold.has(a)));
+  const vis = secTreeV(1, id => F.secs.has(id)).filter(({s}) => !secAnc(s.id).some(a => ST.fold.has(a)));   // v40.60: sin las ocultas en la barra
   if (ST.focus && !vis.some(x => x.s.id === ST.focus) && ST.focus !== '_all' && ST.focus !== '_none') ST.focus = '';
   const fx = ST.focus || '_all', ti = k => k === fx ? '0' : '-1';
   const row = ({s, d}) => { const k = secKids(s.id).length, fo = ST.fold.has(s.id), on = F.secs.has(s.id);
@@ -72,6 +72,7 @@ function stMenu(e, id) {   // clic derecho en una sección del árbol
     + (db.sections.length > 1 ? `<button data-onclick="stMerge(event,'${id}')">⤵ Juntar con…</button>` : '')
     + `<hr><button data-onclick="ctxClose();svOpen('${id}')">📄 Ver sus notas</button>`
     + (kids ? `<button data-onclick="ctxClose();stFold('${id}')">${ST.fold.has(id) ? '▾ Desplegar' : '▸ Plegar'}</button>` : '')
+    + `<button data-onclick="secHideMenu(event,'${id}')">⊘ Ocultar…</button>`
     + `<button data-onclick="ctxClose();openMg('sections')">✎ Descripción y más… <small>(Gestionar)</small></button>`
     + `<hr><button class="danger" data-onclick="stDel('${id}')">🗑 Eliminar <small>Supr</small></button>`);
 }
@@ -80,7 +81,8 @@ function stMore(e) {   // el ⋯ del bloque de secciones: opciones del árbol y 
   ctxShow(e, '<div class="ctxh">Secciones</div>'
     + `<button data-onclick="ctxClose();stNew('')">＋ Nueva sección</button>`
     + `<button data-onclick="ctxClose();secSubSet(${!secSub()})">${tick(secSub())}Incluir los papers de las subsecciones</button>`
-    + (secNested() ? '<button data-onclick="stFoldAll(1)">▸ Plegar todas</button><button data-onclick="stFoldAll(0)">▾ Desplegar todas</button>' : '')
+    + (secNested() && secView() === 'tree' ? '<button data-onclick="stFoldAll(1)">▸ Plegar todas</button><button data-onclick="stFoldAll(0)">▾ Desplegar todas</button>' : '')
+    + `<hr><div class="ctxh">Cómo se ven</div><button data-onclick="ctxClose();secViewSet('tree')">${tick(secView() === 'tree')}En árbol</button><button data-onclick="ctxClose();secViewSet('chips')">${tick(secView() === 'chips')}En chips <small>(circulito y ↳)</small></button><hr>`
     + `<button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones…</button>`
     + (mv ? '' : `<hr><div class="ctxh">Barra lateral</div><button data-onclick="ctxClose();sbModeSet('classic')">${tick(!f)}Clásica</button><button data-onclick="ctxClose();sbModeSet('folders')">${tick(f)}Carpetas <small>(las secciones arriba)</small></button>`
       + (f ? `<button data-onclick="sbBotMenu(event)">⚙ Qué se ve debajo…</button>` : '')));
@@ -122,6 +124,7 @@ const SB_BOT = [['sort', 'Ordenar'], ['tag', 'Etiquetas'], ['read', 'Lectura'], 
 const SB_BOT_DEF = {sort: true, tag: true, read: true, rat: true, fav: true, rec: false, rev: false, rl: false};
 const sbBotOn = k => { const o = db.settings.sbBot; return o && typeof o[k] === 'boolean' ? o[k] : SB_BOT_DEF[k]; };
 const sbMode = () => db.settings.sbMode === 'folders' && !document.documentElement.classList.contains('mv') ? 'folders' : 'classic';
+function secViewSet(v) { db.settings.secView = v === 'chips' ? 'chips' : 'tree'; markDirty(); render(); if ($('#cfg')?.open) drawCfg(); }   // v40.60: secciones de la barra en árbol o en chips
 function sbModeSet(m) { db.settings.sbMode = m === 'folders' ? 'folders' : 'classic'; markDirty(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); }
 function sbBotSet(k, on) { db.settings.sbBot = {...SB_BOT_DEF, ...(db.settings.sbBot || {}), [k]: !!on}; markDirty(); sbModeApply(); }
 function sbBotMenu(e) {

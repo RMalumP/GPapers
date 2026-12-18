@@ -140,7 +140,7 @@ async function biblioteca(tok, pj) {
   return full;
 }
 const resumen = d => ({papers: (d?.papers || []).map(p => ({id: p.id, doi: normDoi(p.doi), title: p.title || '', pdf: !!p.pdf})),   // solo lo necesario
-  sections: (d?.sections || []).map(s => ({id: s.id, name: s.name, ...(typeof s.parentId === 'string' && s.parentId ? {parentId: s.parentId} : {})})), tags: (d?.tags || []).map(t => ({id: t.id, name: t.name}))});
+  sections: (d?.sections || []).map(s => ({id: s.id, name: s.name, ...(typeof s.parentId === 'string' && s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: (d?.tags || []).map(t => ({id: t.id, name: t.name}))});
 
 /* ---- Bajar un PDF (con las cookies del navegador, para el acceso por la universidad) ---- */
 async function bajarPdf(url, tabId) {

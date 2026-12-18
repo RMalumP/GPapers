@@ -62,7 +62,7 @@ function mvFMenu(k) {
   if (k === 'sec') {
     h = '<div class="ctxh">Secciones</div>' + it(F.tbSec, 'Mostrarlas debajo', "mvFAct('sec','show')") + it(F.group, 'Agrupar por sección', "mvFAct('sec','group')") + (F.group ? it(false, '▸ Plegar todas', 'gFoldAll(1)') + it(false, '▾ Desplegar todas', 'gFoldAll(0)') : '')
       + '<hr>' + it(!F.secs.size && !F.noSec, 'Todas', "mvFAct('sec','pick','')", N, '#888888')
-      + secTree().map(({s: x, d}) => it(F.secs.has(x.id), (d ? `<span class="mvd" style="--d:${d}">↳</span>` : '') + esc(x.name), `mvFAct('sec','pick','${x.id}')`, cnt.get(x.id) || 0, x.color)).join('')
+      + secTreeV(1, id => F.secs.has(id)).map(({s: x, d}) => it(F.secs.has(x.id), (d ? `<span class="mvd" style="--d:${d}">↳</span>` : '') + esc(x.name), `mvFAct('sec','pick','${x.id}')`, cnt.get(x.id) || 0, x.color)).join('')
       + (db.sections.length ? it(F.noSec, 'Sin sección', "mvFAct('sec','none')", none, '#888888') : '<div class="ctxh">Aún no hay secciones.</div>')
       + `<hr><button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones</button>`;
     if (bibOn() && bibL().length) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });   // las de bibliografía, tras las secciones

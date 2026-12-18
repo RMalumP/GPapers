@@ -5,9 +5,9 @@ const BYID = new WeakMap();   // índice por id de una lista (etiquetas, seccion
 const byId = arr => { let m = BYID.get(arr); if (!m || m.n !== arr.length) { m = new Map(arr.map(x => [x.id, x])); m.n = arr.length; BYID.set(arr, m); queueMicrotask(() => BYID.delete(arr)); } return m; };
 const tagById = i => byId(db.tags).get(i), secById = i => byId(db.sections).get(i);
 /* v40.59: botones de sección para los menús (en orden de árbol, las subsecciones con sangría). fn(id) → data-onclick; on(id) → marcada */
-const secBtns = (fn, on = () => false) => secTree().map(({s, d}) => `<button class="${on(s.id) ? 'on' : ''}${d ? ' ssub' : ''}"${d ? ` style="--d:${d}" title="${esc(secPath(s.id))}"` : ''} data-onclick="${fn(s.id)}"><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(s.name)}</button>`).join('');
+const secBtns = (fn, on = () => false) => secTreeV(0, on).map(({s, d}) => `<button class="${on(s.id) ? 'on' : ''}${d ? ' ssub' : ''}"${d ? ` style="--d:${d}" title="${esc(secPath(s.id))}"` : ''} data-onclick="${fn(s.id)}"><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(s.name)}</button>`).join('');
 const secChips = (on, click) => {   // chips de secciones para elegir (ficha del paper); con subsecciones, cada sección de primer nivel en su línea con las suyas
-  const L = secTree(); if (!secNested()) return L.map(({s}) => chip(s, on(s.id), click(s.id))).join('');
+  const L = secTreeV(0, on); if (!secNested()) return L.map(({s}) => chip(s, on(s.id), click(s.id))).join('');
   const out = []; for (const {s, d} of L) { if (!d) out.push([]); out.at(-1).push(d ? `<span class="cw csub" style="--d:${d}" title="${esc(secPath(s.id))}">${chip(s, on(s.id), click(s.id))}</span>` : chip(s, on(s.id), click(s.id))); }
   return out.map(r => `<div class="secrow">${r.join('')}</div>`).join('');
 };
@@ -232,12 +232,14 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   db.papers.forEach(p => { let s = 0, t = 0; secUp(p.sectionIds).forEach(i => { s = 1; cS.set(i, (cS.get(i) || 0) + 1); }); p.tagIds.forEach(i => { if (tagById(i)) { t = 1; cT.set(i, (cT.get(i) || 0) + 1); } });
     nS += !s; nT += !t; cR[p.reading in cR ? p.reading : 'por_leer']++; });
   const N = db.papers.length;
-  const secC = side => [{name: 'Todas', color: '#888888'}, ...secTree().map(x => x.s)].map(x => (x.id ? `<span class="cw${secDepth(x.id) ? ' csub' : ''}" data-sec="${x.id}"${secDepth(x.id) ? ` title="${esc(secPath(x.id))}" style="--d:${secDepth(x.id)}"` : ''}>` : '') + chip(x, x.id ? F.secs.has(x.id) : !F.secs.size && !F.noSec, `setSecF('${x.id || ''}')`, 0, `svOpen('${x.id || ''}',event)`, side ? x.id ? cS.get(x.id) || 0 : N : null) + (x.id ? '</span>' : '')).join('')   // data-sec: soltar un paper aquí le pone la sección
+  const secC = side => [{name: 'Todas', color: '#888888'}, ...secTreeV(side, id => F.secs.has(id)).map(x => x.s)].map(x => (x.id ? `<span class="cw${secDepth(x.id) ? ' csub' : ''}" data-sec="${x.id}"${secDepth(x.id) ? ` title="${esc(secPath(x.id))}" style="--d:${secDepth(x.id)}"` : ''}>` : '') + chip(x, x.id ? F.secs.has(x.id) : !F.secs.size && !F.noSec, `setSecF('${x.id || ''}')`, 0, `svOpen('${x.id || ''}',event)`, side ? x.id ? cS.get(x.id) || 0 : N : null) + (x.id ? '</span>' : '')).join('')   // data-sec: soltar un paper aquí le pone la sección
     + (side && db.sections.length ? chip({name: 'Sin sección', color: '#888888'}, F.noSec, 'noSecF()', 0, '', nS) : '');
   const tagC = side => db.tags.length ? chip({name: 'Todas', color: '#888888'}, !F.tags.size && !F.exTags.size && !F.noTag, 'tagsAll()', 0, '', side ? N : null)
     + db.tags.map(t => chip(t, F.exTags.has(t.id) ? 'ex' : F.tags.has(t.id), `toggleF('${t.id}')`, 1, `tagFMenu(event,'${t.id}')`, side ? cT.get(t.id) || 0 : null)).join('')
     + (side ? chip({name: 'Sin etiquetas', color: '#888888'}, F.noTag, 'noTagF()', 0, '', nT) : '') : '<small>Aún no hay etiquetas.</small>';   // en la fila de arriba, sin contadores ni «Sin …», para que quepa
-  stDraw(cS, nS, N); $('#secF2').innerHTML = secC(0);   // v40.59: en la barra, el árbol (js/arbol.js)
+  if (secView() === 'chips') { const el = $('#secF'); ['role', 'aria-label', 'aria-multiselectable'].forEach(a => el.removeAttribute(a)); el.innerHTML = secC(1); }   // v40.60: o en chips, con su circulito y «↳»
+  else stDraw(cS, nS, N);   // v40.59: en la barra, el árbol (js/arbol.js)
+  $('#secF2').innerHTML = secC(0);
   { const on = bibOn() && bibL().length > 0; let fb = $('#fs-bib');   // secciones de bibliografía, en gris; «Sin apartado» para dejarla lista (el bloque solo existe con la función encendida)
     if (on && !fb) { $('#fs-tag').insertAdjacentHTML('beforebegin', BIB_FS); fb = $('#fs-bib'); } else if (!on && fb) fb.remove();
     if (on) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });
@@ -372,7 +374,7 @@ function setTblCols(order, hidden) {   // como la vista: se recuerda en el JSON 
   if (!db.settings.tblCols) delete db.settings.tblCols;
   foldSnap(); dirty = true; touch(); render();
 }
-const tdSecs = p => p.sectionIds.map(secById).filter(Boolean);
+const tdSecs = p => p.sectionIds.map(secById).filter(s => s && !secHid(s.id));
 const CELL = {
   title: p => `<td class="c-title tt">${retrB(p)}<a class="tl2" data-onclick="openPaper('${p.id}')" title="${esc(p.alias || p.title)} · Clic: editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></td>`,
   author: p => `<td class="c-author" translate="no" title="${esc(p.authors.join('; '))}">${hl(p.authors.join('; '), HL.a)}</td>`,
@@ -435,8 +437,8 @@ function colMove(k, to, after) {   // arrastrar una cabecera sobre otra
 }
 const items = (l, from) => db.settings.view === 'table' ? (l.length ? tableHTML(l, from) : '') : l.map(p => card(p, from)).join('');
 function groupsOf(L) {   // [sección, sus papers] en el orden en que se ven (con el orden manual de cada sección, si es el criterio principal)
-  const FS = secFSet(), G = F.noSec ? [] : secTree().map(x => x.s).filter(s => !F.secs.size || FS.has(s.id)).map(s => [s, L.filter(p => p.sectionIds.includes(s.id))]);   // en orden de árbol; con subsecciones, cada una con sus papers
-  if (!F.secs.size) G.push([{id: '', name: 'Sin sección', color: '#888888'}, L.filter(p => !p.sectionIds.some(secById))]);
+  const FS = secFSet(), G = F.noSec ? [] : secTreeV(0, id => F.secs.has(id)).map(x => x.s).filter(s => !F.secs.size || FS.has(s.id)).map(s => [s, L.filter(p => p.sectionIds.includes(s.id))]);   // en orden de árbol; con subsecciones, cada una con sus papers
+  if (!F.secs.size) G.push([{id: '', name: 'Sin sección', color: '#888888'}, L.filter(p => !p.sectionIds.some(i => secById(i) && !secHid(i)))]);   // v40.60: con los que solo están en secciones ocultas
   return F.sorts[0]?.k === 'manual' ? G.map(([s, l]) => [s, manSort(l, s.id || '_')]) : G;
 }
 const FOLD = new Set((() => { try { return JSON.parse(localStorage.getItem('gp-fold') || '[]'); } catch (e) { return []; } })());   // secciones plegadas en la vista agrupada (de cada dispositivo)
@@ -685,7 +687,7 @@ function selBodyHTML() {   // lectura, valoración, etiquetas, secciones y accio
   let h = '';
   const all = f => S.length && S.every(f), one = (x, f) => { const m = S.filter(p => p[f].includes(x.id)).length;
     return chip(x, m === S.length ? 1 : 0, `selCls('${f}','${x.id}')`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }, cls = (L, f) => L.length ? L.map(x => one(x, f)).join('') : '<small>Ninguna todavía.</small>';
-  const clsS = () => db.sections.length ? secTree().map(({s, d}) => d ? `<span class="cw csub" style="--d:${d}" title="${esc(secPath(s.id))}">${one(s, 'sectionIds')}</span>` : one(s, 'sectionIds')).join('') : '<small>Ninguna todavía.</small>';
+  const clsS = () => db.sections.length ? secTreeV(0).map(({s, d}) => d ? `<span class="cw csub" style="--d:${d}" title="${esc(secPath(s.id))}">${one(s, 'sectionIds')}</span>` : one(s, 'sectionIds')).join('') : '<small>Ninguna todavía.</small>';
   h += `<div class="sml">📖 Lectura</div><div class="seg smr">${Object.entries(READ).map(([r, t]) => b(`bulkRead('${r}',1)`, t, '', all(p => p.reading === r) ? 'on' : '')).join('')}</div>`
     + `<div class="sml">⭐ Valoración</div><div class="stars smr">${[1, 2, 3, 4, 5].map(i => b(`bulkRate(${i},1)`, '★', `Valorar con ${i} de 5`, all(p => p.rating >= i) ? 'on' : '')).join('')}${b('bulkRate(0,1)', '✕', 'Sin valorar', 'smx')}</div>`
     + `<div class="sml">❝ Citado en tu trabajo</div><div class="seg smr">${b('bulkCited(1,1)', 'Sí', 'Marcar como citados', all(p => p.cited) ? 'on' : '')}${b('bulkCited(0,1)', 'No', 'Quitar la marca de citado', all(p => !p.cited) ? 'on' : '')}</div>`
