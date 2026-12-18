@@ -8,7 +8,7 @@ dialog#bv:focus{outline:none}
 #bv .bvm{padding:28px 34px 22px;position:relative}
 #bv button{font:inherit}
 #bv :focus-visible{outline:3px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:2px}
-#bv .bvx{display:none;position:absolute;right:10px;top:10px;z-index:1;border:0;background:none;color:var(--bvm);font-size:calc(18px * var(--fz,1));padding:6px 10px;border-radius:8px}
+#bv .bvx{display:flex;align-items:center;justify-content:center;position:absolute;right:14px;top:12px;z-index:1;border:0;background:color-mix(in srgb,var(--bd) 35%,var(--card));color:var(--bvm);font-size:calc(15px * var(--fz,1));width:30px;height:30px;padding:0;border-radius:50%;cursor:pointer}#bv .bvx:hover{color:var(--fg)}
 #bv .bvdots{display:flex;gap:6px;justify-content:center;margin-bottom:22px}
 #bv .bvdots i{width:26px;height:5px;border-radius:3px;background:var(--bd);transition:width .2s}
 #bv .bvdots i.on{background:var(--pri);width:40px}#bv .bvdots i.on.w{background:var(--bvw)}
@@ -48,7 +48,7 @@ dialog#bv:focus{outline:none}
 #bv .bvmini{list-style:none;padding:0;border:1px solid var(--bd);border-radius:10px;overflow:hidden;font-size:calc(13.5px * var(--fz,1));background:var(--card);margin:12px 0 0}
 #bv .bvmini li{padding:9px 14px;border-bottom:1px solid color-mix(in srgb,var(--bd) 50%,var(--card));display:flex;justify-content:space-between;gap:10px}
 #bv .bvmini li:last-child{border:0}#bv .bvmini li.nw{color:var(--pri)}#bv .bvmini li.a{background:var(--bvs);font-weight:600}
-#bv .bvlang{position:absolute;right:20px;top:16px;font-size:calc(12px * var(--fz,1));color:var(--bvm);border:1px solid color-mix(in srgb,var(--bd) 60%,var(--card));border-radius:12px;padding:1px 6px 1px 10px;display:flex;align-items:center;gap:2px}
+#bv .bvlang{position:absolute;left:20px;top:16px;font-size:calc(12px * var(--fz,1));color:var(--bvm);border:1px solid color-mix(in srgb,var(--bd) 60%,var(--card));border-radius:12px;padding:1px 6px 1px 10px;display:flex;align-items:center;gap:2px}
 #bv .bvlang button{border:0;background:none;color:inherit;padding:2px 4px;font-size:inherit;opacity:.7;cursor:pointer}#bv .bvlang button.on{opacity:1;font-weight:600;color:var(--fg)}
 #bv .bvdet{font-size:calc(13px * var(--fz,1));color:var(--bvm);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:14px 0 0}
 /* Error de Drive (pantalla 07) */
@@ -66,7 +66,7 @@ dialog#bv.warn{background:color-mix(in srgb,var(--bvw) 8%,var(--card));border-co
 }
 /* Móvil (html.mv): ventana flotante sobre la app (no a pantalla completa), con ✕ para cerrar */
 html.mv dialog#bv{width:calc(100vw - 20px);max-width:calc(100vw - 20px);height:fit-content;max-height:calc(100dvh - 20px);margin:auto;border:1px solid var(--bd);border-radius:16px;padding:0}
-html.mv #bv .bvx{display:block}
+html.mv #bv .bvx{display:flex}
 html.mv #bv .bvdots{margin-top:6px}
 html.mv #bv .bvbtn,html.mv #bv .bvgh{padding:12px 20px}
 html.mv #bv .bvf{gap:10px}html.mv #bv .bvfr{gap:14px}
