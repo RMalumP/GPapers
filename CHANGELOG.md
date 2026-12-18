@@ -2,6 +2,9 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.56: bienvenida, idioma a la izquierda y ✕ para cerrar
+- **Cambiado**: en la bienvenida de la primera carga, el selector de idioma (🌐 ES · EN) pasa a la esquina superior izquierda y la ✕ para cerrar (equivale a «Decidir más tarde») se ve también en el ordenador, arriba a la derecha, como botón redondo. En el móvil no cambia.
+
 ## v40.55: la portada del PDF sale aunque el PDF no esté descargado
 - **Arreglado**: la portada (la primera página del PDF como imagen de la tarjeta) solo salía si el PDF se podía leer en este dispositivo sin preguntar (enlazado con permiso o con copia en el navegador). Un PDF subido a Google Drive desde otro dispositivo, o enlazado aquí pero aún sin permiso, dejaba la tarjeta con 📄 hasta abrirlo una vez.
 - Ahora, si el PDF tiene su copia en la carpeta oculta de Google Drive («Subir a mi Google Drive los PDF enlazados»), **la portada sale sola**: se descarga esa copia, se pinta la primera página y se guarda solo la miniatura en el navegador (el PDF no se queda; al abrirlo se descarga como siempre).
