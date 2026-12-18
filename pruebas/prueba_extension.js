@@ -58,6 +58,12 @@ const GS_HTML = `<html><body><div id="gs_ab_md"><div class="gs_ab_mdw">Aproximad
 <div class="gs_fl gs_flb"><a class="gs_or_cit">Citar</a></div></div></div></div><div id="gs_n"><table><tr><td><a href="/scholar?start=10&q=x">Siguiente</a></td></tr></table></div></body></html>`;
 const GS_CITA = cid => `<div id="gs_citt"><table><tr><th class="gs_cith">MLA</th><td><div class="gs_citr">Lee, K. "<i>Neural replay</i>." 2019.</div></td></tr><tr><th class="gs_cith">APA</th><td><div class="gs_citr">Lee, K. (2019). Neural replay. <i>Neuron</i>.</div></td></tr></table></div>
 <div id="gs_citi"><a class="gs_citi" href="https://scholar.googleusercontent.com/scholar.bib?q=info:${cid}:scholar.google.com/&output=citation&hl=es">BibTeX</a><a class="gs_citi" href="https://scholar.googleusercontent.com/scholar.enw?q=info:${cid}">EndNote</a></div>`;
+/* v1.6: listas de resultados de varias páginas (Scholar: 3 páginas de 2; «robot»: la 2.ª pide el captcha) y PubMed (2 páginas) */
+const GS_PAG = (q, start) => { const p = start / 10 + 1, R = {1: [['M1', 'Siesta y aprendizaje motor', 'A Rata, B Soto - Sleep, 2015 - academic.oup.com', 'https://revista.ejemplo.org/siesta'], ['M2', 'Dormir poco y la memoria', 'C Díaz - 2016 - Editorial Ejemplo', 'https://revista.ejemplo.org/dormir']],
+  2: [['M3', 'Sueños lúcidos y memoria', 'D Mora - Dreaming, 2017', 'https://doi.org/10.5555/lucid.2017'], ['M4', 'Ritmo circadiano en ratas', 'E Gil, F Paz - Chronobiology, 2018', 'https://revista.ejemplo.org/ratas']],
+  3: [['M5', 'El sueño en adolescentes', 'G Ruiz - 2019', 'https://revista.ejemplo.org/adol'], ['M6', 'Memoria y siesta en mayores', 'H Vela - Gerontology, 2020', 'https://revista.ejemplo.org/mayores']]}[p] || [];
+  return `<html><head><meta charset="utf-8"></head><body><div id="gs_ab_md">Unos 6 resultados</div><div id="gs_res_ccl_mid">${R.map(([c, t, a, u]) => `<div class="gs_r gs_or gs_scl" data-cid="${c}"><div class="gs_ri"><h3 class="gs_rt"><a id="${c}" href="${u}">${t}</a></h3><div class="gs_a">${a}</div><div class="gs_fl gs_flb"><a class="gs_or_cit">Citar</a></div></div></div>`).join('')}</div>${p < 3 ? `<div id="gs_n"><table><tr><td><a href="/scholar?start=${start + 10}&q=${q}&hl=es">Siguiente</a></td></tr></table></div>` : ''}</body></html>`; };
+const PM_PAG = p => `<html><body><div class="results-amount">4 results</div>${(p === 1 ? [['111', 'Sleep spindles'], ['222', 'REM and emotion']] : [['333', 'Naps in children'], ['444', 'Insomnia therapy']]).map(([id, t]) => `<article class="full-docsum"><a class="docsum-title" href="/${id}/">${t}</a><span class="full-authors">Smith JA, Lee K.</span><span class="full-journal-citation">Sleep Med. 2020 Jan;12:1-5. doi: 10.5555/pm${id}.</span><span class="docsum-pmid">${id}</span></article>`).join('')}${p === 1 ? '<button class="next-page-btn" data-next-page-url="/?term=sleep&page=2">Next</button>' : ''}</body></html>`;
 const BIB = `@book{perez2010libro,\n  title={El libro de los sue{\\~n}os},\n  author={P{\\'e}rez, Mar{\\'\\i}a},\n  year={2010},\n  publisher={Editorial Ejemplo}\n}`;
 const PDF = fs.readFileSync(path.join(__dirname, 'prueba.pdf'));
 const tipos = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.pdf': 'application/pdf', '.mjs': 'text/javascript', '.wasm': 'application/wasm'};
@@ -74,7 +80,10 @@ async function rutas(ctx) {
   await ctx.route('https://api.crossref.org/**', r => { const u = new URL(r.request().url()), q = u.searchParams.get('query.bibliographic') || '';
     if (u.searchParams.get('filter')) return r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({message: {items: [{DOI: '10.5555/UNO', title: ['Primer artículo de la lista'], author: [{family: 'Ruiz'}, {family: 'Gil'}], issued: {'date-parts': [[2020]]}}, {DOI: '10.5555/dos', title: ['Segundo artículo'], author: [{family: 'Mora'}], issued: {'date-parts': [[2021]]}}]}})});
     r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({message: {items: /Neural replay/.test(q) ? [{DOI: '10.5555/neuro.2019', title: ['Neural replay in hippocampus']}] : [{DOI: '10.9999/otro', title: ['Algo distinto']}]}})}); });
-  await ctx.route('https://scholar.google.com/**', r => { const u = new URL(r.request().url()); r.fulfill({contentType: 'text/html', body: u.searchParams.get('output') === 'cite' ? GS_CITA(u.searchParams.get('q').split(':')[1]) : u.searchParams.get('q') === 'robot' ? '<div id="gs_captcha_ccl">captcha</div>' : GS_HTML}); });
+  await ctx.route('https://pubmed.ncbi.nlm.nih.gov/**', r => { const u = new URL(r.request().url()); r.fulfill({contentType: 'text/html', body: PM_PAG(+(u.searchParams.get('page') || 1))}); });
+  await ctx.route('https://scholar.google.com/**', r => { const u = new URL(r.request().url()), q = u.searchParams.get('q') || '', st = +(u.searchParams.get('start') || 0);
+    if (/^(multi|robot1)$/.test(q)) return r.fulfill({contentType: 'text/html', body: q === 'robot1' && st ? '<html><body><div id="gs_captcha_ccl">Nuestros sistemas han detectado tráfico inusual</div></body></html>' : GS_PAG(q, st)});
+    r.fulfill({contentType: 'text/html', body: u.searchParams.get('output') === 'cite' ? GS_CITA(u.searchParams.get('q').split(':')[1]) : u.searchParams.get('q') === 'robot' ? '<div id="gs_captcha_ccl">captcha</div>' : GS_HTML}); });
   await ctx.route('https://api.openalex.org/**', r => { const pa = decodeURIComponent(new URL(r.request().url()).pathname);
     if (pa.startsWith('/works/doi:')) { const d = pa.slice(11).toLowerCase(); return r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({is_retracted: d === '10.5555/walker.2017', best_oa_location: d === '10.5555/stick.2005' ? {pdf_url: 'https://repo.ejemplo.org/stick.pdf'} : null, locations: []})}); }
     r.fulfill({headers: CORS, contentType: 'application/json', body: JSON.stringify({meta: {count: 1}, results: [{id: 'https://openalex.org/W1', display_name: 'Sleep-dependent memory consolidation', authorships: [{author: {display_name: 'Robert Stickgold'}}], publication_year: 2005, primary_location: {source: {display_name: 'Nature'}}, doi: 'https://doi.org/10.5555/stick.2005', cited_by_count: 3000, best_oa_location: {pdf_url: 'https://repo.ejemplo.org/stick.pdf'}}]})}); });
@@ -161,15 +170,15 @@ async function rutas(ctx) {
   const lista = await ctx.newPage(); await lista.goto('https://revista.ejemplo.org/lista'); await lista.waitForTimeout(400);
   const tab2 = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/lista'}))[0].id);
   eq('en una lista de resultados, el icono dice cuántos DOI hay', await sw.evaluate(t => chrome.action.getBadgeText({tabId: t}), tab2), '2');
-  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tab2}`); await pop.waitForSelector('#nada:not([hidden])'); await pop.waitForTimeout(700);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tab2}`); await pop.waitForSelector('#res:not([hidden])');   // «leer sin pulsar» está encendido desde la sección 1 await pop.waitForTimeout(700);
   eq('conectado: lee los proyectos de Drive', await pop.evaluate(() => [$('aviso').hidden, [...$('pj').options].map(o => o.textContent)]), [true, ['Tesis', 'Artículo']]);
-  eq('y la lista de DOI, abierta, para marcar', await pop.evaluate(() => [$('nadaTxt').textContent, $('otros').open, $('otrosL').children.length]), ['Esta página no es un paper, pero tiene DOI: mira abajo.', true, 2]);
-  await pop.waitForFunction(() => document.querySelector('#otrosL .tt'));
-  eq('cada DOI de la lista, con su título, autor y año (para elegir)', await pop.evaluate(() => [...$('otrosL').querySelectorAll('li div')].map(d => d.textContent)), ['Primer artículo de la listaRuiz y otros, 2020 · 10.5555/uno', 'Segundo artículoMora, 2021 · 10.5555/dos']);
-  await pop.check('#oTodos'); eq('marcar todos', await pop.textContent('#bOtros'), 'Guardar 2');
+  eq('v1.6: una lista con DOI → la lista de resultados, todos marcados (sin la de «Otros DOI»)', await pop.evaluate(() => [$('nada').hidden, $('otros').hidden, $('resL').querySelectorAll('input:checked').length, $('bGuardar').textContent, $('bResRec').disabled, $('resDonde').contains($('fSec'))]), [true, true, 2, 'Llevar 2 a GPaper', true, true]);
+  await pop.waitForFunction(() => /Primer artículo/.test($('resL').textContent));
+  eq('cada DOI de la lista, con su título, autor y año (de CrossRef)', await pop.evaluate(() => [...$('resL').querySelectorAll('li label')].map(d => d.textContent)), ['Primer artículo de la listaRuiz, Gil · 2020 · 10.5555/uno', 'Segundo artículoMora · 2021 · 10.5555/dos']);
   CSL['10.5555/uno'] = {type: 'article-journal', title: 'Primero', DOI: '10.5555/uno'}; CSL['10.5555/dos'] = {type: 'article-journal', title: 'Segundo', DOI: '10.5555/dos'};
-  await pop.click('#bOtros'); await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
-  eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPaper lo añade al sincronizar.', 3]);
+  await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
+  eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPaper los añade al sincronizar.', 3]);
+  eq('… y quedan como «llevados» (no se marcan otra vez)', await pop.evaluate(() => [$('resL').querySelectorAll('input:disabled').length, $('resL').textContent.includes('✓ llevado a GPaper'), $('bGuardar').disabled]), [2, true, true]);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(900);
   eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTagL').options].map(o => o.value)]), [['Sin sección', 'Capítulo 1', '\u00a0\u00a0\u00a0↳ Apartado', 'Capítulo 2'], ['sueño']]);
 
@@ -325,6 +334,55 @@ async function rutas(ctx) {
   if (CAP) { await gsp.setViewportSize({width: 900, height: 420}); await gsp.screenshot({path: path.join(CAP, '5_scholar_pagina.png')}); }
   await gsp.click('#CID1', {button: 'middle'}); await gsp.waitForTimeout(400);   // abrir un resultado en la web de Scholar: se apunta solo
 
+  // ---- 4b. v1.6: varias páginas de resultados (Scholar), desmarcar, la cesta sigue al cerrar la ventana; el robot de Scholar; PubMed; importar un .bib
+  const gm = await ctx.newPage(); await gm.goto('https://scholar.google.com/scholar?hl=es&q=multi'); await gm.waitForSelector('.gp-bt');
+  const tabM = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://scholar.google.com/scholar?hl=es&q=multi'}))[0].id);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabM}`); await pop.waitForSelector('#leerB:not([hidden])');
+  eq('Scholar: ofrece elegir varios resultados', await pop.evaluate(() => $('leerTxt').textContent.includes('elegir varios resultados')), true);
+  await pop.click('#bLeer'); await pop.waitForSelector('#res:not([hidden])');
+  eq('… la lista de esta página, todos marcados, y se pueden recoger las siguientes', await pop.evaluate(() => [$('resT').textContent, $('resL').querySelectorAll('input:checked').length, $('bResRec').disabled, $('resProg').textContent]), ['2 resultados de Google Scholar', 2, false, 'Esta página. «Recoger» añade los de las siguientes. (Unos 6 resultados)']);
+  await sw.evaluate(t => chrome.scripting.executeScript({target: {tabId: t}, func: () => GPRes._rapido(true)}), tabM);
+  await pop.selectOption('#resMax', '5'); await pop.click('#bResRec');
+  await pop.waitForFunction(() => /No hay más/.test($('resProg').textContent), null, {timeout: 10000}).catch(() => {});
+  eq('«Recoger» pasa por las páginas siguientes hasta la última', await pop.evaluate(() => [$('resT').textContent, $('resProg').textContent, $('resL').querySelectorAll('input:checked').length, $('bResRec').disabled]), ['6 resultados de Google Scholar (3 páginas)', '3 páginas recogidas. ✓ No hay más páginas.', 6, true]);
+  if (CAP) await pop.screenshot({path: path.join(CAP, '5b_resultados.png')});
+  await pop.fill('#resFil', 'rata'); await pop.dispatchEvent('#resFil', 'input');
+  eq('el filtro deja ver solo los que coinciden (título o autor)', await pop.evaluate(() => [...$('resL').children].filter(li => !li.hidden).map(li => li.querySelector('.tt').textContent)), ['Siesta y aprendizaje motor', 'Ritmo circadiano en ratas']);
+  await pop.click('#bResNing'); await pop.fill('#resFil', ''); await pop.dispatchEvent('#resFil', 'input');
+  eq('«Ninguno» desmarca solo los que se ven', [await pop.evaluate(() => $('resL').querySelectorAll('input:checked').length), await pop.textContent('#bGuardar')], [4, 'Llevar 4 a GPaper']);
+  await pop.goto('about:blank'); await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabM}`); await pop.waitForSelector('#res:not([hidden])');
+  eq('al volver a abrir la ventana sigue la cesta, con lo desmarcado', await pop.evaluate(() => [$('resL').children.length, $('resL').querySelectorAll('input:checked').length]), [6, 4]);
+  await pop.click('#bResInv'); await pop.click('#bResInv');
+  eq('«Invertir» dos veces lo deja igual', await pop.evaluate(() => $('resL').querySelectorAll('input:checked').length), 4);
+  eq('los nombres de la lista, como autores', await pop.evaluate(() => [nombreCsl('JA Smith'), nombreCsl('Smith JA'), nombreCsl('García, Ana'), nombreCsl('Juan Pérez García')]), [{family: 'Smith', given: 'JA'}, {family: 'Smith', given: 'JA'}, {family: 'García', given: 'Ana'}, {family: 'Pérez García', given: 'Juan'}]);
+  const wM = nombres('gpapers-web-').length; CSL['10.5555/lucid.2017'] = {type: 'article-journal', title: 'Lucid dreams and memory', author: [{family: 'Mora', given: 'Diego'}], issued: {'date-parts': [[2017]]}, 'container-title': 'Dreaming', DOI: '10.5555/lucid.2017'};
+  await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardados 4/.test(document.getElementById('estado').textContent), null, {timeout: 15000}).catch(() => {});
+  eq('lleva los 4 marcados a GPaper', [await pop.textContent('#estado'), nombres('gpapers-web-').length - wM], ['✓ Guardados 4 papers. GPaper los añade al sincronizar.', 4]);
+  const jM = nombres('gpapers-web-').slice(-0).map(n => JSON.parse([...STORE.values()].find(f => f.name === n).body.toString())).filter(j => j.from === 'Navegador' && /ejemplo\.org\/(dormir|adol|mayores)|10\.5555\/lucid/.test(j.url));
+  eq('sin DOI (ni en CrossRef por el título): con los datos de la lista; con DOI: los del DOI', jM.map(j => [j.csl.title, j.csl.author?.[0]?.family, j.csl.issued?.['date-parts']?.[0]?.[0], j.csl['container-title'] || j.csl.publisher || '']).sort(),
+    [['Dormir poco y la memoria', 'Díaz', 2016, ''], ['El sueño en adolescentes', 'Ruiz', 2019, ''], ['Lucid dreams and memory', 'Mora', 2017, 'Dreaming'], ['Memoria y siesta en mayores', 'Vela', 2020, 'Gerontology']]);
+  const gr = await ctx.newPage(); await gr.goto('https://scholar.google.com/scholar?hl=es&q=robot1'); await gr.waitForSelector('.gp-bt');
+  const tabR = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://scholar.google.com/scholar?hl=es&q=robot1'}))[0].id);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabR}`); await pop.click('#bLeer'); await pop.waitForSelector('#res:not([hidden])');
+  await sw.evaluate(t => chrome.scripting.executeScript({target: {tabId: t}, func: () => GPRes._rapido(true)}), tabR);
+  await pop.click('#bResRec'); await pop.waitForFunction(() => /robot/.test($('resProg').textContent), null, {timeout: 8000}).catch(() => {});
+  eq('si Scholar pide el captcha, para y lo explica', await pop.evaluate(() => [$('resL').children.length, $('resProg').className, $('resProg').textContent.includes('no eres un robot'), $('bResRec').hidden]), [2, 'resProg mal', true, false]);
+  await gr.close();
+  const pm = await ctx.newPage(); await pm.goto('https://pubmed.ncbi.nlm.nih.gov/?term=sleep');
+  const tabP = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://pubmed.ncbi.nlm.nih.gov/*'}))[0].id);
+  await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabP}`); await pop.waitForSelector('#res:not([hidden])');   // fuera de Scholar la lee sola (⚙, desde la sección 1)
+  await sw.evaluate(t => chrome.scripting.executeScript({target: {tabId: t}, func: () => GPRes._rapido(true)}), tabP);
+  await pop.click('#bResRec'); await pop.waitForFunction(() => /No hay más/.test($('resProg').textContent), null, {timeout: 8000}).catch(() => {});
+  eq('PubMed: las 2 páginas, con PMID, DOI, autores y año', await pop.evaluate(() => [S.res.items.map(x => x.pmid).join(','), S.res.items[0].doi, S.res.items[0].au, S.res.items[0].y, S.res.items[0].v]), ['111,222,333,444', '10.5555/pm111', ['Smith JA', 'Lee K'], '2020', 'Sleep Med']);
+  const wF = nombres('gpapers-web-').length; pop.once('dialog', d => d.accept());
+  await pop.setInputFiles('#resFich', {name: 'scopus.bib', mimeType: 'text/plain', buffer: Buffer.from(BIB2)});
+  await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 8000}).catch(() => {});
+  eq('📂 Importar un archivo .bib: cada referencia aparte', [await pop.textContent('#estado'), nombres('gpapers-web-').length - wF], ['✓ Guardados 2 papers. GPaper los añade al sincronizar.', 2]);
+  pop.once('dialog', d => d.accept()); await pop.click('#bResVac'); await pop.waitForTimeout(500);
+  eq('«Vaciar» empieza otra vez con lo que se ve', await pop.evaluate(() => [$('resL').children.length, $('resProg').textContent.startsWith('Esta página')]), [2, true]);
+  await pm.close(); await gm.close();
+  eq('la cesta se borra al cerrar la pestaña', await sw.evaluate(async t => !!(await chrome.storage.session.get('cesta-' + t))['cesta-' + t], tabM), false);
+
   // ---- 5. Un PDF suelto (sin datos): va a la bandeja
   const pdfTab = await ctx.newPage(); await pdfTab.goto('https://repo.ejemplo.org/suelto.pdf').catch(() => {}); await pdfTab.waitForTimeout(800);
   const tab3 = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://repo.ejemplo.org/*'}))[0]?.id);
@@ -354,7 +412,7 @@ async function rutas(ctx) {
   await app.evaluate(() => webLoad('tok', 'main'));
   const P = await app.evaluate(() => db.papers.map(p => ({t: p.title, doi: p.doi, au: p.authors, y: p.year, v: p.venue, ty: p.type, pdf: p.pdf, pdf2: p.pdf2 || null, notas: p.notes.map(n => n.content), lect: p.reading, h: p.history?.[0]?.s})));
   const by = t => P.find(p => p.t === t) || {};
-  eq(`GPaper añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [11, 0]);
+  eq(`GPaper añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [15, 0]);
   const m = by('Memory consolidation during sleep');
   eq('el artículo, con sus datos, la nota, la del resumen y las palabras clave (v40.59, una sola aunque se guarde dos veces) y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2', '**Resumen:** We study how sleep consolidates memory.\n**Palabras clave:** sleep; memory consolidation', '«El sueño REM consolida la memoria»\n\n— Subrayado en https://revista.ejemplo.org/articulo/77'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
   eq('la página web, con su dirección y la fecha de consulta', [by('Cómo dormir mejor').ty, by('Cómo dormir mejor').v, await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.url, p.accessed]; })], ['web', 'Blog del sueño', ['https://revista.ejemplo.org/blog/dormir', hoyIso]]);

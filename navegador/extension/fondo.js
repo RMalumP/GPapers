@@ -229,6 +229,10 @@ async function guardar(trabajo, progreso = () => {}) {
   const pj = trabajo.pj || 'main', P = pfx(pj), hechos = [], avisos = [], reg = [];
   for (const [i, it] of trabajo.items.entries()) {
     const id = uid(), n = trabajo.items.length > 1 ? ` (${i + 1} de ${trabajo.items.length})` : '';
+    if (it.buscar && !it.doi && !it.pmid && !it.ref) {   // v1.6: un resultado de una lista sin DOI: se busca por título en CrossRef; si no, valen los datos de la lista
+      progreso('Buscando el DOI por el título' + n + '…'); it.doi = await doiDeTitulo(it.buscar.titulo, it.buscar.autor, it.buscar.anio).catch(() => '');
+      if (!it.doi) it.ref = {csl: it.buscar.csl};
+    }
     if (it.pmid && !it.doi && !it.ref) try { progreso('Buscando los datos en PubMed' + n + '…'); it.ref = {csl: await cslDePmid(it.pmid)}; } catch (e) { avisos.push(`PMID ${it.pmid}: ${e.message}`); continue; }
     if (it.doi && !it.ref) try { progreso('Buscando los datos del DOI' + n + '…'); it.ref = {csl: await cslDeDoi(it.doi)}; } catch (e) { avisos.push(`${it.doi}: ${e.message}`); continue; }
     const doiIt = normDoi(it.ref?.csl?.DOI || it.doi);
@@ -269,6 +273,19 @@ async function guardar(trabajo, progreso = () => {}) {
   return {n: hechos.length, avisos, texto: (trabajo.items.length === 1 && trabajo.items[0].enlace ? `Captura enlazada a «${hechos[0].slice(0, 80)}»` : hechos.length === 1 ? `Guardado «${hechos[0].slice(0, 80)}»` : `Guardados ${hechos.length} papers`) + (tok ? '. GPaper lo añade al sincronizar.' : '. Guardado en este navegador (sin Google Drive): GPaper lo recoge al abrirlo aquí.') + (avisos.length ? ' ⚠ ' + avisos.join(' ') : '')};
 }
 
+/* ---- v1.6: la cesta de resultados de cada pestaña (en la memoria de la sesión: se borra al cerrar la pestaña o el navegador). Los cambios van en fila ---- */
+const CESTA_MAX = 2000;
+let cestaFila = Promise.resolve();
+const cestaDe = async tabId => (await ses.get('cesta-' + tabId))['cesta-' + tabId] || null;
+const cestaNueva = r => ({clave: r.clave, fuente: r.fuente, nombre: r.nombre, aviso: r.aviso || '', modo: r.modo, total: r.total || '', hayMas: !!r.hayMas, items: [], fuera: [], hechos: [], pags: 1, maxPag: 0, va: false, motivo: '', at: Date.now()});
+function cestaMete(c, L) { const ya = new Set(c.items.map(i => i.k)); for (const it of L) if (it?.k && !ya.has(it.k) && c.items.length < CESTA_MAX) { ya.add(it.k); c.items.push(it); } return c; }
+function cestaCambia(tabId, f) {
+  const r = cestaFila.then(async () => { const c = await f(await cestaDe(tabId)); if (c) await ses.set({['cesta-' + tabId]: c}); return c; });
+  cestaFila = r.catch(() => {}); return r;
+}
+function resAviso(tabId) { B.runtime.sendMessage({tipo: 'resCambio', tabId}).catch(() => {}); return true; }   // a la ventana, si está abierta
+B.tabs.onRemoved.addListener(tabId => { ses.remove('cesta-' + tabId).catch(() => {}); });
+
 /* ---- Órdenes desde la ventana de la extensión y la de conectar ---- */
 const ORDENES = {
   async leer(m) {   // los datos del paper de la pestaña
@@ -301,6 +318,28 @@ const ORDENES = {
   async guardar(m) {
     return guardar(m.trabajo, texto => B.runtime.sendMessage({tipo: 'progreso', texto}).catch(() => {}));
   },
+  /* v1.6: listas de resultados (resultados.js en la pestaña) y la cesta de cada pestaña */
+  async resultados(m) {
+    const tabId = m.tabId; let r = null;
+    try { await B.scripting.executeScript({target: {tabId}, files: ['resultados.js']}); [{result: r}] = await B.scripting.executeScript({target: {tabId}, func: () => typeof GPRes === 'object' ? GPRes.leer() : null}); } catch (e) {}
+    const c = await cestaDe(tabId);
+    if (!r) return c && c.items.length ? {cesta: c} : null;
+    return {pag: r, cesta: await cestaCambia(tabId, c => { if (!c || c.clave !== r.clave) c = cestaNueva(r); else Object.assign(c, {hayMas: r.hayMas, total: r.total || c.total}); cestaMete(c, r.items); if (!r.va && c.va && Date.now() - c.at > 15000) c.va = false; return c; })};
+  },
+  async resRecoger(m) {
+    const tabId = m.tabId, max = Math.max(1, Math.min(+m.max || 10, 100));
+    await cestaCambia(tabId, c => c && Object.assign(c, {va: true, motivo: '', maxPag: max, at: Date.now()}));
+    await B.scripting.executeScript({target: {tabId}, files: ['resultados.js']});
+    await B.scripting.executeScript({target: {tabId}, func: (max, tabId) => { GPRes.recoger(max, tabId); return true; }, args: [max, tabId]});   // sin esperar: lo hace la pestaña
+    return true;
+  },
+  async resParar(m) { await B.scripting.executeScript({target: {tabId: m.tabId}, func: () => typeof GPRes === 'object' && GPRes.parar()}).catch(() => {}); return true; },
+  resAnade(m, s) { const tabId = s.tab?.id ?? m.tabId; return cestaCambia(tabId, c => { if (!c || c.clave !== m.clave) return c; cestaMete(c, m.items || []); c.pags = Math.max(c.pags, m.pag || 1); c.at = Date.now(); c.va = true; return c; }).then(() => resAviso(tabId)); },
+  resFin(m, s) { const tabId = s.tab?.id ?? m.tabId; return cestaCambia(tabId, c => { if (!c || c.clave !== m.clave) return c; Object.assign(c, {va: false, motivo: m.motivo || 'fin', pags: Math.max(c.pags, m.pag || 1), at: Date.now()}); if (m.motivo === 'fin') c.hayMas = false; return c; }).then(() => resAviso(tabId)); },
+  resCesta: m => cestaDe(m.tabId),
+  resQuita(m) { return cestaCambia(m.tabId, c => c && Object.assign(c, {fuera: [...new Set((m.fuera || []).map(String))]})); },   // los desmarcados
+  resHechos(m) { return cestaCambia(m.tabId, c => c && Object.assign(c, {hechos: [...new Set([...c.hechos, ...(m.claves || []).map(String)])]})); },
+  async resVaciar(m) { await B.scripting.executeScript({target: {tabId: m.tabId}, func: () => typeof GPRes === 'object' && GPRes.olvidar()}).catch(() => {}); await cestaCambia(m.tabId, () => null); await ses.remove('cesta-' + m.tabId); return true; },
   conectar: () => conectar(null),
   async tokenWeb(m, s) {   // llega de la ventana de conectar (puente.js)
     if (!m.t) return; await tokPon(m.t, m.segs);

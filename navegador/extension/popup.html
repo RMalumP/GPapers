@@ -38,13 +38,26 @@
     <label id="fCapF" class="fila" hidden><input type="checkbox" id="fCap" checked> 📸 Guardar también una captura de la página (PDF y PNG)</label>
     <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 ¿A qué paper de GPaper va la captura?</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
     <p id="qgNada" class="nota">Solo los datos de la referencia.</p>
-    <h3 class="blk" id="dondeT">Dónde</h3>
+    <div id="donde"><h3 class="blk" id="dondeT">Dónde</h3>
     <div id="dondePj"></div>
     <div class="dos">
       <label>Sección<select id="fSec"><option value="">Sin sección</option></select></label>
     </div>
-    <div class="campo" id="fTagsF"><label for="fTagI">Etiquetas</label><div id="fTags" class="tags"><input id="fTagI" list="fTagL" placeholder="Escribe y pulsa Intro" autocomplete="off"></div><datalist id="fTagL"></datalist></div>
+    <div class="campo" id="fTagsF"><label for="fTagI">Etiquetas</label><div id="fTags" class="tags"><input id="fTagI" list="fTagL" placeholder="Escribe y pulsa Intro" autocomplete="off"></div><datalist id="fTagL"></datalist></div></div>
     <details id="fNotaD"><summary>Añadir una nota</summary><textarea id="fNota" rows="3" placeholder="Por qué te interesa, dónde lo viste…"></textarea></details>
+  </div>
+  <div id="res" hidden>
+    <div class="resCab"><h3 class="blk" id="resT">Resultados</h3><button type="button" id="bResVac" class="peq" title="Olvidar lo recogido de esta búsqueda y empezar con lo que se ve ahora">Vaciar</button></div>
+    <p id="resAv" class="nota" hidden></p>
+    <div class="resRec"><label>Recoger <select id="resMax" aria-label="Cuántas páginas más"><option>2</option><option>3</option><option>5</option><option>10</option><option>20</option><option>50</option></select> páginas más</label>
+      <button type="button" id="bResRec" class="peq">⇣ Recoger</button><button type="button" id="bResPar" class="peq" hidden>■ Parar</button></div>
+    <div id="resProg" class="resProg" role="status" aria-live="polite"></div>
+    <div class="resBar"><input id="resFil" type="search" placeholder="Filtrar: título, autor, año…" aria-label="Filtrar los resultados">
+      <button type="button" id="bResTodos" class="peq" title="Marcar todos los que se ven">Todos</button><button type="button" id="bResNing" class="peq" title="Desmarcar todos los que se ven">Ninguno</button><button type="button" id="bResInv" class="peq" title="Invertir lo marcado (de los que se ven)">Invertir</button></div>
+    <ul id="resL" class="resL"></ul>
+    <label class="fila"><input type="checkbox" id="resPdf"> 📄 Guardar también el PDF, si es gratuito <small>(más lento)</small></label>
+    <div id="resDonde"></div>
+    <p class="small resImp"><label class="lnk">📂 Importar un archivo .bib / .ris<input type="file" id="resFich" accept=".bib,.ris,.txt,.bibtex" hidden></label> <span>(lo que exportan Web of Science, Scopus y los catálogos; con resumen y palabras clave)</span></p>
   </div>
   <div id="nada" hidden>
     <p id="nadaTxt">No encuentro los datos de un paper en esta página.</p>
@@ -52,6 +65,7 @@
     <div id="busRes"></div>
     <button id="bWeb" type="button" class="sec">Guardar como página web</button>
     <button id="bFich" type="button" class="pri" hidden></button>
+    <p class="small"><label class="lnk">📂 Importar un archivo .bib / .ris<input type="file" id="nadaFich" accept=".bib,.ris,.txt,.bibtex" hidden></label></p>
   </div>
   <details id="otros" hidden><summary id="otrosT"></summary>
     <div class="otrosBar"><label><input type="checkbox" id="oTodos"> Todos</label><button id="bOtros" type="button" class="pri peq" disabled>Guardar los marcados</button></div>

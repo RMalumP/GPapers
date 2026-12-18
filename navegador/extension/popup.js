@@ -1,7 +1,7 @@
 /* GPaper para el navegador: la ventana de la extensión (Guardar, Google Scholar y Ajustes). */
 const $ = id => document.getElementById(id);
 const pide = m => B.runtime.sendMessage(m).then(r => { if (!r?.ok) { const e = Error(r?.error || 'error'); e.estado = r?.estado; throw e; } return r.r; });
-const AJ = {pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, apAuto: true, autoLeer: false, aCap: true, aLeg: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: '', proxyAuto: true};
+const AJ = {resMax: 5, resPdf: false, pj: 'main', lectura: 'por_leer', aPdf: true, aSel: true, registro: true, apAuto: true, autoLeer: false, aCap: true, aLeg: true, webBtn: false, showWebs: false, web: '', proyectos: [], hechos: [], gsHl: 'es', gsNum: 10, gsImp: '', fuente: 'pubmed', estilo: 'apa', proxy: '', proxyAuto: true};
 const S = {tab: null, pag: null, csl: null, lib: null, con: false, gs: {q: '', start: 0, url: '', extra: {}}, ya: false};
 const estado = (t, c = '') => { const e = $('estado'); e.className = 'estado ' + c; e.innerHTML = t; };
 const fmtTipo = c => TIPOS[c?.type] || 'Documento';
@@ -13,10 +13,11 @@ const fmtTipo = c => TIPOS[c?.type] || 'Documento';
   GS.hl = AJ.gsHl; GS.num = +AJ.gsNum || 10; $('gsF').value = AJ.fuente; if ($('gsF').selectedIndex < 0) $('gsF').value = 'pubmed'; gsPlace(); pjDibuja(); ajustesDibuja(); pxDibuja();
   const tid = +new URLSearchParams(location.search).get('tab');   // ?tab=<id>: la ventana abierta en una pestaña (pruebas)
   S.tab = tid ? await B.tabs.get(tid) : (await B.tabs.query({active: true, currentWindow: true}))[0];
-  if (AJ.autoLeer && !esScholar()) leerPagina(); else leerBoton();
+  const cesta = await pide({tipo: 'resCesta', tabId: S.tab.id}).catch(() => null);   // v1.6: esta pestaña ya tiene resultados recogidos: se sigue con ellos
+  if (cesta?.items?.length || AJ.autoLeer && !esScholar()) leerPagina(); else leerBoton();
   pide({tipo: 'estado'}).then(r => { S.con = r.conectado; conDibuja(); if (S.con) { pide({tipo: 'proyectos'}).then(L => { if (L) { AJ.proyectos = L; pjDibuja(); } }).catch(() => {}); libCarga(); } }).catch(() => {});
 })();
-B.runtime.onMessage.addListener(m => { if (m?.tipo === 'progreso') estado('<span class="spin"></span>' + esc(m.texto)); });
+B.runtime.onMessage.addListener(m => { if (m?.tipo === 'progreso') estado('<span class="spin"></span>' + esc((S.resPre || '') + m.texto)); else if (m?.tipo === 'resCambio' && m.tabId === S.tab?.id) resCarga(); });
 
 /* ---- Proyecto, secciones y etiquetas ---- */
 function pjDibuja() {
@@ -49,7 +50,7 @@ function libDibuja() {
   $('fTagL').innerHTML = L ? ord(L.tags).map(s => `<option value="${esc(s.name)}"></option>`).join('') : '';
   $('fSec').value = sec; if ($('fSec').selectedIndex < 0) $('fSec').value = '';
   $('fSec').parentElement.parentElement.hidden = !L || !L.sections.length; $('fTagsF').hidden = !L; tagsDibuja();
-  yaDibuja(); otrosDibuja(); enlDibuja();
+  yaDibuja(); otrosDibuja(); enlDibuja(); if (S.res) resDibuja();
 }
 /* v1.3: varias etiquetas al guardar, con autocompletado de las tuyas y nuevas (GPaper las crea al recogerlo) */
 S.tags = [];
@@ -84,7 +85,8 @@ function conDibuja() {
 const esScholar = () => /^https:\/\/scholar\.google\.[a-z.]+\//.test(S.tab?.url || '');
 async function leerBoton() {
   $('cargando').hidden = true; $('leerB').hidden = false; $('ficha').hidden = $('nada').hidden = true;
-  if (esScholar()) $('leerTxt').textContent = 'Estás en Google Scholar: guarda cada resultado con su botón «＋ GPaper» de la página, o búscalo en la pestaña G Scholar. Si aun así quieres leer esta página, pulsa el botón.';
+  if (esScholar()) $('leerTxt').textContent = 'Estás en Google Scholar: pulsa el botón para elegir varios resultados de esta búsqueda (también de las páginas siguientes) y llevarlos a GPaper. Uno a uno: con su botón «＋ GPaper» de la página.';
+  else if (esLista()) $('leerTxt').textContent = 'Parece una lista de resultados: pulsa el botón para elegir varios (también de las páginas siguientes) y llevarlos a GPaper.';
   if (AJ.aSel) try {   // lo seleccionado sí se mira (es inmediato): con texto seleccionado, se busca en Scholar como en la extensión oficial
     const [{result}] = await Promise.race([B.scripting.executeScript({target: {tabId: S.tab.id}, func: () => String(getSelection?.() || '').replace(/\s+/g, ' ').trim().slice(0, 2000)}), new Promise((_, ko) => setTimeout(ko, 1500))]);
     if (result) { $('iGs').value = result; tab('Scholar'); }
@@ -93,8 +95,9 @@ async function leerBoton() {
 $('bLeer').onclick = () => leerPagina();
 async function leerPagina() {
   $('leerB').hidden = true; $('cargando').hidden = false;
-  let r = null; try { r = await pide({tipo: 'leer', tabId: S.tab.id}); } catch (e) {}
+  const [r, rs] = await Promise.all([pide({tipo: 'leer', tabId: S.tab.id}).catch(() => null), pide({tipo: 'resultados', tabId: S.tab.id}).catch(() => null)]);
   S.pag = r || {url: S.tab.url, titulo: S.tab.title, otros: []}; $('cargando').hidden = true;
+  if (resMostrar(rs, S.pag)) return;
   if (S.pag.lenta) { $('leerB').hidden = false; $('leerTxt').textContent = 'Esta página tarda demasiado en leerse. Espera a que termine de cargar y pulsa otra vez, o guarda el paper desde un resultado de búsqueda.'; return; }
   if (S.pag.sel && AJ.aSel) { $('iGs').value = S.pag.sel; }
   const r2 = S.pag;
@@ -116,7 +119,7 @@ async function completar() {   // con DOI o PMID, los datos buenos vienen de doi
   S.retractado = !!oa.retractado; $('fRet').hidden = !S.retractado;
 }
 function fichaDibuja() {
-  const c = S.csl; $('ficha').hidden = false; $('nada').hidden = true; $('qgNada').textContent = 'Solo los datos de la referencia.';
+  resFuera(); const c = S.csl; $('ficha').hidden = false; $('nada').hidden = true; $('qgNada').textContent = 'Solo los datos de la referencia.';
   $('fTipo').textContent = fmtTipo(c); $('fTit').textContent = (c.title || '').replace(/<[^>]+>/g, '');
   const au = cslAutores(c), y = cslAnio(c); $('fAut').textContent = [au, y && `(${y})`].filter(Boolean).join(' ');
   $('fRev').textContent = [c['container-title'], c.volume && `vol. ${c.volume}`, c.issue && `n.º ${c.issue}`, c.page && `pp. ${c.page}`].filter(Boolean).join(', ');
@@ -153,7 +156,7 @@ function fichaPdf() {   // un PDF sin datos: va a la bandeja «PDF por citar» d
   $('fCapF').hidden = $('fModo').hidden = $('fEnlF').hidden = $('fLegF').hidden = true; $('qgNada').textContent = '📄 El PDF de esta pestaña.'; $('qgNada').hidden = false;
 }
 function nadaDibuja() {
-  $('ficha').hidden = true; $('nada').hidden = false;
+  resFuera(); $('ficha').hidden = true; $('nada').hidden = false;
   $('nadaTxt').textContent = S.pag.sinAcceso ? 'Esta página no se puede leer (páginas internas del navegador o la tienda de extensiones).' : S.pag.otros?.length ? 'Esta página no es un paper, pero tiene DOI: mira abajo.' : 'No encuentro los datos de un paper en esta página.';
   $('bWeb').hidden = !!S.pag.sinAcceso || !S.pag.csl || !!S.pag.fichero;
   if (S.pag.fichero) {   // un .bib o un .ris abierto en la pestaña
@@ -208,6 +211,7 @@ function enlElige() {
 $('fEnl').oninput = enlElige;
 $('fCap').onchange = enlDibuja; $('mNueva').onchange = $('mCaptura').onchange = () => { enlDibuja(); if ($('mCaptura').checked) $('fEnl').focus(); };
 $('bGuardar').onclick = () => {
+  if (S.res) return resLlevar();
   if (!$('fEnlF').hidden && S.enlace) return mandar([{tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim() || S.pag.titulo, captura: true, enlace: S.enlace, nota: $('fNota').value.trim()}], $('bGuardar'));
   const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.url)};
   if (S.csl) it.ref = {csl: {...S.csl, title: $('fTit').textContent.trim() || S.csl.title}};
@@ -220,7 +224,7 @@ $('bGuardar').onclick = () => {
 
 /* ---- Otros DOI de la página (listas de resultados, referencias) ---- */
 function otrosDibuja() {
-  const L = S.pag?.otros || []; $('otros').hidden = !L.length; if (!L.length) return;
+  const L = S.pag?.otros || []; $('otros').hidden = !L.length || !!S.res; if (!L.length || S.res) return;
   $('otrosT').textContent = `${S.csl ? 'Otros ' : ''}${L.length} DOI en esta página`;
   if (!S.csl && !S.pag.esPdf) $('otros').open = true;
   $('otrosL').innerHTML = L.map((x, i) => { const ya = enLib(x.doi, ''); return `<li><input type="checkbox" data-i="${i}" aria-label="${esc(x.doi)}"${ya ? ' disabled' : ''}><div>${esc(x.t || '').slice(0, 160) || '<i>sin texto</i>'}<small>${esc(x.doi)}${ya ? ' · <span class="ya">✓ ya está</span>' : ''}</small></div></li>`; }).join('');
@@ -230,6 +234,147 @@ function otrosDibuja() {
   otrosTitulos(L);
   $('bOtros').onclick = () => mandar([...$('otrosL').querySelectorAll('input:checked')].map(c => ({doi: L[+c.dataset.i].doi, url: 'https://doi.org/' + L[+c.dataset.i].doi})), $('bOtros'));
 }
+
+/* ---- v1.6: listas de resultados (Google Scholar, PubMed, Web of Science, Scopus, Dialnet, catálogos de bibliotecas…): todos marcados, se quitan los que no,
+   y «Recoger» pasa por las páginas siguientes. Lo recogido se guarda en la cesta de la pestaña (fondo.js): sigue aunque se cierre esta ventana ---- */
+const LISTAS = /scholar\.google\.[a-z.]+\/scholar|pubmed\.ncbi\.nlm\.nih\.gov\/\?|webofscience\.com\/.*\/summary\/|scopus\.com\/(results|search)|dialnet\.unirioja\.es\/(buscar|metabuscador)|primo|discovery|ebsco|summon|worldcat\.org\/search|\/(search|buscar|busqueda|results)\b/i;
+const esLista = () => LISTAS.test(S.tab?.url || '');
+S.res = null;
+function resMostrar(rs, pag) {   // ¿la página es una lista? (las que son un paper con referencias, no: para eso está «Otros DOI»)
+  const p = rs?.pag, c = rs?.cesta; if (!c || !c.items.length) return false;
+  if (p && /^(dois|coins)$/.test(p.fuente) && (pag?.academico || pag?.doi || pag?.pmid) && c.pags < 2) return false;
+  if (!p && !c.va) return false;   // la pestaña ya no está en la lista (has abierto un resultado): se guarda ese paper; la cesta sigue al volver
+  S.res = c; $('leerB').hidden = $('ficha').hidden = $('nada').hidden = $('otros').hidden = true; $('res').hidden = false; $('fYa').hidden = true;
+  $('resDonde').appendChild($('donde')); $('resMax').value = String(AJ.resMax); if ($('resMax').selectedIndex < 0) $('resMax').value = '5'; $('resPdf').checked = !!AJ.resPdf;
+  resDibuja(); return true;
+}
+function resFuera() { if (!S.res) return; S.res = null; $('res').hidden = true; $('qgNada').after($('donde')); $('bGuardar').disabled = false; $('bGuardar').textContent = 'Guardar en GPaper'; }
+async function resCarga() {
+  if (!S.res) return; const c = await pide({tipo: 'resCesta', tabId: S.tab.id}).catch(() => null); if (!c || !S.res) return;
+  const viejos = new Map(S.res.items.filter(x => x.cr).map(x => [x.k, x])); c.items = c.items.map(x => viejos.get(x.k) || x);   // los títulos ya traídos de CrossRef
+  S.res = c; resDibuja();
+}
+const resYa = x => !!enLib(x.doi, x.t);
+const resTexto = x => [x.t, (x.au || []).join(' '), x.y, x.v, x.doi].join(' ').toLowerCase();
+function resDibuja() { resPinta(); resTitulos(); }
+function resPinta() {
+  const c = S.res, fuera = new Set(c.fuera), hechos = new Set(c.hechos), L = $('resL'), top = L.scrollTop;
+  $('resT').textContent = `${c.items.length} ${c.items.length === 1 ? 'resultado' : 'resultados'} de ${c.nombre}` + (c.pags > 1 ? ` (${c.pags} páginas)` : '');
+  $('resAv').hidden = !c.aviso; $('resAv').textContent = c.aviso;
+  L.innerHTML = c.items.map((x, i) => { const ya = resYa(x), he = hechos.has(x.k), off = ya || he;
+    const sub = [(x.au || []).slice(0, 3).join(', ') + ((x.au || []).length > 3 ? ' y otros' : ''), x.y, x.v].filter(Boolean).join(' · ');
+    return `<li class="${off ? 'ya' : ''}" data-i="${i}"><label><input type="checkbox" data-k="${esc(x.k)}"${off ? ' disabled' : fuera.has(x.k) ? '' : ' checked'}><span><span class="tt">${esc(x.t.slice(0, 220))}</span><small>${esc(sub)}${x.doi ? ' · ' + esc(x.doi) : ''}${he ? ' · <span class="ya">✓ llevado a GPaper</span>' : ya ? ' · <span class="ya">✓ ya está</span>' : ''}</small></span></label></li>`; }).join('');
+  L.scrollTop = top; resFiltra(); resProg();
+}
+async function resTitulos() {   // en una lista cualquiera (solo DOI enlazados), el título, los autores y el año, de CrossRef (de 20 en 20)
+  const c = S.res; if (!c || c.fuente !== 'dois' || resTitulos.va) return; resTitulos.va = true;
+  try { let T;
+    while (S.res === c && (T = c.items.filter(x => x.doi && !x.cr).slice(0, 20)).length) {
+      T.forEach(x => x.cr = true); let it;
+      try { const r = await fetch('https://api.crossref.org/works?' + new URLSearchParams({filter: T.map(x => 'doi:' + x.doi).join(','), rows: '20', select: 'DOI,title,author,issued,container-title'})); it = (await r.json()).message?.items || []; } catch (e) { break; }
+      for (const y of it) { const x = T.find(o => o.doi === normDoi(y.DOI)); if (!x || !y.title?.[0]) continue;
+        Object.assign(x, {t: y.title[0], au: (y.author || []).map(a => a.family ? a.family + (a.given ? ', ' + a.given : '') : a.name || '').filter(Boolean).slice(0, 30), y: String(y.issued?.['date-parts']?.[0]?.[0] || x.y || ''), v: y['container-title']?.[0] || x.v || ''}); }
+      if (S.res === c) resPinta();
+    }
+  } finally { resTitulos.va = false; }
+}
+function resFiltra() {
+  const q = $('resFil').value.trim().toLowerCase(), W = q.split(/\s+/).filter(Boolean); let n = 0;
+  for (const li of $('resL').children) { const x = S.res.items[+li.dataset.i], ok = !W.length || W.every(w => resTexto(x).includes(w)); li.hidden = !ok; n += ok; }
+  $('resL').querySelector('.vacia')?.remove(); if (!n) $('resL').insertAdjacentHTML('beforeend', '<li class="vacia">Ninguno coincide con el filtro.</li>');
+  resCuenta();
+}
+const resMarcados = () => [...$('resL').querySelectorAll('input:checked')].map(c => S.res.items.find(x => x.k === c.dataset.k)).filter(Boolean);
+function resCuenta() {
+  const n = resMarcados().length, va = !!S.resVa; $('bGuardar').disabled = !n || va;
+  if (!va) $('bGuardar').textContent = n ? `Llevar ${n} a GPaper` : 'Marca los que quieras llevar a GPaper';
+}
+function resGuardaFuera() {   // los desmarcados se recuerdan (al volver a abrir la ventana siguen desmarcados)
+  const no = [...$('resL').querySelectorAll('input:not(:checked):not(:disabled)')].map(c => c.dataset.k);
+  S.res.fuera = no; pide({tipo: 'resQuita', tabId: S.tab.id, fuera: no}).catch(() => {});
+}
+$('resL').onchange = () => { resGuardaFuera(); resCuenta(); };
+$('resFil').oninput = resFiltra;
+const resVisibles = () => [...$('resL').querySelectorAll('li:not([hidden]) input:not(:disabled)')];
+$('bResTodos').onclick = () => { resVisibles().forEach(c => c.checked = true); resGuardaFuera(); resCuenta(); };
+$('bResNing').onclick = () => { resVisibles().forEach(c => c.checked = false); resGuardaFuera(); resCuenta(); };
+$('bResInv').onclick = () => { resVisibles().forEach(c => c.checked = !c.checked); resGuardaFuera(); resCuenta(); };
+$('resMax').onchange = () => { AJ.resMax = +$('resMax').value; B.storage.local.set({resMax: AJ.resMax}); };
+$('resPdf').onchange = () => { AJ.resPdf = $('resPdf').checked; B.storage.local.set({resPdf: AJ.resPdf}); };
+const RES_FIN = {fin: '✓ No hay más páginas.', max: 'Puedes seguir con «Recoger».', parado: 'Parado.', error: '⚠ Una página no se pudo leer. Prueba otra vez en un momento.',
+  robot: '⚠ Google Scholar pide comprobar que no eres un robot: abre la pestaña, resuélvelo y vuelve a pulsar «Recoger». (Pocas páginas cada vez lo evita.)'};
+function resProg() {
+  const c = S.res, P = $('resProg'); $('bResPar').hidden = !c.va; $('bResRec').hidden = !!c.va; $('resMax').disabled = !!c.va;
+  $('bResRec').disabled = !c.hayMas; $('bResRec').title = c.hayMas ? 'Pasar por las páginas siguientes de esta búsqueda y añadir sus resultados (marcados)' : 'No hay más páginas';
+  if (c.va) { P.className = 'resProg'; P.innerHTML = `<span class="spin"></span>Recogiendo… página ${c.pags}${c.total ? ' · ' + esc(c.total) : ''}`; return; }
+  P.className = 'resProg' + (c.motivo === 'robot' || c.motivo === 'error' ? ' mal' : c.motivo === 'fin' ? ' ok' : '');
+  P.textContent = c.motivo ? `${c.pags} ${c.pags === 1 ? 'página' : 'páginas'} recogidas. ${RES_FIN[c.motivo] || ''}` : c.hayMas ? 'Esta página. «Recoger» añade los de las siguientes.' + (c.total ? ' (' + c.total + ')' : '') : '';
+}
+$('bResRec').onclick = async () => {
+  S.res.va = true; S.res.motivo = ''; resProg();
+  try { await pide({tipo: 'resRecoger', tabId: S.tab.id, max: +$('resMax').value}); } catch (e) { S.res.va = false; resProg(); $('resProg').textContent = '⚠ ' + e.message; }
+};
+$('bResPar').onclick = () => pide({tipo: 'resParar', tabId: S.tab.id}).catch(() => {});
+$('bResVac').onclick = async () => {
+  if (S.res.items.length > 20 && !confirm(`¿Olvidar los ${S.res.items.length} resultados recogidos? Lo ya llevado a GPaper se queda allí.`)) return;
+  await pide({tipo: 'resVaciar', tabId: S.tab.id}).catch(() => {}); S.res = null; $('resFil').value = '';
+  const rs = await pide({tipo: 'resultados', tabId: S.tab.id}).catch(() => null); if (!resMostrar(rs, S.pag)) { resFuera(); S.res = null; leerBoton(); }
+};
+/* un resultado → lo que guarda fondo.js: con DOI o PMID, sus datos buenos; sin ellos, se busca el DOI por el título y, si no, valen los de la lista */
+function nombreCsl(n) {
+  n = String(n || '').replace(/\s+/g, ' ').trim(); if (!n) return null;
+  if (n.includes(',')) { const [f, g] = n.split(/\s*,\s*/); return {family: f, given: g || ''}; }
+  const P = n.split(' '), ini = w => /^[\p{Lu}]{1,3}$|^([\p{Lu}]\.\s?)+$/u.test(w);
+  if (P.length < 2) return {family: n, given: ''};
+  if (ini(P.at(-1))) return {family: P.slice(0, -1).join(' '), given: P.at(-1)};   // «Smith JA» (PubMed)
+  if (ini(P[0])) return {family: P.slice(1).join(' '), given: P[0]};   // «JA Smith» (Google Scholar)
+  return {family: P.slice(1).join(' '), given: P[0]};   // «Juan Pérez García»
+}
+const RES_TIPO = {book: 'book', thesis: 'thesis', chapter: 'chapter'};
+function cslRes(x) {
+  const c = {type: RES_TIPO[x.tipo] || 'article-journal', title: x.t, author: (x.au || []).map(nombreCsl).filter(Boolean)};
+  if (x.y) c.issued = {'date-parts': [[+x.y]]}; if (x.v) c[c.type === 'book' ? 'publisher' : 'container-title'] = x.v; if (x.url) c.URL = x.url; if (x.doi) c.DOI = x.doi;
+  return c;
+}
+const resItem = (x, pdf) => x.doi ? {doi: x.doi, url: x.url || 'https://doi.org/' + x.doi, titulo: x.t, pdf: pdf && x.pdf || ''}
+  : x.pmid ? {pmid: x.pmid, url: x.url || '', titulo: x.t} : {url: x.url || '', titulo: x.t, pdf: pdf && x.pdf || '', buscar: {titulo: x.t, autor: nombreCsl(x.au?.[0])?.family || '', anio: x.y || '', csl: cslRes(x)}};
+/* llevar a GPaper de 15 en 15 (cada parte, un mensaje al fondo; si se cierra la ventana, lo ya llevado queda marcado y se sigue después) */
+async function porPartes(items, boton, {tam = 15, alGuardar} = {}) {
+  const total = items.length, avisos = []; let n = 0, err = '';
+  S.resVa = true; boton.disabled = true;
+  for (let i = 0; i < total; i += tam) {
+    const parte = items.slice(i, i + tam); S.resPre = total > tam ? `${Math.min(i + tam, total)} de ${total} · ` : '';
+    estado('<span class="spin"></span>' + esc(S.resPre) + 'Guardando…');
+    try {
+      const r = await pide({tipo: 'guardar', trabajo: {pj: AJ.pj, sec: $('fSec').value, ...tagsTrabajo(), lectura: AJ.lectura, oa: !!$('resPdf').checked && !$('res').hidden, items: parte.map(p => p.it)}});
+      if (r.esperando) { estado('Se ha abierto una ventana para entrar con Google. Cuando entres, vuelve a pulsar el botón.'); err = 'x'; break; }
+      n += r.n; avisos.push(...(r.avisos || [])); await alGuardar?.(parte);
+    } catch (e) { err = e.message; break; }
+  }
+  S.resVa = false; S.resPre = ''; boton.disabled = false;
+  AJ.hechos = (await B.storage.local.get('hechos')).hechos || []; ajustesDibuja();
+  if (err && err !== 'x') estado(`${n ? `✓ Guardados ${n}. ` : ''}⚠ ${esc(err)}`, 'mal');
+  else if (!err) estado(`✓ ${n === 1 ? 'Guardado 1 paper' : `Guardados ${n} papers`}. ${S.con ? 'GPaper los añade al sincronizar.' : 'GPaper los recoge al abrirlo en este navegador.'}` + (avisos.length ? ` ⚠ ${avisos.length} con avisos: ` + esc(avisos.slice(0, 3).join(' ')) + (avisos.length > 3 ? '…' : '') : ''), avisos.length ? '' : 'ok');
+  return n;
+}
+async function resLlevar() {
+  const L = resMarcados(); if (!L.length) return;
+  if (L.length > 300 && !confirm(`¿Llevar ${L.length} papers a GPaper? Tardará un rato (se buscan sus datos uno a uno).`)) return;
+  const pdf = $('resPdf').checked;
+  await porPartes(L.map(x => ({k: x.k, it: resItem(x, pdf)})), $('bGuardar'), {alGuardar: async parte => { const K = parte.map(p => p.k); S.res.hechos = [...S.res.hechos, ...K]; await pide({tipo: 'resHechos', tabId: S.tab.id, claves: K}).catch(() => {}); resDibuja(); }});
+  resCuenta();
+}
+/* importar un .bib o un .ris (lo que exportan Web of Science, Scopus, los catálogos…): una referencia por paper, con su resumen y palabras clave */
+async function fichImporta(inp) {
+  const f = inp.files?.[0]; inp.value = ''; if (!f) return;
+  if (f.size > 30 * 1048576) return estado('⚠ El archivo es demasiado grande (más de 30 MB).', 'mal');
+  const t = await f.text(), ti = tipoFichero(f.name, t); if (!ti) return estado('⚠ No es un archivo BibTeX (.bib) ni RIS (.ris).', 'mal');
+  const L = trocear(t, ti); if (!L.length) return estado('⚠ El archivo no tiene referencias.', 'mal');
+  if (!confirm(`¿Importar a GPaper las ${L.length} referencias de «${f.name}»?`)) return;
+  await porPartes(L.slice(0, 5000).map(x => ({it: {ref: {[ti]: x}, url: '', titulo: ''}})), $('bGuardar'), {tam: 40});
+  if (S.res) resCuenta();
+}
+$('resFich').onchange = e => fichImporta(e.target); $('nadaFich').onchange = e => fichImporta(e.target);
 
 async function otrosTitulos(L) {   // el título, el autor y el año de cada DOI (CrossRef, de 20 en 20), para elegir por el título
   for (let i = 0; i < L.length; i += 20) {
