@@ -107,7 +107,8 @@ function validate(d) {
   d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(t => t && t.at && t.paper && t.paper.id && typeof t.paper.title === 'string' && Array.isArray(t.paper.authors) && trashLeft(t) > 0);   // la papelera caduca a los 5 días
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
   [...d.tags, ...d.sections].forEach((x, i) => { if (!x.id || typeof x.name !== 'string') throw Error(`etiqueta/sección n.º ${i + 1} sin id o nombre`); });
-  d.sections.forEach(s => s.tagIds ??= []);  // compatibilidad con archivos antiguos
+  d.sections.forEach(s => { s.tagIds ??= []; if (s.parentId != null) s.parentId = typeof s.parentId === 'string' ? idFix(s.parentId) : ''; });  // compatibilidad con archivos antiguos
+  secFix(d.sections);   // v40.59: subsecciones sin madre, en bucle o a más de 5 niveles
   { const seen = new Set(); d.bibSecs = (Array.isArray(d.bibSecs) ? d.bibSecs : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string').map(x => ({id: idFix(x.id) || uid(), name: x.name})).filter(x => !seen.has(x.id) && seen.add(x.id));   // secciones de bibliografía
     const ok = new Set(d.bibSecs.map(x => x.id)), fix = p => { if (!p || typeof p !== 'object') return; const L = Array.isArray(p.bibIds) ? [...new Set(p.bibIds)].filter(i => ok.has(i)).slice(0, 1) : []; if (L.length) p.bibIds = L; else delete p.bibIds; };
     d.papers.forEach(fix); d.trash.forEach(t => fix(t.paper)); if (!d.bibSecs.length) delete d.bibSecs;

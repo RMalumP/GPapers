@@ -19,7 +19,7 @@ async function setStyle(v) {   // el estilo del documento, desde la barra de arr
   await updateAll().catch(() => {}); toast('Estilo: ' + (STYLES[v]?.name || v) + '. Citas y bibliografía rehechas.');
 }
 function drawFilters() {
-  $('#fSec').innerHTML = '<option value="">Todas las secciones</option>' + db.sections.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  $('#fSec').innerHTML = '<option value="">Todas las secciones</option>' + secOpts();   // en árbol: una sección incluye sus subsecciones
   $('#fTag').innerHTML = '<option value="">Todas las etiquetas</option>' + db.tags.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
 }
 function drawAll() { docIdsLoad().then(() => drawCite()); drawFilters(); drawCfg(); stInfo(); drawCite(); drawHl(); drawDoc(); drawExp(); }

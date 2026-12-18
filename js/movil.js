@@ -55,14 +55,14 @@ function mvInbox() {   // 🗃️ de la barra inferior: con la bandeja como bot�
 function mvFMenu(k) {
   const b = mv$(k === 'sec' ? '#tbSec' : '#tbTag').getBoundingClientRect(), m0 = mv$('#ctx'), keep = m0 && !m0.hidden && m0.dataset.mvf === k ? m0.scrollTop : -1;
   const cnt = new Map(); let none = 0;
-  db.papers.forEach(p => { let n = 0; (k === 'sec' ? p.sectionIds : p.tagIds).forEach(i => { if ((k === 'sec' ? secById : tagById)(i)) { n = 1; cnt.set(i, (cnt.get(i) || 0) + 1); } }); none += !n; });
+  db.papers.forEach(p => { let n = 0; (k === 'sec' ? [...secUp(p.sectionIds)] : p.tagIds).forEach(i => { if ((k === 'sec' ? secById : tagById)(i)) { n = 1; cnt.set(i, (cnt.get(i) || 0) + 1); } }); none += !n; });   // secciones: con las de sus subsecciones
   const sw = c => `<span class="mvsw" style="background:${esc(c || '#888888')}"></span>`, num = n => `<span class="mvn">${n}</span>`, N = db.papers.length;
   const it = (on, label, fn, n, c, ex) => `<button${ex ? ' class="ex"' : ''} data-onclick="${fn}">${tick(on)}${c ? sw(c) : ''}<span>${label}</span>${n != null ? num(n) : ''}</button>`;
   let h;
   if (k === 'sec') {
     h = '<div class="ctxh">Secciones</div>' + it(F.tbSec, 'Mostrarlas debajo', "mvFAct('sec','show')") + it(F.group, 'Agrupar por sección', "mvFAct('sec','group')") + (F.group ? it(false, '▸ Plegar todas', 'gFoldAll(1)') + it(false, '▾ Desplegar todas', 'gFoldAll(0)') : '')
       + '<hr>' + it(!F.secs.size && !F.noSec, 'Todas', "mvFAct('sec','pick','')", N, '#888888')
-      + db.sections.map(x => it(F.secs.has(x.id), esc(x.name), `mvFAct('sec','pick','${x.id}')`, cnt.get(x.id) || 0, x.color)).join('')
+      + secTree().map(({s: x, d}) => it(F.secs.has(x.id), (d ? `<span class="mvd" style="--d:${d}">↳</span>` : '') + esc(x.name), `mvFAct('sec','pick','${x.id}')`, cnt.get(x.id) || 0, x.color)).join('')
       + (db.sections.length ? it(F.noSec, 'Sin sección', "mvFAct('sec','none')", none, '#888888') : '<div class="ctxh">Aún no hay secciones.</div>')
       + `<hr><button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones</button>`;
     if (bibOn() && bibL().length) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });   // las de bibliografía, tras las secciones

@@ -205,11 +205,11 @@ function addNote(tid, sid) { const t = tid && db.settings.templates.find(x => x.
 const NOTE_FOLD = new Set();   // notas plegadas en la ficha (se recuerdan)
 function addNotePick(e) {   // «+ Añadir nota» pregunta la sección (si hay más de una)
   if (db.sections.length < 2) return addNote();
-  ctxShow(e, '<div class="ctxh">¿En qué sección?</div>' + db.sections.map(s => `<button data-onclick="ctxClose();addNote('','${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join(''));
+  ctxShow(e, '<div class="ctxh">¿En qué sección?</div>' + secBtns(id => `ctxClose();addNote('','${id}')`));
 }
 function noteMenu(e, i) {
   const n = D.notes[i]; if (!n) return;
-  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + db.sections.map(s => `<button class="${s.id === n.sectionId ? 'on' : ''}" data-onclick="ctxClose();noteSec(${i},'${s.id}')"><span class="ndot" style="background:${esc(s.color)}"></span> ${esc(s.name)}</button>`).join('') + `<hr><button data-onclick="ctxClose();copyAsCite('note',${i})" title="Con la cita del paper en el formato de Configuración → Citas">❝ Copiar como cita</button><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
+  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + secBtns(id => `ctxClose();noteSec(${i},'${id}')`, id => id === n.sectionId) + `<hr><button data-onclick="ctxClose();copyAsCite('note',${i})" title="Con la cita del paper en el formato de Configuración → Citas">❝ Copiar como cita</button><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
 }
 function noteDelU(i) { const n = D.notes[i]; if (!n) return; D.notes.splice(i, 1); drawD(); toast('Nota quitada (se borra al guardar el paper).', [{t: 'Deshacer', fn: () => { D.notes.splice(Math.min(i, D.notes.length), 0, n); drawD(); }}], 6000); }
 function addNoteMenu(e) {
@@ -262,20 +262,20 @@ function orderBy(L, ord) {
   return ord === 'alpha' ? [...L].sort((a, b) => cmp(a, b) || yr(a) - yr(b)) : ord === 'year' ? [...L].sort((a, b) => yr(a) - yr(b) || cmp(a, b)) : sortList(L);
 }
 function svData() {   // papers con notas (de la sección elegida, o de todas más la general) que cumplen el filtro
-  const q = norm(SV.q), rows = [];
+  const q = norm(SV.q), rows = [], SS = SV.sec ? new Set(secSub() ? secDesc(SV.sec) : [SV.sec]) : null;   // v40.59: con sus subsecciones
   for (const p of orderBy(db.papers, SV.order)) {
-    const ns = pNotes(p).filter(n => (SV.sec ? n.sectionId === SV.sec : true) && (!q || norm([n.content, p.title, p.alias, ...p.authors].join(' ')).includes(q)));
+    const ns = pNotes(p).filter(n => (SS ? SS.has(n.sectionId) : true) && (!q || norm([n.content, p.title, p.alias, ...p.authors].join(' ')).includes(q)));
     if (ns.length) rows.push({p, ns});
   }
   return rows;
 }
-const svTitle = () => 'Notas' + (SV.sec ? ' – ' + secName(SV.sec) : ' por sección');
+const svTitle = () => 'Notas' + (SV.sec ? ' – ' + (secPath(SV.sec) || secName(SV.sec)) : ' por sección');
 const svAuth = p => p.authors.join('; ') + (p.year ? ' (' + p.year + ')' : '');
 function svOpen(sec, e) { if (e) e.preventDefault(); SV.sec = sec || ''; svDraw(); if (!$('#sv').open) $('#sv').showModal(); }
 function svDraw() {
   const opt = (k, v, cur) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`;
   $('#sv').innerHTML = `<h2>${esc(svTitle())}</h2><div class="grid">
-    <label>Sección<select data-onchange="put(SV,'sec',this.value,svDraw)">${opt('', 'Todas', SV.sec)}${db.sections.map(s => opt(s.id, s.name, SV.sec)).join('')}</select></label>
+    <label>Sección<select data-onchange="put(SV,'sec',this.value,svDraw)">${opt('', 'Todas', SV.sec)}${secOpts(SV.sec)}</select></label>
     <label>Orden de los papers<select data-onchange="put(SV,'order',this.value,svDraw)">${opt('list', 'Como en la lista', SV.order)}${opt('alpha', 'Alfabético', SV.order)}${opt('year', 'Por año', SV.order)}</select></label>
     <label class="w">Filtrar<input id="svQ" value="${esc(SV.q)}" placeholder="Texto en las notas, título o autor" data-oninput="put(SV,'q',this.value,svBody)"></label></div>
     <div id="svB"></div><div class="row" style="margin-top:12px"><button class="pri" data-onclick="svCopy()">Copiar (Markdown)</button><button data-onclick="svCopyRich()">Copiar con formato</button><button data-onclick="svSave()">Guardar .md</button><small id="svMsg"></small><button style="margin-left:auto" data-onclick="$('#sv').close()">Cerrar</button></div>`;

@@ -203,7 +203,7 @@ async function revFix(a) {   // el botón de cada aviso de la revisión
 /* ---- v40.21: tabla de síntesis ---- */
 async function insertTable() {
   const src = $('#tbSrc').value, [k, id] = src.split(':'), cols = $$('#tbCols input:checked').map(x => x.value);
-  const P = (k === 's' ? db.papers.filter(p => p.sectionIds.includes(id)) : k === 't' ? db.papers.filter(p => p.tagIds.includes(id)) : $$('#list .it').map(e => GPW.lib.get(e.dataset.id)).filter(Boolean))
+  const P = (k === 's' ? db.papers.filter(p => secHas(p, id)) : k === 't' ? db.papers.filter(p => p.tagIds.includes(id)) : $$('#list .it').map(e => GPW.lib.get(e.dataset.id)).filter(Boolean))
     .sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0) || COLLW.compare(a.title, b.title)).slice(0, 60);
   if (!P.length) return toast('No hay papers con esa elección.');
   const H = {venue: 'Revista o editorial', type: 'Tipo', tags: 'Etiquetas', snotes: 'Notas de la sección', gen: 'Notas generales'};
@@ -218,7 +218,8 @@ async function insertTable() {
 /* ---- v40.21: esquema desde las secciones y progreso de escritura ---- */
 async function insertOutline() {
   if (!db.sections.length) return toast('No tienes secciones en GPaper.');
-  await WD.insertHeadings(db.sections.map(s => s.name)); toast(`${db.sections.length} títulos insertados (Título 1).`); afterChange();
+  const L = secTree(), deep = L.some(x => x.d);   // v40.59: cada subsección, un nivel de título más (Título 1 a Título 5)
+  await WD.insertHeadings(L.map(x => ({t: x.s.name, l: x.d + 1}))); toast(`${L.length} títulos insertados (${deep ? 'Título 1 a ' + (Math.max(...L.map(x => x.d)) + 1) : 'Título 1'}).`); afterChange();
 }
 const today = () => new Date().toISOString().slice(0, 10);
 async function progress() {
@@ -238,7 +239,7 @@ async function drawDoc() {   // revisión con botones, cifras, avisos, lo citado
   const by = await docState(), ids = [...by.keys()], gone = ids.filter(id => !GPW.lib.has(id)), ok = ids.filter(id => GPW.lib.has(id)).map(id => GPW.lib.get(id)).sort((a, b) => COLLW.compare(sortK(a), sortK(b)));
   const X = citeCtx(ok.map(p => ({ids: [p.id]}))), lb = p => citeTxt(citeText({ids: [p.id], locs: [''], m: 'n'}, X));
   const retr = ok.filter(p => p.retracted), nolc = ok.filter(p => by.get(p.id).every(x => !x.loc));
-  const sec = GPW.docSec || '', S = db.sections, miss = sec ? db.papers.filter(p => p.sectionIds.includes(sec) && !by.has(p.id)) : [];
+  const sec = GPW.docSec || '', S = db.sections, miss = sec ? db.papers.filter(p => secHas(p, sec) && !by.has(p.id)) : [];
   const R = GPW.rev;
   let h = R ? (R.length ? `<div class="warn rev"><b>Revisión · ${R.length} ${R.length === 1 ? 'aviso' : 'avisos'}</b>${R.map(x => `<div class="ri ${x.k}"><span>${esc(x.t)}</span>${x.a ? `<button class="mini" data-fix="${esc(x.a)}">${x.a.startsWith('go:') ? 'Ir' : x.a === 'bib' ? 'Insertar' : x.a === 'keys' ? 'Convertir' : 'Arreglar'}</button>` : ''}</div>`).join('')}</div>` : '<div class="okb">✔ Revisión: no he encontrado nada que corregir.</div>') : '';
   const G = await progress(), nC = new Set([...by.values()].flat().map(x => x.tag)).size;
@@ -255,7 +256,7 @@ async function drawDoc() {   // revisión con botones, cifras, avisos, lo citado
   const NC = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));
   if (NC.length) h += `<p class="small"><b>Solo en la bibliografía</b> (a propósito, sin cita en el texto):</p>` + NC.map(p => `<div class="dl"><button class="add" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">❝</button> ${esc(lb(p))} <button class="lnk" data-nc="${esc(p.id)}" title="Quitarlo de la bibliografía">✕</button></div>`).join('');
   const W1 = G.W.filter(x => x.h), secOf = t => db.sections.find(s => nrm(s.name) === nrm(t) || (nrm(t).includes(nrm(s.name)) && nrm(s.name).length > 3));
-  if (W1.length) h += '<h5>Por capítulo</h5>' + W1.map(x => { const s = secOf(x.h), cited = new Set([...by.entries()].filter(([, L]) => L.some(y => y.h1 === x.h)).map(([id]) => id)), M = s ? db.papers.filter(p => p.sectionIds.includes(s.id) && !cited.has(p.id)) : [];
+  if (W1.length) h += '<h5>Por capítulo</h5>' + W1.map(x => { const s = secOf(x.h), cited = new Set([...by.entries()].filter(([, L]) => L.some(y => y.h1 === x.h)).map(([id]) => id)), M = s ? db.papers.filter(p => secHas(p, s.id) && !cited.has(p.id)) : [];
     return `<div class="dl"><b>${esc(x.h)}</b> · ${x.n.toLocaleString('es-ES')} palabras${s ? ` · <small>sección «${esc(s.name)}»: ${M.length ? 'faltan por citar ' + M.slice(0, 8).map(p => `<a href="#" data-cite="${esc(p.id)}" title="Citarlo donde está el cursor">${esc(pName(p))} (${esc(p.year || 's. f.')})</a>`).join(', ') + (M.length > 8 ? '…' : '') : 'todos citados ✔'}</small>` : ''}</div>`; }).join('');
   { const EX = new Set(DS.get('gpx') || []), NCb = docNoCite().filter(id => !by.has(id)).map(id => GPW.lib.get(id));   // editar qué obras salen en la bibliografía
     const LL = await WD.list().catch(() => []), BT = LL.filter(x => isBibTag(x.tag)).map(x => x.tag), cfg = bibCfg(), XL = citeCtx(LL.filter(x => docCites()[x.tag.slice(3)]).map(x => docCites()[x.tag.slice(3)])), SP = bibSplit(XL, LL), BM = DS.get('gpbm') || {};
@@ -281,7 +282,7 @@ async function drawDoc() {   // revisión con botones, cifras, avisos, lo citado
       + ok.map(p => `<div class="bbo"><label class="chk"><input type="checkbox" data-bbx="${esc(p.id)}"${EX.has(p.id) ? '' : ' checked'}> ${esc(lb(p))}</label>${asg(p)}</div>`).join('')
       + NCb.map(p => `<div class="bbo"><label class="chk"><input type="checkbox" data-nc="${esc(p.id)}" checked> 📚 ${esc(lb(p))}</label>${asg(p)}</div>`).join('')
       + `<input id="bbQ" type="search" placeholder="＋ Añadir una obra sin citarla: busca autor o título" autocomplete="off"><div id="bbR"></div></details>`; }
-  h += `<h5>Herramientas</h5><details class="tbf" id="tbBox"${GPW.tbOpen ? ' open' : ''}><summary>▦ Tabla de síntesis</summary><p class="small">Una tabla donde está el cursor, con una fila por paper y su cita viva.</p><label>Papers <select id="tbSrc"><option value="l">Los de la lista de Citar</option>${S.map(s => `<option value="s:${esc(s.id)}">Sección: ${esc(s.name)}</option>`).join('')}${db.tags.map(t => `<option value="t:${esc(t.id)}">Etiqueta: ${esc(t.name)}</option>`).join('')}</select></label>
+  h += `<h5>Herramientas</h5><details class="tbf" id="tbBox"${GPW.tbOpen ? ' open' : ''}><summary>▦ Tabla de síntesis</summary><p class="small">Una tabla donde está el cursor, con una fila por paper y su cita viva.</p><label>Papers <select id="tbSrc"><option value="l">Los de la lista de Citar</option>${secTree().map(({s}) => `<option value="s:${esc(s.id)}">Sección: ${esc(secPath(s.id))}</option>`).join('')}${db.tags.map(t => `<option value="t:${esc(t.id)}">Etiqueta: ${esc(t.name)}</option>`).join('')}</select></label>
     <div id="tbCols" class="opts"><label><input type="checkbox" value="venue" checked> Revista</label> <label><input type="checkbox" value="type"> Tipo</label> <label><input type="checkbox" value="tags"> Etiquetas</label> <label><input type="checkbox" value="snotes" checked> Notas de la sección</label> <label><input type="checkbox" value="gen"> Notas generales</label></div>
     <button id="bTbl" class="pri">Insertar tabla donde está el cursor</button></details>`;
   h += `<label>Papers de una sección aún sin citar <select id="dSec"><option value="">Elige una sección…</option>${S.map(s => `<option value="${esc(s.id)}" ${s.id === sec ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`

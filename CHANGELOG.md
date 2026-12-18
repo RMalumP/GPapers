@@ -2,6 +2,17 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.59: subsecciones (una sección dentro de otra, hasta 5 niveles)
+- **Subsecciones**: cada sección puede ir dentro de otra (sección › subsección › …), hasta **5 niveles**. En «Gestionar secciones», cada sección tiene **＋** (crear una subsección dentro, con su color), **→** (meterla dentro de la de arriba) y **←** (sacarla un nivel); **↑ ↓** la mueven entre sus hermanas con todo lo que tiene dentro. El gestor se ve en árbol, con sangría.
+- **Filtrar por una sección incluye sus subsecciones** (se puede quitar: casilla «Al filtrar por una sección, ver también los papers de sus subsecciones», en el gestor). Los contadores de la barra lateral cuentan también los papers de las subsecciones; la búsqueda `section:` encuentra también las subsecciones.
+- **En el resto de la app**: vista agrupada en orden de árbol (los grupos de las subsecciones con sangría; plegar una sección pliega también las suyas), chips de secciones con «↳» y su ruta al pasar el ratón, ficha del paper (cada rama en su línea), «¿En qué sección?» y «Mover a la sección» de las notas con sangría, la nota dice la ruta («Marco › Teorías»), listas de sección de Importar y «Notas por sección» (con las notas de las subsecciones), Selección, menú de secciones del móvil, estadísticas de lectura, ordenar por sección y «Mover o copiar a otro proyecto» (se crea también la madre).
+- **Borrar** una sección: sus subsecciones no se borran, suben un nivel. **Juntar** dos: las subsecciones de la que desaparece pasan a la otra.
+- **Archivos y Drive**: el dato nuevo es `parentId` en cada sección; los archivos de antes valen tal cual. Al abrir un archivo y al sincronizar se repara el árbol (una madre que ya no existe, un bucle porque en cada dispositivo se metió una dentro de la otra, más de 5 niveles) sin perder ninguna sección.
+- **Complemento de Word**: «Insertar las secciones como títulos» pone cada subsección un nivel más (Título 1 a Título 5); el filtro de secciones de Citar, la tabla de síntesis, las bibliografías por sección y «lo que falta por citar» incluyen las subsecciones.
+- **Extensión del navegador**: la lista de secciones sale en árbol.
+- **Arreglado**: `prueba_sync.py` esperaba la cabecera sin el botón ▥ de la v40.58.
+- **Pruebas**: `prueba_subsecciones.py` (el árbol y su reparación, filtros y contadores, vista agrupada, gestor, notas, menús); también en `prueba_word.py` (títulos por nivel), `prueba_mejoras.py` (copiar a otro proyecto con la madre) y `prueba_extension.js`.
+
 ## v40.58: panel derecho «▥ Ficha», con la vista previa del PDF y el visor de PDF dentro
 - **Nuevo panel a la derecha de la lista** (ordenador), como el de Zotero. Se abre y se cierra con el botón **▥** (Ficha), arriba a la derecha en la cabecera, junto a «Archivo» (encima de donde sale el panel; en la fila de «Nuevo paper» quitaba sitio a las secciones y etiquetas). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones, casillas y enlaces) la elige; ↑/↓ con el teclado también. El panel enseña:
   - la **vista previa** de la primera página del PDF, a lo ancho del panel (del archivo si se puede leer sin preguntar; si no, la portada guardada). Va **arriba** de serie; se puede poner **abajo** o quitar en el ⋯ del panel o en Configuración → Apariencia → Qué se ve (se guarda con los datos: `rpPrev`);

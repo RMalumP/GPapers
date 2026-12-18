@@ -564,7 +564,7 @@ const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.sh
 const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
 function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
   return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
-    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf})), sections: db.sections.map(s => ({id: s.id, name: s.name})), tags: db.tags.map(t => ({id: t.id, name: t.name}))};
+    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name}))};
 }
 async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf}}] → los ids que se han recogido
   const C = webCtx(PJ.cur), ok = [];

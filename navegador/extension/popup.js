@@ -45,7 +45,7 @@ async function libCarga() {
 function libDibuja() {
   const L = S.lib, opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`, ord = a => [...a].sort((x, y) => x.name.localeCompare(y.name, 'es'));
   const sec = $('fSec').value;
-  $('fSec').innerHTML = opt('', 'Sin sección') + (L ? ord(L.sections).map(s => opt(s.id, s.name)).join('') : '');
+  $('fSec').innerHTML = opt('', 'Sin sección') + (L ? arbolSecs(L.sections).map(s => opt(s.id, '\u00a0\u00a0\u00a0'.repeat(s.d) + (s.d ? '↳ ' : '') + s.name)).join('') : '');   // con subsecciones (GPaper 40.59), en árbol
   $('fTagL').innerHTML = L ? ord(L.tags).map(s => `<option value="${esc(s.name)}"></option>`).join('') : '';
   $('fSec').value = sec; if ($('fSec').selectedIndex < 0) $('fSec').value = '';
   $('fSec').parentElement.parentElement.hidden = !L || !L.sections.length; $('fTagsF').hidden = !L; tagsDibuja();

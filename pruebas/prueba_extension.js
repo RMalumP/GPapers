@@ -156,7 +156,7 @@ async function rutas(ctx) {
 
   // ---- 2. Ya conectado: proyectos, secciones y «ya está»; guardar varios DOI de una lista
   nuevo('gpapers-projects.json', JSON.stringify({app: 'gpapers', idx: {projects: [{id: 'main', name: 'Tesis'}, {id: 'p2', name: 'Artículo'}], settings: {}}}));
-  const snap = nuevo('gpapers-snap.json', JSON.stringify({app: 'gpapers', db: {papers: [{id: 'x1', title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019'}], sections: [{id: 's1', name: 'Capítulo 1'}, {id: 's2', name: 'Capítulo 2'}], tags: [{id: 't1', name: 'sueño'}]}, inc: []}));
+  const snap = nuevo('gpapers-snap.json', JSON.stringify({app: 'gpapers', db: {papers: [{id: 'x1', title: 'Neural replay in hippocampus', doi: '10.5555/neuro.2019'}], sections: [{id: 's1', name: 'Capítulo 1'}, {id: 's2', name: 'Capítulo 2'}, {id: 's3', name: 'Apartado', parentId: 's1'}], tags: [{id: 't1', name: 'sueño'}]}, inc: []}));
   STORE.get(snap).gz = true;
   const lista = await ctx.newPage(); await lista.goto('https://revista.ejemplo.org/lista'); await lista.waitForTimeout(400);
   const tab2 = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/lista'}))[0].id);
@@ -171,7 +171,7 @@ async function rutas(ctx) {
   await pop.click('#bOtros'); await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
   eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPaper lo añade al sincronizar.', 3]);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(900);
-  eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTagL').options].map(o => o.value)]), [['Sin sección', 'Capítulo 1', 'Capítulo 2'], ['sueño']]);
+  eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTagL').options].map(o => o.value)]), [['Sin sección', 'Capítulo 1', '\u00a0\u00a0\u00a0↳ Apartado', 'Capítulo 2'], ['sueño']]);
 
 
   // ---- 2b. Mejoras: ya en la biblioteca, PDF gratuito, retractados, proxy

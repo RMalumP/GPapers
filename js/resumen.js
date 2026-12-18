@@ -246,8 +246,9 @@ function rlDraw() {
   const mk = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`, mMax = Math.max(1, ...mon.map(t => byM.get(mk(t))?.size || 0));
   const months = `<h3 class="rlh">Papers leídos cada mes</h3><div class="rlm">${mon.map(t => { const v = byM.get(mk(t))?.size || 0, lb = t.toLocaleDateString('es', {month: 'short'});
     return `<div title="${esc(lb)}: ${v} ${v === 1 ? 'paper' : 'papers'}"><span>${esc(lb)}</span><i style="width:${v / mMax * 100}%"></i><b>${v}</b></div>`; }).join('')}</div>`;
-  const secs = db.sections.map(sc => { const L = db.papers.filter(p => p.sectionIds.includes(sc.id)); return [sc, L.length, L.filter(p => p.reading === 'leido').length]; }).filter(x => x[1]);
-  const prog = secs.length ? `<h3 class="rlh">Avance por sección (papers leídos)</h3><div class="rlm">${secs.map(([sc, n, r]) => `<div title="${esc(sc.name)}: ${r} de ${n} leídos"><span>${esc(shortTxt(sc.name))}</span><i style="width:${r / n * 100}%"></i><b>${r}/${n}</b></div>`).join('')}</div>` : '';
+  const secs = secTree().map(x => x.s).map(sc => {   // v40.59: cada sección con sus subsecciones
+    const D2 = new Set(secDesc(sc.id)), L = db.papers.filter(p => p.sectionIds.some(i => D2.has(i))); return [sc, L.length, L.filter(p => p.reading === 'leido').length]; }).filter(x => x[1]);
+  const prog = secs.length ? `<h3 class="rlh">Avance por sección (papers leídos)</h3><div class="rlm">${secs.map(([sc, n, r]) => `<div title="${esc(secPath(sc.id))}: ${r} de ${n} leídos"><span>${secDepth(sc.id) ? '↳ ' : ''}${esc(shortTxt(sc.name))}</span><i style="width:${r / n * 100}%"></i><b>${r}/${n}</b></div>`).join('')}</div>` : '';
   d.innerHTML = `<div class="dh"><h2>📊 Estadísticas de lectura</h2><div class="dbtn"><button data-onclick="$('#rl').close()">Cerrar ✕</button></div></div>
     ${empty ? '<p class="hint">Aún no hay lectura guardada. Cuenta el tiempo que lees PDF y EPUB en el visor de la app (de todos tus dispositivos, si usas Google Drive).</p>' + prog : `
     <div class="rlts">${tile('Hoy', T)}${tile('Últimos 7 días', W)}${tile('Últimos 30 días', M)}<div class="rlt"><small>Racha</small><b>${streak} ${streak === 1 ? 'día' : 'días'}</b><span>seguidos leyendo (≥ 1 min)</span></div></div>

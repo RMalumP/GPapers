@@ -85,4 +85,8 @@ function reltSet(v) { RELT = v; relSearch(); }
 function recActSet(a) { recAct = a; drawCfg(); }
 function cuPick(id) { CU.id = id; CU.type = '*'; drawCfg(); }
 function impOn(i, on) { IMP.refs[i].on = on; impCount(); }
-function mgAdd(id) { if (MG === 'bibSecs') { bibL().push({id, name: 'Nueva'}); db.settings.bibSecs = true; } else db[MG].push({id, name: 'Nueva', color: '#2457c5', tagIds: []}); markDirty(); drawMg(); setTimeout(() => { const i = [...document.querySelectorAll('#mg .mgn')].pop(); i?.focus(); i?.select(); }); }   // la primera de bibliografía enciende la función; el nombre, listo para escribir
+function mgAdd(id, par) {   // par: la sección madre (v40.59: «＋» de una sección crea una subsección dentro, al final de las suyas, con su color)
+  if (MG === 'bibSecs') { bibL().push({id, name: 'Nueva'}); db.settings.bibSecs = true; }
+  else if (MG === 'sections' && par && secById(par) && secDepth(par) < SEC_MAX - 1) db.sections.push({id, name: 'Nueva', color: secById(par).color || '#2457c5', tagIds: [], parentId: par});   // al final de la lista = la última de sus hermanas
+  else db[MG].push({id, name: 'Nueva', color: '#2457c5', tagIds: []});
+  markDirty(); drawMg(); setTimeout(() => { const i = document.querySelector(`#mg .mgr[data-secid="${id}"] .mgn`) || [...document.querySelectorAll('#mg .mgn')].pop(); i?.focus(); i?.select(); }); }   // la primera de bibliografía enciende la función; el nombre, listo para escribir

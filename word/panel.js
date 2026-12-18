@@ -134,9 +134,9 @@ const WD = {
       rows.forEach((r, i) => r.forEach((c, j) => { if (typeof c === 'string') return; const cc = tb.getCell(i + 1, j).body.getRange('Whole').insertContentControl(); cc.tag = c.tag; cc.title = 'Cita de GPaper'; cc.appearance = 'BoundingBox'; WD.fill(cc, c.t); }));
       await ctx.sync(); });
   },
-  async insertHeadings(names) {   // un título 1 por sección, cada uno con un párrafo vacío debajo
+  async insertHeadings(names) {   // un título por sección (texto, o {t, l} con el nivel 1-5 de las subsecciones), cada uno con un párrafo vacío debajo
     await Word.run(async ctx => { let last = ctx.document.getSelection();
-      for (const n of names) { const h = last.insertParagraph(n, 'After'); h.styleBuiltIn = 'Heading1'; const q = h.insertParagraph('', 'After'); q.styleBuiltIn = 'Normal'; last = q; }
+      for (const x of names) { const n = typeof x === 'string' ? x : x.t, l = typeof x === 'string' ? 1 : Math.min(5, Math.max(1, x.l || 1)), h = last.insertParagraph(n, 'After'); h.styleBuiltIn = 'Heading' + l; const q = h.insertParagraph('', 'After'); q.styleBuiltIn = 'Normal'; last = q; }
       await ctx.sync(); });
   },
   async words() {   // palabras por capítulo (título 1), sin la bibliografía de GPaper
@@ -389,7 +389,7 @@ function bibLay(X, SP) {   // para Typst y LaTeX (el paquete y la extensión de 
     return {t, ...(c.p ? {p: c.p} : {}), h: bibHead(t) || '', ids: (SP.get(t) || []).filter(p => !(S.omit && S.omit(p)) && !EX.has(p.id)).map(p => p.id), ...(fx ? {fx: 1} : {})}; });
 }
 const BIB_F = () => [['all', 'Todas las obras del documento'], ['none', 'Ninguna (solo el título y sus apartados)'], ['part', 'Las citadas en su parte (desde la bibliografía anterior)'], ['man', 'Solo las que le asignes (sus citas u obras elegidas)'], ['rest', 'Las que no van en ninguna otra'],
-  ...bibL().map(s => ['b:' + s.id, 'Sección de bibliografía: ' + s.name]), ...db.sections.map(s => ['s:' + s.id, 'Sección: ' + s.name]), ...db.tags.map(t => ['t:' + t.id, 'Etiqueta: ' + t.name]),
+  ...bibL().map(s => ['b:' + s.id, 'Sección de bibliografía: ' + s.name]), ...secTree().map(({s}) => ['s:' + s.id, 'Sección: ' + secPath(s.id)]), ...db.tags.map(t => ['t:' + t.id, 'Etiqueta: ' + t.name]),
   ...[...new Set(db.papers.map(p => p.type).filter(Boolean))].map(t => ['y:' + t, 'Tipo: ' + (TYPES[t] || t)])];
 const bibKids = tag => Object.keys(bibCfg()).filter(k => bibCfg()[k]?.p === tag);   // los apartados de una bibliografía (gp:bib#<id>), en el orden en que los creaste
 function bibSlots(L) {   // cada bibliografía del documento y, detrás, sus apartados
@@ -404,7 +404,7 @@ function bibSplit(X, L) {   // qué obras van en cada bibliografía del document
   const part = new Map(tags.map(t => [t, new Set()])), tg = new Map(); let k = 0;   // las citas de cada parte: hasta su bibliografía (las de después de la última, a la última)
   for (const x of L) { if (isBibTag(x.tag)) { k++; continue; } const c = C[x.tag.slice(3)]; if (!c) continue;
     for (const id of c.ids) { part.get(tags[Math.min(k, tags.length - 1)]).add(id); if (c.bl && has.has(c.bl)) { if (!tg.has(id)) tg.set(id, new Set()); tg.get(id).add(c.bl); } } }   // la cita dice a qué lista va
-  const fit = (f, p, t) => !f || f === 'all' || (f === 'part' ? part.get(top(t))?.has(p.id) : f.startsWith('b:') ? (p.bibIds || []).includes(f.slice(2)) : f.startsWith('s:') ? (p.sectionIds || []).includes(f.slice(2)) : f.startsWith('t:') ? (p.tagIds || []).includes(f.slice(2)) : f.startsWith('y:') ? p.type === f.slice(2) : false);
+  const fit = (f, p, t) => !f || f === 'all' || (f === 'part' ? part.get(top(t))?.has(p.id) : f.startsWith('b:') ? (p.bibIds || []).includes(f.slice(2)) : f.startsWith('s:') ? secHas(p, f.slice(2)) : f.startsWith('t:') ? (p.tagIds || []).includes(f.slice(2)) : f.startsWith('y:') ? p.type === f.slice(2) : false);
   const out = new Map(slots.map(t => [t, []])), placed = new Set(), rest = slots.filter(t => cfg[t]?.f === 'rest');
   for (const p of X.L) { const m = M[p.id]; if (m && out.has(m)) { out.get(m).push(p); placed.add(p.id); continue; }
     if (tg.has(p.id)) { for (const t of tg.get(p.id)) out.get(t).push(p); placed.add(p.id); continue; }

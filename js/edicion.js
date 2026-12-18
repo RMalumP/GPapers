@@ -25,7 +25,7 @@ function drawD() {
   
   if (tab === 'notes' || tab === 'all') h += blk('notes', 'Notas por sección', (db.sections.length ? '' : '<p class="empty">Crea primero una sección con «Gestionar secciones».</p>') +
     D.notes.map((n, i) => { const sc = db.sections.find(x => x.id === n.sectionId), pv = shortTxt(String(n.content || '').replace(/<[^>]*>/g, ' ').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim(), 60);
-      return `<details class="card nfold" ${NOTE_FOLD.has(n.id) ? '' : 'open'} data-ontoggle="setHas(NOTE_FOLD,'${n.id}',!this.open)"><summary><span class="ndot" style="background:${esc(sc?.color || '#888')}"></span><b>${esc(sc?.name || 'Sin sección')}</b><small class="npv">${esc(pv)}</small><button class="sm nmore" title="Más: cambiar de sección o quitar la nota" aria-label="Más opciones de la nota" data-onclick="event.preventDefault();noteMenu(event,${i})">⋯</button></summary>${edBox(n.id, n.content)}</details>`; }).join('') +
+      return `<details class="card nfold" ${NOTE_FOLD.has(n.id) ? '' : 'open'} data-ontoggle="setHas(NOTE_FOLD,'${n.id}',!this.open)"><summary><span class="ndot" style="background:${esc(sc?.color || '#888')}"></span><b>${esc(sc ? secPath(sc.id) : 'Sin sección')}</b><small class="npv">${esc(pv)}</small><button class="sm nmore" title="Más: cambiar de sección o quitar la nota" aria-label="Más opciones de la nota" data-onclick="event.preventDefault();noteMenu(event,${i})">⋯</button></summary>${edBox(n.id, n.content)}</details>`; }).join('') +
     (db.sections.length ? `<button data-onclick="addNotePick(event)" data-oncontextmenu="addNoteMenu(event)" title="Nueva nota: elige su sección · Clic derecho: con plantilla">+ Añadir nota</button><button data-onclick="addNoteMenu(event)" title="Nueva nota con plantilla">▾</button>${PDF_N.filter(n => annN(D[pdfF(n)])).map(n => `<button data-onclick="annFromDraft(${n})" title="Una nota con los subrayados y comentarios del PDF (si ya existe, se pone al día)">📄 Traer anotaciones del PDF${n === 2 ? ' 2' : ''}</button>`).join('')}` : ''), true);
   const citeOne = (k, s) => `<h3>${s.name}${D.cites[k] != null ? ' (editada a mano)' : ''}</h3>${typeWarn(k, D.type) ? `<small>⚠ ${esc(typeWarn(k, D.type))}</small>` : ''}
     <div class="ced" id="c_${k}" data-k="${k}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Cita ${esc(s.name)}" data-oninput="put(D.cites,'${k}',ceVal(this))">${ceHtml(D.cites[k] ?? s.fn(D))}</div>
@@ -41,7 +41,7 @@ function drawD() {
   }
   if ((tab === 'cite' || tab === 'all') && wcOf(D.id).length) h += blk('wc', '📄 Citado en Word', wcHTML(D.id), true);   // lo que cuenta el complemento de Word
   if (fold) {   // Secciones justo después de la cita y antes de Etiquetas
-    h += blk('secs', 'Secciones', db.sections.map(s => chip(s, D.sectionIds.includes(s.id), `toggleS('${s.id}')`)).join('') || '<p class="empty">No hay secciones. Créalas con «Gestionar secciones».</p>', true);
+    h += blk('secs', 'Secciones', secChips(id => D.sectionIds.includes(id), id => `toggleS('${id}')`) || '<p class="empty">No hay secciones. Créalas con «Gestionar secciones».</p>', true);
     h += blk('tags', 'Etiquetas', db.tags.map(t => chip(t, D.tagIds.includes(t.id), `toggleT('${t.id}')`)).join('') || '<p class="empty">No hay etiquetas. Créalas con «Gestionar etiquetas».</p>', true);
   }
   if (fold) {

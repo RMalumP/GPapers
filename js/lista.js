@@ -4,8 +4,18 @@ const chip = (t, on, click, drag, ctx, n) => `<span class="chip ${on === 'ex' ? 
 const BYID = new WeakMap();   // índice por id de una lista (etiquetas, secciones); dura hasta acabar la tarea en curso, así nunca queda desfasado
 const byId = arr => { let m = BYID.get(arr); if (!m || m.n !== arr.length) { m = new Map(arr.map(x => [x.id, x])); m.n = arr.length; BYID.set(arr, m); queueMicrotask(() => BYID.delete(arr)); } return m; };
 const tagById = i => byId(db.tags).get(i), secById = i => byId(db.sections).get(i);
-const secsSel = () => db.sections.filter(s => F.secs.has(s.id)).map(s => s.id);   // secciones elegidas en los filtros, en el orden de la lista
+/* v40.59: botones de sección para los menús (en orden de árbol, las subsecciones con sangría). fn(id) → data-onclick; on(id) → marcada */
+const secBtns = (fn, on = () => false) => secTree().map(({s, d}) => `<button class="${on(s.id) ? 'on' : ''}${d ? ' ssub' : ''}"${d ? ` style="--d:${d}" title="${esc(secPath(s.id))}"` : ''} data-onclick="${fn(s.id)}"><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(s.name)}</button>`).join('');
+const secChips = (on, click) => {   // chips de secciones para elegir (ficha del paper); con subsecciones, cada sección de primer nivel en su línea con las suyas
+  const L = secTree(); if (!secNested()) return L.map(({s}) => chip(s, on(s.id), click(s.id))).join('');
+  const out = []; for (const {s, d} of L) { if (!d) out.push([]); out.at(-1).push(d ? `<span class="cw csub" style="--d:${d}" title="${esc(secPath(s.id))}">${chip(s, on(s.id), click(s.id))}</span>` : chip(s, on(s.id), click(s.id))); }
+  return out.map(r => `<div class="secrow">${r.join('')}</div>`).join('');
+};
+const secsSel = () => secTree().filter(x => F.secs.has(x.s.id)).map(x => x.s.id);   // secciones elegidas en los filtros, en el orden de la lista
 const sec1 = () => secsSel()[0] || '';
+const secSub = () => db.settings.secSub !== false;   // v40.59: filtrar por una sección incluye sus subsecciones (Configuración, o el ⋯ del árbol)
+const secFSet = () => { if (!F.secs.size || !secSub()) return F.secs; const o = new Set(); for (const id of F.secs) secDesc(id).forEach(x => o.add(x)); return o; };   // las secciones que valen en el filtro
+const secUp = ids => { const o = new Set(); for (const i of ids) if (secById(i)) { o.add(i); if (secSub()) secAnc(i).forEach(a => o.add(a)); } return o; };   // las secciones de un paper y, con subsecciones, sus madres (para contar)
 const secsLoad = f => new Set((Array.isArray(f.secs) ? f.secs : [f.sec]).filter(id => typeof id === 'string' && db.sections.some(s => s.id === id)));   // filtros guardados: varias secciones (o una, de versiones anteriores)
 const hdr = () => { syIcon(); fitBars(); sbFit(); };   // syIcon también redibuja el estado de guardado
 // En escritorio, la cabecera y la fila de «Nuevo paper» ocupan siempre una línea: si no caben, se acortan los textos de
@@ -105,7 +115,7 @@ function qTest(p, T) {
     const v = t.v, k = t.k;
     const ok = !k ? searchTxt(p).includes(v) || F.inPdf && txHas(p, v) : k === 'tx' ? txHas(p, v) : k === 'au' ? norm(p.authors.join('; ')).includes(v) : k === 'yr' ? +p.year > 0 && +p.year >= t.a && +p.year <= t.b
       : k === 've' ? norm(p.venue).includes(v) : k === 'doi' ? norm(p.doi).includes(v)
-      : k === 'tag' ? p.tagIds.some(i => norm(tagById(i)?.name).includes(v)) : p.sectionIds.some(i => norm(secById(i)?.name).includes(v));
+      : k === 'tag' ? p.tagIds.some(i => norm(tagById(i)?.name).includes(v)) : p.sectionIds.some(i => norm(secPath(i)).includes(v));   // «section:Marco» encuentra también las subsecciones de Marco
     if (ok === t.neg) return false;
   }
   return true;
@@ -125,9 +135,9 @@ function hl(s, terms) {
 }
 function visible() {
   const T = qParse(F.q); hlSet(T);
-  const webOff = !db.settings.showWebs;   // las webs guardadas con la extensión, solo con «🌐 Webs» activado
+  const webOff = !db.settings.showWebs, FS = secFSet();   // las webs guardadas con la extensión, solo con «🌐 Webs» activado
   return sortList(db.papers.filter(p => (!webOff || !p.webExt) && (!T.length || qTest(p, T))
-    && (!F.secs.size || p.sectionIds.some(s => F.secs.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
+    && (!F.secs.size || p.sectionIds.some(s => FS.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!bibOn() || ((!F.bibs.size || F.bibs.has(bibOf(p)?.id)) && (!F.noBib || !bibOf(p)))) && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
     && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
 }
@@ -218,10 +228,10 @@ function tagFMenu(e, id) {   // clic derecho en una etiqueta de los filtros: inc
 function tagFSet(id, k) { F.tags.delete(id); F.exTags.delete(id); if (k === 'in') { F.tags.add(id); F.noTag = false; } else if (k === 'ex') F.exTags.add(id); render(); }
 function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos papers tiene cada uno
   const cS = new Map(), cT = new Map(), cR = {por_leer: 0, leyendo: 0, leido: 0}; let nS = 0, nT = 0;
-  db.papers.forEach(p => { let s = 0, t = 0; p.sectionIds.forEach(i => { if (secById(i)) { s = 1; cS.set(i, (cS.get(i) || 0) + 1); } }); p.tagIds.forEach(i => { if (tagById(i)) { t = 1; cT.set(i, (cT.get(i) || 0) + 1); } });
+  db.papers.forEach(p => { let s = 0, t = 0; secUp(p.sectionIds).forEach(i => { s = 1; cS.set(i, (cS.get(i) || 0) + 1); }); p.tagIds.forEach(i => { if (tagById(i)) { t = 1; cT.set(i, (cT.get(i) || 0) + 1); } });
     nS += !s; nT += !t; cR[p.reading in cR ? p.reading : 'por_leer']++; });
   const N = db.papers.length;
-  const secC = side => [{name: 'Todas', color: '#888888'}, ...db.sections].map(x => (x.id ? `<span class="cw" data-sec="${x.id}">` : '') + chip(x, x.id ? F.secs.has(x.id) : !F.secs.size && !F.noSec, `setSecF('${x.id || ''}')`, 0, `svOpen('${x.id || ''}',event)`, side ? x.id ? cS.get(x.id) || 0 : N : null) + (x.id ? '</span>' : '')).join('')   // data-sec: soltar un paper aquí le pone la sección
+  const secC = side => [{name: 'Todas', color: '#888888'}, ...secTree().map(x => x.s)].map(x => (x.id ? `<span class="cw${secDepth(x.id) ? ' csub' : ''}" data-sec="${x.id}"${secDepth(x.id) ? ` title="${esc(secPath(x.id))}" style="--d:${secDepth(x.id)}"` : ''}>` : '') + chip(x, x.id ? F.secs.has(x.id) : !F.secs.size && !F.noSec, `setSecF('${x.id || ''}')`, 0, `svOpen('${x.id || ''}',event)`, side ? x.id ? cS.get(x.id) || 0 : N : null) + (x.id ? '</span>' : '')).join('')   // data-sec: soltar un paper aquí le pone la sección
     + (side && db.sections.length ? chip({name: 'Sin sección', color: '#888888'}, F.noSec, 'noSecF()', 0, '', nS) : '');
   const tagC = side => db.tags.length ? chip({name: 'Todas', color: '#888888'}, !F.tags.size && !F.exTags.size && !F.noTag, 'tagsAll()', 0, '', side ? N : null)
     + db.tags.map(t => chip(t, F.exTags.has(t.id) ? 'ex' : F.tags.has(t.id), `toggleF('${t.id}')`, 1, `tagFMenu(event,'${t.id}')`, side ? cT.get(t.id) || 0 : null)).join('')
@@ -247,7 +257,7 @@ const tagsOf = p => p.tagIds.map(tagById).filter(Boolean).map(t => chip(t, 1, ''
 const EXP = new Set();   // papers con las notas desplegadas en la lista
 const GEN_N = {name: 'Nota general', color: '#555555'};
 const pNotes = p => [...(p.general?.trim() ? [{id: 'gen', gen: 1, content: p.general}] : []), ...p.notes.filter(n => n.content.trim())];   // la nota general va primero
-const noteLabel = n => n.gen ? GEN_N.name : secName(n.sectionId);
+const noteLabel = n => n.gen ? GEN_N.name : secPath(n.sectionId) || secName(n.sectionId);   // v40.59: con la ruta de las subsecciones (A › B)
 const notesHTML = (p, hl) => `<div class="nts">${pNotes(p).map(n => { const s = n.gen ? GEN_N : secById(n.sectionId);
   return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}<div class="ntx md" translate="no">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
 function toggleNotes(id) { EXP.has(id) ? EXP.delete(id) : EXP.add(id); renderPaper(id); }
@@ -424,7 +434,7 @@ function colMove(k, to, after) {   // arrastrar una cabecera sobre otra
 }
 const items = (l, from) => db.settings.view === 'table' ? (l.length ? tableHTML(l, from) : '') : l.map(p => card(p, from)).join('');
 function groupsOf(L) {   // [sección, sus papers] en el orden en que se ven (con el orden manual de cada sección, si es el criterio principal)
-  const G = F.noSec ? [] : db.sections.filter(s => !F.secs.size || F.secs.has(s.id)).map(s => [s, L.filter(p => p.sectionIds.includes(s.id))]);
+  const FS = secFSet(), G = F.noSec ? [] : secTree().map(x => x.s).filter(s => !F.secs.size || FS.has(s.id)).map(s => [s, L.filter(p => p.sectionIds.includes(s.id))]);   // en orden de árbol; con subsecciones, cada una con sus papers
   if (!F.secs.size) G.push([{id: '', name: 'Sin sección', color: '#888888'}, L.filter(p => !p.sectionIds.some(secById))]);
   return F.sorts[0]?.k === 'manual' ? G.map(([s, l]) => [s, manSort(l, s.id || '_')]) : G;
 }
@@ -444,7 +454,9 @@ function listHTML(L) {
   GMORE.clear(); if (!F.group) return items(L, '');
   return groupsOf(L).map(([s, l]) => { const k = s.id || '_', fo = FOLD.has(k), n = l.length; let more = '';
     if (!fo && n > LIST.step) { GMORE.set(k, {l, shown: LIST.step}); l = l.slice(0, LIST.step); more = gMoreHTML(k); }
-    return `<section class="gbox${fo ? ' fold' : ''}" data-sec="${s.id || ''}"><h2 class="grp" style="border-color:${esc(s.color || '#888888')}" data-onclick="gFold('${k}')" title="Clic: plegar o desplegar${s.id ? ' · Clic derecho: notas de la sección' : ''}" ${s.id ? `data-oncontextmenu="svOpen('${s.id}',event)"` : ''}><span class="gcar">${fo ? '▸' : '▾'}</span>${esc(s.name)} <small>(${n})</small></h2>${fo ? '' : (items(l, s.id || '') || '<p class="empty drop">Arrastra papers aquí</p>') + more}</section>`; }).join('');
+    const dd = s.id ? secDepth(s.id) : 0;   // subsección: con sangría; si una madre está plegada, no se ve
+    if (dd && secAnc(s.id).some(x => FOLD.has(x))) return '';
+    return `<section class="gbox${fo ? ' fold' : ''}${dd ? ' gsub' : ''}" data-sec="${s.id || ''}"${dd ? ` style="--d:${dd}"` : ''}><h2 class="grp" style="border-color:${esc(s.color || '#888888')}" data-onclick="gFold('${k}')" title="Clic: plegar o desplegar${s.id ? ' · Clic derecho: notas de la sección' : ''}" ${s.id ? `data-oncontextmenu="svOpen('${s.id}',event)"` : ''}><span class="gcar">${fo ? '▸' : '▾'}</span>${esc(s.name)} <small>(${n})</small></h2>${fo ? '' : (items(l, s.id || '') || '<p class="empty drop">Arrastra papers aquí</p>') + more}</section>`; }).join('');
 }
 function paperPlace(id, from, to, ref, after) {   // coloca un paper (arrastrado) antes o después de otro; to: sección de destino ('' = Sin sección) o null sin agrupar
   const grouped = F.group && to != null, mv = dragIds(id);   // si el paper está seleccionado, se colocan todos los seleccionados juntos
@@ -670,13 +682,14 @@ function selMenuHTML() {
 function selBodyHTML() {   // lectura, valoración, etiquetas, secciones y acciones de la selección (panel de ☑ y grupo Selección de la barra lateral)
   const k = SEL.size, S = selPapers(), b = (on, t, ti, c) => `<button${c ? ` class="${c}"` : ''} data-onclick="${on}"${ti ? ` title="${ti}"` : ''}>${t}</button>`;
   let h = '';
-  const all = f => S.length && S.every(f), cls = (L, f) => L.length ? L.map(x => { const m = S.filter(p => p[f].includes(x.id)).length;
-    return chip(x, m === S.length ? 1 : 0, `selCls('${f}','${x.id}')`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }).join('') : '<small>Ninguna todavía.</small>';
+  const all = f => S.length && S.every(f), one = (x, f) => { const m = S.filter(p => p[f].includes(x.id)).length;
+    return chip(x, m === S.length ? 1 : 0, `selCls('${f}','${x.id}')`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }, cls = (L, f) => L.length ? L.map(x => one(x, f)).join('') : '<small>Ninguna todavía.</small>';
+  const clsS = () => db.sections.length ? secTree().map(({s, d}) => d ? `<span class="cw csub" style="--d:${d}" title="${esc(secPath(s.id))}">${one(s, 'sectionIds')}</span>` : one(s, 'sectionIds')).join('') : '<small>Ninguna todavía.</small>';
   h += `<div class="sml">📖 Lectura</div><div class="seg smr">${Object.entries(READ).map(([r, t]) => b(`bulkRead('${r}',1)`, t, '', all(p => p.reading === r) ? 'on' : '')).join('')}</div>`
     + `<div class="sml">⭐ Valoración</div><div class="stars smr">${[1, 2, 3, 4, 5].map(i => b(`bulkRate(${i},1)`, '★', `Valorar con ${i} de 5`, all(p => p.rating >= i) ? 'on' : '')).join('')}${b('bulkRate(0,1)', '✕', 'Sin valorar', 'smx')}</div>`
     + `<div class="sml">❝ Citado en tu trabajo</div><div class="seg smr">${b('bulkCited(1,1)', 'Sí', 'Marcar como citados', all(p => p.cited) ? 'on' : '')}${b('bulkCited(0,1)', 'No', 'Quitar la marca de citado', all(p => !p.cited) ? 'on' : '')}</div>`
     + `<div class="sml">🏷️ Etiqueta <small>clic: poner a todos o quitar</small></div><div class="smc">${cls(db.tags, 'tagIds')}</div>`
-    + `<div class="sml">📁 Sección</div><div class="smc">${cls(db.sections, 'sectionIds')}</div>`
+    + `<div class="sml">📁 Sección</div><div class="smc">${clsS()}</div>`
     + (bibOn() && bibL().length ? `<div class="sml">📚 Bibliografía <small>va en una sola</small></div><div class="smc">${[{id: '', name: 'Ninguna'}, ...bibL()].map(s => { const m = S.filter(p => (bibOf(p)?.id || '') === s.id).length; return chip({name: s.name, color: BIB_GRAY}, m === S.length ? 1 : 0, `bulkBib('${s.id}',null,1)`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }).join('')}</div>` : '')   // v40.40
     + `<div class="smr sma">${b('ctxClose();openEx()', '📤 Exportar citas', 'Exportar las citas de los seleccionados', 'pri')}${b('ctxClose();psOpen()', '↪ A otro proyecto…', 'Mover o copiar a otro proyecto')}</div>`
     + `<div class="smr sma">${b('ctxClose();bulkTrash()', `🗑 Papelera (${k})`, 'Enviar a la papelera', 'danger')}${b('selNone();selRedraw()', '☐ Quitar selección')}</div>`;

@@ -3861,5 +3861,12 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "Más herramientas":"More tools",
 "Color":"Color",
 "Solo las notas":"Only the notes",
-": «📝 Notas» en la ficha abre el editor de notas del paper en el panel. 💾 Guardar o Esc guardan y vuelven a la ficha; ✕ cierra sin guardar.":": «📝 Notes» in the details opens the paper's notes editor in the panel. 💾 Save or Esc save and go back to the details; ✕ closes without saving."});
+": «📝 Notas» en la ficha abre el editor de notas del paper en el panel. 💾 Guardar o Esc guardan y vuelven a la ficha; ✕ cierra sin guardar.":": «📝 Notes» in the details opens the paper's notes editor in the panel. 💾 Save or Esc save and go back to the details; ✕ closes without saving.",
+"Añadir una subsección dentro":"Add a subsection inside",
+"Sacar un nivel":"Move out one level",
+"Meter dentro de «#»":"Move inside «#»",
+"No cabe dentro de «#1» (máximo #2 niveles)":"It doesn't fit inside «#1» (#2 levels at most)",
+"Meter dentro de la sección de arriba":"Move inside the section above",
+"¿Eliminar la sección «#»? Se borrarán las notas asociadas a ella. Sus subsecciones no se borran: suben un nivel.":"Delete the section «#»? The notes associated with it will be deleted. Its subsections aren't deleted: they move up one level.",
+"Al filtrar por una sección, ver también los papers de sus subsecciones":"When filtering by a section, also show the papers in its subsections"});
 i18nStart();

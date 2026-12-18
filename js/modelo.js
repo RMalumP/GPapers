@@ -60,6 +60,44 @@ const SORTS = {created: 'Fecha de creación', modified: 'Última modificación',
 const ORD_FMT = {num: 'Números (1, 2, 3…)', alpha: 'Letras (A, B, C…)', roman: 'Números romanos (I, II, III…)', text: 'Texto libre (orden alfabético)'};
 const ORD_PH = {num: '1', alpha: 'A', roman: 'I', text: 'texto'};
 const ordOf = k => (db.orders || []).filter(o => o.of === k);
+/* v40.59: subsecciones. Cada sección puede estar dentro de otra (s.parentId), hasta SEC_MAX niveles. db.sections sigue siendo una lista plana:
+   entre hermanas manda el orden de la lista. Sin parentId, la sección está en el primer nivel (así valen los archivos de antes). */
+const SEC_MAX = 5;
+const SECT = {k: null, S: null, t: null};   // árbol en caché; se rehace si cambia la lista (ids, madres o su orden)
+function secT() {
+  const S = db.sections, k = S.map(s => s.id + '<' + (s.parentId || '')).join('|');
+  if (SECT.k === k && SECT.S === S) return SECT.t;
+  const by = new Map(S.map(s => [s.id, s])), kids = new Map([['', []]]);
+  for (const s of S) { const p = s.parentId && by.has(s.parentId) && s.parentId !== s.id ? s.parentId : ''; (kids.get(p) || kids.set(p, []).get(p)).push(s); }
+  const flat = [], depth = new Map(), par = new Map(), seen = new Set();
+  const walk = (p, d) => { for (const s of kids.get(p) || []) { if (seen.has(s.id)) continue; seen.add(s.id); flat.push({s, d}); depth.set(s.id, d); par.set(s.id, p); walk(s.id, d + 1); } };
+  walk('', 0);
+  for (const s of S) if (!seen.has(s.id)) { seen.add(s.id); flat.push({s, d: 0}); depth.set(s.id, 0); par.set(s.id, ''); walk(s.id, 1); }   // en un bucle: se ven en el primer nivel (secFix lo arregla al cargar)
+  SECT.k = k; SECT.S = S; SECT.t = {flat, depth, par, kids, by};
+  return SECT.t;
+}
+const secTree = () => secT().flat;   // [{s, d}] en orden de árbol (d = 0 en el primer nivel)
+const secDepth = id => secT().depth.get(id) ?? 0;
+const secParent = id => secT().par.get(id) || '';
+const secKids = id => secT().kids.get(id || '') || [];
+const secNested = () => db.sections.some(s => s.parentId && secT().by.has(s.parentId));   // ¿hay alguna subsección?
+function secAnc(id) { const L = []; let p = secParent(id); while (p && L.length < 50) { L.unshift(p); p = secParent(p); } return L; }   // madres, de la de arriba a la más cercana
+function secDesc(id, self = true) {   // la sección y todas las que tiene dentro
+  const out = self ? [id] : []; for (let i = 0, q = [id]; i < q.length; i++) for (const k of secKids(q[i])) { out.push(k.id); q.push(k.id); } return out;
+}
+const secHas = (p, id) => { const t = secT(), D = (t.desc ||= new Map()).get(id) || t.desc.set(id, new Set(secDesc(id))).get(id); return (p.sectionIds || []).some(i => D.has(i)); };   // ¿el paper está en la sección o en una de sus subsecciones?
+const secHeight = id => { let h = 0; const go = (x, d) => { h = Math.max(h, d); secKids(x).forEach(k => go(k.id, d + 1)); }; go(id, 0); return h; };   // niveles que tiene por debajo
+const secPath = (id, sep = ' › ') => { const s = secT().by.get(id); return s ? [...secAnc(id).map(a => secT().by.get(a)?.name || ''), s.name].join(sep) : ''; };
+const secOpts = (sel, by = s => s.id) => secTree().map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
+const secCanIn = (id, to) => !to || (to !== id && !secDesc(id).includes(to) && secDepth(to) + 1 + secHeight(id) < SEC_MAX);   // ¿se puede meter id dentro de to?
+function secFix(S) {   // al cargar un archivo: madres que no existen, bucles y más de SEC_MAX niveles. Nunca se pierde una sección
+  const by = new Map(S.map(s => [s.id, s]));
+  for (const s of S) if (s.parentId != null && (typeof s.parentId !== 'string' || !s.parentId || s.parentId === s.id || !by.has(s.parentId))) delete s.parentId;
+  for (const s of S) { const seen = new Set([s.id]); let p = s.parentId; while (p) { if (seen.has(p)) { delete s.parentId; break; } seen.add(p); p = by.get(p)?.parentId; } }
+  const dep = s => { let d = 0, p = s.parentId; while (p) { d++; p = by.get(p)?.parentId; } return d; };
+  for (const s of S) while (dep(s) >= SEC_MAX) { const g = by.get(s.parentId).parentId; if (g) s.parentId = g; else delete s.parentId; }   // demasiado hondo: sube hasta caber
+  return S;
+}
 const BIB_GRAY = '#8a8a8a', bibOn = () => !!db.settings.bibSecs, bibL = () => db.bibSecs || (db.bibSecs = []);
 const bibOf = p => p.bibIds?.length ? bibL().find(s => s.id === p.bibIds[0]) || null : null, bibVis = () => bibOn() && !!db.settings.bibShow;   // bibVis: la etiqueta 📚 en tarjetas y tabla (botón 📚 de la cabecera, propio de cada dispositivo)   // secciones de bibliografía (siempre grises)
 function romanVal(s) {
@@ -75,7 +113,7 @@ function ordVal(o, raw) {   // número para comparar (o texto, en «texto libre�
 }
 const KEY = {created: p => p.created || '', modified: p => p.modified || p.created || '', title: p => p.alias || p.title, author: p => p.authors[0] || '',
   year: p => +p.year || 0, venue: p => p.venue || '', accessed: p => p.accessed || '', reading: p => READ_N[p.reading] ?? 0, rating: p => p.rating || 0,
-  sections: p => listKey(p.sectionIds, db.sections), tags: p => listKey(p.tagIds, db.tags), bib: p => listKey(p.bibIds || [], bibL())};   // por su puesto en la lista de Gestionar (la primera que tenga, luego la siguiente…); sin ninguna, al final
+  sections: p => listKey(p.sectionIds, secTree().map(x => x.s)), tags: p => listKey(p.tagIds, db.tags), bib: p => listKey(p.bibIds || [], bibL())};   // por su puesto en la lista de Gestionar (la primera que tenga, luego la siguiente…); sin ninguna, al final
 function listKey(ids, L) { const n = ids.map(i => L.findIndex(x => x.id === i)).filter(i => i >= 0); return n.length ? n.sort((a, b) => a - b).map(i => String(i).padStart(5, '0')).join(' ') : null; }
 const TYPES = {articulo: 'Artículo de revista', libro: 'Libro', capitulo: 'Capítulo', congreso: 'Congreso', tesis: 'Tesis', web: 'Página web', prensa: 'Artículo de prensa', blog: 'Entrada de blog',
   informe: 'Informe', norma: 'Norma técnica', patente: 'Patente', mapa: 'Mapa', dataset: 'Conjunto de datos', software: 'Software o videojuego', basedatos: 'Base de datos', audiovisual: 'Audiovisual (película, serie, vídeo)',
