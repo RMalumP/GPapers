@@ -532,7 +532,7 @@ function webIn(C, j, files) {
     return;
   }
   if (db.papers.some(p => p.id === j.id) || pdf?.from && (db.inbox || []).some(x => x.from === pdf.from)) return;   // ya entregado directamente a este navegador
-  const r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tags = webTags(j);
+  const useAbs = db.settings.impAbs !== false, r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tags = webTags(j);
   const nNote = p => note && !p.notes.some(x => x.content === note) && p.notes.push({id: uid(), sectionId: sec || p.sectionIds?.[0] || '', content: note});
   if (!r) { if (pdf) { const it = {id: uid(), ...pdf, at: now, up: now}; inb.push(it); keep(it.id, 'in'); } return; }
   const ex = (r.doi && dois.get(normDoi(r.doi))) || tits.get(normTitle(r.title));
@@ -540,14 +540,15 @@ function webIn(C, j, files) {
     let ch = false; if (shot && !(ex.shots || []).some(x => x.key === shot.key)) { (ex.shots ||= []).push(shot); ch = true; } if (img && !ex.image) { ex.image = img; ch = true; }
     if (pdf && !ex.pdf) { ex.pdf = pdf; keep(ex, 1); ch = true; } else if (pdf && !ex.pdf2 && ex.pdf.name !== pdf.name && (!pdf.from || ex.pdf.from !== pdf.from)) { ex.pdf2 = pdf; keep(ex, 2); ch = true; }
     if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } for (const t of tags) if (!ex.tagIds.includes(t)) { ex.tagIds.push(t); ch = true; }
+    if (useAbs && absNoteAdd(ex, r.abs, r.kw)) ch = true;   // v40.59: el resumen y las palabras clave, en su nota (solo lo que le falte)
     if (ch) { ex.modified = now; logChange(ex, 'Desde el navegador'); upd.push(ex); }
     return;
   }
   const p = NEWF({id: /^[a-z0-9]{4,40}$/.test(j.id || '') && !db.papers.some(x => x.id === j.id) ? j.id : uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
     sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
-    ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tags, notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
+    ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: useAbs && r.genAbs && (r.abs || r.kw?.length) ? '' : r.general || '', tagIds: tags, notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
   if (pdf) keep(p, 1);
-  nNote(p); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
+  nNote(p); if (useAbs) absNoteAdd(p, r.abs, r.kw); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
 }
 async function webFin(C) {
   const {added, upd, inb} = C;

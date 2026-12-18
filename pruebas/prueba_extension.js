@@ -38,7 +38,7 @@ const ARTICULO = `<!DOCTYPE html><html lang="en"><head><title>Memory and sleep |
 <meta name="citation_title" content="Memory consolidation during sleep"><meta name="citation_author" content="García, Ana"><meta name="citation_author" content="Bob Smith">
 <meta name="citation_publication_date" content="2021/03/15"><meta name="citation_journal_title" content="Journal of Sleep Research"><meta name="citation_volume" content="30">
 <meta name="citation_issue" content="2"><meta name="citation_firstpage" content="101"><meta name="citation_lastpage" content="118"><meta name="citation_doi" content="10.1234/jsr.2021.77">
-<meta name="citation_pdf_url" content="https://revista.ejemplo.org/articulo.pdf"><meta name="citation_abstract" content="We study how sleep consolidates memory."></head>
+<meta name="citation_pdf_url" content="https://revista.ejemplo.org/articulo.pdf"><meta name="citation_abstract" content="We study how sleep consolidates memory."><meta name="citation_keywords" content="sleep; memory consolidation"><meta name="citation_keywords" content="Sleep"></head>
 <body><h1>Memory consolidation during sleep</h1><p>References</p><ol><li>Walker M. Why we sleep. <a href="https://doi.org/10.5555/walker.2017">https://doi.org/10.5555/walker.2017</a></li><li>Stickgold R. Sleep-dependent memory. doi:10.5555/stick.2005.</li></ol></body></html>`;
 const LISTA = `<!DOCTYPE html><html><head><title>Resultados</title></head><body><ul><li>Primer resultado <a href="https://doi.org/10.5555/uno">doi</a></li><li>Segundo resultado <a href="https://doi.org/10.5555/dos">doi</a></li></ul></body></html>`;
 const SINPDF = `<!DOCTYPE html><html><head><title>Stickgold</title><meta name="citation_title" content="Sleep-dependent memory consolidation"><meta name="citation_author" content="Stickgold, Robert"><meta name="citation_doi" content="10.5555/stick.2005"></head><body><h1>Sleep-dependent memory consolidation</h1></body></html>`;
@@ -126,7 +126,7 @@ async function rutas(ctx) {
   const appL = await ctx.newPage(); appL.on('dialog', d => d.accept()); await appL.goto('https://rmalump.github.io/GPapers/index.html');
   await appL.waitForFunction(() => typeof db !== 'undefined' && db.papers.some(p => p.title === 'Memory consolidation during sleep'), null, {timeout: 15000}).catch(() => {});
   eq('GPaper abierto en este navegador lo recoge solo, con el PDF en su copia local', await appL.evaluate(async () => { const p = db.papers.find(x => x.title === 'Memory consolidation during sleep'); if (!p) return null; await new Promise(r => setTimeout(r, 300)); const f = await pdfKept(pdfKey(p.id, 1), p.pdf?.name); return [p.doi, p.pdf?.name, !!p.pdf?.from, f?.size, p.notes.map(n => n.content)]; }),
-    ['10.1234/jsr.2021.77', 'García 2021 - Memory consolidation during sleep.pdf', false, PDF.length, ['Para el capítulo 2']]);
+    ['10.1234/jsr.2021.77', 'García 2021 - Memory consolidation during sleep.pdf', false, PDF.length, ['Para el capítulo 2', '**Resumen:** We study how sleep consolidates memory.\n**Palabras clave:** sleep; memory consolidation']]);
   eq('… y la extensión lo da por entregado', await sw.evaluate(async () => (await colaDe('main')).length), 0);
   eq('con GPaper abierto, la ventana de la extensión ve sus proyectos aunque no haya Drive', await sw.evaluate(() => deApp({tipo: 'appResumen'}).then(r => r && [r.pj, r.proyectos.length > 0])), ['main', true]);
   await appL.close();
@@ -150,8 +150,8 @@ async function rutas(ctx) {
   const web = nombres('gpapers-web-'), pdfs = nombres('gpapers-pdf-w-');
   eq('en Drive: un archivo con el paper y el PDF aparte', [web.length, pdfs.length], [1, 1]);
   const J = JSON.parse([...STORE.values()].find(f => f.name === web[0]).body);
-  eq('el archivo lleva la referencia (datos del DOI), la nota y el PDF', [J.app, J.kind, J.csl.title, J.csl.DOI, J.csl.publisher, J.csl.abstract, J.note, J.pdf.name, J.pdf.key === 'w-' + J.id, pdfs[0] === 'gpapers-pdf-w-' + J.id],
-    ['gpapers', 'web', 'Memory consolidation during sleep', '10.1234/jsr.2021.77', 'Wiley', 'We study how sleep consolidates memory.', 'Para el capítulo 2', 'García 2021 - Memory consolidation during sleep.pdf', true, true]);
+  eq('el archivo lleva la referencia (datos del DOI), la nota y el PDF', [J.app, J.kind, J.csl.title, J.csl.DOI, J.csl.publisher, J.csl.abstract, J.csl.keyword, J.note, J.pdf.name, J.pdf.key === 'w-' + J.id, pdfs[0] === 'gpapers-pdf-w-' + J.id],
+    ['gpapers', 'web', 'Memory consolidation during sleep', '10.1234/jsr.2021.77', 'Wiley', 'We study how sleep consolidates memory.', 'sleep; memory consolidation', 'Para el capítulo 2', 'García 2021 - Memory consolidation during sleep.pdf', true, true]);
   eq('el PDF se sube entero', Buffer.compare([...STORE.values()].find(f => f.name === pdfs[0]).body, PDF), 0);
 
   // ---- 2. Ya conectado: proyectos, secciones y «ya está»; guardar varios DOI de una lista
@@ -356,7 +356,7 @@ async function rutas(ctx) {
   const by = t => P.find(p => p.t === t) || {};
   eq(`GPaper añade los ${nWeb} guardados y borra sus archivos`, [P.length, nombres('gpapers-web-').length], [11, 0]);
   const m = by('Memory consolidation during sleep');
-  eq('el artículo, con sus datos, la nota y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2', '«El sueño REM consolida la memoria»\n\n— Subrayado en https://revista.ejemplo.org/articulo/77'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
+  eq('el artículo, con sus datos, la nota, la del resumen y las palabras clave (v40.59, una sola aunque se guarde dos veces) y el PDF (desde Drive)', [m.doi, m.au, m.y, m.v, m.ty, m.notas, m.pdf?.name, /^w-/.test(m.pdf?.from || ''), m.lect, m.h], ['10.1234/jsr.2021.77', ['García, Ana', 'Smith, Bob'], 2021, 'Journal of Sleep Research', 'articulo', ['Para el capítulo 2', '**Resumen:** We study how sleep consolidates memory.\n**Palabras clave:** sleep; memory consolidation', '«El sueño REM consolida la memoria»\n\n— Subrayado en https://revista.ejemplo.org/articulo/77'], 'García 2021 - Memory consolidation during sleep.pdf', true, 'por_leer', 'Guardado desde el navegador']);
   eq('la página web, con su dirección y la fecha de consulta', [by('Cómo dormir mejor').ty, by('Cómo dormir mejor').v, await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.url, p.accessed]; })], ['web', 'Blog del sueño', ['https://revista.ejemplo.org/blog/dormir', hoyIso]]);
   eq('… con su captura aparte, la miniatura y el botón 🖼 Captura; la versión para leer, como su documento', await app.evaluate(() => { const p = db.papers.find(x => x.title === 'Cómo dormir mejor'); return [p.pdf?.name, p.shots?.length, p.shots?.[0].url, p.image?.kind, pdfBtns(p, true).includes('shotMenu(')]; }),
     ['Sanz - Cómo dormir mejor (web para leer).epub', 1, 'https://revista.ejemplo.org/blog/dormir', 'data', true]);
