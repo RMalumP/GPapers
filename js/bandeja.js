@@ -64,7 +64,8 @@ async function pdfPage1(doc) {   // miniatura de la primera página (180 px de a
 }
 /* ---- Portada del PDF como imagen del paper: un paper sin imagen y con PDF muestra en la lista la primera página de su primer PDF,
    como la bandeja. La miniatura se guarda en este navegador («pdft:<clave>», con el nombre del PDF) y se saca sin pedir nada: del archivo
-   enlazado si ya hay permiso o de la copia del navegador. Si no se puede leer todavía, se saca la primera vez que abres ese PDF. */
+   enlazado si ya hay permiso o de la copia del navegador. Si no se puede leer aquí pero está en Google Drive, de esa copia, después de
+   sincronizar (covDrive, más abajo). Si no, se saca la primera vez que abres ese PDF. */
 const COV = new Map();   // <clave>|<nombre> → miniatura ('' = no se pudo leer el archivo sin pedir permiso)
 let COV_Q = Promise.resolve();   // se sacan de una en una, sin frenar la lista
 const covOf = p => { const n = pdfsOf(p)[0], pf = n && p[pdfF(n)]; return pf ? {n, pf, key: pdfKey(p.id, n)} : null; };
@@ -89,15 +90,72 @@ function covGet(p) {
   const pr = COV_Q = COV_Q.then(async () => { if (COV.has(ck)) return COV.get(ck); const d = await covStored(c.key, c.pf.name) || await covMake(c.key, c.pf, await covQuiet(c.key, c.pf)); COV.set(ck, d); return d; });
   return pr;
 }
+const covPaint = (el, p, d) => { el.innerHTML = `<img src="${d}" alt="">`; el.title = 'Portada del PDF: ' + covOf(p)?.pf.name; };
 function covHydrate(root) {   // pone la portada en los huecos de imagen de los papers sin imagen y con PDF
+  if (!root) COV_IO?.disconnect();   // la lista entera se ha pintado de nuevo: se vuelven a vigilar solo los huecos de ahora
   (root || document).querySelectorAll('.pimg[data-cov]').forEach(el => { const p = db.papers.find(x => x.id === el.dataset.cov); if (!p) return;
-    covGet(p).then(d => { if (d && el.isConnected) { el.innerHTML = `<img src="${d}" alt="">`; el.title = 'Portada del PDF: ' + covOf(p)?.pf.name; } }); });
+    covGet(p).then(d => { if (!el.isConnected) return; if (d) covPaint(el, p, d); else covWatch(el); }); });
 }
 async function covFromOpen(id, n, file) {   // al abrir un PDF: si el paper aún no tenía portada, se saca ahora
   const p = db.papers.find(x => x.id === id), c = p && !p.image && covOf(p); if (!c || c.n !== n) return;
   const ck = c.key + '|' + c.pf.name; if (COV.get(ck)) return;
   const d = await covStored(c.key, c.pf.name) || await covMake(c.key, c.pf, file); if (!d) return; COV.set(ck, d); covHydrate();
 }
+/* ---- v40.54: la portada de un PDF que solo está en Google Drive ----
+   Un PDF que este dispositivo no puede leer sin preguntar (subido desde otro dispositivo y aún sin descargar, o enlazado pero sin permiso todavía)
+   dejaba la tarjeta con 📄 hasta abrirlo. Si el PDF tiene su copia en la carpeta oculta de Drive (gpapers-pdf-<clave>, «Subir a mi Google Drive
+   los PDF enlazados»), la portada se saca de esa copia: se descarga, se pinta la primera página y se guarda solo la miniatura (el PDF no se queda:
+   al abrirlo se descarga como siempre). Para no frenar la sincronización:
+   · solo después de una vuelta terminada y de lo que esta sube en segundo plano (SY_PDF), y nunca durante otra vuelta ni con la app en segundo plano;
+   · de una en una, solo de las tarjetas que se ven o están a punto de verse (IntersectionObserver), y hasta SY_CFG.covMax por PDF;
+   · nada con el ahorro de datos del navegador activado.
+   Sin bucles: lo que no está en Drive no pide nada a la red (la lista de Drive ya la trae cada vuelta) y cada copia de Drive (su id y su tamaño)
+   se intenta una sola vez por sesión, salga o no; solo un fallo de red se vuelve a intentar, tras la siguiente vuelta. */
+const COVD = {q: new Map(), tried: new Set(), ready: false, run: false, tm: 0};   // q: <clave>|<nombre> → paper · ready: ya terminó una vuelta en esta sesión
+const COV_IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { COV_IO.unobserve(e.target); covSeen(e.target); } }, {rootMargin: '400px'}) : null;
+const covWatch = el => { if (!syOn()) return; COV_IO ? COV_IO.observe(el) : covSeen(el); };   // sin portada aquí: se mira en Drive cuando se vea
+function covSeen(el) {
+  const p = el.isConnected && db.papers.find(x => x.id === el.dataset.cov), c = p && !p.image && covOf(p); if (!c) return;
+  const ck = c.key + '|' + c.pf.name; if (COV.get(ck) || COV.get(ck) === undefined) return;   // ya tiene portada, o aún no se ha mirado aquí
+  COVD.q.set(ck, p.id); covKick();
+}
+function covKick(ms = 600) {   // se procesa la cola cuando la página está libre
+  if (!COVD.ready || COVD.run || COVD.tm || !COVD.q.size) return;
+  COVD.tm = setTimeout(() => { const go = () => { COVD.tm = 0; covDrive(); }; window.requestIdleCallback ? requestIdleCallback(go, {timeout: 3000}) : go(); }, ms);
+}
+function covAfterSync() {   // al terminar una vuelta (js/drive.js → syRun): después de lo que se sube en segundo plano, los huecos sin portada que se ven
+  COVD.ready = true;
+  SY_PDF.then(() => { document.querySelectorAll('.pimg[data-cov]').forEach(el => { if (!el.querySelector('img')) covWatch(el); }); covKick(); }).catch(() => {});
+}
+async function covDrive() {
+  if (COVD.run) return; COVD.run = true;
+  try {
+    while (COVD.q.size) {
+      if (SY.busy || document.hidden || !syOn() || navigator.connection?.saveData) break;   // durante una vuelta o en segundo plano: luego (covAfterSync o al volver)
+      const [ck, id] = COVD.q.entries().next().value; COVD.q.delete(ck);
+      try { await covDriveOne(ck, id); } catch (e) { console.debug('[portadas]', e); }
+      await new Promise(r => setTimeout(r, 200));   // respiro entre una y otra
+    }
+  } finally { COVD.run = false; }
+}
+async function covDriveOne(ck, id) {
+  const p = db.papers.find(x => x.id === id), c = p && !p.image && covOf(p); if (!c || c.key + '|' + c.pf.name !== ck || COV.get(ck)) return;   // cambió mientras esperaba, o ya la tiene
+  const els = [...document.querySelectorAll(`.pimg[data-cov="${id}"]`)].filter(e => !e.querySelector('img')); if (!els.length) return;
+  if (!els.some(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > -600 && r.top < innerHeight + 600; })) return els.forEach(covWatch);   // ya no se ve: cuando vuelva a verse
+  if (!isEpub(c.pf.name) && !vwCan()) return;   // sin PDF.js (file://) no se podría pintar: no se descarga
+  const nm = syNames(PJ.cur).pdf, k = [c.key, c.pf.from].find(x => x && SY_FID.has(nm + x)); if (!k) return;   // sin copia en Drive (o aún no se ha visto al listar)
+  const f = SY_FID.get(nm + k), sig = `${ck}|${f.id}|${f.size}`; if (COVD.tried.has(sig) || !(+f.size <= SY_CFG.covMax)) return;
+  const tok = syTokGet(); if (!tok) return;   // sin acceso vigente: tras la siguiente vuelta
+  COVD.tried.add(sig);
+  const ac = new AbortController(), lim = setTimeout(() => ac.abort(), 120000); let blob;
+  try { blob = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`, {signal: ac.signal})).blob(); }
+  catch (e) { if (e.estado === 404) SY_FID.delete(nm + k); else COVD.tried.delete(sig); return; }   // borrado en Drive / fallo de red o acceso caducado: tras la siguiente vuelta
+  finally { clearTimeout(lim); }
+  const now = db.papers.find(x => x.id === id), c2 = now && !now.image && covOf(now); if (!c2 || c2.key + '|' + c2.pf.name !== ck || COV.get(ck)) return;
+  const d = await covMake(c2.key, c2.pf, new File([blob], c2.pf.name, {type: docMime(c2.pf.name)})); if (!d) return;   // no se pudo leer (PDF dañado): se queda con 📄
+  COV.set(ck, d); document.querySelectorAll(`.pimg[data-cov="${id}"]`).forEach(el => covPaint(el, now, d));
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) covKick(); });
 /* Lee la primera página: miniatura, DOI y título probable (metadatos del PDF o la línea de letra más grande). Solo con http(s): PDF.js no se carga desde file://. */
 async function pdfSniffDoc(doc) {   // {doi, title} de las dos primeras páginas y los metadatos de un PDF ya abierto con PDF.js
     let txt = '', big = {h: 0, s: ''}; for (let i = 1; i <= Math.min(2, doc.numPages); i++) { const tc = await (await doc.getPage(i)).getTextContent();

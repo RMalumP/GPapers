@@ -272,7 +272,7 @@ function imgBlob(d) {
   IMG_BLOB.set(d, u); return u;
 }
 const pimgHTML = (p, cls, attrs = '') => `<div class="pimg ${cls}" ${p.image?.kind === 'file' ? `data-fpid="${p.id}" title="Imagen enlazada: ${esc(p.image.name)}"` : ''} ${attrs}>${imgInner(p.image)}</div>`;
-const thumbHTML = (p, cls) => db.settings.showImg === false ? '' : p.image ? pimgHTML(p, cls) : pdfsOf(p).length ? (d => d ? `<div class="pimg ${cls} pcov" title="Portada del PDF: ${esc(covOf(p).pf.name)}"><img src="${d}" alt=""></div>` : `<div class="pimg ${cls} pcov" data-cov="${p.id}" title="Portada del PDF (sale cuando el PDF se puede leer; si no, al abrirlo una vez)">📄</div>`)(covCached(p)) : '';   // sin imagen: la portada del primer PDF
+const thumbHTML = (p, cls) => db.settings.showImg === false ? '' : p.image ? pimgHTML(p, cls) : pdfsOf(p).length ? (d => d ? `<div class="pimg ${cls} pcov" title="Portada del PDF: ${esc(covOf(p).pf.name)}"><img src="${d}" alt=""></div>` : `<div class="pimg ${cls} pcov" data-cov="${p.id}" title="Portada del PDF (sale cuando el PDF se puede leer aquí o está en tu Google Drive; si no, al abrirlo una vez)">📄</div>`)(covCached(p)) : '';   // sin imagen: la portada del primer PDF
 async function fileImgUrl(pid, ask) {   // archivo local enlazado: el navegador puede pedir permiso de lectura en cada sesión
   const h = PEND.get(pid) || await idb('readonly', st => st.get('img:' + pid)).catch(() => null); if (!h) return null;
   let perm = await h.queryPermission({mode: 'read'}); if (perm !== 'granted' && ask) perm = await h.requestPermission({mode: 'read'});

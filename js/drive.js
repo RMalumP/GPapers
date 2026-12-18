@@ -14,6 +14,7 @@
    índice y el proyecto abierto; los demás se descargan al abrirlos. */
 const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.googleusercontent.com',   // ID de cliente OAuth del proyecto «Gestor de papers» (público, no es un secreto); vacío = sin sincronización
   file: 'gpapers-snap.json', legacy: 'gpapers-sync.json', big: 4 * 1024 * 1024, maxDeltas: 25, pdfMax: 100 * 1048576,
+  covMax: 20 * 1048576,   // v40.54: PDF de Drive de hasta este tamaño se descargan solos para sacar su portada (js/bandeja.js → covDrive); los mayores, al abrirlos
   // servidor de sesión (Cloudflare, el mismo que Supuestos C1; código en RMalumP/SupuestosC1 → servidor/): guarda cifrado el permiso duradero de Google
   // y da un acceso nuevo cada hora sin ventanas, así la sesión no se corta. Vacío = como antes (ventana de Google cada hora). SY_SERVER lo cambia (pruebas).
   server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://sesion.gpaper.es'};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
@@ -549,7 +550,7 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   try {
     let r; try { r = await syOnce(inter); } catch (e) { if (e.estado !== 401) throw e; syTokDel(); r = await syOnce(inter); }   // el acceso había caducado
     SY.st = SY.wait ? 'wait' : 'idle'; syIcon(); syToastOff(); if (r && r.gone) setTimeout(() => pjGone(r.gone));   // el icono deja de girar ya: lo de los PDF y Word sigue sin hacer esperar
-    SY.ms = Date.now() - t0; if (r && r.pdf) { const job = syPdfJob(r.pdf); if (inter || gesture) await job; }   // a mano se espera a los PDF; en automático, no
+    SY.ms = Date.now() - t0; if (r && r.pdf) { const job = syPdfJob(r.pdf); if (typeof covAfterSync === 'function') covAfterSync(); if (inter || gesture) await job; }   // a mano se espera a los PDF; en automático, no. Las portadas de los PDF que solo están en Drive, después y sin hacer esperar (js/bandeja.js)
     return r;
   } catch (e) {
     SY.st = /silencio|interaction|login|consent|popup|cerrada|denegado|access_denied|immediate/i.test(e.message) ? 'reconnect' : 'error'; SY.err = e;
