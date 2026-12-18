@@ -93,11 +93,11 @@ with sync_playwright() as pw:
     pg.locator('#secF .str[data-sec=sa1]').click(button='right'); pg.wait_for_timeout(100)
     m = pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent.trim().replace(/\\s+/g, ' ') + (b.disabled ? ' (no)' : ''))")
     eq('clic derecho: lo que se puede hacer con la sección', m[:8], ['＋ Nueva subsección', '✏️ Cambiar el nombre F2', '🎨 Color…', '↑ Subir', '↓ Bajar (no)', '← Sacar un nivel', '→ Meter dentro de «Recientes»', '⤵ Juntar con…'])
-    eq('y abajo, notas, Gestionar y Eliminar', m[8:], ['📄 Ver sus notas', '✎ Descripción y más… (Gestionar)', '🗑 Eliminar Supr'])
+    eq('y abajo, notas, Gestionar y Eliminar', m[8:], ['📄 Ver sus notas', '⊘ Ocultar…', '✎ Descripción y más… (Gestionar)', '🗑 Eliminar Supr'])
     pg.evaluate("ctxClose()")
     pg.locator('#fs-sec .fh2 button[aria-label="Más opciones de las secciones"]').click(); pg.wait_for_timeout(100)
     eq('⋯: opciones del árbol y de la barra', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent.trim())"),
-       ['＋ Nueva sección', '✓ Incluir los papers de las subsecciones', '▸ Plegar todas', '▾ Desplegar todas', '✎ Gestionar secciones…', '✓ Clásica', 'Carpetas (las secciones arriba)'])
+       ['＋ Nueva sección', '✓ Incluir los papers de las subsecciones', '▸ Plegar todas', '▾ Desplegar todas', '✓ En árbol', 'En chips (circulito y ↳)', '✎ Gestionar secciones…', '✓ Clásica', 'Carpetas (las secciones arriba)'])
     pg.locator('#ctx button', has_text='▸ Plegar todas').click(); pg.wait_for_timeout(100)
     eq('plegar todas', pg.evaluate(rows), ['_all*', 'sa', 'sb', '_none'])
     pg.evaluate("stFoldAll(0)")

@@ -156,12 +156,14 @@ function trocear(texto, tipo) {
   return texto.split(/^ER  -.*$/m).map(x => x.trim()).filter(x => /^TY  - /m.test(x)).map(x => x + '\nER  - ');
 }
 const tipoFichero = (url, texto) => /^\s*@\w+\s*\{/.test(texto) ? 'bib' : /^\s*TY  - /m.test(texto) ? 'ris' : '';
-/* Secciones de GPaper en árbol (desde la v40.59 una sección puede estar dentro de otra, hasta 5 niveles): [{id, name, d}], cada nivel por orden alfabético */
+/* Secciones de GPaper en árbol (desde la v40.59 una sección puede estar dentro de otra, hasta 5 niveles): [{id, name, d}], cada nivel por orden alfabético.
+   Sin las ocultas en toda la app (GPaper 40.60) ni lo que tienen dentro */
 function arbolSecs(L) {
   const S = Array.isArray(L) ? L : [], by = new Map(S.map(s => [s.id, s])), kids = new Map(), out = [], vistos = new Set();
   for (const s of S) { const p = s.parentId && by.has(s.parentId) && s.parentId !== s.id ? s.parentId : ''; (kids.get(p) || kids.set(p, []).get(p)).push(s); }
   const ord = a => [...a].sort((x, y) => String(x.name).localeCompare(String(y.name), 'es'));
-  const va = (p, d) => { for (const s of ord(kids.get(p) || [])) { if (vistos.has(s.id)) continue; vistos.add(s.id); out.push({id: s.id, name: s.name, d: Math.min(d, 4)}); va(s.id, d + 1); } };
+  const va = (p, d) => { for (const s of ord(kids.get(p) || [])) { if (vistos.has(s.id)) continue; vistos.add(s.id); if (s.hide === 'all') { secDescV(s.id); continue; } out.push({id: s.id, name: s.name, d: Math.min(d, 4)}); va(s.id, d + 1); } };
+  const secDescV = id => { for (const k of kids.get(id) || []) if (!vistos.has(k.id)) { vistos.add(k.id); secDescV(k.id); } };   // lo de dentro de una oculta, tampoco
   va('', 0); for (const s of ord(S)) if (!vistos.has(s.id)) { vistos.add(s.id); out.push({id: s.id, name: s.name, d: 0}); va(s.id, 1); }   // en un bucle: arriba
   return out;
 }

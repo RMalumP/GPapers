@@ -89,7 +89,15 @@ function secDesc(id, self = true) {   // la sección y todas las que tiene dentr
 const secHas = (p, id) => { const t = secT(), D = (t.desc ||= new Map()).get(id) || t.desc.set(id, new Set(secDesc(id))).get(id); return (p.sectionIds || []).some(i => D.has(i)); };   // ¿el paper está en la sección o en una de sus subsecciones?
 const secHeight = id => { let h = 0; const go = (x, d) => { h = Math.max(h, d); secKids(x).forEach(k => go(k.id, d + 1)); }; go(id, 0); return h; };   // niveles que tiene por debajo
 const secPath = (id, sep = ' › ') => { const s = secT().by.get(id); return s ? [...secAnc(id).map(a => secT().by.get(a)?.name || ''), s.name].join(sep) : ''; };
-const secOpts = (sel, by = s => s.id) => secTree().map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
+/* v40.60: secciones ocultas (s.hide, en el gestor): 'chips' = no sale en la barra lateral con las secciones en chips; 'side' = no sale en la barra lateral;
+   'all' = no sale en ninguna parte salvo el gestor (los papers siguen en ella). Lo que tiene dentro se oculta con ella. Y la barra, en árbol o en chips (settings.secView) */
+const SEC_HIDE = {'': 'Visible', chips: 'Oculta en la barra lateral con chips', side: 'Oculta en la barra lateral', all: 'Oculta en toda la app'};
+const secView = () => db.settings.secView === 'chips' ? 'chips' : 'tree';
+function secHid(id, side) {   // ¿oculta? side: en la barra lateral (también en el menú de secciones del móvil)
+  const by = secT().by; for (const x of [id, ...secAnc(id)]) { const h = by.get(x)?.hide; if (h === 'all' || side && (h === 'side' || h === 'chips' && secView() === 'chips')) return true; } return false;
+}
+const secTreeV = (side, keep = () => false) => secTree().filter(({s}) => !secHid(s.id, side) || keep(s.id));   // el árbol sin las ocultas (keep: las que se dejan aunque lo estén)
+const secOpts = (sel, by = s => s.id) => secTreeV(0, id => by(secT().by.get(id)) === sel).map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
 const secCanIn = (id, to) => !to || (to !== id && !secDesc(id).includes(to) && secDepth(to) + 1 + secHeight(id) < SEC_MAX);   // ¿se puede meter id dentro de to?
 function secFix(S) {   // al cargar un archivo: madres que no existen, bucles y más de SEC_MAX niveles. Nunca se pierde una sección
   const by = new Map(S.map(s => [s.id, s]));

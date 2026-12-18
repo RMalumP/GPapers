@@ -401,7 +401,8 @@ details.nfold>summary .npv{flex:1;min-width:0;overflow:hidden;text-overflow:elli
 html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot [data-onclick="grOpen()"]{display:none!important}
 /* v40.6: Gestionar secciones y etiquetas */
 #mg .mgr{display:flex;align-items:center;gap:6px;margin:0 0 6px;flex-wrap:nowrap}#mg .mgr .mgn{flex:1 1 30%;min-width:0}#mg .mgr .mgd{flex:1 1 40%;min-width:0}#mg .mgr .mgc{flex:none;width:38px;height:34px;padding:2px}
-#mg .mgr.mgs{padding-left:calc(var(--d,0) * 22px)}#mg .mgr.mgsub{border-left:2px solid var(--bd);margin-left:6px}#mg .mgr .mgb .mgsa,#mg .mgr .mgb .mgin,#mg .mgr .mgb .mgout{min-width:30px}   /* v40.59: subsecciones en el gestor */
+#mg .mgr.mgs{padding-left:calc(var(--d,0) * 22px)}#mg .mgr.mgoff .mgn,#mg .mgr.mgoff .mgd,#mg .mgr.mgoff .mgc{opacity:.5}#mg .mgr .mgb .mgh{min-width:30px}#mg .mgr .mgb .mgh.on{color:var(--pri);font-weight:700}.ctxh.ctxn{font-weight:400;max-width:260px;white-space:normal}   /* v40.60: secciones ocultas */
+#mg .mgr.mgsub{border-left:2px solid var(--bd);margin-left:6px}#mg .mgr .mgb .mgsa,#mg .mgr .mgb .mgin,#mg .mgr .mgb .mgout{min-width:30px}   /* v40.59: subsecciones en el gestor */
 #mg .mgn2{flex:none;opacity:.65;white-space:nowrap;min-width:5.5em;text-align:right}#mg .mgb{display:flex;gap:4px;flex:none}#mg .mgb button{padding:4px 9px}#mg .mgb button:disabled{opacity:.35;cursor:default}#mg .mgadd{margin:8px 0 4px}#mg .mgoh{display:block;opacity:.75;margin-bottom:6px}#mg details.mgod>summary{font-size:calc(14px * var(--fz,1))}
 /* v40.6: barra lateral */
 #sg-search:not(.qon) label.qinc{display:none}#fs-rat .fh2.yrs+.fh2.yrs{margin-top:2px}#fs-rat .fht{font-weight:600;font-size:calc(13px * var(--fz,1))}

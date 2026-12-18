@@ -116,7 +116,7 @@ function rpDraw(force) {
     + `<h3 class="rptt" translate="no">${retrB(p)}${esc(p.alias || p.title) || '—'}</h3>`
     + `<div class="rprd">${rdHTML(p)}${bibTag(p)}</div>`
     + rpBlk('info', 'Información', `<dl class="rpdl">${rows.map(([l, h]) => `<dt>${esc(l)}</dt><dd>${h}</dd>`).join('')}</dl>`)
-    + rpBlk('cls', 'Secciones y etiquetas', (p.sectionIds.map(secById).filter(Boolean).map(s => chip(s, 1)).join('') || '<small class="empty">Sin secciones.</small>') + '<div class="rptg">' + (tagsOf(p) || '<small class="empty">Sin etiquetas.</small>') + '</div>')
+    + rpBlk('cls', 'Secciones y etiquetas', (p.sectionIds.map(secById).filter(s => s && !secHid(s.id)).map(s => chip(s, 1)).join('') || '<small class="empty">Sin secciones.</small>') + '<div class="rptg">' + (tagsOf(p) || '<small class="empty">Sin etiquetas.</small>') + '</div>')
     + (ab ? rpBlk('abs', ab.abs ? 'Resumen' : 'Notas generales', `<div class="ntx md rpab" translate="no">${md(ab.t)}</div>`) : '')
     + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p) || '<small class="empty">Sin PDF ni EPUB. Suelta uno sobre su tarjeta o enlázalo desde «Editar».</small>')
     + rpBlk('notes', `Notas (${nn})`, nn ? notesHTML(p) : '<small class="empty">Este paper no tiene notas.</small>', false)
