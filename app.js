@@ -3,7 +3,7 @@
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '40.53';   // debe coincidir con la versión de sw.js
+const APP_V = '40.54';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
@@ -69,7 +69,7 @@ async function bootApp() {
     if (VW_TAB && PJ.list.some(p => p.id === VW_TAB.pj && !p.remote)) PJ.cur = VW_TAB.pj;   // pestaña del visor: su proyecto
     try { ses = await idb('readonly', st => st.get('proj:' + PJ.cur)); } catch (e) {}
   }
-  let restored = false;
+  let restored = false; const bvNew = !pj && bvFirst();   // primera carga de verdad: sale la bienvenida (js/bienvenida.js)
   let sd = null; try { sd = await projData(ses); } catch (e) {}
   if (sd && await loadText(sd, typeof ses.path === 'string' ? ses.path : null, true)) {
     restored = true; dirty = !!ses.dirty; hdr();
@@ -77,11 +77,12 @@ async function bootApp() {
     toast(dirty ? `Sesión recuperada con cambios sin guardar${ses.path ? ' de «' + ses.path + '»' : ''}. Guarda para no perderlos.` : `Sesión recuperada${ses.path ? ': «' + ses.path + '»' : ''}.`, [], 6000);
   } else {
     syBaseSet(syNames(PJ.cur), null);   // no hay copia de trabajo: lo que se abra ahora no es lo último sincronizado
-    if (!pj && location.protocol.startsWith('http')) try { const r = await fetch(isEn() ? 'ejemplo_papers_en.json' : 'ejemplo_papers.json'); if (r.ok && !dirty && !db.papers.length) await loadText(await r.text(), 'ejemplo_papers.json', true); } catch (e) {}   // la primera vez se abre el ejemplo
+    if (!pj && location.protocol.startsWith('http')) try { const r = await fetch(isEn() ? 'ejemplo_papers_en.json' : 'ejemplo_papers.json'); if (r.ok && !dirty && !db.papers.length) { const t = await r.text(); if (bvNew) await bvBase(t); else await loadText(t, 'ejemplo_papers.json', true); } } catch (e) {}   // la primera vez se abre el ejemplo (con la bienvenida, vacío: el ejemplo va a «Mi proyecto Prueba»)
     if (!pj) PJ.list[0].name = pjNameFor(path);
   }
   pjShow(); instShow(); applyUI(ui); BOOTED = true; lastUi = JSON.stringify(uiState()); if (restored) uiNow();
   if (pj && !restored) pjSave(); else if (!restored) await sessionNow(); else clearTimeout(tSes);   // recuperada tal cual: no hace falta volver a escribirla
+  if (bvNew) await bvPrepare();
   bkDaily(); favLoad(); afterPaint(gcDaily); tabHello();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sessionNow(); uiNow(); } });
@@ -95,11 +96,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {   //
 if (!mdRecibir()) {   // v40.49: en gpaper.es abierto con #mudanza, primero se reciben los datos de la dirección antigua (luego se recarga)
 RENDER_HOLD = true;   // mientras se lee la copia de trabajo y el estado de la interfaz no se pinta nada: un solo pintado al final
 bootApp().finally(() => { RENDER_HOLD = false; RENDER_HELD = false; render(); afterPaint(shareIn); }).then(() => { syIcon(); try { const t = JSON.parse(localStorage.getItem(SY_TOK)); if (t && t.exp > Date.now()) syTokWatch(t.exp); } catch (e) {}
-  if (sySrv() && /(^#|&)gpsync/.test(location.hash)) syBack();   // vuelta de la página de permiso de Google (con servidor de sesión)
+  let back = null; if (sySrv() && /(^#|&)gpsync/.test(location.hash)) back = syBack();   // vuelta de la página de permiso de Google (con servidor de sesión)
   else if (syOn() && syP().cid !== SY_CFG.clientId) {   // la sesión era de otro proyecto de Google (otra carpeta oculta): hay que dar permiso al nuevo una vez
     SY.st = 'reconnect'; SY.consent = true; syIcon(); toast('La sincronización con Google Drive ha cambiado de proyecto: pulsa «Conectar» y da permiso una vez. Tus datos siguen aquí.', [{t: 'Conectar', fn: syConnect}], 0, 'sy');
   } else if (syAuto()) afterPaint(() => syRun(false).then(() => setTimeout(syStoredAll, 2000)));
-  if (VW_TAB) vwSatBoot(); setTimeout(mdAviso, 7000); });   // con la sesión de Google Drive recordada, se trae lo último al abrir (cuando la lista ya se ve)
+  if (VW_TAB) vwSatBoot(); setTimeout(mdAviso, 7000); bvStart(back); });   // con la sesión de Google Drive recordada, se trae lo último al abrir (cuando la lista ya se ve)
 }
 render();
 lastSnap = snapDb();
