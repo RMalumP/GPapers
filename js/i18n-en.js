@@ -3806,5 +3806,9 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "(de Google Drive)":"(from Google Drive)",
 "Idioma · tema":"Language · theme",
 "Ver ayuda rápida":"See quick help",
-"Añadir mi primer paper":"Add my first paper"});
+"Añadir mi primer paper":"Add my first paper",
+"🧪 Recuperar el proyecto de prueba":"🧪 Restore the test project",
+"Si borraste «Mi proyecto Prueba» (con los papers de ejemplo), lo vuelve a crear y lo abre; si ya existe, lo abre":"If you deleted «My test project» (with the sample papers), it is created again and opened; if it already exists, it is opened",
+"«#» ya está abierto.":"«#» is already open.",
+"No se pudo preparar el proyecto de prueba (hace falta conexión con la web de GPaper).":"The test project could not be prepared (a connection to the GPaper site is needed)."});
 i18nStart();

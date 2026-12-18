@@ -9,7 +9,7 @@
    El paso en curso se guarda en localStorage «gp-onboard» para seguir tras recargar (cambio de idioma o vuelta de la página de Google).
    Lo que hace cada opción usa las funciones de siempre: syConnect (Drive), save/setAuto (archivo), pjOpen, setTheme, setView,
    setMainStyle, langSet, doOpen y openImport. Su CSS (bienvenida.css) solo se carga si hace falta. */
-const BV_DONE = 'gp-onboarded', BV_KEY = 'gp-onboard';
+const BV_DONE = 'gp-onboarded', BV_KEY = 'gp-onboard', BV_PID = 'gp-prueba';   // BV_PID: id del proyecto de prueba (para poder recuperarlo desde Configuración si se borró)
 let BV = null, BV_EX = null;   // BV: estado del asistente (se guarda en BV_KEY) · BV_EX: el JSON del ejemplo, leído al arrancar
 const BV_DOT = {hola: 0, abrir: 0, guardar: 1, drive: 2, error: 2, proyecto: 3, ajustes: 4, listo: -1};
 const bvGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -34,7 +34,18 @@ async function bvPrueba(id) {   // crea (o rehace en el idioma actual) «Mi proy
   p.name = pjUnique(bvPrName(), id); p.n = (d.papers || []).length;
   const [json, add] = projWire(d);
   await idb('readwrite', st => projPut(st, 'proj:' + id, {v: 1, path: null, dirty: false, at: new Date().toISOString(), json}, add)).then(() => projSaved(add)).catch(() => {});
+  try { localStorage.setItem(BV_PID, id); } catch (e) {}
   await pjSave(); return id;
+}
+/* Configuración → Datos y Drive → «Recuperar el proyecto de prueba»: si ya está en la lista, lo abre; si se borró, lo vuelve a crear (con sus papers de ejemplo) y lo abre */
+async function bvRestore() {
+  const id = bvGet(BV_PID), names = ['Mi proyecto Prueba', 'My test project'];
+  const ex = PJ.list.find(p => p.id === id) || PJ.list.find(p => names.some(n => p.name.toLowerCase().startsWith(n.toLowerCase())));
+  const cfg = $('#cfg'); if (cfg?.open) cfg.close();
+  if (ex) { if (ex.id === PJ.cur) return toast(`«${ex.name}» ya está abierto.`); return pjOpen(ex.id); }
+  const nid = await bvPrueba();
+  if (!nid || !PJ.list.some(p => p.id === nid)) return toast('No se pudo preparar el proyecto de prueba (hace falta conexión con la web de GPaper).');
+  pjShow(); sessionSoon(); await pjOpen(nid);
 }
 async function bvPrepare() {   // al final de bootApp, la primera vez
   BV = {step: 'hola', hist: [], main: PJ.cur, store: syAvail() ? 'both' : 'file', proj: 'new', lang: UI_LANG};

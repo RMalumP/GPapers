@@ -147,6 +147,7 @@ function cfgBodies() {
     + cChk(c.inboxBtn, "setCfg('inboxBtn', this.checked); inboxDraw()", 'Mostrarla solo al pulsar 🗃️ en la cabecera', 'El botón 🗃️ aparece cuando hay PDF por citar.'))
     + cfgBlk('tools', '🧰 Espacio y herramientas', ci(`<details class="cs" ${CFG_OPEN.has('sto') ? 'open' : ''} data-ontoggle="stoToggle(this.open)"><summary>Espacio usado en este navegador</summary><div class="csb" id="cfgSto">${(CFG_TAB === 'da' || CFG_Q) && CFG_OPEN.has('sto') ? stoHTML() : ''}</div></details>`)
     + ci(`<p class="row cfgrt"><button data-onclick="txBuild()" title="Saca el texto de los PDF y EPUB que este navegador ya tiene copiados, para poder buscar dentro de ellos">🔎 Preparar la búsqueda en el texto de los PDF y EPUB</button></p>`)
+    + ci(`<p class="row cfgrt"><button data-onclick="bvRestore()" title="Si borraste «Mi proyecto Prueba» (con los papers de ejemplo), lo vuelve a crear y lo abre; si ya existe, lo abre">🧪 Recuperar el proyecto de prueba</button></p>`)
     + ci(`<p class="row cfgrt"><button data-onclick="retrCheck()" title="Envía a OpenAlex los DOI de los papers de este proyecto y marca los que la revista retiró">⚠ Comprobar si algún paper está retractado (OpenAlex)</button></p>`)
     + cChk(c.jsonPretty, "setCfg('jsonPretty', this.checked)", 'Guardar el archivo JSON con sangría', 'Más fácil de leer a mano, pero más grande y algo más lento.'))};
 }

@@ -2,6 +2,9 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.57: recuperar el proyecto de prueba
+- **Nuevo**: en Configuración → «Datos y Drive» (bloque «Espacio y herramientas») hay un botón **🧪 Recuperar el proyecto de prueba**. Si «Mi proyecto Prueba» (el de la bienvenida, con los papers de ejemplo) se borró, lo vuelve a crear en el idioma actual y lo abre; si todavía está en la lista, solo lo abre. Hace falta abrir GPaper desde la web (para leer el ejemplo).
+
 ## v40.56: bienvenida, idioma a la izquierda y ✕ para cerrar
 - **Cambiado**: en la bienvenida de la primera carga, el selector de idioma (🌐 ES · EN) pasa a la esquina superior izquierda y la ✕ para cerrar (equivale a «Decidir más tarde») se ve también en el ordenador, arriba a la derecha, como botón redondo. En el móvil no cambia.
 
