@@ -82,9 +82,12 @@ function rpRows(p) {   // [etiqueta, html] de lo que tiene datos, en el orden de
   add('Añadido', esc(rpDate(p.created))); add('Modificado', esc(rpDate(p.modified)));
   return R;
 }
-function rpAbs(p) {   // el resumen («**Resumen:** …», como lo trae OpenAlex a las notas generales) o, si no hay, las notas generales
+function rpAbs(p) {   // el resumen («**Resumen:** …», en la nota de la plantilla «Resumen y palabras clave» o como lo trae OpenAlex a las notas generales) o, si no hay, las notas generales
+  const rx = /(?:^|\n)\s*\**(?:Resumen|Abstract)\s*:?\**\s*:?\s*([\s\S]*?)(?=\n\s*\n|\n\s*\*\*[^*\n]+:\*\*|$)/i;
+  const n = (p.notes || []).find(x => x.tpl === 't_abs'), a = n && rx.exec(String(n.content || ''));   // v40.59
+  if (a && a[1].trim()) return {abs: true, t: a[1].trim()};
   const g = String(p.general || '').trim(); if (!g) return null;
-  const m = /(?:^|\n)\s*\**(?:Resumen|Abstract)\s*:?\**\s*:?\s*([\s\S]*?)(?=\n\s*\n|\n\s*\*\*[^*\n]+:\*\*|$)/i.exec(g);
+  const m = rx.exec(g);
   return m && m[1].trim() ? {abs: true, t: m[1].trim()} : {abs: false, t: g};
 }
 const rpBlk = (id, t, body, open = true) => `<details class="rpb" data-b="${id}" ${RP.fold.has(id) === open ? '' : 'open'} data-ontoggle="rpFold('${id}',this.open,${open})"><summary>${t}</summary><div class="rpbb">${body}</div></details>`;

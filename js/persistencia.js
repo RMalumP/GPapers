@@ -142,6 +142,8 @@ function validate(d) {
   if (d.settings.jsonPretty !== true) delete d.settings.jsonPretty;   // JSON con sangría (opcional)
   if (!Array.isArray(d.settings.templates)) d.settings.templates = defSettings().templates;
   d.settings.templates = d.settings.templates.filter(t => t && typeof t.name === 'string' && typeof t.text === 'string').map(t => ({id: idFix(t.id) || uid(), name: t.name, text: t.text}));
+  if (sIn.tplAbs !== 1) { if (!d.settings.templates.some(t => t.id === 't_abs')) d.settings.templates.push(TPL_ABS()); }   // v40.59: la plantilla nueva llega una vez a quien ya tenía las suyas (si la borra, no vuelve)
+  d.settings.tplAbs = 1;
   d.settings.customTypes = [...new Map((Array.isArray(sIn.customTypes) ? sIn.customTypes : []).map(ctClean).filter(Boolean).map(c => [c.id, c])).values()];
   syncTypes(d.settings.customTypes); d.papers.concat(d.trash.map(t => t.paper)).forEach(p => { if (/^ct_/.test(p.type) && !CTYPES.has(p.type)) p.type = 'articulo'; });
   d.settings.customStyles = [...new Map((Array.isArray(sIn.customStyles) ? sIn.customStyles : []).map(cuClean).filter(Boolean).map(c => [c.id, c])).values()];
