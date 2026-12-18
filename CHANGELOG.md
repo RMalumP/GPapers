@@ -3,7 +3,7 @@
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
 ## v40.58: panel derecho «▥ Ficha», con la vista previa del PDF y el visor de PDF dentro
-- **Nuevo panel a la derecha de la lista** (ordenador), como el de Zotero. Se abre y se cierra con el botón **▥** (Ficha), en la fila de «Nuevo paper» (solo el icono: así la fila sigue cabiendo con secciones y etiquetas). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones, casillas y enlaces) la elige; ↑/↓ con el teclado también. El panel enseña:
+- **Nuevo panel a la derecha de la lista** (ordenador), como el de Zotero. Se abre y se cierra con el botón **▥** (Ficha), arriba a la derecha en la cabecera, junto a «Archivo» (encima de donde sale el panel; en la fila de «Nuevo paper» quitaba sitio a las secciones y etiquetas). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones, casillas y enlaces) la elige; ↑/↓ con el teclado también. El panel enseña:
   - la **vista previa** de la primera página del PDF, a lo ancho del panel (del archivo si se puede leer sin preguntar; si no, la portada guardada). Va **arriba** de serie; se puede poner **abajo** o quitar en el ⋯ del panel o en Configuración → Apariencia → Qué se ve (se guarda con los datos: `rpPrev`);
   - el título, el estado de lectura y la valoración (se cambian ahí mismo);
   - **Información**: tipo, título, autores, año, revista o editorial, volumen, número, páginas, ISBN/ISSN, DOI (enlace), URL, consultado, clave de cita, añadido y modificado (solo lo que tiene datos; las etiquetas, las del tipo de cita);
