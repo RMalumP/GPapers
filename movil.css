@@ -165,6 +165,7 @@ html.mv dialog.ask{width:auto;max-width:calc(100vw - 32px);height:auto;max-heigh
 /* --- Menú de Sección y Etiquetas (al tocar su botón): mostrar debajo, agrupar o combinar, y elegir --- */
 html.tb #ctx.mvfm{max-height:min(70dvh,560px);min-width:240px;overflow-y:auto;overscroll-behavior:contain}
 html.tb #ctx .mvsw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px;flex-shrink:0}
+html.tb #ctx .mvd{display:inline-block;margin:0 4px 0 calc((min(var(--d),4) - 1) * 12px);opacity:.55}   /* v40.59: subsecciones en el menú de secciones */
 html.tb #ctx .mvn{margin-left:auto;padding-left:12px;opacity:.6;font-size:calc(13px * var(--fz,1))}
 html.tb #ctx.mvfm button{display:flex;align-items:center}
 html.tb #ctx button.ex{text-decoration:line-through;opacity:.75}
@@ -175,6 +176,7 @@ html.mv #mg .mgr>*{margin:0;min-width:0}html.mv #mg .mgr input[type=color]{width
 html.mv #mg .mgr{grid-template-columns:44px minmax(0,1fr);grid-template-areas:"c n" "s s" "q b"}html.mv #mg .mgr.mgkon{grid-template-columns:52px 44px minmax(0,1fr);grid-template-areas:"k c n" "s s s" "q q b"}
 html.mv #mg .mgk{grid-area:k}html.mv #mg .mgc{grid-area:c}html.mv #mg .mgn{grid-area:n;width:100%}html.mv #mg .mgd{grid-area:s;width:100%}html.mv #mg .mgn2{grid-area:q}html.mv #mg .mgb{grid-area:b;justify-self:end}
 html.mv #mg .mgk{grid-area:k;text-align:center}
+html.mv #mg .mgr.mgs{padding-left:calc(min(var(--d,0),4) * 10px)}html.mv #mg .mgr.mgs .mgb{flex-wrap:wrap;justify-content:flex-end;gap:4px}html.mv #mg .mgr.mgs .mgb button{min-width:36px;padding:4px 6px}   /* v40.59: subsecciones: menos sangría y los botones pueden pasar a otra línea */
 html.mv #mg .mgo select{width:100%}
 html.mv #ctx.colm{max-height:min(75dvh,600px);overflow-y:auto;overscroll-behavior:contain}html.mv #ctx .colr .colmv{min-width:44px;padding:8px 0;text-align:center}   /* columnas de la tabla: casillas grandes, sin pulsaciones largas */
 /* arrastrar un paper con el dedo a otra sección */

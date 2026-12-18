@@ -104,8 +104,14 @@ var GPLeer = GPLeer || function () {
   if (pub) csl.publisher = txt(pub);
   if (isbn) csl.ISBN = isbn; if (issn) csl.ISSN = issn;
   if (doi) csl.DOI = doi;
-  const abs = one('citation_abstract', 'dc.description', 'dcterms.abstract', 'eprints.abstract', 'og:description', 'description');
+  const abs = one('citation_abstract', 'dcterms.abstract', 'eprints.abstract', 'dc.description', 'dcterms.description') || txt(ld && typeof ld.abstract === 'string' ? ld.abstract : '') || one('og:description', 'description') || txt(ld && typeof ld.description === 'string' ? ld.description : '');
   if (abs && (academico || doi)) csl.abstract = abs.slice(0, 6000);
+  /* v1.6: las palabras clave (citation_keywords puede venir repetida o en una línea con «;»), de Dublin Core, PRISM o JSON-LD; GPaper las pone con el resumen en una nota */
+  const kws = [...all('citation_keywords', 'citation_keyword'), ...all('dc.subject', 'dcterms.subject'), ...all('prism.keyword', 'bepress_citation_keywords', 'eprints.keywords'),
+    ...(ld ? [].concat(ld.keywords || []).flatMap(k => typeof k === 'string' ? [k] : k?.name ? [k.name] : []) : []), ...((academico || doi) && !all('citation_keywords').length ? all('keywords') : [])];
+  const kwM = new Map(); for (const k of kws.flatMap(k => String(k).split(k.includes(';') || !k.includes(',') ? /\s*;\s*/ : /\s*,\s*/)).map(k => txt(k).replace(/[.;,]+$/, '')).filter(k => k && k.length < 120)) if (!kwM.has(k.toLowerCase())) kwM.set(k.toLowerCase(), k);
+  const kw = [...kwM.values()];   // sin repetidas (da igual mayúsculas); se queda la primera
+  if (kw.length && (academico || doi)) csl.keyword = kw.slice(0, 60).join('; ');
   const idioma = one('citation_language', 'dc.language', 'og:locale') || document.documentElement.lang;
   if (idioma) csl.language = idioma.slice(0, 10);
   if (type === 'thesis' && tesis) csl.publisher = tesis;

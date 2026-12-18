@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     eq('se marcan dos secciones y se ven los papers de cualquiera', [pg.evaluate("[...F.secs]"), pg.evaluate(ids)], [['sa', 'sc'], ['p1', 'p2', 'p4']])
     eq('las dos salen marcadas y en el resumen de filtros', [pg.evaluate("[...document.querySelectorAll('#secF2 .chip.on')].map(x => x.textContent)"), pg.evaluate("[...document.querySelectorAll('#actF .af')].map(b => b.textContent)")],
        [['Tema A', 'Tema C'], ['📁 Tema A ✕', '📁 Tema C ✕']])
-    pg.locator('#secF .chip', has_text='Tema A').click(); pg.wait_for_timeout(100)
+    pg.locator('#secF .str', has_text='Tema A').click(modifiers=['Control']); pg.wait_for_timeout(100)
     eq('pulsar otra vez una marcada la quita (también en la barra lateral)', [pg.evaluate("[...F.secs]"), pg.evaluate(ids)], [['sc'], ['p4']])
     pg.locator('#secF2 .chip', has_text='Tema B').click(); pg.locator('#actF .af', has_text='Tema C').click(); pg.wait_for_timeout(100)
     eq('cada sección del resumen se quita sola', [pg.evaluate("[...F.secs]"), pg.evaluate(ids)], [['sb'], ['p3']])

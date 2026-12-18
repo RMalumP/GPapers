@@ -1,6 +1,26 @@
 'use strict';
 /* ===== Importar referencias (BibTeX, RIS y DOI vía CrossRef) ===== */
 const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(/<[^>]+>/g, ''); return t.value.replace(/\s+/g, ' ').trim(); };
+/* ---- v40.59: el resumen y las palabras clave de lo importado, en una nota con la plantilla «Resumen y palabras clave» (t_abs) ---- */
+const absClean = s => String(s || '').replace(/<\/?(jats:)?(p|sec|title)\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' '}[m])).replace(/^\s*(abstract|resumen|summary)(\s*[:.]\s*|\s{2,})/i, '').replace(/\s+/g, ' ').trim().slice(0, 20000);   // sin etiquetas (JATS de CrossRef) ni «Abstract» delante; también en el worker (sin document)
+function kwList(...vals) {   // palabras clave de uno o varios campos («a; b», «a, b» o una por línea) → lista sin repetidas
+  const out = [], seen = new Set();
+  for (const v of vals.flat()) { const s = String(v || '').replace(/[{}]/g, '').trim(); if (!s) continue;
+    for (const w of s.split(/;|\n|\s+·\s+/.test(s) || !s.includes(',') ? /\s*(?:;|\n|\s·\s)\s*/ : /\s*,\s*/)) { const k = w.replace(/\s+/g, ' ').replace(/[.;,]+$/, '').trim(), l = k.toLowerCase(); if (k && k.length < 120 && !seen.has(l)) { seen.add(l); out.push(k); } } }
+  return out.slice(0, 80);
+}
+const tplAbs = () => db.settings.templates.find(t => t.id === 't_abs')?.text || TPL_ABS().text;
+function absFill(text, abs, kw) {   // pone el resumen y las palabras clave detrás de sus etiquetas («**Resumen:**», «**Palabras clave:**»); si no están, al final. Solo lo que esté vacío
+  const L = String(text || '').split('\n'), put = (rx, v) => { if (!v) return; const i = L.findIndex(l => rx.test(l)); if (i < 0) L.push((rx === ABS_RX ? '**Resumen:** ' : '**Palabras clave:** ') + v); else if (!L[i].replace(rx, '').replace(/^[\s*:]+/, '').trim()) L[i] = L[i].replace(/\s*$/, '') + ' ' + v; };
+  put(ABS_RX, abs); put(KW_RX, kw.join('; ')); return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const ABS_RX = /^\s*\*{0,2}\s*(resumen|abstract|summary)\b[^*\n]*?:?\s*\*{0,2}\s*:?/i, KW_RX = /^\s*\*{0,2}\s*(palabras clave|keywords|key words|descriptores)\b[^*\n]*?:?\s*\*{0,2}\s*:?/i;
+function absNoteAdd(p, abs, kw = []) {   // una sola nota por paper (marcada con tpl: 't_abs'); si ya está, solo rellena lo que le falte. → ¿ha cambiado?
+  abs = absClean(abs); kw = kwList(kw); if (!abs && !kw.length) return false;
+  const n = p.notes.find(x => x.tpl === 't_abs');
+  if (n) { const c = absFill(n.content, abs, kw); if (c === n.content) return false; n.content = c; return true; }
+  p.notes.push({id: uid(), sectionId: p.sectionIds?.find(i => db.sections.some(s => s.id === i)) || '', content: absFill(tplAbs(), abs, kw), tpl: 't_abs'}); return true;
+}
 const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
 const ACC = {"'": '\u0301', '`': '\u0300', '"': '\u0308', '^': '\u0302', '~': '\u0303'};
 const untex = s => s.replace(/\\(['`"^~])\s*\{?\\?([a-zA-Z])\}?/g, (_, a, c) => (c + ACC[a]).normalize('NFC')).replace(/\\c\s*\{?([cC])\}?/g, (_, c) => (c + '\u0327').normalize('NFC'))
@@ -62,7 +82,8 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
         pubDate: /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : isoDate(g('year'), g('month'), g('day')), origYear: origOf(g('origdate') || g('origyear')), thesisType: ty === 'tesis' ? thesisFrom(g('type'), type) : '', editors: names(f.editor).map(nm),
         isbn: g('isbn'), issn: g('issn'), series: g('series'), seriesNumber: g('seriesnumber'), institution: g('institution') !== venue ? g('institution') : '',
         docNumber: g('docnumber') || (ty === 'legislacion' ? '' : g('number')), subtype: g('type'), authorRole: g('authorrole'), userHandle: g('userhandle'), abbr: g('shorthand'), ecli: g('ecli'), conferenceName: ty === 'congreso' || ty === 'capitulo' ? '' : g('booktitle'), conferencePlace: '', conferenceDates: '',
-        authorType: raw.length && raw.every(a => /^\{[^,]*\}$/.test(a)) ? 'entidad' : 'auto', accessed: /^\d{4}-\d{2}-\d{2}$/.test(g('urldate')) ? g('urldate') : ''})});
+        authorType: raw.length && raw.every(a => /^\{[^,]*\}$/.test(a)) ? 'entidad' : 'auto', accessed: /^\d{4}-\d{2}-\d{2}$/.test(g('urldate')) ? g('urldate') : ''}),
+      abs: absClean(g('abstract')), kw: kwList(g('author_keywords'), g('keywords'), g('keywords-plus'), g('keywords_plus'))});   // v40.59: resumen y palabras clave (Scopus: author_keywords y keywords; WoS: Keywords y Keywords-Plus)
   }
   return out;
 }
@@ -75,18 +96,19 @@ function finRis(r) {   // convierte los campos RIS acumulados (r.raw) en una ref
   return {title: f('TI', 'T1'), authors: r.authors, year: f('PY', 'Y1', 'DA').match(/\d{4}/)?.[0] || '', venue, doi: normDoi(R.DO || ''), url: R.UR || '', type: ty,
     ...refFields(ty, {volume: R.VL, issue: R.IS, pages, publisher: ty === 'jurisprudencia' ? R.DB : R.PB && R.PB !== venue ? R.PB : '', place: R.CY, edition: R.ET, pubDate: isoDate(...da), origYear: origOf(R.OP), thesisType: ty === 'tesis' ? thesisFrom(R.M3, '') : '',
       editors: r.editors, accessed: isoDate(...y2),
-      isbn: ty === 'articulo' ? '' : R.SN, issn: ty === 'articulo' ? R.SN : '', series: R.T3, seriesNumber: ty === 'articulo' ? '' : R.IS, conferencePlace: R.AD, docNumber: R.M1, subtype: R.M3, authorRole: R.C1, userHandle: R.C2, abbr: R.J2, ecli: R.C3})};
+      isbn: ty === 'articulo' ? '' : R.SN, issn: ty === 'articulo' ? R.SN : '', series: R.T3, seriesNumber: ty === 'articulo' ? '' : R.IS, conferencePlace: R.AD, docNumber: R.M1, subtype: R.M3, authorRole: R.C1, userHandle: R.C2, abbr: R.J2, ecli: R.C3}), abs: absClean(R.AB || R.N2 || ''), kw: kwList(...(r.kw || []))};
 }
 function parseRis(t) {
   const out = []; let r = null;
   for (const line of t.split(/\r?\n/)) {
     const m = /^([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line); if (!m) continue;
     const [, k, v] = m;
-    if (k === 'TY') { if (r) out.push(finRis(r)); r = {type: RIST[v.trim()] || 'articulo', authors: [], editors: [], raw: {}}; }
+    if (k === 'TY') { if (r) out.push(finRis(r)); r = {type: RIST[v.trim()] || 'articulo', authors: [], editors: [], raw: {}, kw: []}; }
     else if (!r) continue;
     else if (k === 'ER') { out.push(finRis(r)); r = null; }
     else if (k === 'AU' || k === 'A1') r.authors.push(fixAuthor(v));
     else if (k === 'A2' || k === 'ED') r.editors.push(fixAuthor(v));
+    else if (k === 'KW' || k === 'DE' || k === 'ID') { if (v.trim()) r.kw.push(v.trim()); }   // v40.59: palabras clave (una por línea; DE e ID: las de Web of Science)
     else if (v.trim()) r.raw[k] ||= v.trim();
   }
   if (r) out.push(finRis(r));
@@ -155,7 +177,7 @@ function parseCsl(t) {
     return {title: cleanText(x.title), authors: (x.author || []).map(nm).filter(Boolean), year: is[0] ? String(is[0]) : '', venue: cleanText(pub ? x.publisher || x['container-title'] : x['container-title'] || ''), doi: normDoi(x.DOI), url: x.URL || '', type: ty,
       ...refFields(ty, {volume: str(x.volume), issue: str(x.issue), pages: normPages(x.page), publisher: pub ? '' : cleanText(x.publisher), place: str(x['publisher-place']), edition: str(x.edition), editors: (x.editor || []).map(nm).filter(Boolean),
         pubDate: is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
-      general: cleanText(x.abstract || '')}; });
+      general: cleanText(x.abstract || ''), abs: absClean(x.abstract || ''), kw: kwList(...[].concat(x.keyword || [])), genAbs: true}; });   // genAbs: lo de general es el resumen (con la nota de la plantilla, no se repite)
 }
 /* ---- Buscar por ISBN (Open Library) o por título (CrossRef) ---- */
 const isIsbn = s => { const d = String(s || '').replace(/^isbn[:\s]*/i, '').replace(/[\s-]/g, '').toUpperCase(); return /^(97[89]\d{10}|\d{9}[\dX])$/.test(d) ? d : ''; };
@@ -191,8 +213,8 @@ function parseSd(t) {   // un registro por bloque separado por una línea en bla
   return t.split(/\n\s*\n/).map(b => b.split(/\r?\n/).map(l => l.trim()).filter(Boolean)).filter(L => L.length >= 3 && L.some(l => /^(Volume|ISSN|ISBN|Pages)\s|doi\.org/.test(l))).map(L => {
     const r = {authors: sdAuthors(L[0]), title: L[1].replace(/,\s*$/, ''), year: '', venue: '', doi: '', url: '', type: 'articulo', general: ''}, o = {}, notes = [];
     for (const raw of L.slice(2)) { const l = raw.replace(/[,.]\s*$/, ''); let m;
-      if ((m = /^Abstract:\s*(.*)$/i.exec(raw))) notes.push('**Resumen:** ' + m[1]);
-      else if ((m = /^Keywords:\s*(.*)$/i.exec(raw))) notes.push('**Palabras clave:** ' + m[1]);
+      if ((m = /^Abstract:\s*(.*)$/i.exec(raw))) { notes.push('**Resumen:** ' + m[1]); r.abs = absClean(m[1]); }
+      else if ((m = /^Keywords:\s*(.*)$/i.exec(raw))) { notes.push('**Palabras clave:** ' + m[1]); r.kw = kwList(m[1]); }
       else if ((m = /^Volume\s+(.+)$/i.exec(l))) o.volume = m[1];
       else if ((m = /^(?:Issue|Number)\s+(.+)$/i.exec(l))) o.issue = m[1];
       else if ((m = /^Pages?\s+(.+)$/i.exec(l))) o.pages = normPages(m[1]);
@@ -205,7 +227,7 @@ function parseSd(t) {   // un registro por bloque separado por una línea en bla
       else if (!r.venue) r.venue = l;
     }
     if (o.isbn && !o.volume) r.type = 'libro';
-    if (notes.length) r.general = notes.join('\n\n');
+    if (notes.length) { r.general = notes.join('\n\n'); r.genAbs = true; }
     return {...r, ...refFields(r.type, o)};
   });
 }
@@ -323,9 +345,10 @@ function impDraw() {
   } else {
     const R = IMP.refs, nd = R.filter(r => r.dup || r.near).length;
     h += (IMP.intro ? `<p class="empty" style="margin-top:0">${esc(IMP.intro)}</p>` : '') + `<p>${R.length} encontrados${nd ? ` · ${nd} posibles duplicados (desmarcados)` : ''}</p><div class="ilist">${R.map((r, i) => `<label class="irow"><input type="checkbox" ${r.on ? 'checked' : ''} ${r.bad ? 'disabled' : ''} data-onchange="impOn(${i},this.checked)"><span><b>${esc(r.title || '(sin título)')}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}${r.bad ? ' <span class="tag-dup">No legible</span>' : ''}<br><small>${esc(r.authors.join('; '))}${r.year ? ' · ' + esc(r.year) : ''}${r.venue ? ' · ' + esc(r.venue) : ''}${r.why ? ' · <b>' + esc(r.why) + '</b>' : r.cites != null ? ' · citado ' + r.cites + (r.cites === 1 ? ' vez' : ' veces') : ''}</small></span></label>`).join('')}</div>
-      <div class="grid" style="margin-top:10px"><label>Sección<select id="iSec"><option value="">(ninguna)</option>${db.sections.map(s => `<option value="${s.id}" ${sec1() === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+      <div class="grid" style="margin-top:10px"><label>Sección<select id="iSec"><option value="">(ninguna)</option>${secOpts(sec1())}</select></label>
       <label>Etiqueta<select id="iTag"><option value="">(ninguna)</option>${db.tags.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
       <label>Estado de lectura<select id="iRd">${Object.entries(READ).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label></div>
+      ${(n => n ? `<label class="qinc iabs"><input type="checkbox" id="iAbs" ${db.settings.impAbs === false ? '' : 'checked'}> Añadir el resumen y las palabras clave como nota <small>(plantilla «${esc(db.settings.templates.find(t => t.id === 't_abs')?.name || TPL_ABS().name)}»; ${n === 1 ? 'lo trae 1 referencia' : `lo traen ${n} referencias`})</small></label>` : '')(R.filter(r => r.abs || r.kw?.length).length)}
       <div class="row" style="margin-top:12px"><button class="pri" id="iGo" data-onclick="impGo()"></button>${close}</div>`;
   }
   $('#imp').innerHTML = h;
@@ -334,10 +357,13 @@ function impDraw() {
 const impCount = () => $('#iGo').textContent = 'Importar ' + IMP.refs.filter(r => r.on).length;
 function impGo() {
   const L = IMP.refs.filter(r => r.on); if (!L.length) return say('No hay ninguna referencia marcada.');
-  const sec = $('#iSec').value, tag = $('#iTag').value, rd = $('#iRd').value, now = new Date().toISOString();
+  const sec = $('#iSec').value, tag = $('#iTag').value, rd = $('#iRd').value, now = new Date().toISOString(), ab = $('#iAbs');
+  if (ab && (db.settings.impAbs !== false) !== ab.checked) db.settings.impAbs = ab.checked;   // v40.59: se recuerda
+  const useAbs = !!ab?.checked;
   const used = keysUsed();
   const n0 = db.papers.length; L.forEach(r => db.papers.push(NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: rd, rating: 0, sectionIds: sec ? [sec] : [], authors: r.authors, year: r.year ? +r.year : '', url: r.url || '', type: r.type,
-    venue: r.venue || '', doi: r.doi || '', ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Importado'}]})));
+    venue: r.venue || '', doi: r.doi || '', ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: useAbs && r.genAbs && (r.abs || r.kw?.length) ? '' : r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Importado'}]})));
+  if (useAbs) L.forEach((r, i) => absNoteAdd(db.papers[n0 + i], r.abs, r.kw));   // v40.59: el resumen y las palabras clave, en una nota con su plantilla
   const rel = typeof vxRefLink === 'function' ? vxRefLink(db.papers.slice(n0).map(p => p.id)) : 0;   // desde una cita del visor, queda en Relaciones
   markDirty(); $('#imp').close(); if (VW.open && !VW.dock) RENDER_VW = true; else render(); toast(`Se añadieron ${L.length === 1 ? "1 paper" : L.length + " papers"}.${rel ? ' En Relaciones, como citado por el que lees.' : ''}`, [{t: "Deshacer", fn: undo}], 6000);   // una sola operación: un único Ctrl+Z la deshace
 }

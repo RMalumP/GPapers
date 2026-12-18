@@ -37,6 +37,7 @@ aside.min .dot{position:absolute;top:6px;right:6px}.sb .chip{margin:2px 4px 2px 
 .th{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.th h3{margin:0}.tl{display:inline-flex;flex-wrap:wrap}.card>.tl{display:flex;margin-bottom:2px}
 #ctx{position:fixed;z-index:50;display:flex;flex-direction:column;min-width:180px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 4px 16px #0004}
 #ctx[hidden]{display:none}#ctx button{border:0;background:none;text-align:left}#ctx button:hover{background:var(--bg)}.ctxh{font-size:calc(12px * var(--fz,1));opacity:.7;padding:4px 8px}
+#ctx button.ssub{padding-left:calc(8px + min(var(--d),4) * 14px)}.secrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 4px}   /* v40.59: subsecciones en menús y en la ficha */
 .ct{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .sm,.ct button{font-size:calc(13px * var(--fz,1));padding:1px 8px}.ct .rd{margin-left:auto}.ct .x{margin-left:0;border:0;background:none;color:var(--red);font-size:calc(16px * var(--fz,1));line-height:1;padding:2px 6px}
 .nts{margin-top:8px;display:flex;flex-direction:column;gap:8px;border-left:3px solid var(--bd);padding-left:10px}.ntx{white-space:pre-wrap;margin-top:2px}
@@ -264,6 +265,8 @@ html:not(.mv) main>.row.wrapc .chip{max-width:100%;overflow:hidden;text-overflow
 #list .card.over.insB,#list .card.over.insA,#list tr.rw.over{background:inherit}
 .gbox>h2.grp{cursor:pointer;user-select:none}.gbox .gcar{display:inline-block;width:1.1em;opacity:.6;font-size:.8em}
 .gbox.fold>h2.grp{margin-bottom:4px;opacity:.85}
+.gbox.gsub{margin-left:calc(min(var(--d),4) * 16px)}.gbox.gsub>h2.grp{font-size:calc((17px - min(var(--d),4) * 1px) * var(--fz,1))}   /* v40.59: subsecciones en la vista agrupada */
+.cw.csub>.chip::before{content:"↳ ";opacity:.55}
 #actF:not([hidden])~#list>.gbox:first-child>h2.grp{margin-top:6px}   /* con la fila de filtros encima, la primera sección va pegada a ella */
 
 /* Panel de ☑ (Selección) compacto y menú de etiquetas de la tabla (v39.31) */
@@ -398,7 +401,8 @@ details.nfold>summary .npv{flex:1;min-width:0;overflow:hidden;text-overflow:elli
 html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot [data-onclick="grOpen()"]{display:none!important}
 /* v40.6: Gestionar secciones y etiquetas */
 #mg .mgr{display:flex;align-items:center;gap:6px;margin:0 0 6px;flex-wrap:nowrap}#mg .mgr .mgn{flex:1 1 30%;min-width:0}#mg .mgr .mgd{flex:1 1 40%;min-width:0}#mg .mgr .mgc{flex:none;width:38px;height:34px;padding:2px}
-#mg .mgn2{flex:none;opacity:.65;white-space:nowrap;min-width:5.5em;text-align:right}#mg .mgb{display:flex;gap:4px;flex:none}#mg .mgb button{padding:4px 9px}#mg .mgadd{margin:8px 0 4px}#mg .mgoh{display:block;opacity:.75;margin-bottom:6px}#mg details.mgod>summary{font-size:calc(14px * var(--fz,1))}
+#mg .mgr.mgs{padding-left:calc(var(--d,0) * 22px)}#mg .mgr.mgsub{border-left:2px solid var(--bd);margin-left:6px}#mg .mgr .mgb .mgsa,#mg .mgr .mgb .mgin,#mg .mgr .mgb .mgout{min-width:30px}   /* v40.59: subsecciones en el gestor */
+#mg .mgn2{flex:none;opacity:.65;white-space:nowrap;min-width:5.5em;text-align:right}#mg .mgb{display:flex;gap:4px;flex:none}#mg .mgb button{padding:4px 9px}#mg .mgb button:disabled{opacity:.35;cursor:default}#mg .mgadd{margin:8px 0 4px}#mg .mgoh{display:block;opacity:.75;margin-bottom:6px}#mg details.mgod>summary{font-size:calc(14px * var(--fz,1))}
 /* v40.6: barra lateral */
 #sg-search:not(.qon) label.qinc{display:none}#fs-rat .fh2.yrs+.fh2.yrs{margin-top:2px}#fs-rat .fht{font-weight:600;font-size:calc(13px * var(--fz,1))}
 .ctabs[hidden]{display:none}#cfg .cblk>.csb{gap:2px}#cfg .cblk>.csb>.ci>label:not(.cchk){margin:4px 0}
@@ -468,3 +472,37 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 #rpNt{display:none;flex:1 1 auto;min-height:0;min-width:0}#rp.nt #rpIn{display:none}#rp.nt #rpNt{display:flex}
 #rpNt>#dlg{position:relative;inset:auto;margin:0;flex:1 1 auto;width:auto;max-width:none;height:auto;max-height:none;min-width:0;border:0;border-radius:0;overflow:auto;padding:0 12px 16px;box-shadow:none;z-index:auto}
 #rpNt>#dlg>.dh{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0 8px;margin:0 0 6px;border-bottom:1px solid var(--bd)}
+/* ===== v40.59: árbol de secciones de la barra (js/arbol.js) ===== */
+#secF.stree,#secF[role=tree]{display:flex;flex-direction:column;gap:1px;margin:2px 0}
+#secF .str{display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 6px 2px calc(4px + min(var(--d,0),4) * 14px);border-radius:6px;cursor:pointer;user-select:none;font-size:calc(14px * var(--fz,1));line-height:1.25;border:1px solid transparent;outline:none}
+#secF .str:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+#secF .str:focus-visible{border-color:var(--pri)}
+#secF .str.on{background:color-mix(in srgb,var(--pri) 16%,transparent);font-weight:600}
+#secF .stc{flex:none;width:12px;text-align:center;font-size:calc(11px * var(--fz,1));opacity:.65}
+#secF .sdot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c,#888)}
+#secF .sico{flex:none;width:12px;text-align:center;font-size:calc(12px * var(--fz,1))}
+#secF .stn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#secF .str .cn{flex:none;opacity:.6;font-weight:400;font-size:calc(12px * var(--fz,1))}
+#secF .stin{flex:1;min-width:0;padding:1px 4px;font:inherit}
+#secF .str.over{outline:2px dashed var(--pri);outline-offset:-1px}
+#secF .str.din{background:color-mix(in srgb,var(--pri) 22%,transparent);outline:2px solid var(--pri);outline-offset:-2px}
+#secF .str.dbef{box-shadow:inset 0 2px 0 var(--pri)}#secF .str.daft{box-shadow:inset 0 -2px 0 var(--pri)}
+#secF .str.drg{opacity:.45}
+#secF .stempty{margin:4px 6px;font-size:calc(13px * var(--fz,1));opacity:.8}
+aside.min #fs-sec .fhx{display:none}
+/* ===== v40.59: modo Carpetas de la barra lateral: secciones arriba (--sth del alto), separador y lo demás debajo ===== */
+#sg-tree[hidden],#stSplit[hidden],#sbBot[hidden]{display:none!important}
+html:not(.mv) aside.fmode #sbMain{overflow:hidden;padding-bottom:0}
+aside.fmode #sg-tree{display:flex;flex-direction:column;flex:0 1 calc(var(--sth,.6) * 100%);min-height:90px;overflow:hidden;padding:0 2px}
+aside.fmode #sg-tree #fs-sec{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0}
+aside.fmode #sg-tree #fs-sec>.fh2{flex:none;margin-top:4px}
+aside.fmode #sg-tree #fs-sec>.fsb{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+aside.fmode #sg-tree #fs-sec.fold>.fsb{display:none}
+aside.fmode #stSplit{flex:none;height:9px;margin:2px 6px;cursor:row-resize;border-radius:4px;background:linear-gradient(var(--bd),var(--bd)) center/40px 3px no-repeat;touch-action:none}
+aside.fmode #stSplit:hover,aside.fmode #stSplit.on,aside.fmode #stSplit:focus-visible{background-color:color-mix(in srgb,var(--pri) 25%,transparent);outline:none}
+aside.fmode #sbBot{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-height:70px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:6px}
+aside.fmode.fbh-sort #sg-sort,aside.fmode.fbh-tag #fs-tag,aside.fmode.fbh-read #fs-read,aside.fmode.fbh-rat #fs-rat,aside.fmode.fbh-rat #fs-yr,aside.fmode.fbh-fav #sg-fav,aside.fmode.fbh-rec #sg-rec,aside.fmode.fbh-rev #sg-rev,aside.fmode.fbh-rl #sg-rl{display:none!important}
+aside.fmode.fbh-tag.fbh-read.fbh-rat #sg-filt{display:none}
+aside.min.fmode #sg-tree .fh2 b,aside.min.fmode #sg-tree .fh2 .car,aside.min.fmode #secF .stn,aside.min.fmode #secF .cn,aside.min.fmode #secF .stc,aside.min.fmode #secF .sico,aside.min.fmode #secF .stempty{display:none}
+aside.min.fmode #secF .str{justify-content:center;padding:4px 0}aside.min.fmode #secF .strx{display:none}aside.min.fmode #secF .sdot{width:14px;height:14px}
+aside.min.fmode #stSplit{margin:2px}

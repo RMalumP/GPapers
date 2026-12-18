@@ -181,6 +181,12 @@ with sync_playwright() as pw:
         A.evaluate("window.REQ = {}; DOCSET.gp_fn = null"); A.select_option('#cSty', 'apa'); A.wait_for_timeout(300)
         A.evaluate("DOC.length = 0; DOCSET.gpc = {}; DOCSET.gp_goal = 10; DOCSET.gp_day = {d: today(), w0: 0}; insertOutline()"); A.wait_for_timeout(300)
         eq('▤ un título 1 por sección', A.evaluate("DOC.filter(x => x.kind === 'h').map(x => [x.lv, x.text])"), [[1, 'Capítulo 2']])
+        # v40.59: con subsecciones, cada nivel un título más
+        A.evaluate("DOC.length = 0; db.sections.push({id: 'sx1', name: 'Apartado', color: '#888', tagIds: [], parentId: db.sections[0].id}, {id: 'sx2', name: 'Subapartado', color: '#888', tagIds: [], parentId: 'sx1'}); insertOutline()"); A.wait_for_timeout(300)
+        eq('▤ subsecciones: Título 2 y Título 3', A.evaluate("DOC.filter(x => x.kind === 'h').map(x => [x.lv, x.text])"), [[1, 'Capítulo 2'], [2, 'Apartado'], [3, 'Subapartado']])
+        eq('filtro de Citar y tabla de síntesis: las secciones en árbol', [A.evaluate("drawFilters(); [...$('#fSec').options].slice(1).map(o => o.textContent.trim())"), A.evaluate("secTree().map(({s}) => 'Sección: ' + secPath(s.id))")],
+           [['Capítulo 2', '↳ Apartado', '↳ Subapartado'], ['Sección: Capítulo 2', 'Sección: Capítulo 2 › Apartado', 'Sección: Capítulo 2 › Apartado › Subapartado']])
+        A.evaluate("db.sections.splice(-2); DOC.length = 0; DOCSET.gpc = {}; DOCSET.gp_goal = 10; DOCSET.gp_day = {d: today(), w0: 0}; insertOutline()"); A.wait_for_timeout(300)
         A.evaluate("DOC.push({kind: 'text', text: 'Uno dos tres cuatro cinco seis '}); insertCite(['p1'], [''], 'p')"); A.wait_for_timeout(300)
         A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(400)
         d = A.evaluate("$('#docInfo').textContent")

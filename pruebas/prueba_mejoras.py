@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     A.evaluate("$('#dp').close(); db.papers = db.papers.filter(p => !p.id.startsWith('z'))")
 
     # ---- 3. Mover y copiar entre proyectos
-    A.evaluate("db.sections.push({id: 'sc1', name: 'Intro', color: '#123456', tagIds: ['t1']}); db.papers.find(p => p.id === 'd1').sectionIds = ['sc1']; db.papers.find(p => p.id === 'd1').notes[0].sectionId = 'sc1'; db.papers.find(p => p.id === 'r1').related = ['d1']; db.papers.find(p => p.id === 'd1').related = ['r1']; markDirty()")
+    A.evaluate("db.sections.push({id: 'sc0', name: 'Marco', color: '#654321', tagIds: []}, {id: 'sc1', name: 'Intro', color: '#123456', tagIds: ['t1'], parentId: 'sc0'}); db.papers.find(p => p.id === 'd1').sectionIds = ['sc1']; db.papers.find(p => p.id === 'd1').notes[0].sectionId = 'sc1'; db.papers.find(p => p.id === 'r1').related = ['d1']; db.papers.find(p => p.id === 'd1').related = ['r1']; markDirty()")
     A.evaluate("psOpen()"); A.wait_for_timeout(200)
     eq('sin papers seleccionados avisa', ('Selecciona antes' in A.inner_text('#toast'), A.evaluate("$('#ps').open")), (True, False))
     A.evaluate("pjNew()"); A.wait_for_timeout(600); A.keyboard.type('Destino'); A.keyboard.press('Enter'); A.evaluate("db.tags.push({id: 'zz', name: 'clave', color: '#999'}); markDirty()"); A.wait_for_timeout(600)
@@ -71,7 +71,7 @@ with sync_playwright() as pw:
     A.evaluate(f"pjOpen('{dest}')"); A.wait_for_timeout(800)
     eq('en el destino: papers, notas y relaciones entre ellos', A.evaluate("[db.papers.map(p => p.id).sort(), db.papers.find(p => p.id === 'd1').related, db.papers.find(p => p.id === 'd1').notes.map(n => n.content), db.papers.find(p => p.id === 'd1').related.length]"), [['d1', 'r1'], ['r1'], ['nota uno', 'nota dos'], 1])
     eq('las etiquetas se buscan por nombre (sin duplicar «Clave») y las que faltan se crean', A.evaluate("[db.tags.map(t => t.name).sort(), db.papers.find(p => p.id === 'd1').tagIds.includes('zz'), db.papers.find(p => p.id === 'd1').tagIds.length]"), [['Otra', 'clave'], True, 2])
-    eq('la sección se crea con su nota enlazada', A.evaluate("[db.sections.map(s => s.name), db.papers.find(p => p.id === 'd1').notes[0].sectionId === db.sections[0].id, db.sections[0].tagIds]"), [['Intro'], True, ['zz']])
+    eq('la sección se crea con su nota enlazada (v40.59: y con su madre, como subsección)', A.evaluate("(I => [db.sections.map(s => s.name), db.papers.find(p => p.id === 'd1').notes[0].sectionId === I.id, I.tagIds, secPath(I.id)])(db.sections.find(s => s.name === 'Intro'))"), [['Marco', 'Intro'], True, ['zz'], 'Marco › Intro'])
     A.evaluate("SEL.add('d1'); psOpen()"); A.click('#ps input[value=move]'); A.evaluate("document.querySelector('#ps .pji2').click()"); A.wait_for_timeout(500)
     eq('mover a un proyecto que ya tiene ese paper: llega con otro id', A.evaluate("[db.papers.map(p => p.id), db.papers[0].related]"), [['r1'], []])
     A.evaluate("pjOpen(PJ.list[0].id)"); A.wait_for_timeout(800)

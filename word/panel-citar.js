@@ -249,7 +249,7 @@ function drawCite() {
   $('#bFlt').textContent = '⚲ Filtros' + (nf ? ` (${nf})` : '') + ($('#flt').hidden ? ' ▾' : ' ▴');
   $('#onlyBar').hidden = !only; if (only) $('#onlyBar').innerHTML = (only === 'doc' ? 'Solo los papers de este documento' : 'El paper de lo seleccionado') + ' <button class="lnk" id="bAllP">Ver todos</button>';
   $('#fDoc').checked = only === 'doc';
-  const IB = isIbid(q) ? new Set(lastIds()) : null, L = IB ? [...IB].map(id => GPW.lib.get(id)) : db.papers.filter(p => (only === 'doc' ? GPW.docIds.has(p.id) : !only || p.id === only) && matches(p, q) && (!s || p.sectionIds.includes(s)) && (!t || p.tagIds.includes(t))).sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0));
+  const IB = isIbid(q) ? new Set(lastIds()) : null, L = IB ? [...IB].map(id => GPW.lib.get(id)) : db.papers.filter(p => (only === 'doc' ? GPW.docIds.has(p.id) : !only || p.id === only) && matches(p, q) && (!s || secHas(p, s)) && (!t || p.tagIds.includes(t))).sort((a, b) => COLLW.compare(sortK(a), sortK(b)) || (+a.year || 0) - (+b.year || 0));
   const R = {leido: 'Leído', leyendo: 'Leyendo', por_leer: 'Por leer'}, ty = p => TYPES[p.type] || CTYPES.get(p.type)?.name || '';
   const chips = p => { const n = GPW.docCnt.get(p.id) || 0, A = annsOf(p).length, pdf = p.pdf || p.pdf2;
     return [n ? `<i class="c" title="Veces que lo citas en este documento">❝ ${n === 1 ? 'citado 1 vez' : `citado ${n} veces`}</i>` : '', N.has(p.id) ? '<i class="n">📚 solo bibliografía</i>' : '', p.retracted ? '<i class="w">⚠ Retractado</i>' : '',

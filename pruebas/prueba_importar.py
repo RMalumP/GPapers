@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     pg.evaluate("t => impText(t)", SD)
     eq('ScienceDirect: la vista previa lo lista', pg.evaluate("[IMP.mode, IMP.refs.length, IMP.refs[0].on]"), ['prev', 1, True])
     pg.click('#iGo')
-    eq('y al importar el paper lleva los datos y el resumen', pg.evaluate("(p => [p.title, p.venue, p.volume, p.pages, p.issn, p.doi, p.general.slice(0, 12)])(db.papers.at(-1))"), ['Affective polarization in multiparty systems', 'Electoral Studies', '69', '102199', '0261-3794', '10.1016/j.electstud.2020.102199', '**Resumen:**'])
+    eq('y al importar el paper lleva los datos y el resumen (v40.59: en la nota «Resumen y palabras clave»)', pg.evaluate("(p => [p.title, p.venue, p.volume, p.pages, p.issn, p.doi, p.general, p.notes[0].content.slice(0, 12), p.notes[0].tpl])(db.papers.at(-1))"), ['Affective polarization in multiparty systems', 'Electoral Studies', '69', '102199', '0261-3794', '10.1016/j.electstud.2020.102199', '', '**Resumen:**', 't_abs'])
     # ---- citas de Google Scholar
     for name, cite, au, rest in SCHOLAR:
         got = pg.evaluate(f"c => ({PICK})(parseCite(c))", cite)
