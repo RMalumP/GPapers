@@ -1,4 +1,4 @@
-# Pruebas (v40.54): la portada de un paper cuyo PDF no está en este dispositivo.
+# Pruebas (v40.55): la portada de un paper cuyo PDF no está en este dispositivo.
 # Antes, la portada (la primera página como imagen de la tarjeta) solo salía si el PDF se podía leer aquí sin preguntar (enlace con permiso
 # o copia del navegador); un PDF que solo estaba en Google Drive (subido desde otro dispositivo) dejaba la tarjeta con 📄 hasta abrirlo.
 # Ahora, al terminar la sincronización, se descargan de uno en uno los PDF de las tarjetas que se ven y se saca su portada, sin guardar el PDF.
