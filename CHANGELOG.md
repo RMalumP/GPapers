@@ -2,6 +2,17 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.58: panel derecho «▥ Ficha», con la vista previa del PDF y el visor de PDF dentro
+- **Nuevo panel a la derecha de la lista** (ordenador), como el de Zotero. Se abre y se cierra con **▥ Ficha**, en la fila de «Nuevo paper». Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones, casillas y enlaces) la elige; ↑/↓ con el teclado también. El panel enseña:
+  - la **vista previa** de la primera página del PDF, a lo ancho del panel (del archivo si se puede leer sin preguntar; si no, la portada guardada). Va **arriba** de serie; se puede poner **abajo** o quitar en el ⋯ del panel o en Configuración → Apariencia → Qué se ve (se guarda con los datos: `rpPrev`);
+  - el título, el estado de lectura y la valoración (se cambian ahí mismo);
+  - **Información**: tipo, título, autores, año, revista o editorial, volumen, número, páginas, ISBN/ISSN, DOI (enlace), URL, consultado, clave de cita, añadido y modificado (solo lo que tiene datos; las etiquetas, las del tipo de cita);
+  - secciones y etiquetas, el **resumen** (el «**Resumen:**» que OpenAlex deja en las notas generales) o, si no hay, las notas generales, los **adjuntos** (cada PDF con «Ver aquí» y «Abrir») y las notas (plegadas).
+- **Ancho a tu gusto**: se arrastra su borde izquierdo (doble clic: el de siempre, 380 px; con el teclado, ← →). Siempre queda sitio para la lista. Abierto o cerrado, el ancho, el paper elegido y los bloques plegados se recuerdan en este navegador.
+- **El visor de PDF en el panel**: «📄 Ver aquí» (o un clic en la vista previa) abre el visor de siempre **dentro del panel**, con todas sus herramientas (subrayar, notas, índice, buscar, anotaciones…), sin tapar la lista: se sigue eligiendo, filtrando y cambiando papers a la vez. Con el panel estrecho, la barra va solo con iconos (en dos filas si hace falta) y el panel de anotaciones se pone encima del PDF, como en una ventana estrecha. «←» (o Esc) vuelve a la ficha; **⤢** lo pasa a toda la pantalla en la misma página y, desde ahí, **⇥** lo devuelve al panel. El 📄 de la lista sigue abriendo el PDF como siempre.
+- En el móvil no hay panel. Código en `js/panel.js`; el visor (`js/visor.js`) se abre como ventana no modal dentro del panel (`VW.dock`).
+- **Pruebas**: `prueba_panel_ficha.py` (abrir y cerrar, elegir con clic y con el teclado, la información, el resumen, la vista previa arriba, abajo o sin ella, el ancho, el visor en el panel con sus herramientas a la vista, a toda la pantalla y de vuelta, Esc, que se recuerda al volver, el móvil y el inglés).
+
 ## v40.57: recuperar el proyecto de prueba
 - **Nuevo**: en Configuración → «Datos y Drive» (bloque «Espacio y herramientas») hay un botón **🧪 Recuperar el proyecto de prueba**. Si «Mi proyecto Prueba» (el de la bienvenida, con los papers de ejemplo) se borró, lo vuelve a crear en el idioma actual y lo abre; si todavía está en la lista, solo lo abre. Hace falta abrir GPaper desde la web (para leer el ejemplo).
 

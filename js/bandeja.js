@@ -553,7 +553,7 @@ async function webFin(C) {
   const {added, upd, inb} = C;
   if (inb.length) { db.inbox = [...(db.inbox || []), ...inb]; inboxDraw(); }
   if (!added.length && !upd.length && !inb.length) return;
-  markDirty(); if (VW.open) RENDER_VW = true; else render();
+  markDirty(); if (VW.open && !VW.dock) RENDER_VW = true; else render();
   const t = [added.length ? (added.length === 1 ? `«${shortTxt(added[0].title)}»` : `${added.length} papers`) : '', upd.length ? `${upd.length === 1 ? '1 que ya tenías' : upd.length + ' que ya tenías'} (con lo nuevo)` : '', inb.length ? `${inb.length} PDF a «PDF por citar»` : ''].filter(Boolean);
   toast('Desde el navegador: ' + t.join(', ') + '.', [{t: 'Deshacer', fn: undo}], 7000);
   for (const it of inb) if (vwCan()) try { const file = await pdfFile(inKey(it.id), it, false); if (file) await inboxScan(it.id, file); } catch (e) {}   // busca el DOI dentro del PDF

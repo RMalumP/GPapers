@@ -1,0 +1,184 @@
+'use strict';
+/* ===== Panel derecho (ordenador): la ficha del paper elegido y, en el mismo sitio, el visor de PDF =====
+   · Se abre y se cierra con «▥ Ficha» (fila de «Nuevo paper»). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones y enlaces)
+     la elige, como ↑/↓ con el teclado (KCUR, js/lista.js): el panel sigue al paper elegido.
+   · La ficha: la vista previa de la primera página del PDF (arriba, abajo o sin ella: Configuración → Apariencia → Qué se ve, o ⋯ del panel),
+     la información del paper (tipo, autores, revista, DOI…), lectura, valoración, secciones y etiquetas, el resumen o las notas generales y los adjuntos.
+   · «📄 Ver aquí» (o un clic en la vista previa) abre el visor de PDF de siempre dentro del panel, con todas sus herramientas, sin tapar la lista
+     (VW.dock, js/visor.js). «← Ficha» vuelve a la ficha; «⤢» lo pasa a toda la pantalla y «⇥», desde la pantalla completa, de vuelta al panel.
+   · El ancho se cambia arrastrando el borde izquierdo (doble clic: el de siempre). Abierto o cerrado, el ancho y los bloques plegados se recuerdan
+     con el estado de la interfaz (app.js → uiState). En el móvil no hay panel. */
+const RP = {on: false, w: 0, id: '', sig: '', gen: 0, fold: new Set()};
+const RP_W0 = 380;   // ancho de serie
+const RP_PV = new Map();   // <clave>|<nombre> → vista previa grande (JPEG) de la primera página; solo en esta sesión
+let RP_Q = Promise.resolve();   // se pintan de una en una
+const rpCan = () => !document.documentElement.classList.contains('mv') && !(typeof VW_TAB !== 'undefined' && VW_TAB);
+const rpPrevPos = () => ['top', 'bottom', 'off'].includes(db.settings.rpPrev) ? db.settings.rpPrev : 'top';
+const rpVwOn = () => typeof VW !== 'undefined' && VW.open && VW.dock;
+function rpToggle(on) {
+  on = on == null ? !RP.on : !!on; if (on && !rpCan()) return;
+  if (!on && rpVwOn()) vwClose();   // al cerrar el panel se cierra también el PDF que había en él
+  RP.on = on; rpShow(); if (on) { if (!RP.id && KCUR) RP.id = KCUR; rpDraw(true); kMark(); } uiSoon();
+}
+function rpShow() {
+  const a = $('#rp'), b = $('#tbRp'); if (!a) return; const on = RP.on && rpCan();
+  a.hidden = !on; a.classList.toggle('vw', on && rpVwOn()); document.body.classList.toggle('rpon', on);
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  rpWidth(RP.w, true); sbFit();
+}
+const rpMax = () => Math.max(300, Math.min(1400, innerWidth - 420));   // siempre queda sitio para la lista
+function rpWidth(w, quiet) {
+  const a = $('#rp'); if (!a) return; RP.w = w ? Math.round(w) : 0;
+  a.style.setProperty('--rpw', Math.max(260, Math.min(rpMax(), RP.w || RP_W0)) + 'px');
+  if (!quiet) uiSoon();
+}
+function rpWidthReset() { rpWidth(0); }
+function rpGripDown(e) {   // arrastrar el borde izquierdo cambia el ancho
+  if (e.button !== 0) return; e.preventDefault();
+  const a = $('#rp'), x0 = e.clientX, w0 = a.getBoundingClientRect().width; a.classList.add('rs'); document.body.classList.add('rprs');
+  const mv = ev => rpWidth(w0 - (ev.clientX - x0), true), up = () => { a.classList.remove('rs'); document.body.classList.remove('rprs'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); uiSoon(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+function rpGripKey(e) {   // ← → con el foco en el borde
+  const d = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0; if (!d) return;
+  e.preventDefault(); rpWidth($('#rp').getBoundingClientRect().width + d);
+}
+addEventListener('resize', () => { if (rpVwOn() && !rpCan()) rpVwDock(false); if (RP.on) { rpWidth(RP.w, true); rpShow(); } });   // la ventana pasa a ser de móvil: el PDF, a toda la pantalla
+/* El paper elegido: el del cursor de la lista (KCUR). kMark (js/lista.js) avisa aquí cada vez que cambia o se repinta la lista */
+function rpFollow() {
+  if (!RP.on || !rpCan()) return;
+  if (KCUR && KCUR !== RP.id && db.papers.some(p => p.id === KCUR)) { RP.id = KCUR; uiSoon(); }
+  rpDraw();
+}
+document.addEventListener('click', e => {   // un clic en una tarjeta o fila (no en sus botones, casillas, enlaces o etiquetas) la elige
+  if (!RP.on || !rpCan() || e.button) return;
+  const el = e.target.closest?.('#list .card[data-id], #list tr.rw[data-id]'); if (!el) return;
+  if (e.target.closest('button,a,input,label,select,textarea,summary,.chip,[contenteditable],[data-onclick],[data-oncontextmenu],.ntx')) return;
+  if (String(getSelection?.() || '').trim()) return;   // estaba seleccionando texto
+  KCUR = el.dataset.id; kMark();
+});
+function rpClear() { RP.id = ''; KCUR = ''; kMark(); rpDraw(true); }
+/* ---- La ficha ---- */
+const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).labels?.[k] : null) || FLBL[k]?.[baseT(p.type)] || FNAME[k] || k;
+  return lblSplit(raw).l.replace(/\s\*$/, ''); };
+const rpType = p => CTYPES.has(p.type) ? CTYPES.get(p.type).name : TYPES[p.type] || p.type || '';
+const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(isEn() ? 'en-GB' : 'es-ES', {dateStyle: 'short', timeStyle: 'short'}) : ''; };
+const RP_F = ['volume', 'issue', 'pages', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'isbn', 'issn', 'ecli'];
+function rpRows(p) {   // [etiqueta, html] de lo que tiene datos, en el orden de la ficha
+  const R = [], add = (l, h) => { if (h) R.push([l, h]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;
+  add('Tipo', esc(rpType(p)));
+  add('Título', tx(p.title)); if (p.alias) add('Título personalizado', tx(p.alias));
+  add(p.authors.length > 1 ? 'Autores' : 'Autor', p.authors.length ? `<span translate="no">${p.authors.map(a => esc(a)).join('<br>')}</span>` : '');
+  if (p.editors?.length) add('Editores', `<span translate="no">${(Array.isArray(p.editors) ? p.editors : [p.editors]).map(a => esc(a)).join('<br>')}</span>`);
+  add('Año', tx(p.year)); if (p.pubDate) add(rpLbl(p, 'pubDate'), tx(p.pubDate));
+  add(rpLbl(p, 'venue'), tx(p.venue));
+  for (const k of RP_F) add(rpLbl(p, k), tx(p[k]));
+  if (p.doi) add('DOI', `<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.doi)}</a>`);
+  if (/^https?:/i.test(p.url || '')) add('URL', `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>`);
+  add('Consultado', tx(p.accessed));
+  if (p.key) add('Clave de cita', tx(p.key));
+  add('Añadido', esc(rpDate(p.created))); add('Modificado', esc(rpDate(p.modified)));
+  return R;
+}
+function rpAbs(p) {   // el resumen («**Resumen:** …», como lo trae OpenAlex a las notas generales) o, si no hay, las notas generales
+  const g = String(p.general || '').trim(); if (!g) return null;
+  const m = /(?:^|\n)\s*\**(?:Resumen|Abstract)\s*:?\**\s*:?\s*([\s\S]*?)(?=\n\s*\n|\n\s*\*\*[^*\n]+:\*\*|$)/i.exec(g);
+  return m && m[1].trim() ? {abs: true, t: m[1].trim()} : {abs: false, t: g};
+}
+const rpBlk = (id, t, body, open = true) => `<details class="rpb" data-b="${id}" ${RP.fold.has(id) === open ? '' : 'open'} data-ontoggle="rpFold('${id}',this.open,${open})"><summary>${t}</summary><div class="rpbb">${body}</div></details>`;
+function rpFold(id, isOpen, def) { setHas(RP.fold, id, isOpen !== def); uiSoon(); }
+function rpPrevHTML(p) {
+  const c = covOf(p); if (!c || rpPrevPos() === 'off') return '';
+  const ep = isEpub(c.pf.name), d = RP_PV.get(c.key + '|' + c.pf.name) || covCached(p);
+  return `<div class="rppv${ep ? ' ep' : ''}" data-pv="${p.id}" role="button" tabindex="0" data-onclick="rpPrevGo('${p.id}',${c.n})" title="${ep ? 'Abrir el EPUB' : 'Ver el PDF aquí, en el panel'}: ${esc(c.pf.name)}">${d ? `<img src="${d}" alt="">` : `<span class="rppv0">${ep ? '📘' : '📄'}</span>`}</div>`;
+}
+function rpDocs(p) {
+  const L = pdfsOf(p).map(n => { const pf = p[pdfF(n)], ep = isEpub(pf.name), a = annN(pf);
+    return `<div class="rpdoc"><span class="rpdi">${ep ? '📘' : '📄'}</span><span class="rpdn" translate="no" title="${esc(pf.name)}">${esc(pf.name)}</span>${a ? `<small class="rpda" title="Subrayados y notas">${a} ✎</small>` : ''}<span class="rpdb">${ep ? '' : `<button class="sm" data-onclick="rpPdf('${p.id}',${n})" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">Ver aquí</button>`}<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'} como siempre (Ctrl + clic: lo contrario de lo elegido en Configuración)">Abrir</button></span></div>`; });
+  if (p.shots?.length) L.push(`<div class="rpdoc"><span class="rpdi">🖼</span><span class="rpdn">${p.shots.length === 1 ? 'Captura de la página web' : `${p.shots.length} capturas de páginas web`}</span><span class="rpdb"><button class="sm" data-onclick="shotMenu(event,'${p.id}')">Ver</button></span></div>`);
+  return L.join('');
+}
+function rpDraw(force) {
+  const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
+  a.classList.toggle('vw', rpVwOn());
+  const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
+  const sig = p ? JSON.stringify(p) + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : '-';
+  if (!force && sig === RP.sig) return; RP.sig = sig;
+  const st = box.scrollTop, head = t => `<div class="rph"><b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="openPaper('${p.id}')" title="Editar el paper (todas las pestañas)">✎<span class="bl"> Editar</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
+  if (!p) { box.innerHTML = head('Ficha') + '<p class="empty rpe">Elige un paper de la lista (un clic en su tarjeta o fila, o ↑/↓ con el teclado) para ver aquí sus datos y la vista previa de su PDF.</p>'; return; }
+  const ab = rpAbs(p), rows = rpRows(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
+  box.innerHTML = head('Ficha') + (pos === 'top' ? pv : '')
+    + `<h3 class="rptt" translate="no">${retrB(p)}${esc(p.alias || p.title) || '—'}</h3>`
+    + `<div class="rprd">${rdHTML(p)}${bibTag(p)}</div>`
+    + rpBlk('info', 'Información', `<dl class="rpdl">${rows.map(([l, h]) => `<dt>${esc(l)}</dt><dd>${h}</dd>`).join('')}</dl>`)
+    + rpBlk('cls', 'Secciones y etiquetas', (p.sectionIds.map(secById).filter(Boolean).map(s => chip(s, 1)).join('') || '<small class="empty">Sin secciones.</small>') + '<div class="rptg">' + (tagsOf(p) || '<small class="empty">Sin etiquetas.</small>') + '</div>')
+    + (ab ? rpBlk('abs', ab.abs ? 'Resumen' : 'Notas generales', `<div class="ntx md rpab" translate="no">${md(ab.t)}</div>`) : '')
+    + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p) || '<small class="empty">Sin PDF ni EPUB. Suelta uno sobre su tarjeta o enlázalo desde «Editar».</small>')
+    + rpBlk('notes', `Notas (${nn})`, nn ? notesHTML(p) : '<small class="empty">Este paper no tiene notas.</small>', false)
+    + (pos === 'bottom' ? pv : '');
+  box.scrollTop = st; hydrateImgs(); rpPrevFill(p);
+}
+function rpPrevGo(id, n) { const p = db.papers.find(x => x.id === id), pf = p?.[pdfF(n)]; if (!pf) return; isEpub(pf.name) ? pdfOpen(id, n) : rpPdf(id, n); }
+/* La vista previa: la primera página a lo ancho del panel, del archivo si se puede leer sin preguntar nada; si no, la portada guardada (la miniatura de la lista) */
+async function rpPrevFill(p) {
+  const c = covOf(p); if (!c || rpPrevPos() === 'off') return; const ck = c.key + '|' + c.pf.name, gen = ++RP.gen;
+  if (RP_PV.has(ck)) return;
+  const d = await (RP_Q = RP_Q.then(() => gen === RP.gen ? rpPrevMake(p, c) : '', () => '')).catch(() => '');
+  if (!d || gen !== RP.gen) return; RP_PV.set(ck, d); while (RP_PV.size > 16) RP_PV.delete(RP_PV.keys().next().value);
+  const el = $(`#rpIn .rppv[data-pv="${p.id}"]`); if (el) el.innerHTML = `<img src="${d}" alt="">`;
+}
+async function rpPrevMake(p, c) {
+  if (!isEpub(c.pf.name) && vwCan()) {
+    const file = await covQuiet(c.key, c.pf).catch(() => null);
+    if (file) { let doc; try { const L = await vwLib(); doc = await L.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+      const pg = await doc.getPage(1), v = pg.getViewport({scale: 1}), s = Math.min(3, 900 / v.width), vp = pg.getViewport({scale: s}), cv = document.createElement('canvas');
+      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await pg.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp}).promise;
+      return cv.toDataURL('image/jpeg', .85); } catch (e) {} finally { try { doc?.destroy(); } catch (e) {} } }
+  }
+  return await covGet(p).catch(() => '') || '';   // la portada de siempre (o la del EPUB)
+}
+function rpMenu(e) {
+  const P = rpPrevPos(), o = (v, t) => `<button data-onclick="ctxClose();rpPrevSet('${v}')">${tick(P === v)}${t}</button>`;
+  ctxShow(e, `<div class="ctxh">Vista previa del PDF</div>${o('top', 'Arriba')}${o('bottom', 'Abajo')}${o('off', 'No mostrar')}<hr><button data-onclick="ctxClose();rpWidthReset()">↔ Ancho normal</button>${RP.id ? '<button data-onclick="ctxClose();rpClear()">Quitar el paper elegido</button>' : ''}`);
+}
+function rpPrevSet(v) { setCfg('rpPrev', ['top', 'bottom', 'off'].includes(v) ? v : 'top'); rpDraw(true); if ($('#cfg')?.open) drawCfg(); }
+/* ---- El visor de PDF dentro del panel (js/visor.js: VW.dock) ---- */
+async function rpPdf(id, n) {
+  const p = db.papers.find(x => x.id === id); if (!p) return;
+  n = n || pdfsOf(p).find(k => !isEpub(p[pdfF(k)].name)); const pf = n && p[pdfF(n)]; if (!pf) return;
+  if (isEpub(pf.name) || !vwCan()) return pdfOpen(id, n);   // el EPUB (y sin PDF.js) se abren como siempre
+  if (!RP.on) rpToggle(true); RP.id = id; KCUR = id; kMark();
+  vwLib().catch(() => {});
+  try {
+    const file = await pdfFile(pdfKey(id, n), pf); if (!file) return;
+    VW.dockNext = true; await vwOpen({kind: 'paper', id, n}, file); covFromOpen(id, n, file); contSet(id, n);
+  } catch (e) { VW.dockNext = false; if (e.name !== 'AbortError') say(`No se pudo abrir el PDF: ` + e.message); }
+}
+function rpVwHost() { return $('#rpVw'); }
+document.addEventListener('keydown', e => {   // Esc en el visor del panel: una ventana no modal no recibe «cancel» del navegador
+  if (e.key !== 'Escape' || e.defaultPrevented || !rpVwOn() || !e.target.closest?.('#vw')) return;
+  e.preventDefault(); vwEsc();
+});
+function rpAfterVw() { rpShow(); rpDraw(true); }   // el visor del panel se cerró: vuelve la ficha
+/* Del panel a toda la pantalla y al revés, sin volver a abrir el PDF (se queda en la misma página) */
+function rpVwDock(on) {
+  if (!VW.open || !!VW.dock === !!on) return; if (on && !rpCan()) return;
+  const d = $('#vw'), an = vwAnchor(); if (VW.fs) vwFs(false);
+  if (on && !RP.on) { RP.on = true; rpShow(); uiSoon(); }
+  VW.skipClose = (VW.skipClose || 0) + 1; d.close();
+  if (on) {
+    rpVwHost().append(d); d.classList.add('vwpane'); VW.dock = true; d.show();
+    if (VW.pushed) { VW.pushed = false; VW.fsSkip = true; history.back(); }
+    if (RENDER_VW) { RENDER_VW = false; render(); }
+    if (VW.src?.kind === 'paper') { RP.id = VW.src.id; KCUR = VW.src.id; kMark(); }
+  } else {
+    document.body.append(d); d.classList.remove('vwpane'); VW.dock = false; d.showModal();
+    if (!VW_TAB) { try { history.pushState({vw: 1}, ''); VW.pushed = true; } catch (e) {} }
+  }
+  rpShow(); rpDraw(true); vwDockBtns();
+  requestAnimationFrame(() => { if (VW.fit) vwFitW(true); vwAnchorSet(an); vwOnScroll(); });
+}
+function vwDockBtns() {   // ⤢ y ⇥ (visor.css), y lo que dice «←» en cada sitio
+  const d = $('#vw'); if (!d) return; d.classList.toggle('vwrpok', rpCan());
+  const b = d.querySelector('.vwh > .vwib'); if (b) b.title = VW.dock ? 'Volver a la ficha (Esc)' : 'Volver a la lista (Esc)';
+}
