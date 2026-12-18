@@ -13,7 +13,7 @@ const hdr = () => { syIcon(); fitBars(); sbFit(); };   // syIcon también redibu
 // no caben enteras, pasan debajo en varias líneas (clase «wrapc»), como en el móvil, en vez de quedar tapadas
 let FIT_RO = null;
 /* Barra lateral (ordenador): fija y del alto de la pantalla; arriba (bajo la cabecera, que se va al bajar) y abajo el pie siempre a la vista */
-function sbFit() { const h = $('header'), a = $('#side'); if (!h || !a) return; const v = Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px'; if (a.style.getPropertyValue('--sbt') !== v) { a.style.setProperty('--sbt', v); sbFootFit(); } }
+function sbFit() { const h = $('header'), a = $('#side'); if (!h || !a) return; const v = Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px'; if (a.style.getPropertyValue('--sbt') !== v) { a.style.setProperty('--sbt', v); $('#rp')?.style.setProperty('--sbt', v); sbFootFit(); } }
 /* Pie de la barra: con su texto si todo cabe; en fila de iconos solo si lo de arriba no cabe con el pie normal (se mide siempre con el normal: no parpadea) */
 let SBF_RO = null;
 function sbFootFit() {
@@ -473,14 +473,21 @@ function fitTags(only) {   // las etiquetas van en la barra superior de la tarje
     if (tl.parentElement !== ct) ct.insertBefore(tl, ct.querySelector('.rd')); C.push([ct, tl]); });
   C.filter(([ct]) => ct.scrollWidth > ct.clientWidth + 1).forEach(([ct, tl]) => ct.after(tl));
 }
-let listW = 0; new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - listW) > 1) { listW = e.contentRect.width; fitTags(); } }).observe($('#list'));   // también al plegar la barra o cambiar el tamaño
+let listW = 0; new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - listW) > 1) { listW = e.contentRect.width; listNarrow(); fitTags(); } }).observe($('#list'));
+function listNarrow() {   // lista estrecha (panel derecho ancho, ventana pequeña): si la barra de las tarjetas no cabe, se compactan (lnw) y, si aún no, pasa a dos líneas (lxs)
+  const l = $('#list'); l.classList.remove('lnw', 'lxs'); if (document.documentElement.classList.contains('mv')) return;
+  const C = [...l.querySelectorAll('article.card > .ct')].slice(0, 30); if (!C.length) return;
+  const need = ct => { const K = [...ct.children].filter(e => !e.matches('.tl') && e.offsetParent); return K.reduce((a, e) => a + e.getBoundingClientRect().width, 0) + (K.length - 1) * (parseFloat(getComputedStyle(ct).columnGap) || 0); };   // sin las etiquetas: esas ya bajan solas (fitTags)
+  const over = () => C.some(ct => need(ct) > ct.clientWidth + 1);
+  if (over()) { l.classList.add('lnw'); if (over()) l.classList.add('lxs'); }
+}   // también al plegar la barra o cambiar el tamaño
 let RENDER_HOLD = false, RENDER_HELD = false;   // al arrancar se pinta una sola vez, al final (ver bootApp en app.js)
 function render() {
   CITED = null; SRCH_GEN++;
   if (RENDER_HOLD) { RENDER_HELD = true; return; }
   vwSatNotify();
   epDbChanged();   // lector de EPUB abierto: sus subrayados y marcadores
-  if (VW.open) return vwDbChanged();   // con el visor abierto, la lista se repinta al cerrarlo
+  if (VW.open) { vwDbChanged(); if (!VW.dock) return; RENDER_VW = false; }   // con el visor abierto, la lista se repinta al cerrarlo (en el panel derecho, a la vez)
   hdr(); webBtnDraw(); bibBtnDraw();
   filtDraw();
   const tg = (id, open, label, active) => { const b = $(id); b.textContent = `${label} ${open ? '▾' : '▸'}${!open && active ? ' •' : ''}`; b.classList.toggle('on', open); };   // «•» = hay filtro activo con la lista plegada
@@ -501,7 +508,7 @@ function listDraw() {   // solo la lista y su cuenta
   const L = visible(), part = !F.group && L.length > LIST.step;   // sin agrupar, las listas largas se pintan por partes
   LIST.L = L; LIST.shown = part ? LIST.step : L.length;
   $('#list').innerHTML = (listHTML(part ? L.slice(0, LIST.step) : L) + (part ? moreHTML() : '')) || emptyHTML();
-  fitTags(); hydrateImgs(); moreWatch(); uiSoon(); kMark();
+  listNarrow(); fitTags(); hydrateImgs(); moreWatch(); uiSoon(); kMark();
   LIST.n = L.length; countDraw();
 }
 /* Lista vacía (I1): en un proyecto sin papers, tres formas de empezar; si lo que la vacía son los filtros, cuáles y «Limpiar filtros» */
@@ -518,7 +525,7 @@ function emptyHTML() {
 /* Al escribir en el buscador solo cambian la lista, la cuenta, la fila de filtros aplicados y la vista activa: repintar también la barra lateral
    (chips con sus contadores, Ordenar, Selección) costaba dos tercios de cada tecla (con 2000 papers, ~90 ms en un móvil medio, ~30 de ellos el filtro). */
 function renderQ() {
-  if (RENDER_HOLD || VW.open) return render();
+  if (RENDER_HOLD || VW.open && !VW.dock) return render();
   CITED = null; $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf));   // las casillas «Incluir…» salen al escribir (o si están marcadas)
   actDraw(); favDraw(); listDraw(); fitBars();
 }
@@ -545,6 +552,7 @@ function renderPaper(id) {   // repinta solo la tarjeta o fila de un paper; si e
   if (tr && el.nextElementSibling?.classList.contains('rn')) el.nextElementSibling.remove();   // la fila de notas desplegadas va justo detrás
   const nodes = [...t.children]; el.replaceWith(...nodes); hdr(); filtDraw();   // los contadores de los filtros pueden cambiar
   if (!tr) fitTags(nodes[0]); nodes.forEach(n => { n.querySelectorAll('.pimg[data-fpid]').forEach(e => hydrateImgs(false, e)); covHydrate(n); });
+  if (id === KCUR) kMark(); else window.rpFollow?.();
 }
 let tQ = 0;   // la búsqueda espera a que dejes de escribir (Enter la aplica al momento)
 function qSet(v, now) { F.q = v; $('#sg-search').classList.toggle('qon', !!(v || F.inNotes || F.inPdf)); clearTimeout(tQ); if (now) renderQ(); else tQ = setTimeout(renderQ, 150); }
@@ -907,11 +915,12 @@ function delPaper(id) {
 }
 /* ---- Teclado en la lista: ↑/↓ (o j/k) para moverse, Intro para abrir, Espacio para seleccionar, Supr para la papelera, Esc para soltar ---- */
 let KCUR = '';   // paper con el cursor del teclado
+const dlgUp = () => [...document.querySelectorAll('dialog[open]')].some(d => !d.closest('#rp'));   // alguna ventana abierta encima (el visor del panel derecho no cuenta)
 const kItems = () => [...document.querySelectorAll('#list [data-id]')].filter(e => e.matches('.card, tr.rw'));
 function kMark(scroll) {
   document.querySelectorAll('#list .kcur').forEach(e => e.classList.remove('kcur'));
-  const el = KCUR && $(`#list [data-id="${KCUR}"]`); if (!el) return;
-  el.classList.add('kcur'); if (scroll) el.scrollIntoView({block: 'nearest'});
+  const el = KCUR && $(`#list [data-id="${KCUR}"]`); window.rpFollow?.();   // el panel derecho sigue al paper elegido (js/panel.js)
+  if (!el) return; el.classList.add('kcur'); if (scroll) el.scrollIntoView({block: 'nearest'});
 }
 function kMove(d) {
   let L = kItems(); if (!L.length) return;
@@ -922,7 +931,8 @@ function kMove(d) {
   KCUR = L[i].dataset.id; kMark(true);
 }
 document.addEventListener('keydown', e => {
-  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || TAB.passive) return;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || dlgUp() || TAB.passive) return;
+  if (e.target.closest?.('#rp')) return;   // dentro del panel derecho (el visor de PDF tiene sus teclas)
   const t = e.target; if (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName) && !(t.type === 'checkbox' && t.closest('#list')) || t.isContentEditable) return;
   const k = e.key, has = KCUR && db.papers.some(p => p.id === KCUR);
   if (k === 'ArrowDown' || k === 'j') { e.preventDefault(); kMove(1); }

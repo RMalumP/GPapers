@@ -21,7 +21,7 @@ function vwMenu(r, html) {   // menú desplegable dentro del visor (el de la apl
 }
 /* ---- Notas del paper al lado del PDF: el mismo editor de la ficha (#dlg), metido en el visor como panel.
    Ordenador y tablet: la mitad derecha (el PDF sigue a la izquierda y se puede leer y subrayar). Móvil: pantalla completa, con «📄 Ver el PDF» para ir y volver sin perder lo escrito. */
-const vwDocked = () => $('#dlg').open && $('#dlg').classList.contains('vwdock');
+const vwDocked = () => $('#dlg').open && $('#dlg').classList.contains('vwdock') && !$('#dlg').classList.contains('rpdock');   // rpdock: las notas en el panel derecho (js/panel.js), no en el visor
 function vwNotes() {
   const d = $('#dlg');
   if (vwDocked()) { if (d.classList.contains('vwhide')) { d.classList.remove('vwhide'); return d.querySelector('.ned')?.focus(); } return vwSplitOk() ? vwNotesClose() : vwNotesHide(); }

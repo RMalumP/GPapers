@@ -26,12 +26,13 @@ const VW_COLORS = [['#ffd400', 'Amarillo'], ['#5fd068', 'Verde'], ['#4dabf7', 'A
 const vwSwBar = fn => VW_COLORS.map(([c, t], i) => `<button class="vwc" data-c="${i}" style="--c:${c}" title="${t}" aria-label="Color ${t}" data-onclick="vwSw(event,${i},'${fn}')"></button>`).join('');
 function vwSw(e, i, fn) {
   const cs = e?.target?.closest?.('.vwcs'), b = e?.target?.closest?.('.vwc');
+  if (cs?.classList.contains('fold') && b?.classList.contains('on')) return vwTbMenu(e);   // en el panel derecho estrecho, la paleta va plegada en el color elegido: sus colores, en un menú
   if (cs && document.documentElement.classList.contains('mv') && !cs.classList.contains('open') && b?.classList.contains('on')) { cs.classList.add('open'); return; }
   cs?.classList.remove('open'); (fn === 'epColor' ? epColor : vwColor)(i);
 }
 document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.vwtb .vwcs')) document.querySelectorAll('.vwtb .vwcs.open').forEach(x => x.classList.remove('open')); }, true);
 const VW_LIB = 'lib/pdfjs/', VW_GAP = 12;
-const VW = {open: false, tab: 'ann', kind: '', src: null, file: null, doc: null, pages: [], scale: 1, fit: true, mode: 'sel', color: 0, cur: 0, io: null, queue: new Set(), busy: false,
+const VW = {open: false, dock: false, tab: 'ann', kind: '', src: null, file: null, doc: null, pages: [], scale: 1, fit: true, mode: 'sel', color: 0, cur: 0, io: null, queue: new Set(), busy: false,
   sel: null, pop: null, foreign: null, filt: '', pushed: false, gen: 0, find: {q: '', hits: [], i: -1, txt: new Map()}, side: false, dirty: false, startPage: 0};
 let PDFJS = null, PDFLIBP = null;
 const vwCan = () => !window.VW_NATIVE && /^https?:$/.test(location.protocol);   // desde file:// no se pueden cargar módulos (VW_NATIVE: pruebas del visor del navegador)
@@ -82,6 +83,7 @@ function vwBuild() {
       <button class="vwib vwfb" data-vf="find" data-onclick="vwFindToggle()" title="Buscar (Ctrl+F)" aria-label="Buscar">🔍</button>
       <button class="vwib vwlk" data-vf="lock" data-onclick="vwLockToggle()" title="Bloquear el tamaño (K)" aria-label="Bloquear el tamaño" aria-pressed="false">🔓</button>
       <button class="vwib" data-vf="fs" data-onclick="vwFs(true)" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+      <button class="vwib vwdkB" data-onclick="rpVwDock(false)" title="Ampliar: el visor a toda la pantalla" aria-label="Ampliar">⤢</button><button class="vwib vwrpB" data-onclick="rpVwDock(true)" title="Llevar el PDF al panel derecho, al lado de la lista" aria-label="Al panel derecho">⇥</button>
       <button class="vwib" id="vwMoreB" data-onclick="vwMore(event)" title="Más: descargar con las anotaciones, ficha del paper…" aria-label="Más">⋯</button></div>
     <div class="vwtb" role="toolbar" aria-label="Herramientas">
       <button class="vwm vwun" data-onclick="vwUndo()" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"><span>↶</span><small>Deshacer</small></button>
@@ -94,6 +96,7 @@ function vwBuild() {
       <button class="vwm vwnb" data-vf="notes" data-onclick="vwNotes()" title="Notas del paper (generales y por sección) al lado del PDF, con todas las opciones del editor"><span>📝</span><small>Notas</small></button>
       <button class="vwm vwfsb" data-onclick="vwTbHide(true)" title="Ocultar esta barra (se vuelve a sacar con la pestaña ▾; su sitio se elige en ⋯ → Modo de lectura)"><span>▴</span><small>Ocultar</small></button>
       <button class="vwm vwfsb" data-onclick="vwFs(false)" title="Salir de pantalla completa (Esc o «atrás»)"><span>⛶</span><small>Salir</small></button>
+      <button class="vwm vwtbm" data-onclick="vwTbMenu(event)" title="Más herramientas y colores (también con el botón derecho del ratón sobre la barra)" aria-label="Más herramientas"><span>»</span><small>Más</small></button>
       <button class="vwm vwsb" data-onclick="vwPanel('ann')" title="Subrayados, notas y comentarios"><span>💬</span><small>Anotaciones</small><b id="vwAn"></b></button></div>
     <div class="vwwrap"><div class="vwbody"><div id="vwScroll" tabindex="0" aria-label="Páginas del PDF"><div id="vwPages"></div><p id="vwLoad" class="vwload">Abriendo el PDF…</p></div></div><div class="vwsgrip" role="separator" tabindex="0" aria-label="Tamaño del panel" title="Arrastra para cambiar el tamaño del panel · Doble clic: el de siempre" data-onpointerdown="vwSideGrip(event,this)" data-ondblclick="vwSideSzReset()" data-onkeydown="vwSideGripKey(event)"></div><aside id="vwSide" hidden></aside></div>
     <div id="vwSel" class="vwfloat" hidden data-onmousedown="event.preventDefault()">${sw.replace(/vwColor/g, 'vwSelColor')}<button class="vwib" data-onclick="vwSelNote()" title="Subrayar y comentar" aria-label="Subrayar y comentar">💬</button><button class="vwib" data-onclick="vwSelCopy()" title="Copiar el texto" aria-label="Copiar">📋</button><button class="vwib vxacr" data-vf="acr" hidden data-onclick="vxAcr()" aria-label="¿Qué significa esta sigla?">🔤</button><button class="vwib vwselm" data-onclick="lnSelMore(false)" title="Más: copiar con la cita, definición, traducir…" aria-label="Más">⋯</button></div>
@@ -104,9 +107,9 @@ function vwBuild() {
     <div id="vwCol" class="vwfloat" hidden>${sw.replace(/vwColor\((\d)\)/g, 'vwColPick($1)')}</div></dialog>`);
   const d = $('#vw'), sc = $('#vwScroll');
   d.addEventListener('cancel', e => { e.preventDefault(); vwEsc(); });
-  d.addEventListener('close', () => { if (VW.open) vwClose(); });   // Chrome cierra sin «cancel» si se pulsa Esc dos veces seguidas: se cierra bien igualmente
+  d.addEventListener('close', () => { if (VW.skipClose) { VW.skipClose--; return; } if (VW.open) vwClose(); });   // skipClose: se cerró solo para pasar del panel derecho a toda la pantalla (o al revés)   // Chrome cierra sin «cancel» si se pulsa Esc dos veces seguidas: se cierra bien igualmente
   d.addEventListener('keydown', vwKey);
-  document.addEventListener('keydown', e => { if (VW.open && (e.target === document.body || e.target === document.documentElement)) vwKey(e); });   // si el foco se pierde (un botón que se repinta), los atajos siguen yendo al visor
+  document.addEventListener('keydown', e => { if (VW.open && !VW.dock && (e.target === document.body || e.target === document.documentElement)) vwKey(e); });   // si el foco se pierde (un botón que se repinta), los atajos siguen yendo al visor
   sc.addEventListener('scroll', () => { if (!VW.rafS) VW.rafS = requestAnimationFrame(() => { VW.rafS = 0; vwOnScroll(); }); }, {passive: true});
   sc.addEventListener('wheel', vwWheel, {passive: false});
   for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) sc.addEventListener(t, vwTouch, {passive: false});
@@ -121,14 +124,18 @@ function vwBuild() {
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && VW.fs) vwFs(false); });
 }
 async function vwOpen(src, file) {
-  vwBuild(); if (VW.open) await vwClose(false, true);
+  vwBuild(); const dock = !!VW.dockNext && rpCan(); VW.dockNext = false;   // dock: dentro del panel derecho (js/panel.js), sin tapar la lista
+  if (VW.open) await vwClose(false, true);
+  { const d = $('#vw'); if (d.open && !!VW.dock !== dock) { VW.skipClose = (VW.skipClose || 0) + 1; d.close(); if (dock && VW.pushed) { VW.pushed = false; VW.fsSkip = true; history.back(); } }
+    if (dock) { if (d.parentNode !== rpVwHost()) rpVwHost().append(d); d.classList.add('vwpane'); } else if (d.classList.contains('vwpane')) { document.body.append(d); d.classList.remove('vwpane'); }
+    VW.dock = dock; vwDockBtns(); }
   const gen = ++VW.gen; Object.assign(VW, {open: true, src, file, doc: null, pages: [], annBy: null, foreign: null, sel: null, dirty: false, find: {q: '', hits: [], i: -1, txt: new Map()}});
   const d = $('#vw'); vw$('.vwt').textContent = vwTitle(); vw$('.vwt').title = vwTitle(); $('#vwPages').innerHTML = ''; $('#vwLoad').hidden = false; $('#vwLoad').textContent = 'Abriendo el PDF…';
-  $('#vwQ').value = ''; $('#vwQn').textContent = ''; vwPopClose(); $('#vwSel').hidden = true; if (VW.sideNext) VW.tab = 'ann'; VW.side = VW.sideNext || !document.documentElement.classList.contains('mv') && innerWidth > 1100 && vwSideOn(); VW.sideNext = false; vwSideShow();
+  $('#vwQ').value = ''; $('#vwQn').textContent = ''; vwPopClose(); $('#vwSel').hidden = true; if (VW.sideNext) VW.tab = 'ann'; VW.side = VW.sideNext || !dock && !document.documentElement.classList.contains('mv') && innerWidth > 1100 && vwSideOn(); VW.sideNext = false; vwSideShow();
   vw$('.vwnb').hidden = src?.kind !== 'paper';
   Object.assign(VW, vwRdGet(), {cropM: null, zLock: false}); vwRdClass(); vwSidePosApply(); vwCropShow(); VW.theme = vwTheme(); VW.night = VW.theme === 'night'; d.classList.toggle('night', VW.night); d.classList.toggle('sepia', VW.theme === 'sepia'); lnLblApply(); d.classList.toggle('tsel', tsWant()); VW.lite = vwLiteWant(); d.classList.toggle('lite', VW.lite); VW.toc = null; VW.thIo?.disconnect();
-  if (!d.open) d.showModal(); vwModeShow(); vwColorShow(); vwCount(); lnClose(); lnBackClear(); $('#vwQL').hidden = true; wlPoke(); if (P2.doc) p2Close();
-  if (!VW.pushed && !VW_TAB) { try { history.pushState({vw: 1}, ''); VW.pushed = true; } catch (e) {} }   // el botón «atrás» del móvil cierra el visor
+  if (!d.open) { if (dock) d.show(); else d.showModal(); } if (dock) rpShow(); vwPaneFit(); vwModeShow(); vwColorShow(); vwCount(); lnClose(); lnBackClear(); $('#vwQL').hidden = true; wlPoke(); if (P2.doc) p2Close();
+  if (!VW.pushed && !VW_TAB && !dock) { try { history.pushState({vw: 1}, ''); VW.pushed = true; } catch (e) {} }   // el botón «atrás» del móvil cierra el visor
   try {
     const L = await vwLib(); if (gen !== VW.gen) return;
     const kept = vwKeepTake(src, file);   // reabrir el mismo PDF poco después de cerrarlo: ya está leído
@@ -181,6 +188,7 @@ async function vwClose(fromPop, keepHist) {
   if (RENDER_VW) { RENDER_VW = false; render(); } else if (src?.kind === 'paper' && db.papers.some(p => p.id === src.id)) renderPaper(src.id);
   if (src?.kind === 'inbox') inboxDraw();
   if ($('#dlg').open && D && src?.kind === 'paper' && D.id === src.id) drawD();
+  if (VW.dock && !keepHist) { VW.dock = false; rpAfterVw(); }   // el visor del panel derecho: vuelve la ficha
   if (VW_TAB) return vwSatClose();
   if (syAuto()) sySoon(1500);
 }
