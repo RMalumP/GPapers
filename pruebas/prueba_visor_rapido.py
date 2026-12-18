@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     def device(mobile=False, NP=8, NA=0):
-        c = b.new_context(**pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(viewport={'width': 1400, 'height': 850}, service_workers='block')
+        c = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(locale='es-ES', viewport={'width': 1400, 'height': 850}, service_workers='block')
         p = c.new_page(); p.set_default_timeout(20000); p.on('pageerror', lambda e: errs.append(str(e))); p.add_init_script("window.ASK_AUTO = 'accept'")
         p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1000); p.evaluate(f"window.P = {PAPER}; 0"); p.evaluate(f"window.MKPDF = {MKPDF}; 0")
         p.evaluate(SEED, [NP, NA]); return c, p

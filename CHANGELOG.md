@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.53: GPaper en inglés
+- **La aplicación, en inglés o en español**: Configuración → Apariencia → Aspecto → **Idioma · Language** (Automático, Español o English). Se guarda solo en este navegador. **Automático** (lo de serie) sigue al sistema: español si el navegador está en español (también catalán, gallego o euskera) y, si no, inglés.
+- Todo se traduce: menús, botones, ventanas, avisos, la Ayuda, Configuración, el visor de PDF y EPUB y la versión para móviles. No se traduce lo que escribe el usuario (títulos, autores, notas, nombres de secciones y etiquetas) ni el texto de los PDF y EPUB. Las citas siguen con su propio idioma en cada estilo; en inglés, una biblioteca nueva empieza con las citas en inglés.
+- En inglés, el ejemplo del primer arranque está en inglés (`ejemplo_papers_en.json`) y el buscador entiende también `journal:` (además de `author:`, `year:`, `tag:`, `section:` y `text:`).
+- **Cómo funciona** (`js/i18n.js`): el código sigue escrito en español; en inglés se carga el diccionario `js/i18n-en.js` (español → inglés, unas 3700 entradas) y la página se traduce al vuelo. Las claves con `#` son patrones (un número o un nombre). Para ver en la consola los textos que se han quedado sin traducir: `i18nMissing()`.
+- Pendiente: el complemento de Word, la extensión del navegador, la app Android y las páginas `privacidad.html` y `condiciones.html` siguen en español.
+- **Pruebas**: `prueba_idioma.py` (idioma del sistema, el ajuste y que no se traduce lo del usuario). Las demás pruebas abren el navegador en español (`locale='es-ES'`), así que no dependen del idioma del equipo.
+
 ## App Android 1.3.0: abre gpaper.es, a pantalla completa
 - La app Android abre **gpaper.es** en lugar de rmalump.github.io/GPapers. La verificación que quita la barra de dirección (`/.well-known/assetlinks.json`, con la huella de la clave de firma) tiene que estar en la raíz del dominio, y en gpaper.es la sirve este mismo repositorio.
 - «Compartir → GPaper» y los enlaces de gpaper.es también van a la app.

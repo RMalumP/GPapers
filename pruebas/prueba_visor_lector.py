@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
-        c = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
+        c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
         c.route('https://api.crossref.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'message': CR_WORK} if '/works/' in r.request.url else {'message': {'items': [CR_OLD, CR_WORK]}})))
         c.route('https://api.openalex.org/**', openalex)
         A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept'")

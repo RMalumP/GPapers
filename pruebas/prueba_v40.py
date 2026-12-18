@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
-    c = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', accept_downloads=True)
+    c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block', accept_downloads=True)
     c.route('https://doi.org/**', doi_org); c.route('https://api.openalex.org/**', openalex)
     c.route('https://api.crossref.org/**', lambda r: r.fulfill(status=404, body=''))
     c.route('https://api.ncbi.nlm.nih.gov/**', lambda r: (CALLS.append(r.request.url), r.fulfill(json=PUB))[1])

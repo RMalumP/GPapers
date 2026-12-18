@@ -16,7 +16,7 @@ SEED = """() => { db.papers.length = 0; db.tags.length = 0; db.sections.length =
   F.group = true; F.sorts = [{k: 'title', d: 1}]; render(); }"""
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-    b = pw.chromium.launch(**kw); c = b.new_context(**pw.devices['Pixel 7'], service_workers='block'); pg = c.new_page(); errs = []
+    b = pw.chromium.launch(**kw); c = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(100)
     cdp = c.new_cdp_session(pg)

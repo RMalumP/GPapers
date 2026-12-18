@@ -89,7 +89,7 @@ async function rutas(ctx) {
   const mf = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'))), mff = JSON.parse(execSync(`python3 -c "import zipfile,sys; print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())" ${path.join(DIST, 'gpapers-firefox.xpi')}`).toString());
   eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'captura.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
 
-  const ctx = await chromium.launchPersistentContext('', {channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: {width: 1100, height: 800}, deviceScaleFactor: CAP ? 2 : 1});
+  const ctx = await chromium.launchPersistentContext('', {channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], locale: 'es-ES', viewport: {width: 1100, height: 800}, deviceScaleFactor: CAP ? 2 : 1});
   await rutas(ctx);
   ctx.on('page', p => { p.on('pageerror', e => errs.push(p.url() + ': ' + e.message)); });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');

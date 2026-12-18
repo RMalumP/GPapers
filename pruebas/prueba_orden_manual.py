@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw)
     # ---------- ordenador
-    c = b.new_context(viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page(); errs = []
+    c = b.new_context(locale='es-ES', viewport={'width': 1300, 'height': 900}, service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(100)
     eq('de partida, por título', pg.evaluate(order), ['sa:p1,p2,p3', 'sb:p4', ':'])
@@ -78,7 +78,7 @@ with sync_playwright() as pw:
     eq('sin errores (ordenador)', errs, [])
     c.close()
     # ---------- móvil
-    c = b.new_context(**pw.devices['Pixel 7'], service_workers='block'); pg = c.new_page(); errs = []
+    c = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block'); pg = c.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500); pg.evaluate(SEED); pg.wait_for_timeout(100)
     cdp = c.new_cdp_session(pg)

@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         def device(mobile=False):
-            c = b.new_context(**pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
+            c = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block') if mobile else b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block', device_scale_factor=2 if SHOTS else 1)
             p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); p.add_init_script("window.ASK_AUTO = 'accept'")
             p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1000); p.evaluate(f"window.P = {PAPER}; 0")
             p.evaluate(f"""(async () => {{ db.settings.pdfTab = 'app'; db.settings.mainStyle = 'apa'; db.papers.length = 0; db.sections.length = 0; db.sections.push({{id: 's1', name: 'Método', color: '#2457c5', tagIds: []}});

@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw)
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
-        c = b.new_context(viewport={'width': 1280, 'height': 800}, service_workers='block'); c.add_init_script(INIT)
+        c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 800}, service_workers='block'); c.add_init_script(INIT)
         p = c.new_page(); errs = []
         p.on('pageerror', lambda e: errs.append(str(e)))
         p.goto(f'http://localhost:{PORT}/index.html'); p.wait_for_timeout(1200)
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         eq('sin errores', errs, [])
         # 6) en móvil, la ventana cabe en la pantalla
         p.evaluate("vwClose()"); p.wait_for_timeout(300)
-        m = b.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True, service_workers='block'); m.add_init_script(INIT); q = m.new_page()
+        m = b.new_context(locale='es-ES', viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True, service_workers='block'); m.add_init_script(INIT); q = m.new_page()
         q.goto(f'http://localhost:{PORT}/index.html'); q.wait_for_timeout(1200)
         q.evaluate("""(async () => { window.__pdf = new Uint8Array(await (await fetch('pruebas/prueba.pdf')).arrayBuffer()); db.papers.length = 0;
           db.papers.push(NEWF({id: 'p1', title: 'Paper', authors: [], year: 2024, type: 'articulo', tagIds: [], notes: [], cites: {}, related: [], refTo: [], sectionIds: [], pdf: {name: 'un nombre de archivo bastante largo para un móvil pequeño.pdf'}})); markDirty(); render(); pdfOpen('p1', 1); })(); 0""")

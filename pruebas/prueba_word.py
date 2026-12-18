@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
-        c = b.new_context(viewport={'width': 340, 'height': 760}, device_scale_factor=2 if SHOTS else 1)
+        c = b.new_context(locale='es-ES', viewport={'width': 340, 'height': 760}, device_scale_factor=2 if SHOTS else 1)
         c.route('https://appsforoffice.microsoft.com/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE))
         c.route('https://accounts.google.com/**', lambda r: r.abort())
         A = c.new_page(); A.on('pageerror', lambda e: errs.append(str(e)))

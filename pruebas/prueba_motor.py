@@ -21,7 +21,7 @@ SEED = """() => { db.papers.length = 0; db.sections.length = 0; db.tags.length =
 P1 = "NEWF({id: 'p1', title: 'Uno', authors: [], year: 2020, type: 'articulo', tagIds: [], sectionIds: [], notes: [], cites: {}, related: [], refTo: [], history: [], reading: 'por_leer', rating: 0})"
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-    b = pw.chromium.launch(**kw); ctx = b.new_context(viewport={'width': 1200, 'height': 800}, service_workers='block'); pg = ctx.new_page(); errs = []
+    b = pw.chromium.launch(**kw); ctx = b.new_context(locale='es-ES', viewport={'width': 1200, 'height': 800}, service_workers='block'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('dialog', lambda d: d.accept()); pg.add_init_script("window.ASK_AUTO = 'accept'")
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(500)
 
@@ -233,7 +233,7 @@ with sync_playwright() as pw:
     eq('sin errores', errs, [])
 
     # ---- M3: varias pestañas con el mismo proyecto
-    ctx2 = b.new_context(service_workers='block'); errs2 = []
+    ctx2 = b.new_context(locale='es-ES', service_workers='block'); errs2 = []
     A = ctx2.new_page(); A.on('pageerror', lambda e: errs2.append(str(e))); A.goto('file://' + str(folder / 'index.html')); A.wait_for_timeout(800)
     A.evaluate(f"db.papers.push({P1}); markDirty()")
     B = ctx2.new_page(); B.on('pageerror', lambda e: errs2.append(str(e))); B.goto('file://' + str(folder / 'index.html')); B.wait_for_timeout(1200)
@@ -248,7 +248,7 @@ with sync_playwright() as pw:
 # ---- F3: compartir con la aplicación (share_target)
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
-    b = pw.chromium.launch(**kw); ctx = b.new_context(service_workers='block'); pg = ctx.new_page(); errs = []
+    b = pw.chromium.launch(**kw); ctx = b.new_context(locale='es-ES', service_workers='block'); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     ctx.route('https://api.crossref.org/works/**', lambda r: r.fulfill(json={'message': {'DOI': '10.1016/j.cell.2020.01.001', 'type': 'journal-article', 'title': ['Compartido'], 'author': [], 'issued': {'date-parts': [[2020]]}}}))
     man = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
@@ -264,7 +264,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     H = "(() => { const h = e => Math.round(e.getBoundingClientRect().height); return [h($('header')), h($('main > .row'))]; })()"
     for w in (1400, 940, 700):
-        ctx = b.new_context(viewport={'width': w, 'height': 600}, service_workers='block'); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+        ctx = b.new_context(locale='es-ES', viewport={'width': w, 'height': 600}, service_workers='block'); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.add_init_script("window.ASK_AUTO = 'accept'"); pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(1000)
         pg.evaluate("$('#appName').textContent = 'Las Publicaciones de la muerte'; for (let i = 0; i < 8; i++) db.tags.push({id: 'w' + i, name: 'Etiqueta larga ' + i, color: '#8888cc'}); F.tbTag = true; $('#side').classList.add('min'); render()"); pg.wait_for_timeout(200)
         hh, rh = pg.evaluate(H)

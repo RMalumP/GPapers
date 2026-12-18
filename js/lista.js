@@ -83,7 +83,7 @@ function searchTxt(p) {
     ...(F.inNotes ? [p.general, ...p.notes.map(n => n.content), ...Object.values(p.cites), ...pdfsOf(p).flatMap(n => (p[pdfF(n)].ann || []).flatMap(a => [a.t, a.m]))] : [])].join(' ');   // con «Incluir notas», también los subrayados y comentarios de sus PDF
   if (!c || c.raw !== raw) SEARCH.set(p, c = {raw, n: norm(raw)}); c.rev = DB_REV; c.gen = SRCH_GEN; c.inN = F.inNotes; c.t = p.title; return c.n;
 }
-const QP = {autor: 'au', autores: 'au', author: 'au', au: 'au', ano: 'yr', year: 'yr', revista: 've', venue: 've', editorial: 've', doi: 'doi', etiqueta: 'tag', tag: 'tag', seccion: 'sec', section: 'sec', texto: 'tx', text: 'tx'};   // texto: dentro de los PDF y EPUB
+const QP = {autor: 'au', autores: 'au', author: 'au', au: 'au', ano: 'yr', year: 'yr', revista: 've', venue: 've', journal: 've', editorial: 've', doi: 'doi', etiqueta: 'tag', tag: 'tag', seccion: 'sec', section: 'sec', texto: 'tx', text: 'tx'};   // texto: dentro de los PDF y EPUB
 let QC = {raw: null, T: []};
 function qParse(raw) {   // el texto de la caja → [{k: '' | 'au' | 'yr' | 've' | 'doi' | 'tag' | 'sec', v (normalizado), neg, a, b (años)}]
   if (QC.raw === raw) return QC.T;
@@ -249,7 +249,7 @@ const GEN_N = {name: 'Nota general', color: '#555555'};
 const pNotes = p => [...(p.general?.trim() ? [{id: 'gen', gen: 1, content: p.general}] : []), ...p.notes.filter(n => n.content.trim())];   // la nota general va primero
 const noteLabel = n => n.gen ? GEN_N.name : secName(n.sectionId);
 const notesHTML = (p, hl) => `<div class="nts">${pNotes(p).map(n => { const s = n.gen ? GEN_N : secById(n.sectionId);
-  return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}<div class="ntx md">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
+  return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}<div class="ntx md" translate="no">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
 function toggleNotes(id) { EXP.has(id) ? EXP.delete(id) : EXP.add(id); renderPaper(id); }
 /* los subrayados y comentarios de los PDF/EPUB de un paper, desplegados en la lista (como en Zotero); clic: abre el documento en esa página */
 const EXA = new Set();
@@ -337,8 +337,8 @@ const citB = p => { if (!p.cited) return ''; const W = wcOf(p.id), n = W.reduce(
   return `<span class="citd" title="Citado en tu trabajo (desde el ${esc(p.cited)})${W.length ? ' · ' + esc(W.map(x => `${x.doc}: ${x.n} ${x.n === 1 ? 'vez' : 'veces'}`).join(' · ')) : ''}">❝${n ? ' ' + n : ''}</span> `; };
 const retrB = p => citB(p) + (p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '');   // v40
 const docPos = () => db.settings.docBtns || 'top';   // dónde van 📄 y 🖼 en la tarjeta (Configuración → Apariencia)
-const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? ' cside' : ''}" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><div class="ct"><label class="sel"><input type="checkbox" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"> Seleccionar</label><button class="sm" data-onclick="openPaper('${p.id}')">Editar</button><button class="sm cpb" data-onclick="copyCardCite('${p.id}',this)" title="Copiar la cita (estilo elegido en Exportar), con cursiva al pegar en Word">📋</button>${docPos() === 'top' || docPos() === 'both' ? `<span class="docb">${pdfBtns(p, false)}</span>` : ''}${p.tagIds.length ? `<span class="tl">${tagsOf(p)}</span>` : ''}${bibTag(p)}${rdHTML(p)}<button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></div><div class="th">${thumbHTML(p, 'sm')}<h3>${retrB(p)}<a class="ctl" data-onclick="openPaper('${p.id}')" title="Abrir para editar">${hl(p.alias || p.title, HL.t)}</a></h3></div>${p.alias ? `<div class="sub">${hl(p.title, HL.t)}</div>` : ''}
-    <div class="au"><span>${hl(p.authors.join('; '), HL.a)} ${p.year ? '(' + esc(p.year) + ')' : ''}</span></div>
+const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? ' cside' : ''}" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><div class="ct"><label class="sel"><input type="checkbox" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"> Seleccionar</label><button class="sm" data-onclick="openPaper('${p.id}')">Editar</button><button class="sm cpb" data-onclick="copyCardCite('${p.id}',this)" title="Copiar la cita (estilo elegido en Exportar), con cursiva al pegar en Word">📋</button>${docPos() === 'top' || docPos() === 'both' ? `<span class="docb">${pdfBtns(p, false)}</span>` : ''}${p.tagIds.length ? `<span class="tl">${tagsOf(p)}</span>` : ''}${bibTag(p)}${rdHTML(p)}<button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></div><div class="th">${thumbHTML(p, 'sm')}<h3>${retrB(p)}<a class="ctl" data-onclick="openPaper('${p.id}')" title="Abrir para editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></h3></div>${p.alias ? `<div class="sub" translate="no">${hl(p.title, HL.t)}</div>` : ''}
+    <div class="au"><span translate="no">${hl(p.authors.join('; '), HL.a)} ${p.year ? '(' + esc(p.year) + ')' : ''}</span></div>
     ${/^https?:/i.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a>` : ''}
     ${txLine(p)}
     <div class="row"><button class="sm" data-onclick="toggleNotes('${p.id}')" data-oncontextmenu="viewNotes(event,'${p.id}')" title="Clic: desplegar notas · Clic derecho: abrir el visor de notas">Notas (${pNotes(p).length}) ${EXP.has(p.id) ? '▾' : '▸'}</button>${annsBtn(p)}${relCount(p) ? `<button class="sm" data-onclick="viewRel('${p.id}')" title="Relaciones: relacionados, cita a y citado por">🔗 ${relCount(p)}</button>` : ''}</div>${EXP.has(p.id) ? notesHTML(p) : ''}${EXA.has(p.id) ? annsHTML(p) : ''}${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? `<div class="docl">${pdfBtns(p, false)}</div>` : ''}</article>`;
@@ -363,10 +363,10 @@ function setTblCols(order, hidden) {   // como la vista: se recuerda en el JSON 
 }
 const tdSecs = p => p.sectionIds.map(secById).filter(Boolean);
 const CELL = {
-  title: p => `<td class="c-title tt">${retrB(p)}<a class="tl2" data-onclick="openPaper('${p.id}')" title="${esc(p.alias || p.title)} · Clic: editar">${hl(p.alias || p.title, HL.t)}</a></td>`,
-  author: p => `<td class="c-author" title="${esc(p.authors.join('; '))}">${hl(p.authors.join('; '), HL.a)}</td>`,
+  title: p => `<td class="c-title tt">${retrB(p)}<a class="tl2" data-onclick="openPaper('${p.id}')" title="${esc(p.alias || p.title)} · Clic: editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></td>`,
+  author: p => `<td class="c-author" translate="no" title="${esc(p.authors.join('; '))}">${hl(p.authors.join('; '), HL.a)}</td>`,
   year: p => `<td class="c-year">${esc(p.year)}</td>`,
-  venue: p => `<td class="c-venue" title="${esc(p.venue)}">${esc(p.venue)}</td>`,
+  venue: p => `<td class="c-venue" translate="no" title="${esc(p.venue)}">${esc(p.venue)}</td>`,
   reading: p => `<td class="c-reading"><button class="rst" style="--c:${READ_C[p.reading]}" title="Clic: cambiar el estado de lectura" data-onclick="cycleRead('${p.id}')">${READ[p.reading]}</button></td>`,
   rating: p => `<td class="c-rating">${starsHTML(p)}</td>`,
   sections: p => `<td class="c-sections" title="${esc(tdSecs(p).map(s => s.name).join(', '))}"><span class="tch">${tdSecs(p).map(s => chip(s, 1)).join('')}</span></td>`,

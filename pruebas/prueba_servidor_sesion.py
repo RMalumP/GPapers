@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', '8793', '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     def device(init=''):
-        c = b.new_context(viewport={'width': 1200, 'height': 800}, service_workers='block'); c.add_init_script(INIT)
+        c = b.new_context(locale='es-ES', viewport={'width': 1200, 'height': 800}, service_workers='block'); c.add_init_script(INIT)
         if init: c.add_init_script(init)
         c.route('https://www.googleapis.com/**', drive); c.route(SRV_URL + '/**', servidor)
         p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('dialog', lambda d: d.accept()); p.add_init_script("window.ASK_AUTO = 'accept'")

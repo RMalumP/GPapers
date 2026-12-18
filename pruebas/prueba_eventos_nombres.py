@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
-    c = b.new_context(viewport={'width': 1280, 'height': 900}, service_workers='block')
+    c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 900}, service_workers='block')
     A = c.new_page(); A.set_default_timeout(20000); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept';")
     A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(1000)
     # ---- 1. Los data-on del código

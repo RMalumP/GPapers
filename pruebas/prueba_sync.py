@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []
     # ---- Núcleo: fusión (sin red)
-    c0 = b.new_context(service_workers='block'); pg = c0.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+    c0 = b.new_context(locale='es-ES', service_workers='block'); pg = c0.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(300)
     eq('en file:// no aparece el botón (Google no lo admite)', pg.evaluate("$('#syncBtn').hidden"), True)
     eq('en file:// tampoco «Añadir app» (no se puede instalar desde un archivo)', pg.evaluate("$('#instBtn').hidden"), True)
@@ -82,7 +82,7 @@ with sync_playwright() as pw:
     # ---- Con servidor y Google simulado
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', '8792', '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     def device(sw='block', init=None, touch=False):
-        c = b.new_context(**({'viewport': {'width': 412, 'height': 900}, 'has_touch': True, 'is_mobile': True} if touch else {'viewport': {'width': 1200, 'height': 800}}), service_workers=sw); c.add_init_script(GOOGLE); c.route('https://www.googleapis.com/**', drive)
+        c = b.new_context(locale='es-ES', **({'viewport': {'width': 412, 'height': 900}, 'has_touch': True, 'is_mobile': True} if touch else {'viewport': {'width': 1200, 'height': 800}}), service_workers=sw); c.add_init_script(GOOGLE); c.route('https://www.googleapis.com/**', drive)
         if init: c.add_init_script(init)
         p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None); p.on('dialog', lambda d: d.accept()); p.add_init_script("window.ASK_AUTO = 'accept'")
         p.goto('http://localhost:8792/index.html'); p.wait_for_timeout(1200); return c, p

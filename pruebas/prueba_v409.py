@@ -21,7 +21,7 @@ with sync_playwright() as pw:
         if twa: pg.add_init_script("try { if (location.protocol === 'file:') sessionStorage.setItem('gp-twa', '1'); } catch (e) {}")
         pg.goto('file://' + str(folder / 'index.html')); pg.wait_for_timeout(300); pg.evaluate(SEED); pg.wait_for_timeout(100); return pg, errs
     # ---- Ordenador: clic en el título de la tarjeta → ficha
-    ctx = b.new_context(viewport={'width': 1200, 'height': 800}, service_workers='block'); pg, errs = page(ctx)
+    ctx = b.new_context(locale='es-ES', viewport={'width': 1200, 'height': 800}, service_workers='block'); pg, errs = page(ctx)
     pg.click('#list .card h3 a.ctl'); pg.wait_for_timeout(200)
     eq('ordenador: el título de la tarjeta abre la ficha', pg.evaluate("[$('#dlg').open, D.id]"), [True, 'p1'])
     eq('ordenador: los botones y pestañas de la ficha no cambian', pg.evaluate("[[...document.querySelectorAll('#dlg .dbtn button')].map(b => b.innerText), [...document.querySelectorAll('#dlg .tabs button')].map(b => b.innerText)[0]]"), [['Guardar paper', 'Cancelar'], 'Ver todo'])
@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     eq('ordenador: sin errores', errs, []); ctx.close()
     # ---- Móvil (Pixel 7 y 320 px)
     for dev in ('Pixel 7', 'iPhone SE'):
-        ctx = b.new_context(**pw.devices[dev], service_workers='block'); pg, errs = page(ctx)
+        ctx = b.new_context(locale='es-ES', **pw.devices[dev], service_workers='block'); pg, errs = page(ctx)
         pg.tap('#list .card h3 a.ctl'); pg.wait_for_timeout(300)
         eq(f'{dev}: tocar el título de la tarjeta abre la ficha', pg.evaluate("[$('#dlg').open, D.id]"), [True, 'p1'])
         r = pg.evaluate("""() => { const h = $('#dlg .dh'), q = s => $(s).getBoundingClientRect(), t = [...document.querySelectorAll('#dlg .tabs button')];
@@ -51,7 +51,7 @@ with sync_playwright() as pw:
         eq(f'{dev}: ✕ cierra la ficha', pg.evaluate("$('#dlg').open"), False)
         eq(f'{dev}: sin errores', errs, []); ctx.close()
     # ---- App de Android (TWA): el enlace se abre en la misma ventana, sin pestañas nuevas
-    ctx = b.new_context(**pw.devices['Pixel 7'], service_workers='block'); pg, errs = page(ctx, twa=True)
+    ctx = b.new_context(locale='es-ES', **pw.devices['Pixel 7'], service_workers='block'); pg, errs = page(ctx, twa=True)
     pg.route('https://doi.org/**', lambda r: r.fulfill(status=200, content_type='text/html', body=DOI))
     eq('TWA: se reconoce', pg.evaluate("[TWA, document.documentElement.classList.contains('twa')]"), [True, True])
     eq('TWA: el inicio de sesión de Google no se toca', pg.evaluate("[extUrl('https://accounts.google.com/o/oauth2/auth'), extUrl('index.html'), extUrl('blob:x'), extUrl('mailto:a@b.c')]"), ['', '', '', ''])
