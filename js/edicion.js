@@ -1,6 +1,7 @@
 'use strict';
 /* ===== Edición de paper (trabaja sobre un borrador D) ===== */
 function openPaper(id, dock) {   // dock: dentro del visor de PDF, en un panel al lado del PDF (se abre en «Notas»)
+  if ($('#dlg').open && $('#dlg').classList.contains('rpdock')) { commit(); if ($('#dlg').open) return; rpNtEnd(); }   // las notas del panel derecho se guardan antes de abrir otra ficha
   D = id ? structuredClone(db.papers.find(p => p.id === id)) : {id: uid(), created: new Date().toISOString(), title: '', alias: '', sortKey: '', related: [], refTo: [], history: [], reading: 'por_leer', rating: 0, sectionIds: secsSel(), authors: [], year: '', url: '', type: 'articulo', venue: '', doi: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}}; if (!id) NEWF(D);
   tab = dock ? 'notes' : 'all'; CITE_ALL = false; drawD(); dock ? $('#dlg').show() : $('#dlg').showModal(); if (id) recPush(id);
 }

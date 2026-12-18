@@ -26,6 +26,7 @@ const VW_COLORS = [['#ffd400', 'Amarillo'], ['#5fd068', 'Verde'], ['#4dabf7', 'A
 const vwSwBar = fn => VW_COLORS.map(([c, t], i) => `<button class="vwc" data-c="${i}" style="--c:${c}" title="${t}" aria-label="Color ${t}" data-onclick="vwSw(event,${i},'${fn}')"></button>`).join('');
 function vwSw(e, i, fn) {
   const cs = e?.target?.closest?.('.vwcs'), b = e?.target?.closest?.('.vwc');
+  if (cs?.classList.contains('fold') && b?.classList.contains('on')) return vwTbMenu(e);   // en el panel derecho estrecho, la paleta va plegada en el color elegido: sus colores, en un menú
   if (cs && document.documentElement.classList.contains('mv') && !cs.classList.contains('open') && b?.classList.contains('on')) { cs.classList.add('open'); return; }
   cs?.classList.remove('open'); (fn === 'epColor' ? epColor : vwColor)(i);
 }
@@ -95,6 +96,7 @@ function vwBuild() {
       <button class="vwm vwnb" data-vf="notes" data-onclick="vwNotes()" title="Notas del paper (generales y por sección) al lado del PDF, con todas las opciones del editor"><span>📝</span><small>Notas</small></button>
       <button class="vwm vwfsb" data-onclick="vwTbHide(true)" title="Ocultar esta barra (se vuelve a sacar con la pestaña ▾; su sitio se elige en ⋯ → Modo de lectura)"><span>▴</span><small>Ocultar</small></button>
       <button class="vwm vwfsb" data-onclick="vwFs(false)" title="Salir de pantalla completa (Esc o «atrás»)"><span>⛶</span><small>Salir</small></button>
+      <button class="vwm vwtbm" data-onclick="vwTbMenu(event)" title="Más herramientas y colores (también con el botón derecho del ratón sobre la barra)" aria-label="Más herramientas"><span>»</span><small>Más</small></button>
       <button class="vwm vwsb" data-onclick="vwPanel('ann')" title="Subrayados, notas y comentarios"><span>💬</span><small>Anotaciones</small><b id="vwAn"></b></button></div>
     <div class="vwwrap"><div class="vwbody"><div id="vwScroll" tabindex="0" aria-label="Páginas del PDF"><div id="vwPages"></div><p id="vwLoad" class="vwload">Abriendo el PDF…</p></div></div><div class="vwsgrip" role="separator" tabindex="0" aria-label="Tamaño del panel" title="Arrastra para cambiar el tamaño del panel · Doble clic: el de siempre" data-onpointerdown="vwSideGrip(event,this)" data-ondblclick="vwSideSzReset()" data-onkeydown="vwSideGripKey(event)"></div><aside id="vwSide" hidden></aside></div>
     <div id="vwSel" class="vwfloat" hidden data-onmousedown="event.preventDefault()">${sw.replace(/vwColor/g, 'vwSelColor')}<button class="vwib" data-onclick="vwSelNote()" title="Subrayar y comentar" aria-label="Subrayar y comentar">💬</button><button class="vwib" data-onclick="vwSelCopy()" title="Copiar el texto" aria-label="Copiar">📋</button><button class="vwib vxacr" data-vf="acr" hidden data-onclick="vxAcr()" aria-label="¿Qué significa esta sigla?">🔤</button><button class="vwib vwselm" data-onclick="lnSelMore(false)" title="Más: copiar con la cita, definición, traducir…" aria-label="Más">⋯</button></div>
@@ -132,7 +134,7 @@ async function vwOpen(src, file) {
   $('#vwQ').value = ''; $('#vwQn').textContent = ''; vwPopClose(); $('#vwSel').hidden = true; if (VW.sideNext) VW.tab = 'ann'; VW.side = VW.sideNext || !dock && !document.documentElement.classList.contains('mv') && innerWidth > 1100 && vwSideOn(); VW.sideNext = false; vwSideShow();
   vw$('.vwnb').hidden = src?.kind !== 'paper';
   Object.assign(VW, vwRdGet(), {cropM: null, zLock: false}); vwRdClass(); vwSidePosApply(); vwCropShow(); VW.theme = vwTheme(); VW.night = VW.theme === 'night'; d.classList.toggle('night', VW.night); d.classList.toggle('sepia', VW.theme === 'sepia'); lnLblApply(); d.classList.toggle('tsel', tsWant()); VW.lite = vwLiteWant(); d.classList.toggle('lite', VW.lite); VW.toc = null; VW.thIo?.disconnect();
-  if (!d.open) { if (dock) d.show(); else d.showModal(); } if (dock) rpShow(); vwModeShow(); vwColorShow(); vwCount(); lnClose(); lnBackClear(); $('#vwQL').hidden = true; wlPoke(); if (P2.doc) p2Close();
+  if (!d.open) { if (dock) d.show(); else d.showModal(); } if (dock) rpShow(); vwPaneFit(); vwModeShow(); vwColorShow(); vwCount(); lnClose(); lnBackClear(); $('#vwQL').hidden = true; wlPoke(); if (P2.doc) p2Close();
   if (!VW.pushed && !VW_TAB && !dock) { try { history.pushState({vw: 1}, ''); VW.pushed = true; } catch (e) {} }   // el botón «atrás» del móvil cierra el visor
   try {
     const L = await vwLib(); if (gen !== VW.gen) return;

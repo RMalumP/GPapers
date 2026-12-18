@@ -7,7 +7,7 @@ Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **Biblioteca de papers por proyectos**, con secciones, etiquetas, estados de lectura, valoración, notas con formato, relaciones («cita a», relacionados) y papelera.
 - **Añadir papers** por DOI (CrossRef, DataCite, Zenodo y cualquier agencia vía doi.org), arXiv, PubMed, ISBN o título; importar BibTeX, RIS, ScienceDirect o citas de Google Scholar; compartir un PDF o un EPUB a la app.
 - **Citas** en APA 7, Vancouver, MLA, IEEE, Chicago, UNE-ISO 690, Derecho y estilos propios; clave de cita fija para LaTeX y Pandoc; exportar a Word, BibTeX, RIS y Markdown para Obsidian.
-- **Panel «▥ Ficha»** a la derecha de la lista (ordenador): datos del paper elegido, resumen, adjuntos y la vista previa de su PDF (arriba, abajo o sin ella); de ancho ajustable y con el visor de PDF dentro, al lado de la lista.
+- **Panel «▥ Ficha»** a la derecha de la lista (ordenador): datos del paper elegido, resumen, adjuntos y la vista previa de su PDF (arriba, abajo o sin ella); de ancho ajustable, con el visor de PDF o solo las notas del paper dentro, al lado de la lista.
 - **Visor de PDF y lector de EPUB** con subrayados, notas, lápiz, marcadores, modo de lectura, leer en voz alta y búsqueda de órdenes (Ctrl+K); búsqueda dentro del texto de todos los documentos desde la lista.
 - **OpenAlex**: resumen y citas, papers retractados, relaciones entre tus papers, lo que te falta y papers parecidos.
 - **Lectura**: «Seguir leyendo», repaso diario de subrayados y estadísticas (tiempo, páginas, racha).

@@ -473,7 +473,14 @@ function fitTags(only) {   // las etiquetas van en la barra superior de la tarje
     if (tl.parentElement !== ct) ct.insertBefore(tl, ct.querySelector('.rd')); C.push([ct, tl]); });
   C.filter(([ct]) => ct.scrollWidth > ct.clientWidth + 1).forEach(([ct, tl]) => ct.after(tl));
 }
-let listW = 0; new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - listW) > 1) { listW = e.contentRect.width; fitTags(); } }).observe($('#list'));   // también al plegar la barra o cambiar el tamaño
+let listW = 0; new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - listW) > 1) { listW = e.contentRect.width; listNarrow(); fitTags(); } }).observe($('#list'));
+function listNarrow() {   // lista estrecha (panel derecho ancho, ventana pequeña): si la barra de las tarjetas no cabe, se compactan (lnw) y, si aún no, pasa a dos líneas (lxs)
+  const l = $('#list'); l.classList.remove('lnw', 'lxs'); if (document.documentElement.classList.contains('mv')) return;
+  const C = [...l.querySelectorAll('article.card > .ct')].slice(0, 30); if (!C.length) return;
+  const need = ct => { const K = [...ct.children].filter(e => !e.matches('.tl') && e.offsetParent); return K.reduce((a, e) => a + e.getBoundingClientRect().width, 0) + (K.length - 1) * (parseFloat(getComputedStyle(ct).columnGap) || 0); };   // sin las etiquetas: esas ya bajan solas (fitTags)
+  const over = () => C.some(ct => need(ct) > ct.clientWidth + 1);
+  if (over()) { l.classList.add('lnw'); if (over()) l.classList.add('lxs'); }
+}   // también al plegar la barra o cambiar el tamaño
 let RENDER_HOLD = false, RENDER_HELD = false;   // al arrancar se pinta una sola vez, al final (ver bootApp en app.js)
 function render() {
   CITED = null; SRCH_GEN++;
@@ -501,7 +508,7 @@ function listDraw() {   // solo la lista y su cuenta
   const L = visible(), part = !F.group && L.length > LIST.step;   // sin agrupar, las listas largas se pintan por partes
   LIST.L = L; LIST.shown = part ? LIST.step : L.length;
   $('#list').innerHTML = (listHTML(part ? L.slice(0, LIST.step) : L) + (part ? moreHTML() : '')) || emptyHTML();
-  fitTags(); hydrateImgs(); moreWatch(); uiSoon(); kMark();
+  listNarrow(); fitTags(); hydrateImgs(); moreWatch(); uiSoon(); kMark();
   LIST.n = L.length; countDraw();
 }
 /* Lista vacía (I1): en un proyecto sin papers, tres formas de empezar; si lo que la vacía son los filtros, cuáles y «Limpiar filtros» */

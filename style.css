@@ -459,3 +459,12 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 .rptg{margin-top:4px}.rpab{font-size:calc(14px * var(--fz,1));line-height:1.5}
 .rpdoc{display:flex;align-items:center;gap:6px;padding:4px 0}.rpdn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpda{opacity:.7}.rpdb{display:flex;gap:4px;flex:none}
 .rpe{padding:16px 4px}
+/* tarjetas en una lista estrecha (js/lista.js → listNarrow): «Seleccionar» solo con su casilla, botones más juntos; muy estrecha, la barra pasa a dos líneas */
+.rst,.ct .rd{white-space:nowrap}.ct .rd{flex:none}
+#list.lnw .card .ct{gap:6px}#list.lnw .card .ct .sel{font-size:0;gap:0}#list.lnw .card .ct .sel input{margin:0}
+#list.lnw .card .ct .rd{gap:5px}#list.lnw .card .stv{letter-spacing:0}
+#list.lxs .card .ct{flex-wrap:wrap;row-gap:4px}
+/* solo las notas, en el panel (js/panel.js → rpNotes): el editor de la ficha en modo notas */
+#rpNt{display:none;flex:1 1 auto;min-height:0;min-width:0}#rp.nt #rpIn{display:none}#rp.nt #rpNt{display:flex}
+#rpNt>#dlg{position:relative;inset:auto;margin:0;flex:1 1 auto;width:auto;max-width:none;height:auto;max-height:none;min-width:0;border:0;border-radius:0;overflow:auto;padding:0 12px 16px;box-shadow:none;z-index:auto}
+#rpNt>#dlg>.dh{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0 8px;margin:0 0 6px;border-bottom:1px solid var(--bd)}

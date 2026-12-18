@@ -15,18 +15,20 @@ let RP_Q = Promise.resolve();   // se pintan de una en una
 const rpCan = () => !document.documentElement.classList.contains('mv') && !(typeof VW_TAB !== 'undefined' && VW_TAB);
 const rpPrevPos = () => ['top', 'bottom', 'off'].includes(db.settings.rpPrev) ? db.settings.rpPrev : 'top';
 const rpVwOn = () => typeof VW !== 'undefined' && VW.open && VW.dock;
+const rpNtOn = () => $('#dlg').open && $('#dlg').classList.contains('rpdock');   // las notas del paper, en el panel
 function rpToggle(on) {
   on = on == null ? !RP.on : !!on; if (on && !rpCan()) return;
+  if (!on && rpNtOn()) { commit(); if (rpNtOn()) return; rpNtEnd(); }   // al cerrar el panel, las notas se guardan (si falta el título, avisa y sigue abierto)
   if (!on && rpVwOn()) vwClose();   // al cerrar el panel se cierra también el PDF que había en él
   RP.on = on; rpShow(); if (on) { if (!RP.id && KCUR) RP.id = KCUR; rpDraw(true); kMark(); } uiSoon();
 }
 function rpShow() {
   const a = $('#rp'), b = $('#tbRp'); if (!a) return; const on = RP.on && rpCan();
-  a.hidden = !on; a.classList.toggle('vw', on && rpVwOn()); document.body.classList.toggle('rpon', on);
+  a.hidden = !on; a.classList.toggle('vw', on && rpVwOn()); a.classList.toggle('nt', on && rpNtOn() && !rpVwOn()); document.body.classList.toggle('rpon', on);
   if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   rpWidth(RP.w, true); sbFit();
 }
-const rpMax = () => Math.max(300, Math.min(1400, innerWidth - 420));   // siempre queda sitio para la lista
+const rpMax = () => Math.max(300, Math.min(1400, innerWidth - ($('#side')?.getBoundingClientRect().width || 0) - 460));   // siempre quedan unos 400 px para la lista
 function rpWidth(w, quiet) {
   const a = $('#rp'); if (!a) return; RP.w = w ? Math.round(w) : 0;
   a.style.setProperty('--rpw', Math.max(260, Math.min(rpMax(), RP.w || RP_W0)) + 'px');
@@ -100,11 +102,11 @@ function rpDocs(p) {
 }
 function rpDraw(force) {
   const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
-  a.classList.toggle('vw', rpVwOn());
+  a.classList.toggle('vw', rpVwOn()); a.classList.toggle('nt', rpNtOn() && !rpVwOn());
   const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
   const sig = p ? JSON.stringify(p) + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : '-';
   if (!force && sig === RP.sig) return; RP.sig = sig;
-  const st = box.scrollTop, head = t => `<div class="rph"><b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="openPaper('${p.id}')" title="Editar el paper (todas las pestañas)">✎<span class="bl"> Editar</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
+  const st = box.scrollTop, head = t => `<div class="rph"><b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="openPaper('${p.id}')" title="Editar el paper (todas las pestañas)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
   if (!p) { box.innerHTML = head('Ficha') + '<p class="empty rpe">Elige un paper de la lista (un clic en su tarjeta o fila, o ↑/↓ con el teclado) para ver aquí sus datos y la vista previa de su PDF.</p>'; return; }
   const ab = rpAbs(p), rows = rpRows(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
   box.innerHTML = head('Ficha') + (pos === 'top' ? pv : '')
@@ -143,8 +145,26 @@ function rpMenu(e) {
 }
 function rpPrevSet(v) { setCfg('rpPrev', ['top', 'bottom', 'off'].includes(v) ? v : 'top'); rpDraw(true); if ($('#cfg')?.open) drawCfg(); }
 /* ---- El visor de PDF dentro del panel (js/visor.js: VW.dock) ---- */
+/* ---- Solo las notas, en el panel: el editor de la ficha (#dlg) en modo notas, como al lado del PDF (vwNotes, js/visor-menu.js), sin tapar la lista.
+   💾 Guardar (o Esc) guarda y vuelve a la ficha; ✕ cierra sin guardar. */
+function rpNotes(id) {
+  id = id || RP.id; if (!db.papers.some(x => x.id === id)) return; const d = $('#dlg');
+  if (d.open) { if (rpNtOn() && D?.id === id) return d.querySelector('.ned')?.focus(); if (!rpNtOn()) return; commit(); if (!d.open) setTimeout(() => rpNotes(id), 0); return; }   // las de otro paper: se guardan y, cuando el editor ha vuelto a su sitio, se abren las nuevas
+  if (rpVwOn()) vwClose();
+  if (!RP.on) rpToggle(true); RP.id = id; KCUR = id; kMark();
+  d.classList.add('vwdock', 'rpdock'); $('#rpNt').append(d); openPaper(id, true); rpShow();
+  setTimeout(() => d.querySelector('.ned')?.focus(), 0);
+}
+function rpNtEnd() {   // las notas del panel se cerraron (guardadas o no): el editor vuelve a su sitio y vuelve la ficha
+  const d = $('#dlg'); if (!d.classList.contains('rpdock')) return;
+  d.classList.remove('rpdock'); vwUndock(); rpShow(); rpDraw(true);
+}
+$('#dlg').addEventListener('close', rpNtEnd);
+$('#dlg').addEventListener('keydown', e => {   // Esc en las notas del panel: guarda y vuelve a la ficha (con un menú abierto, solo lo cierra)
+  if (e.key !== 'Escape' || !rpNtOn() || e.defaultPrevented || ($('#ctx') && !$('#ctx').hidden)) return; e.preventDefault(); e.stopPropagation(); commit(); });
 async function rpPdf(id, n) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
+  if (rpNtOn()) { commit(); if (rpNtOn()) return; rpNtEnd(); }   // las notas del panel se guardan antes de abrir el PDF en su sitio
   n = n || pdfsOf(p).find(k => !isEpub(p[pdfF(k)].name)); const pf = n && p[pdfF(n)]; if (!pf) return;
   if (isEpub(pf.name) || !vwCan()) return pdfOpen(id, n);   // el EPUB (y sin PDF.js) se abren como siempre
   if (!RP.on) rpToggle(true); RP.id = id; KCUR = id; kMark();
@@ -159,7 +179,7 @@ document.addEventListener('keydown', e => {   // Esc en el visor del panel: una 
   if (e.key !== 'Escape' || e.defaultPrevented || !rpVwOn() || !e.target.closest?.('#vw')) return;
   e.preventDefault(); vwEsc();
 });
-function rpAfterVw() { rpShow(); rpDraw(true); }   // el visor del panel se cerró: vuelve la ficha
+function rpAfterVw() { rpShow(); rpDraw(true); vwPaneFit(); }   // el visor del panel se cerró: vuelve la ficha
 /* Del panel a toda la pantalla y al revés, sin volver a abrir el PDF (se queda en la misma página) */
 function rpVwDock(on) {
   if (!VW.open || !!VW.dock === !!on) return; if (on && !rpCan()) return;
@@ -175,10 +195,32 @@ function rpVwDock(on) {
     document.body.append(d); d.classList.remove('vwpane'); VW.dock = false; d.showModal();
     if (!VW_TAB) { try { history.pushState({vw: 1}, ''); VW.pushed = true; } catch (e) {} }
   }
-  rpShow(); rpDraw(true); vwDockBtns();
+  rpShow(); rpDraw(true); vwDockBtns(); vwPaneFit();
   requestAnimationFrame(() => { if (VW.fit) vwFitW(true); vwAnchorSet(an); vwOnScroll(); });
 }
 function vwDockBtns() {   // ⤢ y ⇥ (visor.css), y lo que dice «←» en cada sitio
   const d = $('#vw'); if (!d) return; d.classList.toggle('vwrpok', rpCan());
   const b = d.querySelector('.vwh > .vwib'); if (b) b.title = VW.dock ? 'Volver a la ficha (Esc)' : 'Volver a la lista (Esc)';
 }
+/* La barra del visor en el panel, siempre en una línea: primero se pliega la paleta en el color elegido; si aún no cabe, las herramientas
+   del final pasan a «»» (también con el botón derecho del ratón sobre la barra). Se vuelve a medir al cambiar el ancho del panel. */
+function vwPaneFit() {
+  const d = $('#vw'); if (!d) return; const tb = d.querySelector('.vwtb'), cs = tb?.querySelector('.vwcs'); if (!tb) return;
+  const on = VW.open && VW.dock, w = on ? $('#rpVw').clientWidth : 0;
+  d.classList.toggle('pnw', on && w < 900); d.classList.toggle('pnxs', on && w < 520);
+  tb.querySelectorAll('.vwovf').forEach(e => e.classList.remove('vwovf')); cs?.classList.remove('fold'); tb.classList.remove('ovf');
+  if (!on || !w) return; const over = () => tb.scrollWidth > tb.clientWidth + 1;
+  if (over() && cs) cs.classList.add('fold');
+  if (!over()) return; tb.classList.add('ovf');
+  for (const e of [...tb.children].filter(e => e.matches('.vwm:not(.vwsb):not(.vwtbm):not([data-m=sel]):not(.vwun)') && e.offsetParent).reverse()) { if (!over()) break; e.classList.add('vwovf'); }
+}
+const RP_RO = 'ResizeObserver' in window ? new ResizeObserver(() => { if (rpVwOn()) vwPaneFit(); }) : null;
+RP_RO?.observe($('#rpVw'));
+function vwTbMenu(e) {   // «»» y el botón derecho sobre la barra del visor del panel: los colores y las herramientas que no caben
+  const tb = $('#vw .vwtb'); if (!tb) return; e?.preventDefault?.();
+  const hid = [...tb.querySelectorAll('.vwm.vwovf')].map(b => `<button data-onclick="ctxClose();${esc(b.dataset.onclick || '')}" title="${esc(b.title)}">${esc(b.querySelector('span')?.textContent || '')} ${esc(b.querySelector('small')?.textContent || b.title)}</button>`).join('');
+  const cols = `<div class="ctxh">Color</div><div class="vwtbmc">${VW_COLORS.map(([c, t], i) => `<button class="vwc${VW.color === i ? ' on' : ''}" style="--c:${c}" title="${t}" aria-label="Color ${t}" data-onclick="ctxClose();vwColor(${i})"></button>`).join('')}</div>`;
+  const ev = e && e.clientX != null ? e : (r => ({clientX: r.left, clientY: r.bottom, preventDefault() {}, stopPropagation() {}}))((e?.target?.closest?.('button') || tb).getBoundingClientRect());
+  ctxShow(ev, cols + (hid ? '<hr><div class="ctxh">Más herramientas</div>' + hid : ''));
+}
+document.addEventListener('contextmenu', e => { if (rpVwOn() && e.target.closest?.('#vw .vwtb')) vwTbMenu(e); });

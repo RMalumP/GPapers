@@ -425,18 +425,20 @@ html:not(.mv) #vw:is(.sdb,.sdt) #vwSide .vwsxw>.vwsx+.vwsx{padding-left:0}
 html.mv #vw #vwSide{order:0;height:auto;border-top:0;border-right:0;border-bottom:0}
 
 /* El visor dentro del panel derecho (js/panel.js, VW.dock): sin tapar la lista, con todas sus herramientas */
-#rpVw>#vw.vwpane{position:relative;inset:auto;width:100%;max-width:100%;height:100%;max-height:100%;margin:0;flex:1 1 auto;min-width:0;z-index:auto;border:0;container:vwpane/inline-size}
+#rpVw>#vw.vwpane{position:relative;inset:auto;width:100%;max-width:100%;height:100%;max-height:100%;margin:0;flex:1 1 auto;min-width:0;z-index:auto;border:0}
 #vw .vwdkB,#vw .vwrpB{display:none}#vw.vwpane .vwdkB,#vw.vwrpok:not(.vwpane) .vwrpB{display:inline-block}
 #vw.vwpane .vwh [data-vf="fs"]{display:none}
-/* en el panel, el visor es estrecho aunque la ventana sea ancha: lo mismo que en una ventana estrecha, medido con el ancho del panel */
-#vw.vwpane .vwtb{flex-wrap:wrap;overflow-x:visible;row-gap:2px}
+/* en el panel, el visor es estrecho aunque la ventana sea ancha: lo mismo que en una ventana estrecha, medido con el ancho del panel (js/panel.js → vwPaneFit:
+   .pnw por debajo de 900 px, .pnxs por debajo de 520). La barra de herramientas va siempre en una línea: si no cabe, la paleta se pliega en el color elegido
+   y las herramientas que sobran pasan a «»» (y al botón derecho del ratón sobre la barra) */
+#vw .vwtbm{display:none}#vw.vwpane .vwtb.ovf .vwtbm{display:inline-flex}#vw .vwtb .vwovf{display:none}
+#vw.vwpane .vwtb{flex-wrap:nowrap}#vw .vwtb .vwcs.fold .vwc:not(.on){display:none}
 #vw.vwpane .vwh{gap:2px;padding:4px 6px}#vw.vwpane .vwh .vwt{font-size:calc(14px * var(--fz,1))}
-@container vwpane (max-width:900px){
-  #vw.vwpane .vwtb .vwm small,#vw.vwpane #vwLeft{display:none}
-  #vw.vwpane #vwSide{position:absolute;right:0;left:auto;top:0;bottom:0;z-index:4;box-shadow:-4px 0 18px #0003;width:min(var(--vwsw,320px),92%);height:auto}
-  #vw.vwpane.sdl #vwSide{right:auto;left:0;box-shadow:4px 0 18px #0003}
-  #vw.vwpane:is(.sdb,.sdt) #vwSide{left:0;right:0;width:auto;top:auto;bottom:0;height:min(var(--vwsh,280px),70%);box-shadow:0 -4px 18px #0003}
-  #vw.vwpane.sdt #vwSide{top:0;bottom:auto;box-shadow:0 4px 18px #0003}
-  #vw.vwpane .vwsgrip{display:none}
-}
-@container vwpane (max-width:520px){#vw.vwpane .vwz .vwib,#vw.vwpane .vwh .vwt{display:none}#vw.vwpane .vwh .vwpg{margin-right:auto}}
+#vw.vwpane.pnw .vwtb .vwm small,#vw.vwpane.pnw #vwLeft{display:none}
+#vw.vwpane.pnw #vwSide{position:absolute;right:0;left:auto;top:0;bottom:0;z-index:4;box-shadow:-4px 0 18px #0003;width:min(var(--vwsw,320px),92%);height:auto}
+#vw.vwpane.pnw.sdl #vwSide{right:auto;left:0;box-shadow:4px 0 18px #0003}
+#vw.vwpane.pnw:is(.sdb,.sdt) #vwSide{left:0;right:0;width:auto;top:auto;bottom:0;height:min(var(--vwsh,280px),70%);box-shadow:0 -4px 18px #0003}
+#vw.vwpane.pnw.sdt #vwSide{top:0;bottom:auto;box-shadow:0 4px 18px #0003}
+#vw.vwpane.pnw .vwsgrip{display:none}
+#vw.vwpane.pnxs .vwz .vwib,#vw.vwpane.pnxs .vwh .vwt{display:none}#vw.vwpane.pnxs .vwh .vwpg{margin-right:auto}
+.vwtbmc{display:flex;gap:6px;padding:6px 8px}#ctx .vwtbmc .vwc{background:var(--c);border:2px solid color-mix(in srgb,var(--c) 60%,#000);width:26px;height:26px;min-width:26px;padding:0;border-radius:50%}#ctx .vwtbmc .vwc.on{outline:2px solid var(--pri);outline-offset:2px}
