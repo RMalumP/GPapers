@@ -210,6 +210,10 @@ $('#side').addEventListener('drop', e => {   // paper -> sección o etiqueta de 
   const t = sbDropT(e); clearOver(); if (!t) return; e.preventDefault();
   const {id} = JSON.parse(e.dataTransfer.getData('application/x-paper')), ids = SEL.has(id) ? [...SEL] : [id], sec = t.dataset.sec, tag = t.dataset.tag;
   if (t.dataset.bib) return bulkBib(t.dataset.bib, ids);   // a una sección de bibliografía (la cambia: va en una sola)
+  if (sec && e.altKey) {   // v40.59: con Alt, a una sección del árbol: se mueven (salen de la sección de la que vienen)
+    const d = JSON.parse(e.dataTransfer.getData('application/x-paper')), own = db.papers.find(x => x.id === id)?.sectionIds.filter(secById) || [], one = F.secs.size === 1 ? [...F.secs][0] : '';
+    return movePaper(id, d.from || (own.includes(one) ? one : own.length === 1 ? own[0] : ''), sec);
+  }
   const name = sec ? secName(sec) : db.tags.find(x => x.id === tag)?.name || '?'; let n = 0;
   ids.forEach(pid => { const p = db.papers.find(x => x.id === pid); if (!p) return;
     if (sec && !p.sectionIds.includes(sec)) { p.sectionIds.push(sec); logChange(p, 'Sección añadida: ' + name); n++; }

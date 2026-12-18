@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     pg.evaluate("secSubSet(false)"); pg.wait_for_timeout(100)
     eq('sin «ver también las subsecciones»: solo la elegida', pg.evaluate(ids), ['p2'])
     pg.evaluate("secSubSet(true); setSecF('sa1')"); pg.wait_for_timeout(100)
-    eq('contadores de la barra lateral: con sus subsecciones', pg.evaluate("[...document.querySelectorAll('#secF .cw')].map(w => w.dataset.sec + ':' + w.querySelector('.cn').textContent)"), ['sa:4', 'sa1:2', 'sa11:1', 'sa2:1', 'sb:1'])
+    eq('contadores del árbol de la barra lateral: con sus subsecciones', pg.evaluate("[...document.querySelectorAll('#secF .cw')].map(w => w.dataset.sec + ':' + w.querySelector('.cn').textContent)"), ['sa:4', 'sa1:2', 'sa11:1', 'sa2:1', 'sb:1'])
     eq('las subsecciones llevan su ruta de título', pg.evaluate("$('#secF .cw[data-sec=sa11]').title"), 'Marco › Teorías › Weber')
     eq('buscar section:marco encuentra también las subsecciones', pg.evaluate("$('#q').value = 'section:marco'; F.q = 'section:marco'; render(); " + ids), ['p1', 'p2', 'p3', 'p4'])
     pg.evaluate("$('#q').value = ''; F.q = ''; render()")

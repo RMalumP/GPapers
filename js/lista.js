@@ -30,6 +30,7 @@ function sbFootFit() {
   const f = $('#sbFoot'), m = $('#sbMain'), a = $('#side'); if (!f || !m) return;
   if (document.documentElement.classList.contains('mv') || a.classList.contains('min')) { f.classList.remove('cmp'); return; }
   if (!SBF_RO && window.ResizeObserver) { SBF_RO = new ResizeObserver(() => sbFootFit()); [a, ...m.children].forEach(e => SBF_RO.observe(e)); }
+  if (a.classList.contains('fmode')) { f.classList.add('cmp'); return; }   // v40.59: modo Carpetas: el pie, siempre en iconos
   f.classList.remove('cmp'); if (m.scrollHeight > m.clientHeight + 1) f.classList.add('cmp');
 }
 addEventListener('scroll', sbFit, {passive: true}); addEventListener('resize', () => { sbFit(); sbFootFit(); });
@@ -236,9 +237,9 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   const tagC = side => db.tags.length ? chip({name: 'Todas', color: '#888888'}, !F.tags.size && !F.exTags.size && !F.noTag, 'tagsAll()', 0, '', side ? N : null)
     + db.tags.map(t => chip(t, F.exTags.has(t.id) ? 'ex' : F.tags.has(t.id), `toggleF('${t.id}')`, 1, `tagFMenu(event,'${t.id}')`, side ? cT.get(t.id) || 0 : null)).join('')
     + (side ? chip({name: 'Sin etiquetas', color: '#888888'}, F.noTag, 'noTagF()', 0, '', nT) : '') : '<small>Aún no hay etiquetas.</small>';   // en la fila de arriba, sin contadores ni «Sin …», para que quepa
-  $('#secF').innerHTML = secC(1); $('#secF2').innerHTML = secC(0);
+  stDraw(cS, nS, N); $('#secF2').innerHTML = secC(0);   // v40.59: en la barra, el árbol (js/arbol.js)
   { const on = bibOn() && bibL().length > 0; let fb = $('#fs-bib');   // secciones de bibliografía, en gris; «Sin apartado» para dejarla lista (el bloque solo existe con la función encendida)
-    if (on && !fb) { $('#fs-sec').insertAdjacentHTML('afterend', BIB_FS); fb = $('#fs-bib'); } else if (!on && fb) fb.remove();
+    if (on && !fb) { $('#fs-tag').insertAdjacentHTML('beforebegin', BIB_FS); fb = $('#fs-bib'); } else if (!on && fb) fb.remove();
     if (on) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });
       $('#bibF').innerHTML = chip({name: 'Todas', color: BIB_GRAY}, !F.bibs.size && !F.noBib, 'bibFSet(\'\')', 0, '', N) + bibL().map(s => `<span class="cw" data-bib="${s.id}">${chip({name: s.name, color: BIB_GRAY}, F.bibs.has(s.id), `bibFSet('${s.id}')`, 0, '', cB.get(s.id) || 0)}</span>`).join('') + chip({name: 'Sin apartado', color: BIB_GRAY}, F.noBib, 'bibNoF()', 0, '', nB); }
     else { F.bibs.clear(); F.noBib = false; } }

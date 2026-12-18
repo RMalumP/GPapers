@@ -179,11 +179,11 @@ with sync_playwright() as pw:
     eq('sin etiquetas no sale «Todas»', pg.evaluate("(t => { db.tags = []; render(); const r = document.querySelectorAll('#tagF .chip').length; db.tags = t; render(); return r; })(db.tags)"), 0)
     # filtros: contadores, «sin sección / sin etiquetas», excluir, años, buscar etiquetas, progreso y resumen
     pg.evaluate("db.papers.push(NEWF({...structuredClone(db.papers[0]), id: 'p2', title: 'Otro', year: 2015, tagIds: [], sectionIds: [], reading: 'leido', notes: []})); render()")
-    eq('cada chip dice cuántos papers tiene', pg.evaluate("[...document.querySelectorAll('#secF .chip, #tagF .chip, #readF .chip')].map(c => c.textContent)"),
-       ['Todas 2', 'Intro 1', 'Método 0', 'Sin sección 1', 'Todas 2', 'IA 1', 'Método 1', 'Sin etiquetas 1', 'Todos 2', 'Por leer 0', 'Leyendo 1', 'Leído 1'])
-    pg.locator('#secF .chip', has_text='Sin sección').click()
-    eq('«Sin sección» deja solo los papers sin sección', pg.evaluate("[[...document.querySelectorAll('#list article.card')].map(c => c.dataset.id), $('#secF .chip.on').firstChild.textContent.trim()]"), [['p2'], 'Sin sección'])
-    pg.locator('#secF .chip', has_text='Todas').click(); pg.locator('#tagF .chip', has_text='Sin etiquetas').click()
+    eq('cada sección (árbol, v40.59) y cada chip dice cuántos papers tiene', pg.evaluate("[...document.querySelectorAll('#secF .str')].map(c => c.querySelector('.stn').textContent + ' ' + c.querySelector('.cn').textContent).concat([...document.querySelectorAll('#tagF .chip, #readF .chip')].map(c => c.textContent))"),
+       ['Todos los papers 2', 'Intro 1', 'Método 0', 'Sin sección 1', 'Todas 2', 'IA 1', 'Método 1', 'Sin etiquetas 1', 'Todos 2', 'Por leer 0', 'Leyendo 1', 'Leído 1'])
+    pg.locator('#secF .str', has_text='Sin sección').click()
+    eq('«Sin sección» deja solo los papers sin sección', pg.evaluate("[[...document.querySelectorAll('#list article.card')].map(c => c.dataset.id), $('#secF .str.on .stn').textContent.trim()]"), [['p2'], 'Sin sección'])
+    pg.locator('#secF .str', has_text='Todos los papers').click(); pg.locator('#tagF .chip', has_text='Sin etiquetas').click()
     eq('«Sin etiquetas» deja solo los papers sin etiquetas', pg.evaluate("[...document.querySelectorAll('#list article.card')].map(c => c.dataset.id)"), ['p2'])
     pg.locator('#tagF .chip', has_text='Todas').click()
     pg.locator('#tagF .chip', has_text='IA').click(button='right'); pg.locator('#ctx button', has_text='Ocultar').click()
@@ -222,7 +222,7 @@ with sync_playwright() as pw:
       a.dispatchEvent(new DragEvent('dragstart', {dataTransfer: dt, bubbles: true}));
       const o = new DragEvent('dragover', {dataTransfer: dt, bubbles: true, cancelable: true}); b.dispatchEvent(o);
       b.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true})); a.dispatchEvent(new DragEvent('dragend', {dataTransfer: dt, bubbles: true})); return o.defaultPrevented; }""", [src, dst])
-    eq('la barra acepta soltar un paper en una sección', drag('#list article.card', '#secF .cw[data-sec="s2"] .chip'), True)
+    eq('la barra acepta soltar un paper en una sección', drag('#list article.card', '#secF .cw[data-sec="s2"] .stn'), True)
     eq('soltar un paper en una sección de la barra se la añade', pg.evaluate("[db.papers[0].sectionIds, db.papers[0].history.at(-1).s]"), [['s2'], 'Sección añadida: Método'])
     drag('#list article.card', '#tagF .chip[data-tag="t1"]')
     eq('y en una etiqueta, la etiqueta', pg.evaluate("db.papers[0].tagIds"), ['t1'])
@@ -301,7 +301,7 @@ with sync_playwright() as pw:
     eq('el botón muestra la valoración elegida', pg.evaluate("[$('#minR').textContent, $('#minR').classList.contains('on')]"), ['★ ≥ 4 ▾', True])
     pg.click('#minR'); pg.click('#ctx button >> nth=0')
     # apartados de Filtros plegables y botones en la fila del título
-    eq('Notas de la sección y combinar etiquetas van a la izquierda de Gestionar', pg.evaluate("['#fs-sec', '#fs-tag'].map(s => [...document.querySelectorAll(s + ' .fh2 > button')].map(b => b.className))"), [['fhb', 'fhx', 'mgb'], ['fhb', 'fhx', 'mgb']])
+    eq('Notas de la sección y combinar etiquetas van a la izquierda de Gestionar (v40.59: en secciones, ＋ antes y ⋯ después)', pg.evaluate("['#fs-sec', '#fs-tag'].map(s => [...document.querySelectorAll(s + ' .fh2 > button')].map(b => b.className))"), [['fhb', 'fhx', 'fhx', 'mgb', 'fhx'], ['fhb', 'fhx', 'mgb']])
     pg.click('#modeB'); pg.click('#ctx button >> nth=1')
     eq('el botón de combinar etiquetas cambia el modo', pg.evaluate("[F.mode, $('#modeB').textContent]"), ['all', 'Todas ▾']); pg.evaluate("F.mode = 'any'; render()")
     eq('valoración y años: dos líneas con su nombre (v40.6)', pg.evaluate("[$('#yFrom').parentElement === $('#yTo').parentElement, $('#yFrom').parentElement === $('#minR').parentElement, [...document.querySelectorAll('#fs-rat .fht')].map(b => b.textContent)]"), [True, False, ['⭐ Valoración', '📅 Años']])

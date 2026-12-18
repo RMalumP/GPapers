@@ -1,0 +1,148 @@
+'use strict';
+/* ===== v40.59: árbol de secciones de la barra lateral (como las colecciones de Zotero) y modo «Carpetas» de la barra =====
+   El árbol se pinta en #secF, dentro del bloque «📁 Secciones» (#fs-sec). Clic: ver esa sección (Ctrl/⌘ + clic: añadir o quitar otra);
+   ▸/▾ pliega; doble clic o F2: cambiar el nombre; clic derecho: menú; arrastrar una sección sobre otra: meterla dentro (por el borde de arriba
+   o de abajo: ponerla delante o detrás); soltar papers en una sección: se la pone (con Alt: los mueve). Con el teclado, como un árbol: ↑ ↓ ← →.
+   Modo Carpetas (Configuración → Apariencia, o el ⋯ del árbol; solo en el ordenador): el bloque de secciones sube arriba de la barra (#sg-tree)
+   y ocupa la mayor parte; lo demás va debajo (#sbBot), con un separador (#stSplit) que reparte el alto. Se elige qué se ve abajo. */
+const ST = {focus: '', fold: new Set((() => { try { return JSON.parse(localStorage.getItem('gp-stfold') || '[]'); } catch (e) { return []; } })())};   // secciones plegadas en el árbol (de cada dispositivo)
+const stFoldSave = () => { try { localStorage.setItem('gp-stfold', JSON.stringify([...ST.fold])); } catch (e) {} };
+function stDraw(cS, nS, N) {   // cS: papers de cada sección (con sus subsecciones); nS: sin sección; N: todos
+  const el = $('#secF'); if (!el) return; const had = el.contains(document.activeElement);
+  const vis = secTree().filter(({s}) => !secAnc(s.id).some(a => ST.fold.has(a)));
+  if (ST.focus && !vis.some(x => x.s.id === ST.focus) && ST.focus !== '_all' && ST.focus !== '_none') ST.focus = '';
+  const fx = ST.focus || '_all', ti = k => k === fx ? '0' : '-1';
+  const row = ({s, d}) => { const k = secKids(s.id).length, fo = ST.fold.has(s.id), on = F.secs.has(s.id);
+    return `<div class="str cw${on ? ' on' : ''}" role="treeitem" aria-level="${d + 1}" aria-selected="${on}"${k ? ` aria-expanded="${!fo}"` : ''} tabindex="${ti(s.id)}" data-sec="${s.id}" draggable="true" style="--d:${d};--c:${esc(s.color || '#888888')}" title="${esc(secPath(s.id))}${s.description ? ' — ' + esc(s.description) : ''}"><span class="stc"${k ? ` title="${fo ? 'Desplegar' : 'Plegar'}"` : ''}>${k ? (fo ? '▸' : '▾') : ''}</span><span class="sdot"></span><span class="stn" translate="no">${esc(s.name)}</span><small class="cn">${cS.get(s.id) || 0}</small></div>`; };
+  const all = !F.secs.size && !F.noSec;
+  el.setAttribute('role', 'tree'); el.setAttribute('aria-label', 'Secciones'); el.setAttribute('aria-multiselectable', 'true');
+  el.innerHTML = `<div class="str strx${all ? ' on' : ''}" role="treeitem" aria-level="1" aria-selected="${all}" tabindex="${ti('_all')}" data-st="_all" title="Todos los papers (quita el filtro de secciones)"><span class="stc"></span><span class="sico">📚</span><span class="stn">Todos los papers</span><small class="cn">${N}</small></div>`
+    + vis.map(row).join('')
+    + (db.sections.length ? `<div class="str strx${F.noSec ? ' on' : ''}" role="treeitem" aria-level="1" aria-selected="${F.noSec}" tabindex="${ti('_none')}" data-st="_none" title="Los papers que no están en ninguna sección"><span class="stc"></span><span class="sico">○</span><span class="stn">Sin sección</span><small class="cn">${nS}</small></div>`
+      : `<p class="stempty">Aún no hay secciones. <button class="lnk" data-onclick="stNew('')">＋ Crear la primera</button></p>`);
+  if (had) stFocus(fx);
+}
+const stRows = () => [...document.querySelectorAll('#secF .str')];
+const stKey = r => r.dataset.sec || r.dataset.st;
+function stFocus(k) { ST.focus = k; const R = stRows(); R.forEach(r => r.tabIndex = stKey(r) === k ? 0 : -1); R.find(r => stKey(r) === k)?.focus(); }
+function stFold(id, fold) { if (!secKids(id).length) return; (fold ?? !ST.fold.has(id)) ? ST.fold.add(id) : ST.fold.delete(id); stFoldSave(); filtDraw(); }
+function stFoldAll(on) { ctxClose(); ST.fold.clear(); if (on) secTree().forEach(({s}) => secKids(s.id).length && ST.fold.add(s.id)); stFoldSave(); filtDraw(); }
+function stPick(k, add) {   // elegir en el árbol: una sección (con add, se suma o se quita de las elegidas), «Todos» o «Sin sección»
+  ST.focus = k;
+  if (k === '_all') return setSecF('');
+  if (k === '_none') { if (!F.noSec) noSecF(); return; }
+  if (add) return setSecF(k);
+  if (F.secs.size === 1 && F.secs.has(k) && !F.noSec) return filtDraw();
+  F.secs.clear(); F.secs.add(k); F.noSec = false; render();
+}
+/* ---- crear, cambiar el nombre, color, borrar ---- */
+function stNew(par) {   // una sección nueva ('' = primer nivel) o una subsección; el nombre, listo para escribir
+  ctxClose(); if (par && secDepth(par) >= SEC_MAX - 1) return toast(`No caben más niveles (como mucho ${SEC_MAX}).`, [], 3000);
+  const id = uid(), p = par && secById(par); db.sections.push({id, name: 'Nueva sección', color: p?.color || '#2457c5', tagIds: [], ...(p ? {parentId: par} : {})});
+  if (p) { ST.fold.delete(par); stFoldSave(); } markDirty(); render(); stRename(id, true);
+}
+function stRename(id, fresh) {
+  ctxClose(); const r = document.querySelector(`#secF .str[data-sec="${id}"]`), s = secById(id); if (!r || !s) return;
+  const n = r.querySelector('.stn'), inp = document.createElement('input'); inp.className = 'stin'; inp.value = s.name; inp.setAttribute('aria-label', 'Nombre de la sección');
+  n.replaceWith(inp); r.draggable = false; inp.focus(); inp.select(); let done = false;
+  const end = ok => { if (done) return; done = true; const v = inp.value.trim();
+    if (ok && v && v !== s.name) { s.name = v; markDirty(); } else if (fresh && !ok) { db.sections = db.sections.filter(x => x.id !== id); markDirty(); }   // Esc en una recién creada: no se crea
+    ST.focus = secById(id) ? id : ''; render(); if (ST.focus) stFocus(id); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
+  inp.addEventListener('blur', () => end(true)); inp.addEventListener('click', e => e.stopPropagation()); inp.addEventListener('dblclick', e => e.stopPropagation());
+}
+function stColor(id) {
+  ctxClose(); const s = secById(id); if (!s) return; const i = document.createElement('input'); i.type = 'color'; i.value = s.color || '#888888';
+  i.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0'; document.body.append(i);
+  i.addEventListener('input', () => { s.color = i.value; markDirty(); render(); }); i.addEventListener('change', () => i.remove()); i.addEventListener('blur', () => setTimeout(() => i.remove(), 500));
+  i.click();
+}
+async function stDel(id) { ctxClose(); MG = 'sections'; await delM(id); render(); }
+function stMerge(e, id) { MG = 'sections'; mgMergeMenu(e, id); }
+function stMv(id, d) { ctxClose(); MG = 'sections'; moveM(id, d); render(); }
+function stMenu(e, id) {   // clic derecho en una sección del árbol
+  const s = secById(id); if (!s) return; ST.focus = id;
+  const d = secDepth(id), sib = secKids(secParent(id)), k = sib.findIndex(x => x.id === id), up = sib[k - 1], kids = secKids(id).length;
+  ctxShow(e, `<div class="ctxh">${esc(secPath(id))}</div>`
+    + (d < SEC_MAX - 1 ? `<button data-onclick="stNew('${id}')">＋ Nueva subsección</button>` : '')
+    + `<button data-onclick="stRename('${id}')">✏️ Cambiar el nombre <small>F2</small></button><button data-onclick="stColor('${id}')">🎨 Color…</button>`
+    + `<hr><button data-onclick="stMv('${id}',-1)"${k > 0 ? '' : ' disabled'}>↑ Subir</button><button data-onclick="stMv('${id}',1)"${k < sib.length - 1 ? '' : ' disabled'}>↓ Bajar</button>`
+    + `<button data-onclick="ctxClose();secMove('${id}','out')"${d ? '' : ' disabled'}>← Sacar un nivel</button>`
+    + `<button data-onclick="ctxClose();secMove('${id}','in')"${up && secCanIn(id, up.id) ? '' : ' disabled'}>→ Meter dentro de ${up ? '«' + esc(up.name) + '»' : 'la de arriba'}</button>`
+    + (db.sections.length > 1 ? `<button data-onclick="stMerge(event,'${id}')">⤵ Juntar con…</button>` : '')
+    + `<hr><button data-onclick="ctxClose();svOpen('${id}')">📄 Ver sus notas</button>`
+    + (kids ? `<button data-onclick="ctxClose();stFold('${id}')">${ST.fold.has(id) ? '▾ Desplegar' : '▸ Plegar'}</button>` : '')
+    + `<button data-onclick="ctxClose();openMg('sections')">✎ Descripción y más… <small>(Gestionar)</small></button>`
+    + `<hr><button class="danger" data-onclick="stDel('${id}')">🗑 Eliminar <small>Supr</small></button>`);
+}
+function stMore(e) {   // el ⋯ del bloque de secciones: opciones del árbol y de la barra
+  const f = sbMode() === 'folders', mv = document.documentElement.classList.contains('mv');
+  ctxShow(e, '<div class="ctxh">Secciones</div>'
+    + `<button data-onclick="ctxClose();stNew('')">＋ Nueva sección</button>`
+    + `<button data-onclick="ctxClose();secSubSet(${!secSub()})">${tick(secSub())}Incluir los papers de las subsecciones</button>`
+    + (secNested() ? '<button data-onclick="stFoldAll(1)">▸ Plegar todas</button><button data-onclick="stFoldAll(0)">▾ Desplegar todas</button>' : '')
+    + `<button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones…</button>`
+    + (mv ? '' : `<hr><div class="ctxh">Barra lateral</div><button data-onclick="ctxClose();sbModeSet('classic')">${tick(!f)}Clásica</button><button data-onclick="ctxClose();sbModeSet('folders')">${tick(f)}Carpetas <small>(las secciones arriba)</small></button>`
+      + (f ? `<button data-onclick="sbBotMenu(event)">⚙ Qué se ve debajo…</button>` : '')));
+}
+/* ---- ratón y teclado (un solo escuchador para todo el árbol) ---- */
+{ const T = $('#side');
+  T.addEventListener('click', e => { const r = e.target.closest?.('#secF .str'); if (!r || e.target.closest('input')) return;
+    const k = stKey(r); if (e.target.closest('.stc') && r.dataset.sec && secKids(k).length) return stFold(k);
+    stPick(k, (e.ctrlKey || e.metaKey) && !!r.dataset.sec); });
+  T.addEventListener('dblclick', e => { const r = e.target.closest?.('#secF .str[data-sec]'); if (r && !e.target.closest('.stc')) { e.preventDefault(); stRename(r.dataset.sec); } });
+  T.addEventListener('contextmenu', e => { const r = e.target.closest?.('#secF .str'); if (!r) return; if (r.dataset.sec) stMenu(e, r.dataset.sec); else stMore(e); });
+  T.addEventListener('keydown', e => { const r = e.target.closest?.('#secF .str'); if (!r || e.target.closest('input') || e.altKey) return;
+    const R = stRows(), i = R.indexOf(r), k = stKey(r), sec = r.dataset.sec, go = j => { const x = R[Math.max(0, Math.min(R.length - 1, j))]; if (x) stFocus(stKey(x)); };
+    const K = {ArrowDown: () => go(i + 1), ArrowUp: () => go(i - 1), Home: () => go(0), End: () => go(R.length - 1),
+      ArrowRight: () => { if (!sec || !secKids(sec).length) return; if (ST.fold.has(sec)) { stFold(sec, false); stFocus(sec); } else go(i + 1); },
+      ArrowLeft: () => { if (sec && secKids(sec).length && !ST.fold.has(sec)) { stFold(sec, true); stFocus(sec); } else if (sec && secParent(sec)) stFocus(secParent(sec)); },
+      Enter: () => stPick(k, (e.ctrlKey || e.metaKey) && !!sec), ' ': () => stPick(k, (e.ctrlKey || e.metaKey) && !!sec),
+      F2: () => sec && stRename(sec), Delete: () => sec && stDel(sec), ContextMenu: () => { const b = r.getBoundingClientRect(); sec ? stMenu(new MouseEvent('contextmenu', {clientX: b.left + 30, clientY: b.bottom}), sec) : 0; }}[e.key];
+    if (!K) return; e.preventDefault(); e.stopPropagation(); K(); if (e.key === 'Enter' || e.key === ' ') stFocus(k); });
+  /* arrastrar una sección: arriba o abajo de otra (delante o detrás, a su nivel) o en medio (dentro) */
+  let drag = '';
+  const where = (e, r) => { const b = r.getBoundingClientRect(), y = (e.clientY - b.top) / b.height; return !r.dataset.sec ? 'root' : y < .28 ? 'before' : y > .72 ? 'after' : 'in'; };
+  const okTo = (id, r, w) => { const t = r.dataset.sec; if (!t) return r.dataset.st === '_all'; if (t === id) return false; const par = w === 'in' ? t : secParent(t); return secCanIn(id, par); };
+  const clr = () => document.querySelectorAll('#secF .str.dbef, #secF .str.daft, #secF .str.din').forEach(x => x.classList.remove('dbef', 'daft', 'din'));
+  T.addEventListener('dragstart', e => { const r = e.target.closest?.('#secF .str[data-sec]'); if (!r) return; drag = r.dataset.sec; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-sec', drag); r.classList.add('drg'); });
+  T.addEventListener('dragend', () => { drag = ''; clr(); document.querySelector('#secF .str.drg')?.classList.remove('drg'); });
+  T.addEventListener('dragover', e => { if (!drag) return; const r = e.target.closest?.('#secF .str'); clr(); if (!r) return; const w = where(e, r); if (!okTo(drag, r, w)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move'; r.classList.add(w === 'before' ? 'dbef' : w === 'after' ? 'daft' : 'din'); });
+  T.addEventListener('drop', e => { if (!drag) return; const r = e.target.closest?.('#secF .str'), id = drag; drag = ''; clr(); if (!r) return; const w = where(e, r); if (!okTo(id, r, w)) return; e.preventDefault();
+    const t = r.dataset.sec; let ok;
+    if (w === 'root') ok = secSetParent(id, '');
+    else if (w === 'in') { ok = secSetParent(id, t); if (ok) { ST.fold.delete(t); stFoldSave(); } }
+    else { const par = secParent(t), sib = secKids(par).filter(x => x.id !== id), j = sib.findIndex(x => x.id === t); ok = secSetParent(id, par, w === 'before' ? t : sib[j + 1]?.id); }
+    if (ok) { markDirty(); ST.focus = id; render(); toast(`«${secById(id).name}» ${w === 'in' ? `ahora está dentro de «${secById(t).name}»` : w === 'root' ? 'ahora está en el primer nivel' : 'se ha movido'}.`, [{t: 'Deshacer', fn: undo}], 4000); }
+  });
+}
+/* ===== Modo Carpetas de la barra lateral ===== */
+const SB_BOT = [['sort', 'Ordenar'], ['tag', 'Etiquetas'], ['read', 'Lectura'], ['rat', 'Valoración y años'], ['fav', 'Vistas'], ['rec', 'Recientes'], ['rev', 'Repaso de subrayados'], ['rl', 'Estadísticas de lectura']];
+const SB_BOT_DEF = {sort: true, tag: true, read: true, rat: true, fav: true, rec: false, rev: false, rl: false};
+const sbBotOn = k => { const o = db.settings.sbBot; return o && typeof o[k] === 'boolean' ? o[k] : SB_BOT_DEF[k]; };
+const sbMode = () => db.settings.sbMode === 'folders' && !document.documentElement.classList.contains('mv') ? 'folders' : 'classic';
+function sbModeSet(m) { db.settings.sbMode = m === 'folders' ? 'folders' : 'classic'; markDirty(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); }
+function sbBotSet(k, on) { db.settings.sbBot = {...SB_BOT_DEF, ...(db.settings.sbBot || {}), [k]: !!on}; markDirty(); sbModeApply(); }
+function sbBotMenu(e) {
+  ctxShow(e, '<div class="ctxh">Debajo de las secciones</div>' + SB_BOT.map(([k, t]) => `<button data-onclick="sbBotSet('${k}',${!sbBotOn(k)});sbBotMenu(event)">${tick(sbBotOn(k))}${t}</button>`).join(''));
+}
+const SB_MOVE = ['#sg-sel', '#sg-sort', '#sg-filt', '#sbMain > hr.sbsep', '#sg-fav', '#sg-rec', '#sg-rev', '#sg-rl'];
+function sbModeApply() {
+  const a = $('#side'), tree = $('#sg-tree'), bot = $('#sbBot'), fs = $('#fs-sec'), home = $('#sg-filt .sb'); if (!a || !tree || !bot || !fs || !home) return;
+  const f = sbMode() === 'folders';
+  if (f) { if (fs.parentElement !== tree) tree.append(fs); for (const s of SB_MOVE) { const el = document.querySelector(s) || bot.querySelector(s.replace('#sbMain > ', '')); if (el && el.parentElement !== bot) bot.append(el); } }
+  else { if (fs.parentElement !== home) home.prepend(fs); let at = bot; for (const s of SB_MOVE) { const el = bot.querySelector(s.replace('#sbMain > ', '')); if (el) { at.after(el); at = el; } } }
+  a.classList.toggle('fmode', f); tree.hidden = !f; $('#stSplit').hidden = !f; bot.hidden = !f;
+  for (const [k] of SB_BOT) a.classList.toggle('fbh-' + k, f && !sbBotOn(k));
+  const r = +localStorage.getItem('gp-sth'); a.style.setProperty('--sth', r >= .2 && r <= .85 ? String(r) : '.6');
+  if (typeof sbFootFit === 'function') sbFootFit();
+}
+function stSplitDown(e) {   // el separador entre las secciones y lo de abajo: arrastrar reparte el alto; doble clic: 60/40
+  if (e.button !== 0) return; e.preventDefault(); const a = $('#side'), m = $('#sbMain'), bx = m.getBoundingClientRect(), sp = $('#stSplit'); sp.classList.add('on');
+  const mv = ev => { const r = Math.max(.2, Math.min(.85, (ev.clientY - bx.top) / bx.height)); a.style.setProperty('--sth', r.toFixed(3)); };
+  const up = () => { sp.classList.remove('on'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('gp-sth', a.style.getPropertyValue('--sth')); } catch (er) {} };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+function stSplitReset() { try { localStorage.removeItem('gp-sth'); } catch (e) {} $('#side').style.setProperty('--sth', '.6'); }
+function stSplitKey(e) { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const a = $('#side'), r = Math.max(.2, Math.min(.85, (+a.style.getPropertyValue('--sth') || .6) + (e.key === 'ArrowUp' ? -.05 : .05))); a.style.setProperty('--sth', r.toFixed(3)); try { localStorage.setItem('gp-sth', r.toFixed(3)); } catch (er) {} }

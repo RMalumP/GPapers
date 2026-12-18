@@ -161,6 +161,7 @@ function mvBuild() {
 }
 function mvApply() {
   const on = mvOn(); document.documentElement.classList.toggle('mv', on);
+  if (typeof sbModeApply === 'function') sbModeApply();   // v40.59: en el móvil, la barra de siempre (el modo Carpetas es del ordenador)
   mvSideA11y(); if (on) mvBuild(); else { mvClose(); if (MV_BUILT && typeof sbSearchDock === 'function') sbSearchDock(); }   // al salir, la búsqueda vuelve a su sitio de siempre
   try { if (db.settings.view === 'table') render(); } catch (e) {}   // la tabla se pinta distinta en el móvil (fichas) y en el ordenador
 }
