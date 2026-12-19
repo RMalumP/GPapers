@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.71: «Cerrar sesión y borrar este dispositivo»
+- Nuevo botón en el menú 🔄 y en Configuración → Google Drive, pensado para ordenadores que no son tuyos.
+- Primero sube a Google Drive lo pendiente; si no puede, no borra nada. Si algún proyecto no se pudo subir, lo dice y pregunta antes de seguir.
+- Después cierra la sesión y borra de este navegador todo lo de GPapers (proyectos, PDF guardados aquí, copias de seguridad y ajustes) y la app arranca limpia. Tu Google Drive no se toca.
+
 ## v40.70: en pruebas, apagar drive.item (#sinitem) y saber en qué paso falla compartir
 - **#sinitem** al final de la dirección: la app deja de pedir y usar `drive.item` en ese navegador (**#conitem** lo vuelve a permitir). Si Google ya lo había dado, hay que quitar GPapers en la cuenta de Google (Seguridad → Conexiones con terceros) y volver a conectar.
 - Si falla «Compartir este proyecto», el aviso dice en qué paso (acceso, carpeta, archivo o guardar) y si el acceso llevaba `drive.item`.

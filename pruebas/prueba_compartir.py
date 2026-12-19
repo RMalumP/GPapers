@@ -14,7 +14,7 @@ def eq(name, got, want):
 
 # ---- Google Drive simulado con varias cuentas. Carpeta oculta: de cada cuenta. Drive normal: drive.file (la app solo ve lo que creó esa cuenta o lo que eligió en el Picker)
 USERS = {'tokA': 'ana', 'tokB': 'luis', 'tokC': 'bea'}; MAIL = {u: u + '@example.com' for u in USERS.values()}; BYMAIL = {v: k for k, v in MAIL.items()}
-F = {}; GRANT = {u: set() for u in USERS.values()}; LAG = [0]; LAGN = {}; UPS = {}; SEQ = itertools.count(1); CALLS = []
+F = {}; GRANT = {u: set() for u in USERS.values()}; LAG = [0]; LAGN = {}; DOWN = [False]; UPS = {}; SEQ = itertools.count(1); CALLS = []
 # LAG: veces que Google aún dice «no existe» justo después de elegir en el Picker (LAGN: lo que queda de cada archivo)
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-upload-content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE', 'access-control-expose-headers': 'Location'}
 now = lambda: time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())
@@ -43,6 +43,7 @@ def drive(route, req):
         if not up['id']: F[i] = {'name': up['name'], 'parents': up['parents'], 'owner': u, 'app': up['parents'] == ['appDataFolder'], 'perms': {}}
         elif up.get('name'): F[i]['name'] = up['name']
         put(i, req.post_data_buffer); CALLS.append(('subida', u, F[i]['name'])); return ok(meta(i, u))
+    if DOWN[0]: return no(500)
     u = USERS.get((req.headers.get('authorization') or '').replace('Bearer ', ''))
     if not u: return no(401)
     if p.startswith('/__grant/'): GRANT[u].add(p.split('/')[-1]); LAGN[(u, p.split('/')[-1])] = LAG[0]; return ok({})   # lo que hace el Picker al elegir un archivo
@@ -99,9 +100,9 @@ window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken:
     PickerBuilder: class { constructor() { this.o = {}; } setOAuthToken(t) { this.o.tok = t; return this; } setDeveloperKey(k) { this.o.key = k; return this; } setAppId(a) { this.o.app = a; return this; } setLocale() { return this; } addView() { return this; } setTitle() { return this; }
       setCallback(c) { this.o.cb = c; return this; } build() { const o = this.o; window.__pk = {key: o.key, app: o.app};
         return {setVisible: () => { const id = window.__pickId || __pv.ids; fetch('https://www.googleapis.com/__grant/' + id, {headers: {Authorization: 'Bearer ' + o.tok}}).then(() => o.cb({action: 'picked', docs: [{id}]})); }}; } }}};"""
-def login(tok, who): return f"""window.__tokv = '{tok}';
+def login(tok, who): return f"""if (!sessionStorage.getItem('nologin')) {{ window.__tokv = '{tok}';
 if (!localStorage.getItem('gp-sync')) localStorage.setItem('gp-sync', JSON.stringify({{on: true, auto: true, cid: '{CID}', fileScope: true, who: '{who}', dev: '{tok}'}}));
-localStorage.setItem('gp-sync-token', JSON.stringify({{t: '{tok}', exp: Date.now() + 3e6, c: '{CID}'}}));"""
+localStorage.setItem('gp-sync-token', JSON.stringify({{t: '{tok}', exp: Date.now() + 3e6, c: '{CID}'}})); }}"""
 PAPER = "(id, t) => NEWF({id, title: t, authors: [], year: 2024, venue: '', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], reading: 'por_leer', rating: 0, sectionIds: [], created: '2026-01-01T00:00:00.000Z'})"
 SYNC = "(async () => { await syRun(false); for (let i = 0; i < 4 && (SY.tm || SY.again); i++) { clearTimeout(SY.tm); SY.tm = 0; SY.again = false; await syRun(false); } })()"
 def edit(pg, pid, field, val): pg.evaluate(f"(() => {{ const p = db.papers.find(x => x.id === {json.dumps(pid)}); p[{json.dumps(field)}] = {json.dumps(val)}; p.modified = new Date().toISOString(); markDirty(); }})()")
@@ -222,6 +223,16 @@ with sync_playwright() as pw:
     C.close(); C = cC.new_page(); C.on('pageerror', lambda e: errs.append(str(e))); C.add_init_script("window.ASK_AUTO = 'accept'")
     C.goto('http://localhost:8811/index.html#gpshare=' + urllib.parse.quote("x');pjDel();('")); C.wait_for_timeout(2000)
     eq('enlace de invitación no válido: no se abre nada', C.evaluate("[$('#sh').open, location.hash, PJ.list.length]"), [False, '', 2])
+    # ---- Cerrar sesión y borrar este dispositivo
+    A.evaluate("pjOpen('main')"); A.wait_for_timeout(800); A.evaluate(SYNC)
+    edit(A, A.evaluate("db.papers[0].id"), 'title', 'Último cambio antes de irse'); DOWN[0] = True
+    A.evaluate("syLeaveWipe()"); A.wait_for_timeout(1500); DOWN[0] = False
+    eq('borrar este dispositivo con Drive caído: no se borra nada', [A.evaluate("syOn()"), A.evaluate("db.papers.some(p => p.title === 'Último cambio antes de irse')"), A.evaluate("idb('readonly', st => st.getAllKeys()).then(k => k.some(x => String(x).startsWith('proj:')))")], [True, True, True])
+    A.evaluate("sessionStorage.setItem('nologin', '1')")
+    with A.expect_navigation(): A.evaluate("syLeaveWipe()")
+    A.wait_for_timeout(1500)
+    eq('antes de borrar, lo último se subió a Drive (copia o cambio suelto)', any('ltimo cambio antes de irse' in F[i]['content'] for i in F if F[i]['app'] and F[i]['owner'] == 'ana'), True)
+    eq('después: sin sesión ni datos de GPapers en este navegador', [A.evaluate("syOn()"), A.evaluate("Object.keys(localStorage).filter(k => /^gp-(sync|prueba1|vis-folder|sh-pend)/.test(k))"), A.evaluate("db.papers.some(p => p.title === 'Último cambio antes de irse')"), A.evaluate("PJ.list.some(p => p.sh)")], [False, [], False, False])
     eq('sin errores en la consola', errs, [])
     srv.terminate(); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

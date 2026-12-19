@@ -216,7 +216,7 @@ with sync_playwright() as pw:
     cA3.close()
     A.evaluate("syTokDel(); SY.st = 'reconnect'; syIcon()")   # cortada otra vez y un intento reciente: el menú también ofrece reconectar
     A.click('#syncBtn')
-    eq('el menú ofrece volver a conectar y cerrar sesión', [x for x in A.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent)") if 'conectar' in x or 'Cerrar sesión' in x], ['🔑 Volver a conectar', '🚪 Cerrar sesión'])
+    eq('el menú ofrece volver a conectar, cerrar sesión y cerrar sesión borrando este dispositivo', [x for x in A.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent)") if 'conectar' in x or 'Cerrar sesión' in x], ['🔑 Volver a conectar', '🚪 Cerrar sesión', '🧹 Cerrar sesión y borrar este dispositivo'])
     eq('el menú ofrece borrar mis datos de Google Drive', A.evaluate("[...document.querySelectorAll('#ctx button')].at(-1).textContent"), '🗑 Borrar mis datos de Google Drive')
     eq('el menú no repite Privacidad (está en la barra lateral)', A.evaluate("[...document.querySelectorAll('#ctx button')].some(b => b.textContent.includes('Privacidad'))"), False)
     A.click('#ctx button:has-text("Volver a conectar")'); A.wait_for_timeout(800)
