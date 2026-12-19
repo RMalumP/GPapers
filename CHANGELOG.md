@@ -2,6 +2,17 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.65: vista «Lista», compacta
+- **Tercera vista, «Lista»** (js/vista-lista.js), además de Tarjetas y Tabla:
+  - Una fila baja por paper, en bandas alternas, con una cabecera fina de columnas que se queda arriba al bajar.
+  - Por defecto: icono del tipo, título, autor abreviado («Bader», «Weir y Kessler», «Hare et al.»), año y 📎 si tiene PDF o EPUB (un clic lo abre; un punto si tiene anotaciones).
+  - «Columnas» (o clic derecho en la cabecera) añade revista, lectura, ★, secciones, etiquetas, notas o 📚. Son aparte de las de la tabla y propias de cada dispositivo.
+- **Lo que cuelga de cada paper**: ▸ despliega debajo sus PDF y EPUB, capturas y notas; un clic en uno lo abre. Con el teclado, → / ← lo despliegan o pliegan, y + / − todos.
+- **Elegir y seleccionar**: un clic elige la fila (el panel derecho la sigue), doble clic la edita, Ctrl/⌘ + clic o Mayús + clic seleccionan varias (la selección de siempre). En el móvil, un toque la abre.
+- **Secciones y subsecciones**: agrupada por sección, cada sección es una fila de grupo plegable dentro de la lista, y las subsecciones van con sangría. Arrastrar papers entre secciones, el orden manual y «Mostrar más» funcionan igual.
+- **Cambiar de vista**: cada clic en el botón de la vista pasa a la siguiente (tarjetas → tabla → lista); con el clic derecho se elige. También en Configuración → Apariencia → «Lista, tarjetas y ficha», en la bienvenida y en la paleta de órdenes (Ctrl+K).
+- Inglés, ayuda y una prueba nueva en prueba_principal.
+
 ## v40.64: arreglo de la fila de pestañas de Configuración
 - **Arreglado**: en Windows salía una barra de desplazamiento vertical a la derecha de las pestañas de Configuración. Las pestañas sobresalían 1 px por abajo para tapar la raya; ahora la raya se dibuja de otra forma y la fila no se desplaza en vertical.
 - **En pantallas estrechas**:

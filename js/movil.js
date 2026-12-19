@@ -163,7 +163,7 @@ function mvApply() {
   const on = mvOn(); document.documentElement.classList.toggle('mv', on);
   if (typeof sbModeApply === 'function') sbModeApply();   // v40.59: en el móvil, la barra de siempre (el modo Carpetas es del ordenador)
   mvSideA11y(); if (on) mvBuild(); else { mvClose(); if (MV_BUILT && typeof sbSearchDock === 'function') sbSearchDock(); }   // al salir, la búsqueda vuelve a su sitio de siempre
-  try { if (db.settings.view === 'table') render(); } catch (e) {}   // la tabla se pinta distinta en el móvil (fichas) y en el ordenador
+  try { if (viewOf() !== 'cards') render(); } catch (e) {}   // la tabla se pinta distinta en el móvil (fichas) y en el ordenador
 }
 // Sección ▾ y Etiquetas ▾: en el móvil y en pantallas táctiles, menú en vez de solo mostrar u ocultar la fila (va antes que los data-onclick de siempre)
 document.addEventListener('click', e => {

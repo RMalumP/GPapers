@@ -625,3 +625,41 @@ html:not(.mv) dialog#cfg{width:min(940px,96vw);height:min(780px,92vh)}dialog#cfg
 #cfg .sct{margin-top:0;gap:0}#cfg .scb button[title]{min-width:0;width:30px;padding:2px 0}#cfg .scb{min-width:164px;justify-content:flex-start}
 #cfg .cfgdr{margin:0 0 4px}#cfg .cfgnote2{margin:2px 0 8px}
 @media (max-width:700px){#cfg .cnav{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}}   /* v40.64: un desvanecido a la derecha indica que hay más pestañas */
+/* v40.65: vista «Lista» (js/vista-lista.js): filas bajas en bandas, cabecera fina, ▸ para lo que cuelga de cada paper, secciones como filas de grupo */
+#list.zlv{--zb:color-mix(in srgb,var(--fg) 4%,var(--card));font-size:calc(13px * var(--fz,1))}
+#list.zlv .tbl.zl{table-layout:fixed;min-width:0;width:100%;background:var(--card);border-collapse:collapse}
+#list.zlv .zhw{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--bd);border-radius:8px 8px 0 0;margin-top:10px;overflow:hidden}
+html.stk #list.zlv .zhw{top:var(--hdh,0px)}
+#list.zlv .zhd th{padding:4px 8px;font-weight:500;font-size:calc(12px * var(--fz,1));color:var(--mut,inherit);border:0;border-right:1px solid var(--bd)}#list.zlv .zhd th:last-child{border-right:0}
+#list.zlv .zhd th.c-att{text-align:center;padding:4px 0}
+#list.zlv .zhd+.tbl.zl,#list.zlv .zhw+.tbl.zl,#list.zlv .zhw~.gbox{border-left:1px solid var(--bd);border-right:1px solid var(--bd)}
+#list.zlv>.tbl.zl:last-of-type,#list.zlv>.gbox:last-of-type{border-bottom:1px solid var(--bd);border-radius:0 0 8px 8px;overflow:hidden}
+#list.zlv .tbl.zl td{padding:3px 8px;border:0;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list.zlv tr.zr:nth-child(even of .zr){background:var(--zb)}
+#list.zlv tr.zr{cursor:default;user-select:none}
+#list.zlv .tbl.zl tr.zr.zsel{background:color-mix(in srgb,var(--pri) 18%,var(--card))}
+#list.zlv .tbl.zl tr.zr.kcur{outline:0;background:var(--pri);color:var(--onpri,#fff)}#list.zlv tr.zr.kcur :is(.zat,.ztw,.rst){color:var(--onpri,#fff)}#list.zlv tr.zr.kcur mark{background:color-mix(in srgb,var(--onpri,#fff) 30%,transparent);color:inherit}
+#list.zlv td.zt{font-weight:400}#list.zlv .ztw{display:inline-block;width:16px;border:0;background:none;padding:0;margin:0 2px 0 -4px;font-size:10px;opacity:.65;color:inherit;cursor:pointer;vertical-align:middle;min-height:0}
+#list.zlv span.ztw{cursor:default}#list.zlv .zic{display:inline-block;width:20px;text-align:center;font-size:calc(13px * var(--fz,1));margin-right:4px}
+#list.zlv .zmv{display:none}#list.zlv .retr{font-size:11px;margin-right:4px}
+#list.zlv td.c-att{text-align:center;padding:0}#list.zlv .zat{border:0;background:none;padding:0 2px;min-height:0;cursor:pointer;color:inherit;font-size:calc(13px * var(--fz,1));position:relative}
+#list.zlv .zan{position:absolute;right:-1px;top:1px;width:6px;height:6px;border-radius:50%;background:#e6a700}
+#list.zlv tr.zk td{padding:0 0 2px;background:color-mix(in srgb,var(--pri) 4%,var(--card))}
+#list.zlv .zkl{display:flex;flex-direction:column}
+#list.zlv .zki{display:flex;align-items:center;gap:4px;border:0;background:none;text-align:left;padding:2px 8px 2px 42px;min-height:0;border-radius:0;color:inherit;font:inherit;cursor:pointer;min-width:0}
+#list.zlv .zki:hover{background:color-mix(in srgb,var(--pri) 10%,transparent)}#list.zlv .zkt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#list.zlv .zki small{opacity:.65;white-space:nowrap;margin-left:6px}
+#list.zlv .gbox{padding:0;margin:0;border-radius:0;border-width:0 1px;border-style:solid;border-color:var(--bd)}#list.zlv .gbox.over{border:1px dashed var(--pri)}
+#list.zlv .gbox.gsub{margin-left:0}
+#list.zlv h2.grp{margin:0;font-size:calc(13px * var(--fz,1));font-weight:600;padding:4px 8px;border-width:0 0 0 4px;background:color-mix(in srgb,var(--fg) 7%,var(--card));box-shadow:inset 0 1px 0 var(--bd)}
+#list.zlv .gbox.gsub>h2.grp{font-size:calc(13px * var(--fz,1));padding-left:calc(8px + min(var(--d),4) * 16px)}
+#list.zlv .gsub td.zt{padding-left:calc(8px + min(var(--d),4) * 16px)}
+#list.zlv .gbox>.empty.drop{margin:0;padding:6px 12px;font-size:12px}#list.zlv .gbox>.more,#list.zlv>.more{margin:0;padding:4px 8px}
+#list.zlv .tbl .chip{font-size:calc(11px * var(--fz,1));padding:0 6px}
+html.mv #list.zlv .zhw{display:none}
+html.mv #list.zlv .tbl.zl{display:table}html.mv #list.zlv .tbl.zl tbody{display:table-row-group}
+html.mv #list.zlv .tbl.zl tr.rw{display:table-row;padding:0;border:0}html.mv #list.zlv .tbl.zl tr.rw>td{display:none}
+html.mv #list.zlv .tbl.zl tr.rw>td.zt,html.mv #list.zlv .tbl.zl tr.rw>td.c-att{display:table-cell;padding:6px 8px;font-size:calc(14px * var(--fz,1))}
+html.mv #list.zlv .tbl.zl col:not(.z-title):not(.z-att){width:0!important}
+html.mv #list.zlv .tbl.zl tr.rw>td.zt{white-space:normal;position:relative;padding-left:52px}html.mv #list.zlv td.zt>.ztw{position:absolute;left:6px;top:9px;margin:0}html.mv #list.zlv td.zt>.zic{position:absolute;left:24px;top:6px}html.mv #list.zlv .zki{padding-left:52px;min-height:36px}
+html.mv #list.zlv .zmv{display:block;opacity:.7;font-size:calc(12px * var(--fz,1))}
+html.mv #list.zlv .gbox,html.mv #list.zlv>.tbl.zl{border:0}

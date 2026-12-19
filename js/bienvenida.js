@@ -174,7 +174,7 @@ function bvDraw() {
       <div><span id="bvL1"><span aria-hidden="true">🌐</span> Idioma</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL1">${bvChip('cfg.lang', 'es', c.lang, 'Español', 1)}${bvChip('cfg.lang', 'en', c.lang, 'English', 1)}${bvChip('cfg.lang', 'auto', c.lang, 'Automático')}</span></div>
       <div><span id="bvL2"><span aria-hidden="true">🎨</span> Tema</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL2">${bvChip('cfg.theme', 'light', c.theme, '☀️ Claro')}${bvChip('cfg.theme', 'dark', c.theme, '🌙 Oscuro')}${bvChip('cfg.theme', 'auto', c.theme, 'Auto')}</span></div>
       <div><label for="bvSty"><span aria-hidden="true">❝</span> Estilo de cita</label><select id="bvSty" class="bvch on" data-onchange="bvPick('cfg.style',this.value)">${styOpts(c.style)}</select></div>
-      <div><span id="bvL4"><span aria-hidden="true">🗂️</span> Vista de la lista</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL4">${bvChip('cfg.view', 'table', c.view, 'Tabla')}${bvChip('cfg.view', 'cards', c.view, 'Tarjetas')}</span></div>
+      <div><span id="bvL4"><span aria-hidden="true">🗂️</span> Vista de la lista</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL4">${bvChip('cfg.view', 'table', c.view, 'Tabla')}${bvChip('cfg.view', 'cards', c.view, 'Tarjetas')}${bvChip('cfg.view', 'list', c.view, 'Lista')}</span></div>
       <div><span id="bvL5"><span aria-hidden="true">💾</span> Autoguardado</span><button type="button" class="bvsw${c.auto ? ' on' : ''}" role="switch" aria-checked="${!!c.auto}" aria-labelledby="bvL5" data-onclick="bvPick('cfg.auto',${!c.auto})"${can ? '' : ' disabled title="Solo en Chrome o Edge de escritorio, o con Google Drive"'}>${c.auto ? 'Activado' : 'Desactivado'}</button></div></div>`
     + bvFoot(bvBackB(), `<button type="button" class="bvlk" data-onclick="bvGo('listo')">Omitir</button><button type="button" class="bvbtn" data-onclick="bvCfgApply()"${BV.busy ? ' disabled' : ''}>Terminar</button>`); }
   else if (s === 'listo') { const on = auto || syAuto(), where = syOn() ? (BV.store === 'drive' && !handle ? 'Google Drive' : 'Equipo + Google Drive') : 'Este equipo';
@@ -209,7 +209,7 @@ async function bvProj() {
   if (want !== PJ.cur && PJ.list.some(p => p.id === want)) { BV.busy = true; bvDraw(); try { await pjOpen(want); } catch (e) {} BV.busy = false; }
   bvGo('ajustes');
 }
-const bvCfg0 = () => ({lang: langPref(), theme: themeGet(), style: mainSty(), view: db.settings.view === 'table' ? 'table' : 'cards', auto: syOn() || FSA});
+const bvCfg0 = () => ({lang: langPref(), theme: themeGet(), style: mainSty(), view: viewOf(), auto: syOn() || FSA});
 async function bvCfgApply() {   // «Terminar»: los ajustes de verdad; el idioma, el último (recarga y sigue en «¡Todo listo!»)
   const c = BV.cfg ||= bvCfg0(); if (BV.busy) return; BV.busy = true; bvDraw();
   try {
@@ -220,7 +220,7 @@ async function bvCfgApply() {   // «Terminar»: los ajustes de verdad; el idiom
     } else { auto = false; clearTimeout(timer); if (syOn()) syAutoSet(false); }
     $('#auto').checked = auto || syAuto();
     if (c.theme !== themeGet()) setTheme(c.theme);
-    if (c.view !== (db.settings.view === 'table' ? 'table' : 'cards')) setView(c.view);
+    if (c.view !== viewOf()) setView(c.view);
     if (STYLES[c.style] && c.style !== mainSty()) setMainStyle(c.style);
   } catch (e) { console.warn('bienvenida', e); }
   BV.busy = false; BV.hist.push('ajustes'); BV.step = 'listo'; bvSave();
