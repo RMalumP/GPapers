@@ -94,7 +94,8 @@ let CFG_TAB = 'ge';   // pestaña abierta de Configuración
 const CFG_TABS = [['ge', 'General', '⚙️'], ['ap', 'Apariencia', '🎨'], ['rd', 'Lectura y PDF', '📖'], ['no', 'Notas y citas', '📝'], ['sc', 'Atajos', '⌨️'], ['da', 'Datos y Drive', '☁️']];
 const cfgTabHtml = (i, n) => `<span class="cfi" aria-hidden="true">${CFG_TABS[i][2]}</span><span class="cft">${esc(CFG_TABS[i][1])}</span>${n == null ? '' : ` <small class="cfgn">${n}</small>`}`;
 function cfgTab(t) { CFG_TAB = CFG_TABS.some(x => x[0] === t) ? t : 'ge'; drawCfg(); $('#cfgB').scrollTop = 0; }
-function openCfg(tab) { if (tab) CFG_TAB = CFG_TABS.some(x => x[0] === tab) ? tab : tab === 'vw' ? 'rd' : 'ge'; CFG_Q = ''; drawCfg(); $('#cfg').showModal(); }
+function openCfg(tab) { if (tab) CFG_TAB = CFG_TABS.some(x => x[0] === tab) ? tab : tab === 'vw' ? 'rd' : 'ge'; CFG_Q = ''; drawCfg(); $('#cfg').showModal(); cfgTabSee(); }
+function cfgTabSee() { const b = $('#cfg .cnav .on'), n = b?.parentElement; if (n) n.scrollLeft = Math.max(0, b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2); }   // v40.64: en pantallas estrechas, la pestaña elegida, centrada en la fila
 /* Configuración más clara. Cada ajuste va en un «.ci» (así el buscador de arriba puede filtrarlos), «Datos y Drive» va en bloques plegables, las explicaciones largas en ⓘ
    y lo que vale solo en este dispositivo lleva la marca «este dispositivo». Arriba de «Apariencia», el modo general de la app (Sencillo o Completo), que se guarda en el JSON. */
 let CFG_Q = '';
@@ -198,7 +199,7 @@ function drawCfg() {
     <div class="cfgw"><nav class="ctabs cnav" role="tablist" aria-label="Apartados de la configuración" ${q && mvOn() ? 'hidden' : ''}>${CFG_TABS.map(([k], i) => `<button role="tab" aria-selected="${CFG_TAB === k}" class="${CFG_TAB === k ? 'on' : ''}" data-onclick="cfgTab('${k}')">${cfgTabHtml(i)}</button>`).join('')}</nav>
     <div id="cfgB">${cfgBody()}</div></div>`;
   cfgFilter();
-  $('#cfg .cnav .on')?.scrollIntoView?.({block: 'nearest', inline: 'nearest'});   // en pantallas estrechas, la pestaña elegida a la vista
+  cfgTabSee();
 }
 /* ---- Editor de estilos personalizados (Configuración) ---- */
 const CU_BASE = (() => {   // estilos de serie como punto de partida: plantillas aproximadas (en español, salvo IEEE) que se ajustan a mano

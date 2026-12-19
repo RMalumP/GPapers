@@ -593,8 +593,8 @@ html.stk:not(.mv) aside,html.stk:not(.mv) #rp{top:var(--sbt,0px)}
 html:not(.mv) dialog#cfg{width:min(940px,96vw);height:min(780px,92vh)}dialog#cfg{overflow:hidden}dialog#cfg[open]{display:flex;flex-direction:column}
 #cfg>.dh,#cfg>#cfgQ{flex:none}
 #cfg .cfgw{flex:1;min-height:0;display:flex;flex-direction:column}
-#cfg .cnav{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:2px;margin:6px 0 0;padding:0}
-#cfg .cnav button{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:7px 12px 8px;margin-bottom:-1px}
+#cfg .cnav{flex:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:2px;margin:6px 0 0;padding:0;border-bottom:0;box-shadow:inset 0 -1px 0 var(--bd)}#cfg .cnav::-webkit-scrollbar{display:none}
+#cfg .cnav button{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:7px 12px 8px;margin:0}
 #cfg .cnav button:hover{background:color-mix(in srgb,var(--pri) 7%,transparent)}
 #cfg .cnav button.on{color:var(--pri)}
 #cfg .cnav .cfi{font-size:.95em}
@@ -624,3 +624,4 @@ html:not(.mv) dialog#cfg{width:min(940px,96vw);height:min(780px,92vh)}dialog#cfg
 }
 #cfg .sct{margin-top:0;gap:0}#cfg .scb button[title]{min-width:0;width:30px;padding:2px 0}#cfg .scb{min-width:164px;justify-content:flex-start}
 #cfg .cfgdr{margin:0 0 4px}#cfg .cfgnote2{margin:2px 0 8px}
+@media (max-width:700px){#cfg .cnav{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}}   /* v40.64: un desvanecido a la derecha indica que hay más pestañas */
