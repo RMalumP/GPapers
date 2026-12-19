@@ -140,7 +140,7 @@ function visible() {
   return sortList(db.papers.filter(p => (!webOff || !p.webExt) && (!T.length || qTest(p, T))
     && (!F.secs.size || p.sectionIds.some(s => FS.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!bibOn() || ((!F.bibs.size || F.bibs.has(bibOf(p)?.id)) && (!F.noBib || !bibOf(p)))) && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
-    && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
+    && (!F.ntags.size || !ntagsShow() || [...F.ntags].some(t => hasNtag(p, t))) && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
 }
 /* ---- Búsqueda avanzada: condiciones campo · condición · valor, que se cumplan todas o alguna ---- */
 const ADV_F = {any: 'Cualquier campo', title: 'Título', authors: 'Autores', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', notes: 'Notas'};
@@ -183,6 +183,7 @@ function actList() {   // filtros aplicados, cada uno con su forma de quitarlo
   F.tags.forEach(t => tagById(t) && A.push(['🏷️ ' + tagById(t).name, `fClr('tag','${t}')`]));
   F.exTags.forEach(t => tagById(t) && A.push(['🚫 ' + tagById(t).name, `fClr('ex','${t}')`]));
   if (F.noTag) A.push(['🏷️ Sin etiquetas', "fClr('noTag')"]);
+  if (ntagsShow()) [...F.ntags].forEach((t, j) => A.push(['📝 #' + t, `ntagFx(${j})`]));   // v40.61: etiquetas de notas (por su posición: el texto puede llevar comillas)
   if (F.read) A.push(['📖 ' + READ[F.read], "fClr('read')"]);
   if (F.minRating) A.push(['★ ≥ ' + F.minRating, "fClr('min')"]);
   if (F.yFrom || F.yTo) A.push(['📅 ' + fYears(), "fClr('years')"]);
@@ -196,7 +197,7 @@ function fClr(k, id) {
   else if (k === 'read') F.read = ''; else if (k === 'min') F.minRating = 0; else if (k === 'years') F.yFrom = F.yTo = 0; else if (k === 'adv') F.adv.rules = []; else if (k === 'cited') F.cited = ''; else F[k] = false;
   render();
 }
-function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
+function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.ntags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
 function actDraw() {
   const A = actList(), el = $('#actF'); el.hidden = !A.length;
   const cn = $('#count'), row = $('main>.row');   // en el móvil, con filtros, la cuenta va a la derecha de su fila en vez de ocupar una línea propia
@@ -245,7 +246,9 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
     if (on) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });
       $('#bibF').innerHTML = chip({name: 'Todas', color: BIB_GRAY}, !F.bibs.size && !F.noBib, 'bibFSet(\'\')', 0, '', N) + bibL().map(s => `<span class="cw" data-bib="${s.id}">${chip({name: s.name, color: BIB_GRAY}, F.bibs.has(s.id), `bibFSet('${s.id}')`, 0, '', cB.get(s.id) || 0)}</span>`).join('') + chip({name: 'Sin apartado', color: BIB_GRAY}, F.noBib, 'bibNoF()', 0, '', nB); }
     else { F.bibs.clear(); F.noBib = false; } }
-  $('#tagF').innerHTML = tagC(1); $('#modeB').textContent = (F.mode === 'all' ? 'Todas' : 'Alguna') + ' ▾'; mgFit(); $('#tagF2').innerHTML = tagC(0); tagQDraw();
+  const ntC = () => { if (!ntagsShow()) return ''; const L = ntagsAll(); if (!L.length) return ''; const c = new Map(L.map(t => [t, db.papers.filter(p => hasNtag(p, t)).length]));   // v40.61: las etiquetas de notas, aparte
+    return `<div class="ntagf" title="Etiquetas de las notas: los papers con alguna nota que la lleve"><small>📝 De las notas</small>${L.map(t => `<span class="cw" data-t="${esc(t)}">${ntagChip(t, F.ntags.has(t), 'ntagF(this.parentElement.dataset.t)', c.get(t))}</span>`).join('')}</div>`; };
+  $('#tagF').innerHTML = (db.tags.length || !ntagsShow() || !ntagsAll().length ? tagC(1) : '') + ntC(); $('#modeB').textContent = (F.mode === 'all' ? 'Todas' : 'Alguna') + ' ▾'; mgFit(); $('#tagF2').innerHTML = tagC(0); tagQDraw();
   const nRe = db.papers.filter(p => p.retracted).length; if (!nRe) F.retr = false;
   const nCi = db.papers.filter(p => p.cited).length; if (!nCi) F.cited = '';
   $('#readF').innerHTML = [['', 'Todos'], ...Object.entries(READ)].map(([k, v]) => chip({name: v, color: k ? READ_C[k] : '#888888'}, F.read === k, `setRead('${k}')`, 0, '', k ? cR[k] : N)).join('')
@@ -254,7 +257,7 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   const rp = $('#readP'); rp.hidden = !N; rp.innerHTML = N ? ['leido', 'leyendo'].map(k => `<i style="width:${cR[k] / N * 100}%;background:${READ_C[k]}"></i>`).join('') : '';
   rp.title = `Progreso de lectura: ${cR.leido} leídos, ${cR.leyendo} leyendo y ${cR.por_leer} por leer, de ${N}`;
   $('#minR').textContent = (F.minRating ? '★ ≥ ' + F.minRating : 'Cualquiera') + ' ▾'; $('#minR').classList.toggle('on', !!F.minRating); $('#yFrom').value = F.yFrom || ''; $('#yTo').value = F.yTo || '';
-  actDraw(); favDraw(); recDraw(); revDraw0(); rlDraw0();
+  actDraw(); favDraw(); recDraw(); revDraw0(); rlDraw0(); sbTabsDraw();
 }
 const tagsOf = p => p.tagIds.map(tagById).filter(Boolean).map(t => chip(t, 1, '', 0, `tagMenu(event,'${p.id}','${t.id}')`)).join('');
 const EXP = new Set();   // papers con las notas desplegadas en la lista
@@ -262,7 +265,7 @@ const GEN_N = {name: 'Nota general', color: '#555555'};
 const pNotes = p => [...(p.general?.trim() ? [{id: 'gen', gen: 1, content: p.general}] : []), ...p.notes.filter(n => n.content.trim())];   // la nota general va primero
 const noteLabel = n => n.gen ? GEN_N.name : secPath(n.sectionId) || secName(n.sectionId);   // v40.59: con la ruta de las subsecciones (A › B)
 const notesHTML = (p, hl) => `<div class="nts">${pNotes(p).map(n => { const s = n.gen ? GEN_N : secById(n.sectionId);
-  return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}<div class="ntx md" translate="no">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
+  return `<div class="nt${n.id === hl ? ' hl' : ''}">${s ? chip(s, 1) : '<span class="chip on" style="--c:#888888">Sin sección</span>'}${n.gen ? '' : noteAlso(n).map(id => `<small class="nalso" title="También en «${esc(secPath(id))}»">+ ${esc(secName(id))}</small>`).join('') + ntagsOf(n).map(t => ntagChip(t, 1)).join('')}<div class="ntx md" translate="no">${md(n.content)}</div></div>`; }).join('') || '<small>Este paper no tiene notas.</small>'}</div>`;
 function toggleNotes(id) { EXP.has(id) ? EXP.delete(id) : EXP.add(id); renderPaper(id); }
 /* los subrayados y comentarios de los PDF/EPUB de un paper, desplegados en la lista (como en Zotero); clic: abre el documento en esa página */
 const EXA = new Set();
@@ -581,7 +584,8 @@ function ctxShow(e, html) {   // menú contextual genérico
   m.style.left = Math.max(0, Math.min(e.clientX, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(0, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
 }
 const tick = on => on ? '✓ ' : '\u2003';
-function modeMenu(e) { ctxShow(e, '<div class="ctxh">Combinar varias etiquetas</div>' + [['any', 'Al menos una'], ['all', 'Todas']].map(([k, v]) => `<button data-onclick="ctxClose();put(F,'mode','${k}',render)">${tick(F.mode === k)}${v}</button>`).join('')); }
+function modeMenu(e) { ctxShow(e, '<div class="ctxh">Combinar varias etiquetas</div>' + [['any', 'Al menos una'], ['all', 'Todas']].map(([k, v]) => `<button data-onclick="ctxClose();put(F,'mode','${k}',render)">${tick(F.mode === k)}${v}</button>`).join('')
+  + `<hr><div class="ctxh">Etiquetas de las notas</div><button data-onclick="ctxClose();ntagsShowSet(${!ntagsShow()})">${tick(ntagsShow())}Mostrarlas aquí también</button>`); }
 function groupMenu(e) { ctxShow(e, `<div class="ctxh">Secciones</div><button data-onclick="ctxClose();put(F,'group',!F.group,render)">${tick(F.group)}Agrupar por sección</button>${F.group ? '<button data-onclick="gFoldAll(1)">▸ Plegar todas</button><button data-onclick="gFoldAll(0)">▾ Desplegar todas</button>' : ''}`); }
 function tagMenu(e, pid, tid) { ctxShow(e, `<div class="ctxh">Etiqueta «${esc(db.tags.find(t => t.id === tid)?.name)}»</div><button data-onclick="delTagFrom('${pid}','${tid}')">🗑 Borrar de este paper</button>`); }
 /* Tabla en el ordenador: clic en la celda de etiquetas = menú para ponerlas o quitarlas con un clic (se queda abierto para marcar varias) */

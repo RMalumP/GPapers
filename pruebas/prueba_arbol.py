@@ -107,7 +107,7 @@ with sync_playwright() as pw:
     pg.locator('#fs-sec .fh2 button[aria-label="Más opciones de las secciones"]').click(); pg.locator('#ctx button', has_text='Carpetas').click(); pg.wait_for_timeout(200)
     place = "['#fs-sec', '#sg-sort', '#sg-filt', '#sg-fav'].map(s => $(s).parentElement.id || $(s).parentElement.className)"
     eq('Carpetas: las secciones arriba y lo demás debajo', [pg.evaluate("db.settings.sbMode"), pg.evaluate(place), pg.evaluate("$('#side').classList.contains('fmode')")], ['folders', ['sg-tree', 'sbBot', 'sbBot', 'sbBot'], True])
-    eq('el bloque de secciones ocupa la parte de arriba (60 %)', pg.evaluate("(m => { const t = $('#sg-tree').getBoundingClientRect(), b = $('#sbBot').getBoundingClientRect(); return [t.top < b.top, Math.abs(t.height / m.getBoundingClientRect().height - .6) < .08]; })($('#sbMain'))"), [True, True])
+    eq('el bloque de secciones va arriba y ocupa lo que necesita, hasta el 60 %', pg.evaluate("(m => { const t = $('#sg-tree').getBoundingClientRect(), b = $('#sbBot').getBoundingClientRect(); return [t.top < b.top, t.height / m.getBoundingClientRect().height < .62]; })($('#sbMain'))"), [True, True])
     eq('el pie, en iconos', pg.evaluate("$('#sbFoot').classList.contains('cmp')"), True)
     eq('debajo, de entrada: sin Recientes, Repaso ni Estadísticas', pg.evaluate("['rec', 'rev', 'rl', 'fav'].map(k => $('#side').classList.contains('fbh-' + k))"), [True, True, True, False])
     pg.evaluate("sbBotSet('fav', false)"); pg.wait_for_timeout(100)

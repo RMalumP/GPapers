@@ -76,7 +76,7 @@ function exsSet(v) { EXS = v; drawEx(); }
 function tabSet(k) { tab = k; drawD(); }
 function dataAllSet(v) { DATA_ALL = v; uiSoon(); drawD(); }
 function dRate(n) { D.rating = D.rating === n ? 0 : n; drawD(); }
-function noteSec(i, v) { D.notes[i].sectionId = v; drawD(); }
+function noteSec(i, v) { const n = D.notes[i]; n.sectionId = v; if (n.also) { n.also = noteAlso(n); if (!n.also.length) delete n.also; } drawD(); }   // v40.61: las de arriba que ya no lo son, fuera
 function citeDel(k) { delete D.cites[k]; drawD(); }
 function clocSet(v) { CLOC = v; drawIT(); }
 function citeSelSet(v) { CITE_SEL = v; drawD(); }

@@ -70,6 +70,7 @@ async function mgMerge(from, to) {
     const L = p[fld] || [], has = L.includes(from), hasN = !T && !B && p.notes.some(q => q.sectionId === from); if (!has && !hasN) continue;
     if (has) p[fld] = [...new Set(L.map(i => i === from ? to : i))];
     if (hasN) p.notes.forEach(q => { if (q.sectionId === from) q.sectionId = to; });
+    if (!T && !B) p.notes.forEach(q => { if (q.also?.includes(from)) q.also = [...new Set(q.also.map(i => i === from ? to : i))]; });   // v40.61
     if (db.papers.includes(p)) { n++; logChange(p, `${T ? 'Etiqueta' : B ? 'Bibliografía' : 'Sección'}: ${a.name} → ${b.name}`); } }
   if (T) { db.sections.forEach(s => { if (s.tagIds.includes(from)) s.tagIds = [...new Set(s.tagIds.map(i => i === from ? to : i))]; }); if (F.tags.delete(from)) F.tags.add(to); F.exTags.delete(from); }
   else if (!B && F.secs.delete(from)) F.secs.add(to);

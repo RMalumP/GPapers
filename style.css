@@ -507,3 +507,78 @@ aside.fmode.fbh-tag.fbh-read.fbh-rat #sg-filt{display:none}
 aside.min.fmode #sg-tree .fh2 b,aside.min.fmode #sg-tree .fh2 .car,aside.min.fmode #secF .stn,aside.min.fmode #secF .cn,aside.min.fmode #secF .stc,aside.min.fmode #secF .sico,aside.min.fmode #secF .stempty{display:none}
 aside.min.fmode #secF .str{justify-content:center;padding:4px 0}aside.min.fmode #secF .strx{display:none}aside.min.fmode #secF .sdot{width:14px;height:14px}
 aside.min.fmode #stSplit{margin:2px}
+/* ===== v40.61: modo Carpetas: lo de abajo en pestañas (Filtros · Orden · Vistas · Recientes) y las secciones arriba o abajo ===== */
+#sbTabs[hidden]{display:none!important}
+aside.fmode #sbTabs{display:flex;align-items:center;gap:2px;position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--fg) 6%,var(--bg));padding:2px 2px 4px;margin-bottom:2px;border-bottom:1px solid var(--bd)}
+#sbTabs .sbtl{display:flex;flex:1 1 auto;min-width:0;gap:2px}
+#sbTabs .sbt{flex:none;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;padding:5px 4px;border:0;border-radius:7px;background:none;font-size:calc(12px * var(--fz,1));font-weight:600;color:inherit;opacity:.75;white-space:nowrap}
+#sbTabs .sbt .sbtn{overflow:hidden;text-overflow:ellipsis}
+#sbTabs .sbt:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);opacity:1}
+#sbTabs .sbt.on{flex:1 1 auto;background:var(--card);opacity:1;box-shadow:0 0 0 1px var(--bd)}#sbTabs .sbt:not(.on) .sbtn{display:none}#sbTabs .sbt:not(.on){padding:5px 7px}
+#sbTabs .sbt .dot{position:absolute;top:3px;right:4px}
+#sbTabs .sbx{flex:none;border:0;background:none;padding:4px 5px;border-radius:7px;font-size:calc(13px * var(--fz,1));color:inherit;opacity:.75;display:flex;align-items:center;gap:2px}
+#sbTabs .sbx:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);opacity:1}#sbTabs .sbx small{font-size:10px}
+#sbTabs .sbx[hidden]{display:none}
+aside.fmode #sbBot{gap:0}
+aside.fmode #sbBot>hr.sbsep,aside.fmode #sg-rev,aside.fmode #sg-rl{display:none!important}
+aside.fmode:not(.ft-sort) #sg-sort,aside.fmode:not(.ft-filt) #sg-filt,aside.fmode:not(.ft-fav) #sg-fav,aside.fmode:not(.ft-rec) #sg-rec{display:none!important}
+aside.fmode.ft-rec #sg-rec{display:block!important}
+aside.fmode #sg-sort>.sgh,aside.fmode #sg-filt>.sh,aside.fmode #sg-rec>.sh,aside.fmode #sg-fav .sgh .sh{display:none}
+aside.fmode #sg-fav .sgh{justify-content:flex-end;padding-top:2px}
+aside.fmode #sbBot .sg.fold>.sb{display:block}
+aside.fmode #sbBot .sg>.sb{padding-top:4px}
+aside.fmode #recE{margin:6px 8px;font-size:calc(13px * var(--fz,1))}
+aside.fmode #sg-filt .fs{margin-top:2px}
+/* las secciones abajo: lo de abajo pasa arriba (tras la búsqueda) y el árbol, al final */
+aside.fmode.fdown #sbBot{order:1}aside.fmode.fdown #stSplit{order:2}aside.fmode.fdown #sg-tree{order:3}
+aside.min.fmode #sbTabs .sbtn,aside.min.fmode #sbTabs .sbx{display:none}aside.min.fmode #sbTabs{flex-direction:column}
+/* el árbol ocupa lo que necesita, hasta su parte del alto (--sth); lo que sobra, para lo de abajo. El pie, en una línea */
+aside.fmode #sg-tree{flex:0 1 auto;max-height:calc(var(--sth,.6) * 100%)}
+aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:11px;margin:0 4px}
+/* ===== v40.61: pestañas del panel derecho (Ficha · editor · PDF · notas) ===== */
+#rp{container:rpbox/inline-size}
+@container rpbox (max-width:520px){#rpTabs .rptab:not(.on) .rptn{display:none}#rpTabs .rptb .bl{display:none}}
+#rpTabs{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px 0 10px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--fg) 4%,var(--bg))}
+#rpTabs[hidden]{display:none}
+#rpTabs .rptl{display:flex;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+#rpTabs .rptab{display:flex;align-items:center;min-width:0;max-width:190px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
+#rpTabs .rptab.on{background:var(--bg);border-color:var(--bd)}
+#rpTabs .rptab>button{border:0;background:none;padding:6px 8px;display:flex;gap:5px;align-items:center;min-width:0;font-size:calc(13px * var(--fz,1));color:inherit;opacity:.7}
+#rpTabs .rptab.on>button,#rpTabs .rptab>button:hover{opacity:1}#rpTabs .rptab.on>button[role=tab]{font-weight:600}
+#rpTabs .rptn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rpTabs .rptab>.rptx{padding:4px 6px 4px 0;font-size:11px;opacity:.5}#rpTabs .rptab>.rptx:hover{opacity:1;color:var(--danger,#b3261e)}
+#rpTabs .rptb{flex:none;display:flex;gap:4px;padding-bottom:4px}
+#rpSv{display:none;flex:1 1 auto;min-height:0;overflow:auto;padding:0 12px 16px;scrollbar-width:thin;overscroll-behavior:contain}
+#rp.sv #rpIn{display:none}#rp.sv #rpSv{display:block}
+#rpSv .svhd{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--bd);margin-bottom:8px}
+#rpSv .svhd h2{flex:1 1 auto;margin:0;font-size:calc(16px * var(--fz,1))}
+#rpSv .grid{grid-template-columns:1fr 1fr;gap:6px 8px}#rpSv .grid .w{grid-column:1/-1}#rpSv .svbt{flex-wrap:wrap;gap:6px}
+#sv .svhd h2{margin:0}
+.svf .cchk{display:flex;gap:6px;align-items:center;font-weight:400}
+.svs h3{display:flex;align-items:center;gap:6px}.svpt{display:block;opacity:.8;margin-bottom:2px}
+/* la ficha sin paper: cómo va el proyecto */
+.rphg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
+@container rp (max-width:300px){.rphg{grid-template-columns:repeat(2,1fr)}}
+.rphs{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 4px;text-align:center;display:flex;flex-direction:column}
+.rphs b{font-size:calc(20px * var(--fz,1))}.rphs small{opacity:.75}
+.rphr{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(13px * var(--fz,1));margin-bottom:10px}
+.rphbar{flex:1 1 100%;display:flex;height:8px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--fg) 12%,transparent)}
+.rphb2{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.rphl{margin:0 0 10px;padding-left:18px;font-size:calc(13px * var(--fz,1));opacity:.85}
+.rph4{margin:10px 0 4px;font-size:calc(13px * var(--fz,1))}.rphrec{display:flex;flex-direction:column;gap:2px}.rphrec .rec{text-align:left}
+/* el editor al lado del PDF o en el panel: pestañas en una fila de iconos (el nombre, en la elegida) */
+#dlg.vwdock .dtabs{display:flex;gap:2px;margin:4px 0 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--bd)}
+#dlg.vwdock .dtabs button{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;opacity:.65;color:inherit}
+#dlg.vwdock .dtabs button.on{opacity:1;border-bottom-color:var(--pri);font-weight:600;background:none;color:inherit}
+#dlg.vwdock .dtabs button:not(.on) .dtn{display:none}
+@container vwdlg (min-width:560px){#dlg.vwdock .dtabs button:not(.on) .dtn{display:inline}}
+#dlg.vwdock .grid{grid-template-columns:1fr}
+@container vwdlg (min-width:560px){#dlg.vwdock .grid{grid-template-columns:1fr 1fr}}
+/* notas: secciones de arriba y etiquetas propias */
+.nalso{font-size:11px;padding:1px 6px;border-radius:9px;background:color-mix(in srgb,var(--fg) 8%,transparent);margin:0 2px;white-space:nowrap}
+.chip.ntag{border-style:dashed}
+#dlg .nfold summary .chip.ntag{margin:0 2px;font-size:11px;padding:0 6px}
+#dlg .nfold summary .ntb{margin-left:auto}
+.ntagin{padding:4px 8px}.ntagin input{width:100%}.ntagl{max-height:220px;overflow:auto}
+.ntagf{margin-top:6px;padding-top:4px;border-top:1px dashed var(--bd)}.ntagf>small{display:block;opacity:.75;margin:0 0 2px 2px}
+.grid label.cchk,.svf label.cchk{flex-direction:row!important;align-items:center}

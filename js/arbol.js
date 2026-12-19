@@ -85,7 +85,7 @@ function stMore(e) {   // el ⋯ del bloque de secciones: opciones del árbol y 
     + `<hr><div class="ctxh">Cómo se ven</div><button data-onclick="ctxClose();secViewSet('tree')">${tick(secView() === 'tree')}En árbol</button><button data-onclick="ctxClose();secViewSet('chips')">${tick(secView() === 'chips')}En chips <small>(circulito y ↳)</small></button><hr>`
     + `<button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones…</button>`
     + (mv ? '' : `<hr><div class="ctxh">Barra lateral</div><button data-onclick="ctxClose();sbModeSet('classic')">${tick(!f)}Clásica</button><button data-onclick="ctxClose();sbModeSet('folders')">${tick(f)}Carpetas <small>(las secciones arriba)</small></button>`
-      + (f ? `<button data-onclick="sbBotMenu(event)">⚙ Qué se ve debajo…</button>` : '')));
+      + (f ? `<button data-onclick="ctxClose();sbTreePosSet('top')">${tick(!sbTreeDown())}Secciones arriba</button><button data-onclick="ctxClose();sbTreePosSet('bottom')">${tick(sbTreeDown())}Secciones abajo</button><button data-onclick="sbBotMenu(event)">⚙ Qué se ve debajo…</button>` : '')));
 }
 /* ---- ratón y teclado (un solo escuchador para todo el árbol) ---- */
 { const T = $('#side');
@@ -128,24 +128,54 @@ function secViewSet(v) { db.settings.secView = v === 'chips' ? 'chips' : 'tree';
 function sbModeSet(m) { db.settings.sbMode = m === 'folders' ? 'folders' : 'classic'; markDirty(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); }
 function sbBotSet(k, on) { db.settings.sbBot = {...SB_BOT_DEF, ...(db.settings.sbBot || {}), [k]: !!on}; markDirty(); sbModeApply(); }
 function sbBotMenu(e) {
-  ctxShow(e, '<div class="ctxh">Debajo de las secciones</div>' + SB_BOT.map(([k, t]) => `<button data-onclick="sbBotSet('${k}',${!sbBotOn(k)});sbBotMenu(event)">${tick(sbBotOn(k))}${t}</button>`).join(''));
+  ctxShow(e, `<div class="ctxh">${sbTreeDown() ? 'Encima de las secciones' : 'Debajo de las secciones'}</div>` + SB_BOT.map(([k, t]) => `<button data-onclick="sbBotSet('${k}',${!sbBotOn(k)});sbBotMenu(event)">${tick(sbBotOn(k))}${t}</button>`).join('')
+    + `<hr><div class="ctxh">Las secciones</div><button data-onclick="ctxClose();sbTreePosSet('top')">${tick(!sbTreeDown())}Arriba</button><button data-onclick="ctxClose();sbTreePosSet('bottom')">${tick(sbTreeDown())}Abajo</button>`);
 }
 const SB_MOVE = ['#sg-sel', '#sg-sort', '#sg-filt', '#sbMain > hr.sbsep', '#sg-fav', '#sg-rec', '#sg-rev', '#sg-rl'];
+/* v40.61: lo de abajo, en pestañas (Filtros · Orden · Vistas · Recientes): solo se ve una cada vez, sin un desplazamiento largo */
+const SB_TABS = [['filt', '🎚️', 'Filtros', () => ['tag', 'read', 'rat'].some(sbBotOn)], ['sort', '⇅', 'Orden', () => sbBotOn('sort')], ['fav', '⭐', 'Vistas', () => sbBotOn('fav')], ['rec', '🕘', 'Recientes', () => sbBotOn('rec')]];
+const sbTreeDown = () => db.settings.sbTreePos === 'bottom';
+function sbTreePosSet(v) { db.settings.sbTreePos = v === 'bottom' ? 'bottom' : 'top'; markDirty(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); }
+function sbTreeFlip() { sbTreePosSet(sbTreeDown() ? 'top' : 'bottom'); }
+function sbTab(k) { try { localStorage.setItem('gp-sbtab', k); } catch (e) {} sbTabsDraw(); const b = $(`#sbTabs [data-t="${k}"]`); if (b && document.activeElement?.closest?.('#sbTabs')) b.focus(); }
+function sbTabKey(e) { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return; const B = [...document.querySelectorAll('#sbTabs .sbt:not([hidden])')], i = B.indexOf(e.target.closest('.sbt')); if (i < 0) return; e.preventDefault();
+  const j = e.key === 'Home' ? 0 : e.key === 'End' ? B.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + B.length) % B.length; sbTab(B[j].dataset.t); }
+function sbTabsDraw() {
+  const a = $('#side'), bar = $('#sbTabs'); if (!a || !bar) return;
+  if (!a.classList.contains('fmode')) { bar.hidden = true; return; } bar.hidden = false;
+  const on = SB_TABS.filter(t => t[3]()).map(t => t[0]); let cur = ''; try { cur = localStorage.getItem('gp-sbtab') || ''; } catch (e) {}
+  if (!on.includes(cur)) cur = on[0] || '';
+  for (const [k] of SB_TABS) { a.classList.toggle('ft-' + k, k === cur); const b = bar.querySelector(`[data-t="${k}"]`); if (b) { b.hidden = !on.includes(k); b.classList.toggle('on', k === cur); b.setAttribute('aria-selected', String(k === cur)); b.tabIndex = k === cur ? 0 : -1; } }
+  const dot = bar.querySelector('[data-t="filt"] .dot'); if (dot) dot.hidden = $('#d-filt')?.hidden ?? true;
+  const so = bar.querySelector('[data-t="sort"]'); if (so) so.title = 'Orden: ' + ($('#sortSum')?.textContent || '');
+  const rec = $('#recE'); if (rec) rec.hidden = !!$('#recL')?.children.length;
+  for (const k of ['rev', 'rl']) { const x = bar.querySelector(`.sbx[data-x="${k}"]`); if (x) { x.hidden = !sbBotOn(k) || !!$('#sg-' + k)?.hidden; const n = $(k === 'rev' ? '#revN' : '#rlN'); x.querySelector('small').textContent = n?.textContent || ''; } }
+  const sw = bar.querySelector('.sbsw'); if (sw) { const d = sbTreeDown(); sw.textContent = d ? '⤒' : '⤓'; sw.title = d ? 'Poner las secciones arriba' : 'Poner las secciones abajo'; sw.setAttribute('aria-label', sw.title); }
+}
+function sbTabsMake() {   // la fila de pestañas, una vez
+  if ($('#sbTabs')) return; const bot = $('#sbBot'); if (!bot) return;
+  const d = document.createElement('div'); d.id = 'sbTabs'; d.hidden = true;
+  d.innerHTML = '<div class="sbtl" role="tablist" aria-label="Debajo de las secciones">' + SB_TABS.map(([k, ic, t]) => `<button class="sbt" role="tab" data-t="${k}" data-onclick="sbTab('${k}')" data-onkeydown="sbTabKey(event)" title="${t}"><span class="ic">${ic}</span><span class="sbtn">${t}</span>${k === 'filt' ? '<span class="dot" hidden></span>' : ''}</button>`).join('') + '</div>'
+    + '<button class="sbx" data-x="rev" data-onclick="revOpen()" title="Repaso de subrayados" hidden>🧠<small></small></button><button class="sbx" data-x="rl" data-onclick="rlOpen()" title="Estadísticas de lectura" hidden>📊<small></small></button>'
+    + '<button class="sbx sbsw" data-onclick="sbTreeFlip()"></button><button class="sbx" data-onclick="sbBotMenu(event)" title="Qué se ve debajo de las secciones" aria-label="Qué se ve debajo de las secciones">⋯</button>';
+  bot.prepend(d);
+  $('#recL')?.insertAdjacentHTML('afterend', '<p class="empty" id="recE" hidden>Aún no has abierto ningún paper.</p>');
+}
 function sbModeApply() {
   const a = $('#side'), tree = $('#sg-tree'), bot = $('#sbBot'), fs = $('#fs-sec'), home = $('#sg-filt .sb'); if (!a || !tree || !bot || !fs || !home) return;
   const f = sbMode() === 'folders';
   if (f) { if (fs.parentElement !== tree) tree.append(fs); for (const s of SB_MOVE) { const el = document.querySelector(s) || bot.querySelector(s.replace('#sbMain > ', '')); if (el && el.parentElement !== bot) bot.append(el); } }
   else { if (fs.parentElement !== home) home.prepend(fs); let at = bot; for (const s of SB_MOVE) { const el = bot.querySelector(s.replace('#sbMain > ', '')); if (el) { at.after(el); at = el; } } }
-  a.classList.toggle('fmode', f); tree.hidden = !f; $('#stSplit').hidden = !f; bot.hidden = !f;
+  sbTabsMake(); a.classList.toggle('fmode', f); a.classList.toggle('fdown', f && sbTreeDown()); tree.hidden = !f; $('#stSplit').hidden = !f; bot.hidden = !f;
   for (const [k] of SB_BOT) a.classList.toggle('fbh-' + k, f && !sbBotOn(k));
   const r = +localStorage.getItem('gp-sth'); a.style.setProperty('--sth', r >= .2 && r <= .85 ? String(r) : '.6');
-  if (typeof sbFootFit === 'function') sbFootFit();
+  sbTabsDraw(); if (typeof sbFootFit === 'function') sbFootFit();
 }
 function stSplitDown(e) {   // el separador entre las secciones y lo de abajo: arrastrar reparte el alto; doble clic: 60/40
   if (e.button !== 0) return; e.preventDefault(); const a = $('#side'), m = $('#sbMain'), bx = m.getBoundingClientRect(), sp = $('#stSplit'); sp.classList.add('on');
-  const mv = ev => { const r = Math.max(.2, Math.min(.85, (ev.clientY - bx.top) / bx.height)); a.style.setProperty('--sth', r.toFixed(3)); };
+  const dn = a.classList.contains('fdown'), mv = ev => { const r = Math.max(.2, Math.min(.85, (dn ? bx.bottom - ev.clientY : ev.clientY - bx.top) / bx.height)); a.style.setProperty('--sth', r.toFixed(3)); };
   const up = () => { sp.classList.remove('on'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('gp-sth', a.style.getPropertyValue('--sth')); } catch (er) {} };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 function stSplitReset() { try { localStorage.removeItem('gp-sth'); } catch (e) {} $('#side').style.setProperty('--sth', '.6'); }
-function stSplitKey(e) { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const a = $('#side'), r = Math.max(.2, Math.min(.85, (+a.style.getPropertyValue('--sth') || .6) + (e.key === 'ArrowUp' ? -.05 : .05))); a.style.setProperty('--sth', r.toFixed(3)); try { localStorage.setItem('gp-sth', r.toFixed(3)); } catch (er) {} }
+function stSplitKey(e) { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const a = $('#side'), r = Math.max(.2, Math.min(.85, (+a.style.getPropertyValue('--sth') || .6) + ((e.key === 'ArrowUp') !== a.classList.contains('fdown') ? -.05 : .05))); a.style.setProperty('--sth', r.toFixed(3)); try { localStorage.setItem('gp-sth', r.toFixed(3)); } catch (er) {} }

@@ -88,14 +88,16 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
   ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'],
-  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['view', ['cards', 'table']]];
+  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'table']]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['vanAll', 'b'], ['ppChap', 'b'], ['disamb', 'b'], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']]];
 function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
 function validate(d) {
   if (!d || typeof d !== 'object' || !['papers', 'tags', 'sections'].every(k => Array.isArray(d[k])))
     throw Error('faltan las listas "papers", "tags" o "sections"');
   const pIds = p => { if (!p || typeof p !== 'object') return; p.id = idFix(p.id); for (const k of ['tagIds', 'sectionIds', 'bibIds', 'related', 'refTo']) if (p[k] != null) p[k] = idsFix(p[k]);
-    if (Array.isArray(p.notes)) p.notes.forEach(n => { if (n && typeof n === 'object') { n.id = idFix(n.id); n.sectionId = idFix(n.sectionId); } }); };
+    if (Array.isArray(p.notes)) p.notes.forEach(n => { if (n && typeof n === 'object') { n.id = idFix(n.id); n.sectionId = idFix(n.sectionId);
+      if (n.also != null) { n.also = Array.isArray(n.also) ? idsFix(n.also) : []; if (!n.also.length) delete n.also; }   // v40.61: también en las secciones de arriba
+      if (n.tags != null) { const seen = new Set(); n.tags = (Array.isArray(n.tags) ? n.tags : []).filter(t => typeof t === 'string').map(t => t.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())); if (!n.tags.length) delete n.tags; } } }); };   // y sus etiquetas
   d.papers.forEach(pIds); if (Array.isArray(d.trash)) d.trash.forEach(t => t && pIds(t.paper));   // ids y referencias: solo caracteres seguros (ver idFix)
   [...d.tags, ...d.sections].forEach(x => { if (!x || typeof x !== 'object') return; x.id = idFix(x.id); if (x.tagIds != null) x.tagIds = idsFix(x.tagIds); if (x.color != null && !HEX_RX.test(x.color)) x.color = '#888888'; });
   d.papers.forEach((p, i) => { if (!p.id || typeof p.title !== 'string' || !Array.isArray(p.authors)) throw Error(`el paper n.º ${i + 1} no tiene id, título o autores válidos`);

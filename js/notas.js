@@ -201,16 +201,55 @@ function tplMenu(e, key) {
   ctxShow(e, '<div class="ctxh">Insertar plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="tplInsert('${key}','${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
 }
 function tplInsert(key, id) { const t = db.settings.templates.find(x => x.id === id); ctxClose(); if (t) edInsert(key, tplText(t)); }
-function addNote(tid, sid) { const t = tid && db.settings.templates.find(x => x.id === tid); D.notes.push({id: uid(), sectionId: sid || sec1() || db.sections[0].id, content: t ? tplText(t) : ''}); drawD(); }
+/* v40.61: la sección de una nota nueva es la del paper (si está en varias, la elegida en la barra; si no, la primera). Si es una subsección,
+   la nota puede marcar también sus secciones superiores (n.also) y sale en ellas. Y cada nota puede llevar etiquetas propias (n.tags, textos) */
+const noteSecDef = p => { const S = (p?.sectionIds || []).filter(secById); return S.find(id => F.secs.has(id)) || S[0] || ''; };
+const noteAlso = n => { const A = secAnc(n.sectionId || ''); return (n.also || []).filter(id => A.includes(id)); };
+const noteSecs = n => n.gen ? [] : [n.sectionId, ...noteAlso(n)].filter(Boolean);
+const noteInSecs = (n, S) => noteSecs(n).some(id => S.has(id));
+const ntagsOf = n => Array.isArray(n?.tags) ? n.tags : [];
+function ntagsAll(extra) {   // las etiquetas de notas del proyecto (y las del borrador abierto), por orden alfabético
+  const m = new Map(); for (const L of [db.papers.map(p => p.notes), extra || []]) for (const ns of L) for (const n of ns || []) for (const t of ntagsOf(n)) if (!m.has(norm(t))) m.set(norm(t), t);
+  return [...m.values()].sort((a, b) => COLL.compare(a, b));
+}
+const NT_C = ['#6a4fb3', '#00796b', '#b35c00', '#2457c5', '#ad1457', '#5d7a00', '#00838f', '#8d6e63'];
+const ntagColor = t => { let h = 0; for (const c of norm(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return NT_C[h % NT_C.length]; };
+const ntagChip = (t, on, click, n) => chip({name: '#' + t, color: ntagColor(t)}, on, click, 0, '', n).replace('class="chip', 'class="chip ntag');
+const ntagsShow = () => !!db.settings.ntagsInTags;   // ¿las etiquetas de notas salen también en el filtro de etiquetas de la barra?
+function ntagsShowSet(v) { setCfg('ntagsInTags', !!v); if (!v) F.ntags.clear(); render(); if ($('#cfg')?.open) drawCfg(); }
+function ntagFx(j) { const t = [...F.ntags][j]; if (t != null) ntagF(t); }
+function ntagF(t) { F.ntags.has(t) ? F.ntags.delete(t) : F.ntags.add(t); render(); }
+const hasNtag = (p, t) => p.notes.some(n => ntagsOf(n).some(x => norm(x) === norm(t)));
+function addNote(tid, sid) { const t = tid && db.settings.templates.find(x => x.id === tid); D.notes.push({id: uid(), sectionId: sid || noteSecDef(D) || sec1() || db.sections[0].id, content: t ? tplText(t) : ''}); drawD(); }
 const NOTE_FOLD = new Set();   // notas plegadas en la ficha (se recuerdan)
-function addNotePick(e) {   // «+ Añadir nota» pregunta la sección (si hay más de una)
+function addNotePick(e) {   // «+ Añadir nota»: en la sección del paper; si está en varias (y no hay una elegida en la barra), o en ninguna, pregunta
   if (db.sections.length < 2) return addNote();
-  ctxShow(e, '<div class="ctxh">¿En qué sección?</div>' + secBtns(id => `ctxClose();addNote('','${id}')`));
+  const S = (D.sectionIds || []).filter(secById), sel = S.find(id => F.secs.has(id));
+  if (sel || S.length === 1) return addNote('', sel || S[0]);
+  const own = S.length ? '<div class="ctxh">Secciones del paper</div>' + S.map(id => `<button data-onclick="ctxClose();addNote('','${id}')"><span class="ndot" style="background:${esc(secById(id).color || '#888')}"></span> ${esc(secPath(id))}</button>`).join('') + '<hr><div class="ctxh">Otra sección</div>' : '<div class="ctxh">¿En qué sección?</div>';
+  ctxShow(e, own + secBtns(id => `ctxClose();addNote('','${id}')`));
 }
+function noteAlsoT(i, id) { const n = D.notes[i]; if (!n) return; const L = noteAlso(n); n.also = L.includes(id) ? L.filter(x => x !== id) : [...L, id]; if (!n.also.length) delete n.also; drawD(); }
 function noteMenu(e, i) {
-  const n = D.notes[i]; if (!n) return;
-  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + secBtns(id => `ctxClose();noteSec(${i},'${id}')`, id => id === n.sectionId) + `<hr><button data-onclick="ctxClose();copyAsCite('note',${i})" title="Con la cita del paper en el formato de Configuración → Citas">❝ Copiar como cita</button><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
+  const n = D.notes[i]; if (!n) return; const A = secAnc(n.sectionId || ''), al = noteAlso(n);
+  ctxShow(e, '<div class="ctxh">Mover a la sección</div>' + secBtns(id => `ctxClose();noteSec(${i},'${id}')`, id => id === n.sectionId)
+    + (A.length ? '<hr><div class="ctxh">También en las secciones de arriba</div>' + A.map(id => `<button data-onclick="ctxClose();noteAlsoT(${i},'${id}')">${tick(al.includes(id))}<span class="ndot" style="background:${esc(secById(id)?.color || '#888')}"></span> ${esc(secName(id))}</button>`).join('') : '')
+    + `<hr><button data-onclick="ntagMenu(event,${i})">🏷 Etiquetas de la nota…</button>` + `<hr><button data-onclick="ctxClose();copyAsCite('note',${i})" title="Con la cita del paper en el formato de Configuración → Citas">❝ Copiar como cita</button><button class="danger" data-onclick="ctxClose();noteDelU(${i})">🗑 Quitar esta nota</button>`);
 }
+let NTM = {x: 0, y: 0};   // dónde estaba el menú de etiquetas de la nota (vuelve a salir ahí tras cada cambio)
+function ntagMenu(e, i) {   // etiquetas de una nota: las que ya hay en el proyecto (marcar o quitar) y una nueva
+  NTM = {x: e.clientX, y: e.clientY}; const n = D.notes[i]; if (!n) return; const has = t => ntagsOf(n).some(x => norm(x) === norm(t)), all = ntagsAll([D.notes]);
+  ctxShow(e, `<div class="ctxh">Etiquetas de la nota</div><div class="ntagin"><input id="ntQ" maxlength="40" placeholder="Nueva etiqueta y Enter" aria-label="Nueva etiqueta de la nota" data-onkeydown="ntagKey(event,${i})"></div>`
+    + (all.length ? `<div class="ntagl">${all.map(t => `<button data-t="${esc(t)}" data-onclick="ntagT(${i},this.dataset.t)">${tick(has(t))}<span class="ndot" style="background:${ntagColor(t)}"></span> ${esc(t)}</button>`).join('')}</div>` : '<div class="ctxh">Aún no hay etiquetas de notas.</div>')
+    + `<hr><small class="ctxh">Son solo de las notas: ${ntagsShow() ? 'también salen en Etiquetas de la barra.' : 'no salen en las etiquetas de los papers.'}</small><button data-onclick="ctxClose();ntagsShowSet(${!ntagsShow()})">${tick(ntagsShow())}Mostrarlas en las etiquetas de la barra</button>`);
+  setTimeout(() => $('#ntQ')?.focus(), 0);
+}
+function ntagT(i, t, keep) {   // poner o quitar una etiqueta de la nota
+  const n = D.notes[i]; t = String(t || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 40); if (!n || !t) return;
+  const L = ntagsOf(n), j = L.findIndex(x => norm(x) === norm(t)); n.tags = j < 0 ? [...L, t] : L.filter((x, k) => k !== j); if (!n.tags.length) delete n.tags;
+  drawD(); if (!keep) setTimeout(() => ntagMenu({clientX: NTM.x, clientY: NTM.y, preventDefault() {}, stopPropagation() {}}, i), 0);   // drawD rehace la ficha (y el menú, que va dentro)
+}
+function ntagKey(e, i) { if (e.key !== 'Enter') return; e.preventDefault(); const v = e.target.value; e.target.value = ''; ntagT(i, v); }
 function noteDelU(i) { const n = D.notes[i]; if (!n) return; D.notes.splice(i, 1); drawD(); toast('Nota quitada (se borra al guardar el paper).', [{t: 'Deshacer', fn: () => { D.notes.splice(Math.min(i, D.notes.length), 0, n); drawD(); }}], 6000); }
 function addNoteMenu(e) {
   ctxShow(e, '<div class="ctxh">Nueva nota con plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="ctxClose();addNote('${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
@@ -255,39 +294,73 @@ function lkSearch() {
   $('#lkR').innerHTML = L.map(p => `<button class="lkr" data-onclick="put(LK,'pid','${p.id}',lkDraw)">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
 }
 function lkInsert(code) { $('#lk').close(); edInsert(LK.key, code, true); }
-/* ===== Vista de notas por sección ===== */
-let SV = {sec: '', q: '', order: 'list'};
+/* ===== Vista de notas (📄): por sección, etiqueta del paper, etiqueta de la nota, lectura o solo la lista actual; agrupadas por paper o por sección.
+   v40.61: también se abre dentro del panel derecho (SV.dock: «Abrir todas las notas» de la ficha vacía) ===== */
+let SV = {sec: '', q: '', order: 'list', ptag: '', ntag: '', read: '', list: false, group: 'paper', dock: false};
 function orderBy(L, ord) {
   const key = p => sortKeyOf(p, ex().particles), cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
   return ord === 'alpha' ? [...L].sort((a, b) => cmp(a, b) || yr(a) - yr(b)) : ord === 'year' ? [...L].sort((a, b) => yr(a) - yr(b) || cmp(a, b)) : sortList(L);
 }
-function svData() {   // papers con notas (de la sección elegida, o de todas más la general) que cumplen el filtro
-  const q = norm(SV.q), rows = [], SS = SV.sec ? new Set(secSub() ? secDesc(SV.sec) : [SV.sec]) : null;   // v40.59: con sus subsecciones
-  for (const p of orderBy(db.papers, SV.order)) {
-    const ns = pNotes(p).filter(n => (SS ? SS.has(n.sectionId) : true) && (!q || norm([n.content, p.title, p.alias, ...p.authors].join(' ')).includes(q)));
+const svSS = () => SV.sec ? new Set(secSub() ? secDesc(SV.sec) : [SV.sec]) : null;   // v40.59: con sus subsecciones
+function svData() {   // papers con notas que cumplen los filtros (de la sección elegida, también las marcadas en ella como sección de arriba; o de todas más la general)
+  const q = norm(SV.q), rows = [], SS = svSS(), nt = norm(SV.ntag);
+  if (SV.ptag && !tagById(SV.ptag)) SV.ptag = ''; if (SV.read && !READ[SV.read]) SV.read = '';
+  for (const p of orderBy(SV.list ? visible() : db.papers, SV.order)) {
+    if (SV.ptag && !p.tagIds.includes(SV.ptag) || SV.read && p.reading !== SV.read) continue;
+    const ns = pNotes(p).filter(n => (!SS || noteInSecs(n, SS)) && (!nt || ntagsOf(n).some(t => norm(t) === nt)) && (!q || norm([n.content, p.title, p.alias, ...p.authors, ...ntagsOf(n)].join(' ')).includes(q)));
     if (ns.length) rows.push({p, ns});
   }
   return rows;
 }
-const svTitle = () => 'Notas' + (SV.sec ? ' – ' + (secPath(SV.sec) || secName(SV.sec)) : ' por sección');
+function svGroups() {   // por sección: cada sección (en árbol) con sus notas; una nota marcada en una sección de arriba sale también ahí
+  const rows = svData(), SS = svSS(), G = [], all = rows.flatMap(({p, ns}) => ns.map(n => ({p, n})));
+  for (const {s} of secTreeV(0)) { if (SS && !SS.has(s.id)) continue; const it = all.filter(x => !x.n.gen && noteSecs(x.n).includes(s.id)); if (it.length) G.push({s, it}); }
+  const gen = all.filter(x => x.n.gen); if (gen.length) G.push({s: GEN_N, it: gen});
+  const none = all.filter(x => !x.n.gen && !secById(x.n.sectionId)); if (none.length) G.push({s: {name: 'Sin sección', color: '#888888'}, it: none});
+  return G;
+}
+const svTitle = () => 'Notas' + (SV.sec ? ' – ' + (secPath(SV.sec) || secName(SV.sec)) : SV.group === 'sec' ? ' por sección' : '');
 const svAuth = p => p.authors.join('; ') + (p.year ? ' (' + p.year + ')' : '');
-function svOpen(sec, e) { if (e) e.preventDefault(); SV.sec = sec || ''; svDraw(); if (!$('#sv').open) $('#sv').showModal(); }
+const svHost = () => SV.dock ? $('#rpSv') : $('#sv');
+function svOpen(sec, e) {
+  if (e) e.preventDefault(); SV.sec = sec || '';
+  if (SV.dock && rpSvOn()) return svDraw();
+  SV.dock = false; svDraw(); if (!$('#sv').open) $('#sv').showModal();
+}
+function svClose() { if (SV.dock) rpSvEnd(); else $('#sv').close(); }
+function svListSet(v) { SV.list = !!v; svDraw(); }
 function svDraw() {
-  const opt = (k, v, cur) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`;
-  $('#sv').innerHTML = `<h2>${esc(svTitle())}</h2><div class="grid">
+  const h = svHost(); if (!h) return; const opt = (k, v, cur) => `<option value="${esc(k)}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`, nts = ntagsAll();
+  if (SV.ntag && !nts.some(t => norm(t) === norm(SV.ntag))) SV.ntag = '';
+  h.innerHTML = `<div class="svhd"><h2>${esc(svTitle())}</h2>${SV.dock ? `<button class="sm" data-onclick="svPop()" title="Abrir en una ventana grande">⤢</button><button class="sm" data-onclick="svClose()" title="Cerrar y volver a la ficha" aria-label="Cerrar">✕</button>` : ''}</div><div class="grid svf">
     <label>Sección<select data-onchange="put(SV,'sec',this.value,svDraw)">${opt('', 'Todas', SV.sec)}${secOpts(SV.sec)}</select></label>
+    <label>Agrupar<select data-onchange="put(SV,'group',this.value,svDraw)">${opt('paper', 'Por paper', SV.group)}${opt('sec', 'Por sección', SV.group)}</select></label>
+    <label>Etiqueta del paper<select data-onchange="put(SV,'ptag',this.value,svDraw)">${opt('', 'Cualquiera', SV.ptag)}${db.tags.map(t => opt(t.id, t.name, SV.ptag)).join('')}</select></label>
+    <label>Etiqueta de la nota<select data-onchange="put(SV,'ntag',this.value,svDraw)" ${nts.length ? '' : 'disabled title="Aún no hay etiquetas de notas: se ponen con 🏷 en cada nota"'}>${opt('', 'Cualquiera', SV.ntag)}${nts.map(t => opt(t, '#' + t, SV.ntag)).join('')}</select></label>
+    <label>Lectura<select data-onchange="put(SV,'read',this.value,svDraw)">${opt('', 'Cualquiera', SV.read)}${Object.entries(READ).map(([k, v]) => opt(k, v, SV.read)).join('')}</select></label>
     <label>Orden de los papers<select data-onchange="put(SV,'order',this.value,svDraw)">${opt('list', 'Como en la lista', SV.order)}${opt('alpha', 'Alfabético', SV.order)}${opt('year', 'Por año', SV.order)}</select></label>
-    <label class="w">Filtrar<input id="svQ" value="${esc(SV.q)}" placeholder="Texto en las notas, título o autor" data-oninput="put(SV,'q',this.value,svBody)"></label></div>
-    <div id="svB"></div><div class="row" style="margin-top:12px"><button class="pri" data-onclick="svCopy()">Copiar (Markdown)</button><button data-onclick="svCopyRich()">Copiar con formato</button><button data-onclick="svSave()">Guardar .md</button><small id="svMsg"></small><button style="margin-left:auto" data-onclick="$('#sv').close()">Cerrar</button></div>`;
+    <label class="w">Filtrar<input id="svQ" value="${esc(SV.q)}" placeholder="Texto en las notas, título, autor o etiqueta" data-oninput="put(SV,'q',this.value,svBody)"></label>
+    <label class="chk"><input type="checkbox" ${SV.list ? 'checked' : ''} data-onchange="svListSet(this.checked)"> <span>Solo los papers de la lista actual (con la búsqueda y los filtros de la barra)</span></label></div>
+    <div id="svB"></div><div class="row svbt" style="margin-top:12px"><button class="pri" data-onclick="svCopy()">Copiar (Markdown)</button><button data-onclick="svCopyRich()">Copiar con formato</button><button data-onclick="svSave()">Guardar .md</button><small id="svMsg"></small>${SV.dock ? '' : `<button style="margin-left:auto" data-onclick="svClose()">Cerrar</button>`}</div>`;
   svBody();
 }
+const svNoteChips = n => n.gen ? '' : noteAlso(n).map(id => `<small class="nalso" title="También en «${esc(secPath(id))}»">+ ${esc(secName(id))}</small>`).join('') + ntagsOf(n).map(t => ntagChip(t, 1)).join('');
+const svSecChip = n => chip(n.gen ? GEN_N : secById(n.sectionId) || {name: 'Sin sección', color: '#888888'}, 1);
 function svBody() {
-  const rows = svData();
-  $('#svB').innerHTML = rows.map(({p, ns}) => `<div class="svp"><h3><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> <small>${esc(svAuth(p))}</small></h3>${ns.map(n => `<div class="nt">${SV.sec ? '' : chip(n.gen ? GEN_N : db.sections.find(s => s.id === n.sectionId) || {name: 'Sin sección', color: '#888888'}, 1)}<div class="ntx md">${md(n.content)}</div></div>`).join('')}</div>`).join('') || '<p class="empty">No hay notas que coincidan.</p>';
-  $('#svMsg').textContent = `${rows.length} papers · ${rows.reduce((a, r) => a + r.ns.length, 0)} notas`;
+  const b = svHost()?.querySelector('#svB'); if (!b) return; const rows = svData();
+  b.innerHTML = (SV.group === 'sec'
+    ? svGroups().map(({s, it}) => `<div class="svp svs"><h3><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(s.id ? secPath(s.id) : s.name)} <small>(${it.length})</small></h3>${it.map(({p, n}) => `<div class="nt"><small class="svpt"><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> · ${esc(svAuth(p))}</small>${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join('')
+    : rows.map(({p, ns}) => `<div class="svp"><h3><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> <small>${esc(svAuth(p))}</small></h3>${ns.map(n => `<div class="nt">${SV.sec ? '' : svSecChip(n)}${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join(''))
+    || '<p class="empty">No hay notas que coincidan.</p>';
+  const m = svHost().querySelector('#svMsg'); if (m) m.textContent = `${rows.length} papers · ${rows.reduce((a, r) => a + r.ns.length, 0)} notas`;
 }
-const svMarkdown = () => `# ${svTitle()}\n\n` + svData().map(({p, ns}) => `## ${p.alias || p.title}\n*${svAuth(p)}*\n\n` + ns.map(n => (SV.sec ? '' : `**[${noteLabel(n)}]** `) + plainLinks(n.content.trim())).join('\n\n')).join('\n\n');
-const svHtml = () => `<div style="font-family:'Times New Roman',serif;font-size:12pt"><h1 style="font-size:16pt">${esc(svTitle())}</h1>${svData().map(({p, ns}) => `<h2 style="font-size:13pt;margin-bottom:0">${esc(p.alias || p.title)}</h2><p style="margin-top:0"><i>${esc(svAuth(p))}</i></p>${ns.map(n => `<div>${SV.sec ? '' : `<b>[${esc(noteLabel(n))}]</b>`}${md(n.content)}</div>`).join('')}`).join('')}</div>`;
+const svTagsTxt = n => ntagsOf(n).length ? ' ' + ntagsOf(n).map(t => '#' + t).join(' ') : '';
+const svMarkdown = () => `# ${svTitle()}\n\n` + (SV.group === 'sec'
+  ? svGroups().map(({s, it}) => `## ${s.id ? secPath(s.id) : s.name}\n\n` + it.map(({p, n}) => `**${p.alias || p.title}** (${svAuth(p)})${svTagsTxt(n)}\n\n${plainLinks(n.content.trim())}`).join('\n\n')).join('\n\n')
+  : svData().map(({p, ns}) => `## ${p.alias || p.title}\n*${svAuth(p)}*\n\n` + ns.map(n => (SV.sec ? '' : `**[${noteLabel(n)}]** `) + (svTagsTxt(n) ? svTagsTxt(n).trim() + ' ' : '') + plainLinks(n.content.trim())).join('\n\n')).join('\n\n'));
+const svHtml = () => `<div style="font-family:'Times New Roman',serif;font-size:12pt"><h1 style="font-size:16pt">${esc(svTitle())}</h1>${SV.group === 'sec'
+  ? svGroups().map(({s, it}) => `<h2 style="font-size:13pt">${esc(s.id ? secPath(s.id) : s.name)}</h2>${it.map(({p, n}) => `<p style="margin-bottom:0"><b>${esc(p.alias || p.title)}</b> <i>(${esc(svAuth(p))})</i>${esc(svTagsTxt(n))}</p><div>${md(n.content)}</div>`).join('')}`).join('')
+  : svData().map(({p, ns}) => `<h2 style="font-size:13pt;margin-bottom:0">${esc(p.alias || p.title)}</h2><p style="margin-top:0"><i>${esc(svAuth(p))}</i></p>${ns.map(n => `<div>${SV.sec ? '' : `<b>[${esc(noteLabel(n))}]</b>`}${esc(svTagsTxt(n))} ${md(n.content)}</div>`).join('')}`).join('')}</div>`;
 async function copyText(text, host) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
   const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:-9999px'; (host || document.body).appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
@@ -301,6 +374,6 @@ async function saveText(text, name, mime, ext, label) {
   try { if (FSA) { const h = await showSaveFilePicker({suggestedName: name, types: [{description: label, accept: {[mime]: ['.' + ext]}}]}); await writeTo(h, text); } else download(text, name, mime); }
   catch (e) { if (e.name !== 'AbortError') say('Error al guardar: ' + e.message); }
 }
-async function svCopy() { $('#svMsg').textContent = (await copyText(svMarkdown(), $('#sv'))) ? 'Copiado ✓' : 'No se pudo copiar'; }
-async function svCopyRich() { $('#svMsg').textContent = (await copyRich(svHtml(), svMarkdown(), $('#sv'))) ? 'Copiado con formato ✓' : 'No se pudo copiar'; }
+async function svCopy() { const h = svHost(); h.querySelector('#svMsg').textContent = (await copyText(svMarkdown(), h)) ? 'Copiado ✓' : 'No se pudo copiar'; }
+async function svCopyRich() { const h = svHost(); h.querySelector('#svMsg').textContent = (await copyRich(svHtml(), svMarkdown(), h)) ? 'Copiado con formato ✓' : 'No se pudo copiar'; }
 const svSave = () => saveText(svMarkdown(), 'notas.md', 'text/markdown', 'md', 'Markdown');

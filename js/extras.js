@@ -206,6 +206,7 @@ function recPush(id) { REC = [id, ...REC.filter(x => x !== id)].slice(0, 20); re
 function recDraw() {
   const L = REC.map(id => db.papers.find(p => p.id === id)).filter(Boolean).slice(0, 5), g = $('#sg-rec'); if (!g) return; g.hidden = !L.length;
   $('#recL').innerHTML = L.map(p => `<button class="rec" data-onclick="openPaper('${p.id}')" title="${esc(p.title)}">${esc(shortTxt(p.alias || p.title) || '(sin título)')}</button>`).join('');
+  if (typeof sbTabsDraw === 'function') sbTabsDraw();   // v40.61: la pestaña Recientes del modo Carpetas
 }
 /* ---- Seguir leyendo (I2): una franja sobre la lista con el último PDF o EPUB abierto de este proyecto, su página y el tiempo que falta.
    Se recuerda en el dispositivo (gp-cont:<proyecto>); ✕ la oculta hasta que abras otro documento. ---- */

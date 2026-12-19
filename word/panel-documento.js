@@ -208,7 +208,7 @@ async function insertTable() {
   if (!P.length) return toast('No hay papers con esa elección.');
   const H = {venue: 'Revista o editorial', type: 'Tipo', tags: 'Etiquetas', snotes: 'Notas de la sección', gen: 'Notas generales'};
   const C = docCites(), cell = (p, c) => c === 'venue' ? p.venue || '' : c === 'type' ? (TYPES[p.type] || CTYPES.get(p.type)?.name || p.type || '') : c === 'tags' ? p.tagIds.map(tagName).filter(Boolean).join(', ')
-    : c === 'snotes' ? shortTxtW(p.notes.filter(n => k === 's' ? n.sectionId === id : true).map(n => mdPlain(n.content)).join(' · '), 80) : shortTxtW(mdPlain(p.general), 80);
+    : c === 'snotes' ? shortTxtW(p.notes.filter(n => k === 's' ? n.sectionId === id || (n.also || []).includes(id) : true).map(n => mdPlain(n.content)).join(' · '), 80) : shortTxtW(mdPlain(p.general), 80);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean), rows = P.map(p => { const cid = uid(); C[cid] = {ids: [p.id], locs: [''], m: 'n'}; all.push(C[cid]); return [{tag: 'gp:' + cid, cid}, ...cols.map(c => cell(p, c))]; });
   const X = citeCtx(all); rows.forEach(r => { r[0].t = citeText(C[r[0].cid], X); delete r[0].cid; });
   DS.set('gpc')(C); await WD.insertTable(['Autor (año)', ...cols.map(c => H[c])], rows); await DS.save(); await bibAfter();
