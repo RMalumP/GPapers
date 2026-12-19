@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.73: unirse con varias cuentas de Google abiertas
+- Con varias cuentas de Google abiertas en el navegador, el selector de Google usaba la principal y no la de la app: pedía iniciar sesión o daba el permiso a la otra cuenta («Google no ha dado a la app acceso…»). Ahora se le indica la cuenta de la app (`setAuthUser`, sin documentar por Google: se usa solo si existe).
+- La ventana «Unirse» explica qué hacer si aun así falla (perfil con una sola cuenta; incógnito o protección contra rastreo de Firefox).
+
 ## v40.72: drive.item apagado (estropeaba compartir y unirse)
 - Con `drive.item` en el acceso, Google rechazaba buscar la carpeta «GPapers» (`drive 400 · badRequest`, paso «carpeta») y no daba a la app acceso al archivo elegido en el selector al unirse (404). Sin él, compartir funcionaba.
 - Ya no se pide, ni siquiera con #prueba1. Solo se pide si se activa a propósito con **#conitem** (#sinitem lo vuelve a apagar).
