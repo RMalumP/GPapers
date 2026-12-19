@@ -167,6 +167,8 @@ async function shShare() {
   if (p.sh) return shDlg();
   if (TAB.passive) return;
   if (!await shReady({act: 'share', id: p.id})) return;
+  const copy = p.id === 'main' && shMainCopy();
+  if (copy) { if (copy.id !== PJ.cur) await pjOpen(copy.id); toast(`«${p.name}» ya tiene su copia compartida: «${copy.name}». Para darle acceso a más personas, compártela a ella.`, [], 6000); return shDlg(); }
   const main = p.id === 'main';   // el primero conserva sus archivos de siempre en la carpeta oculta (las versiones anteriores lo leen): se comparte una copia
   if (!await askOk(main
     ? `Se creará una copia compartida de «${p.name}» como proyecto nuevo y un archivo en la carpeta «GPapers» de tu Google Drive. «${p.name}» sigue siendo solo tuyo.\nDespués eliges con quién compartirlo.`
@@ -174,7 +176,7 @@ async function shShare() {
   clearTimeout(timer); await pjIdle(); clearTimeout(SY.tm); SY.tm = 0; SY.busy = true; syIcon();
   let paso = 'acceso';   // en qué paso falla (va en el aviso de error)
   try {
-    const tok = await syToken(true); paso = 'carpeta'; const folder = await syVisFolder(tok); paso = 'archivo';
+    const tok = await syToken(true); paso = 'carpeta'; const folder = await syVisSub(tok, VIS_SHARED); paso = 'archivo';
     const id = main ? uid() : p.id, name = main ? pjUnique(p.name + (isEn() ? ' (shared)' : ' (compartido)')) : p.name;
     const m = JSON.parse(syNormS(JSON.parse(syTokS(db)))), rev = shRev();
     const j = {app: 'gpapers', v: 2, kind: 'shared', pid: id, name, at: new Date().toISOString(), rev, hist: [], db: shWire(m)};
@@ -184,7 +186,7 @@ async function shShare() {
     if (main) {   // la copia: un proyecto nuevo con lo mismo
       const [json, add] = projWire(syUntok(structuredClone(m)));
       await idb('readwrite', st => projPut(st, 'proj:' + id, {v: 1, dirty: false, at: new Date().toISOString(), json}, add)).then(() => projSaved(add)).catch(() => {});
-      PJ.list.push({id, name, created: new Date().toISOString(), sh: f.id, shOwn: true, n: m.papers.length});
+      PJ.list.push({id, name, created: new Date().toISOString(), sh: f.id, shOwn: true, shFrom: 'main', n: m.papers.length});
       await syBaseSet(syNames(id), m);
     } else {
       Object.assign(p, {sh: f.id, shOwn: true}); await syBaseSet(syNames(id), m);
@@ -202,6 +204,36 @@ async function shShare() {
 /* ---- Personas con acceso (lo que da Google Drive) ---- */
 const SH_ROLES = {owner: 'Propietario', organizer: 'Propietario', fileOrganizer: 'Editor', writer: 'Editor', commenter: 'Lector', reader: 'Lector'};
 async function shPeople(tok, fid) { return ((await (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(fid)}/permissions?supportsAllDrives=true&fields=permissions(id,type,role,emailAddress,displayName)`)).json()).permissions || []); }
+// la copia compartida de «Mi biblioteca» que ya tienes (las de antes de v40.74, sin shFrom: por el nombre)
+const shMainCopy = () => { const mn = PJ.list.find(p => p.id === 'main')?.name || ''; return PJ.list.find(p => p.sh && p.shFrom === 'main')
+  || PJ.list.find(p => p.sh && p.shOwn && mn && [' (compartido)', ' (shared)'].some(t => p.name === mn + t || p.name.startsWith(mn + t + ' ('))); };
+
+/* ---- Punto 2 (v40.74): archivos de proyectos compartidos que creaste y que ya no son de ningún proyecto de tu lista (compartiste varias veces,
+   saliste…). Se ven con quién están compartidos y se borran a mano: Google no dice si alguien se unió, así que no se borra nada solo. ---- */
+async function shOrphans() {
+  ctxClose(); const d = $('#sh');
+  const head = `<div class="dh"><h2>🧹 Archivos compartidos sin usar</h2><div class="dbtn"><button data-onclick="$('#sh').close()">Cerrar ✕</button></div></div>`;
+  d.innerHTML = head + '<p class="empty">Un momento…</p>'; if (!d.open) d.showModal();
+  let L = [];
+  try {
+    const tok = await syToken(false), used = new Set(PJ.list.map(p => p.sh).filter(Boolean));
+    const q = `mimeType='${SH_MIME}' and 'me' in owners and trashed=false`;   // con drive.file solo salen los que creó la app (o elegiste); «name contains» solo mira el principio de las palabras
+    const j = await (await syDrive(tok, '/drive/v3/files?pageSize=200&supportsAllDrives=true&fields=files(id,name,modifiedTime,permissions(emailAddress,role,type))&q=' + encodeURIComponent(q))).json();
+    L = (j.files || []).filter(f => shId(f.id) && !used.has(f.id) && / \(GPapers\)\.json$/.test(f.name || ''));
+  } catch (e) { d.innerHTML = head + `<p>${esc(syErr(e))}</p>`; return; }
+  if (!d.open) return;
+  const who = f => { const o = (f.permissions || []).filter(x => x.role !== 'owner').map(x => x.emailAddress || (x.type === 'anyone' ? 'cualquiera con el enlace' : x.type)); return o.length ? 'Compartido con ' + o.join(', ') : 'Sin compartir con nadie'; };
+  d.innerHTML = head + (L.length
+    ? `<p class="sytx">Estos archivos de tu carpeta «GPapers» son de proyectos compartidos que ya no están en tu lista. Si nadie los usa, puedes borrarlos. Quien se hubiera unido se queda con una copia personal.</p>
+       <ul class="shpl">${L.map(f => `<li><span>${esc(f.name)}</span><small>${esc(who(f))} · ${esc(new Date(f.modifiedTime).toLocaleDateString('es-ES'))}</small><button class="danger" data-onclick="shOrphanDel('${f.id}')">Borrar</button></li>`).join('')}</ul>`
+    : '<p class="empty">No hay archivos compartidos sin usar.</p>');
+}
+async function shOrphanDel(fid) {
+  fid = shId(fid); if (!fid || !await askOk('¿Borrar este archivo de tu Google Drive? Si alguien se había unido, se quedará con una copia personal de lo que tenga.', {ok: 'Borrar', danger: true})) return;
+  try { const tok = await syToken(false); await syDrive(tok, '/drive/v3/files/' + encodeURIComponent(fid) + '?supportsAllDrives=true', {method: 'DELETE'}); toast('Archivo borrado.', [], 2500); }
+  catch (e) { if (e.estado !== 404) return say(syErr(e)); }
+  shOrphans();
+}
 async function shDlg() {
   ctxClose(); const p = pjCur(); if (!p || !p.sh) return;
   const d = $('#sh'), fid = p.sh, link = shLink(fid);

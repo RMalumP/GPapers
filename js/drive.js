@@ -451,7 +451,7 @@ const syBaseSet = (N, d) => idb('readwrite', st => { if (d) return st.put(d, 'sy
 /* ---- Índice: proyectos y ajustes comunes ---- */
 const syShared = s => { const o = structuredClone(s || {}); SY_LOCALSET.forEach(k => delete o[k]); return o; };
 const syOwn = s => Object.fromEntries(SY_LOCALSET.filter(k => s && k in s).map(k => [k, s[k]]));
-const pjEntry = p => ({id: p.id, name: p.name, created: p.created || '', ...(p.sh !== undefined ? {sh: p.sh} : {})});   // sh: archivo del proyecto compartido ('' = ya no lo es)
+const pjEntry = p => ({id: p.id, name: p.name, created: p.created || '', ...(p.sh !== undefined ? {sh: p.sh} : {}), ...(p.shFrom ? {shFrom: p.shFrom} : {})});   // shFrom: 'main' = la copia compartida de «Mi biblioteca»   // sh: archivo del proyecto compartido ('' = ya no lo es)
 const syIdxLocal = s => ({projects: PJ.list.map(pjEntry), settings: syShared(s)});
 function syIdxMerge(L, R, B) {   // sin base (primera vez en este dispositivo) manda Drive en nombres y ajustes; las listas se unen
   const pick = (a, b, c) => c ? syObj(a, b, c, true) : syObj(b, a, null, true);
@@ -472,7 +472,7 @@ async function syIdxPut(tok, f, w) {
 function syIdxApply(M) {   // la lista que llega de Drive: proyectos nuevos de otros dispositivos (☁, se descargan al abrirlos), nombres y bajas
   const old = new Map(PJ.list.map(p => [p.id, p])), ids = new Set(M.projects.map(p => p.id));
   for (const p of PJ.list) if (!ids.has(p.id) && p.id !== PJ.cur) pjDrop(p.id);
-  PJ.list = M.projects.map(e => old.has(e.id) ? Object.assign(old.get(e.id), {name: e.name, created: e.created}, 'sh' in e ? {sh: e.sh} : {}) : {...e, remote: true});   // sin «sh» (lo escribió una versión anterior): se queda el de aquí
+  PJ.list = M.projects.map(e => old.has(e.id) ? Object.assign(old.get(e.id), {name: e.name, created: e.created}, 'sh' in e ? {sh: e.sh} : {}, e.shFrom ? {shFrom: e.shFrom} : {}) : {...e, remote: true});   // sin «sh» (lo escribió una versión anterior): se queda el de aquí
   if (!ids.has(PJ.cur) && old.has(PJ.cur)) PJ.list.push(old.get(PJ.cur));
   pjSave(); pjShow();
 }
@@ -529,6 +529,7 @@ async function syOnce(inter) {
   if (R.sh) {   // proyecto compartido: un solo archivo, con su rev y las anteriores (js/compartir.js)
     if (!R.ro && (shRen || shp.name !== R.name || !shSame(m, R))) { if (!await shWrite(tok, R, m, shp.name)) { SY.again = true; return {again: true, news}; } }   // el archivo cambió mientras tanto: se vuelve a fusionar
     else await shHistPush(id, {rev: R.rev, d: m, name: shp.name});
+    if (R.own) syVisPlace(tok, R.fid, () => syVisSub(tok, VIS_SHARED)).catch(() => {});   // v40.74: los de antes, de «GPapers» a «Proyectos compartidos»
   } else {
   const [mw, refs] = syWire(m), have = new Set(files.filter(f => f.name.startsWith(N.img)).map(f => f.name.slice(N.img.length)));
   await syPool([...refs].filter(h => !have.has(h)), h => syUpload(tok, null, N.img + h, SY.img.get(h), 'text/plain'));   // cada imagen se sube una sola vez (varias a la vez)
