@@ -288,7 +288,12 @@ function syGesture() {   // sin acceso: el siguiente clic o tecla (en cualquier 
 }
 const syGis = () => window.google?.accounts?.oauth2 ? Promise.resolve() : new Promise((ok, ko) => {
   const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ok; s.onerror = () => ko(Error('red')); document.head.appendChild(s); });
-const syScopes = file => 'https://www.googleapis.com/auth/drive.appdata' + (file || syP().fileScope ? ' https://www.googleapis.com/auth/drive.file' : '');   // drive.file solo si se activó la copia en el Drive normal (js/bandeja.js)
+const SY_ITEM = 'https://www.googleapis.com/auth/drive.item';   // en pruebas (#prueba1, js/compartir.js): las carpetas y archivos que el usuario elige en el selector de Google
+const syItemWant = () => typeof shTry === 'function' && shTry() && !syP().itemNo;   // itemNo: Google no lo aceptó una vez; no se vuelve a pedir
+// drive.file solo si se activó la copia en el Drive normal (js/bandeja.js); drive.item solo al pedir ese permiso en modo de pruebas, o si ya se dio (las renovaciones sin ventana no pueden pedir uno nuevo)
+const syScopes = file => 'https://www.googleapis.com/auth/drive.appdata' + (file || syP().fileScope ? ' https://www.googleapis.com/auth/drive.file' : '')
+  + ((file && syItemWant()) || (syP().itemScope && !syP().itemNo) ? ' ' + SY_ITEM : '');
+const syItemBad = (e, sc) => /invalid_scope/i.test(String(e || '')) && String(sc || '').includes('drive.item') && !syP().itemNo && (sySet({itemNo: true, itemScope: false}), true);   // Google rechaza drive.item: se marca y se sigue sin él
 function syToken(inter) {   // inter = false: renueva el acceso sin ventana (solo si ya se dio el permiso y sigue abierta la sesión de Google)
   const t = syTokGet(); if (t) return Promise.resolve(t);
   if (SY.tokP) return SY.tokP;   // ya se está pidiendo (p. ej. desde el clic que reconecta): no se abre otra ventana
@@ -297,9 +302,9 @@ function syToken(inter) {   // inter = false: renueva el acceso sin ventana (sol
 function syTokAsk(inter) {
   if (sySrv()) return sySrvTok().catch(e => { if (!e.caido) throw e; return syTokAsk(inter); });   // con servidor: sin ventana, con la llave; caído: la ventana de antes
   return syGis().then(() => new Promise((ok, ko) => {
-    const lim = inter ? 0 : setTimeout(() => ko(Error('silencio')), 15000), fin = () => clearTimeout(lim);
-    google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: syScopes(), ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
-      callback: r => { fin(); if (r && r.access_token) { syTokPut(r.access_token, +r.expires_in); ok(r.access_token); } else ko(Error(r && r.error || 'denegado')); },
+    const lim = inter ? 0 : setTimeout(() => ko(Error('silencio')), 15000), fin = () => clearTimeout(lim), sc = syScopes();
+    google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: sc, ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
+      callback: r => { fin(); if (r && r.access_token) { syTokPut(r.access_token, +r.expires_in); syScopeSeen(r.scope); ok(r.access_token); } else if (syItemBad(r && r.error, sc)) syTokAsk(inter).then(ok, ko); else ko(Error(r && r.error || 'denegado')); },
       error_callback: e => { fin(); ko(Error(e && e.type || 'cerrada')); }}).requestAccessToken({prompt: inter ? '' : 'none'});
   }));
 }
@@ -325,7 +330,7 @@ async function syAlive() {   // ¿responde el servidor? (sin CORS: basta con que
   const ok = await Promise.race([fetch(SY_CFG.server.replace(/\/+$/, '') + '/', {mode: 'no-cors', cache: 'no-store'}).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 4000))]);
   if (!ok) sySrvDown(); return ok;
 }
-const syScopeSeen = sc => { if (String(sc || '').includes('drive.file') && !syP().fileScope) sySet({fileScope: true}); };
+const syScopeSeen = sc => { sc = String(sc || ''); if (!sc) return; if (sc.includes('drive.file') && !syP().fileScope) sySet({fileScope: true}); if (sc.includes('drive.item') !== !!syP().itemScope) sySet({itemScope: sc.includes('drive.item')}); };
 async function sySrvTok() {
   const sid = sySid(); if (!sid) throw Error('login');
   try { const j = await sySrvPost('/token', {sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); return j.access_token; }
@@ -333,10 +338,11 @@ async function sySrvTok() {
 }
 function syGo(file) {   // a la página de permiso de Google (file: también la carpeta «GPapers» del Drive normal); antes se guarda la copia de trabajo, como en twaGo
   const est = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  try { localStorage.setItem('gp-sync-est', JSON.stringify({est, file: !!file})); } catch (e) {}
+  const al = file || syP().fileScope ? SY_FILE + ((file && syItemWant()) || (syP().itemScope && !syP().itemNo) ? ' ' + SY_ITEM : '') : '';   // drive.item: como en syScopes
+  try { localStorage.setItem('gp-sync-est', JSON.stringify({est, file: !!file, item: al.includes('drive.item')})); } catch (e) {}
   const q = new URLSearchParams({app: 'gpapers', estado: est, volver: location.href.split('#')[0]});
   if (syP().who) q.set('cuenta', syP().who);
-  if (file || syP().fileScope) q.set('alcance', SY_FILE);
+  if (al) q.set('alcance', al);
   const u = SY_CFG.server.replace(/\/+$/, '') + '/entrar?' + q;
   const go = () => { if (!document.querySelector('#dlg[open]')) window.onbeforeunload = null; location.assign(u); };
   Promise.race([Promise.resolve(typeof sessionNow === 'function' && sessionNow()).catch(() => {}), new Promise(r => setTimeout(r, 800))]).then(go);
@@ -347,6 +353,7 @@ async function syBack() {   // al volver de Google: canjea el código y termina 
   let st = null; try { st = JSON.parse(localStorage.getItem('gp-sync-est')); localStorage.removeItem('gp-sync-est'); } catch (e) {}
   const fail = m => { syIcon(); syDlg('No se ha podido sincronizar', `<p>${esc(m)}</p>`, [['Cerrar']]); return true; };
   if (!st || q.get('estado') !== st.est) return fail('La vuelta desde Google no corresponde a esta página. Pulsa otra vez «Conectar».');
+  if (st.item && syItemBad(q.get('gpsync_error'), SY_ITEM)) { toast('Google no ha aceptado el permiso de prueba (drive.item): se pide sin él.', [], 5000); setTimeout(() => syGo(st.file), 600); return true; }   // se repite sin drive.item
   if (q.get('gpsync_error')) return st.file ? (toast('Sin ese permiso los PDF se quedan solo en la carpeta oculta.', [], 5000), true) : fail(syErr(Error(q.get('gpsync_error'))));
   try { const j = await sySrvPost('/canjear', {codigo: q.get('gpsync')}); sySet({sid: j.sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); }
   catch (e) { return fail(syErr(e)); }

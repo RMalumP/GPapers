@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.67: permiso drive.item, solo en modo de pruebas (#prueba1)
+- Con **#prueba1** activado, al dar el permiso de la carpeta «GPapers» se pide también **`drive.item`** (no sensible): acceso a las carpetas y archivos que eliges en el selector de Google. Sin #prueba1 no cambia nada: se pide lo de siempre.
+- Las renovaciones sin ventana solo lo piden si ya se dio (Google no deja pedir un permiso nuevo sin ventana). Si lo quitas en la pantalla de Google, la app deja de contar con él.
+- **Si Google lo rechaza** (`invalid_scope`), la app lo anota, vuelve a pedir el permiso una sola vez sin él y sigue con `drive.file` como antes. Si cancelas, no se marca nada.
+- Servidor de sesión (RMalumP/SupuestosC1 → `servidor/worker.mjs`): GPapers puede pedir `drive.item` además de `drive.file`. **Hay que volver a desplegar el servidor** en Cloudflare; hasta entonces, con #prueba1, la página de permiso del servidor dice «Permiso no permitido».
+- Prueba nueva: `pruebas/prueba_permiso_item.py` (cuándo se pide y los fallos: rechazo, rechazo total sin bucles, permiso desmarcado, cancelar, renovación, servidor).
+
 ## v40.66: proyectos compartidos con otras cuentas de Google
 - **En pruebas**: solo se ve tras abrir la app una vez con **#prueba1** al final de la dirección (gpaper.es/#prueba1). Se recuerda en ese navegador y **#sinprueba** lo quita. También se activa al abrir un enlace de invitación o si ya tienes un proyecto compartido. Para los demás, la app no cambia.
 - **Compartir un proyecto** (▾ del proyecto → «🤝 Compartir este proyecto…»):
