@@ -25,7 +25,10 @@ const vwDocked = () => $('#dlg').open && $('#dlg').classList.contains('vwdock') 
 function vwNotes() {
   const d = $('#dlg');
   if (vwDocked()) { if (d.classList.contains('vwhide')) { d.classList.remove('vwhide'); return d.querySelector('.ned')?.focus(); } return vwSplitOk() ? vwNotesClose() : vwNotesHide(); }
-  const p = vwPaper(); if (!p || d.open) return; if (P2.doc) p2Close(true);
+  const p = vwPaper(); if (!p) return;
+  if (VW.dock && typeof rpNotes === 'function') return rpNotes(p.id);   // v40.61: el PDF está en el panel derecho: el editor, en otra pestaña del panel
+  if (d.open && d.classList.contains('rpdock')) { commit(); if (!d.open) setTimeout(vwNotes, 0); return; }   // el editor estaba en el panel: se guarda y viene aquí
+  if (d.open) return; if (P2.doc) p2Close(true);
   VW.dlgNext = d.nextSibling; d.classList.add('vwdock'); vw$('.vwbody').append(d);
   vw$('.vwbody').insertBefore(vwSplitEl(), d); vwSplitSet(vwSplitGet()); $('#vw').classList.add('vwdk'); vwSplitMode();
   if (VW.side && (vwMv() || innerWidth < 1500)) { VW.side = false; vwSideShow(); }   // sin el panel de anotaciones: el PDF necesita su mitad

@@ -92,7 +92,9 @@ with sync_playwright() as pw:
     pg.evaluate("D.notes.push({id: 'nx', sectionId: 'sa11', content: 'x'}); drawD()"); pg.wait_for_timeout(100)
     eq('la nota dice la ruta de su sección', pg.evaluate("[...document.querySelectorAll('#dlg .nfold summary b')].map(x => x.textContent)"), ['Marco', 'Marco › Teorías › Weber'])
     pg.evaluate("addNotePick(new MouseEvent('click', {clientX: 300, clientY: 300}))"); pg.wait_for_timeout(100)
-    eq('«¿En qué sección?» en árbol, con sangría', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(x => x.textContent.trim() + (x.classList.contains('ssub') ? '·' + x.style.getPropertyValue('--d') : ''))"),
+    eq('v40.61: «+ Añadir nota» en un paper de una sola sección: la nota va a esa sección, sin preguntar', [pg.evaluate("D.notes.at(-1).sectionId"), pg.evaluate("$('#ctx').hidden")], ['sa', True])
+    pg.evaluate("D.notes.pop(); D.sectionIds = []; drawD(); addNotePick(new MouseEvent('click', {clientX: 300, clientY: 300}))"); pg.wait_for_timeout(100)
+    eq('«¿En qué sección?» (paper sin sección) en árbol, con sangría', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(x => x.textContent.trim() + (x.classList.contains('ssub') ? '·' + x.style.getPropertyValue('--d') : ''))"),
        ['Marco', 'Teorías·1', 'Weber·2', 'Recientes·1', 'Métodos'])
     pg.evaluate("ctxClose(); $('#dlg').close()")
     eq('opciones de sección (importar, notas por sección): en árbol', pg.evaluate("[...new DOMParser().parseFromString('<select>' + secOpts('sa11') + '</select>', 'text/html').querySelectorAll('option')].map(o => o.textContent.replace(/\\u00a0/g, '_') + (o.selected ? '*' : ''))"),

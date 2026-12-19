@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     eq('el botón deshacer está junto a «Seleccionar»', A.evaluate("document.querySelector('#vw .vwun').nextElementSibling.dataset.m"), 'sel')
     # notas al lado del PDF: solo la sección de notas y una cabecera que cabe en un panel estrecho
     A.evaluate("vwNotes()"); A.wait_for_timeout(500)
-    eq('al lado del PDF solo están las notas (sin pestañas ni datos de la cita)', A.evaluate("[!!document.querySelector('#dlg .tabs'), !!document.querySelector('#dlg input[data-k=url]'), document.querySelectorAll('#dlg .ned, #dlg [data-ed]').length > 0 || /Notas generales/.test($('#dlg').textContent)]"), [False, False, True])
+    eq('al lado del PDF se abre en Notas (v40.61: con las demás pestañas en una fila de iconos; sin los datos hasta elegirlos)', A.evaluate("[!!document.querySelector('#dlg .tabs.dtabs'), !!document.querySelector('#dlg input[data-k=url]'), document.querySelectorAll('#dlg .ned, #dlg [data-ed]').length > 0 || /Notas generales/.test($('#dlg').textContent)]"), [True, False, True])
     A.evaluate("vwSplitSet(22)"); A.wait_for_timeout(300)
     eq('estrecho: título en una línea y los botones caben dentro del panel', A.evaluate("""(() => { const d = $('#dlg').getBoundingClientRect(), h = document.querySelector('#dlg .dh'), bs = [...h.querySelectorAll('.dbtn button')].filter(b => b.offsetParent);
       return [h.getBoundingClientRect().height < 60, bs.length >= 2, bs.every(b => { const r = b.getBoundingClientRect(); return r.right <= d.right + 1 && r.left >= d.left - 1; })]; })()"""), [True, True, True])

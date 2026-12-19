@@ -102,11 +102,11 @@ with sync_playwright() as pw:
         eq('✕ cierra sin guardar', [A.evaluate("db.papers.find(p => p.id === 'p1').general.includes('Esto no.')"), A.evaluate("$('#dlg').open"), A.is_visible('#rpIn')], [False, False, True])
         A.evaluate("rpNotes('p1')"); A.wait_for_timeout(300)
         A.click('#list [data-id="p3"] .au'); A.wait_for_timeout(200)
-        eq('con las notas abiertas, la lista sigue funcionando', [A.evaluate("KCUR"), A.evaluate("$('#dlg').open && D.id")], ['p3', 'p1'])
+        eq('con el editor delante, elegir otro paper en la lista lo lleva al editor (guardando el de antes)', [A.evaluate("KCUR"), A.evaluate("$('#dlg').open && D.id")], ['p3', 'p3'])
         A.evaluate("rpNotes('p2')"); A.wait_for_timeout(500)
         eq('las notas de otro paper: se guardan las abiertas y se abren las nuevas', [A.evaluate("$('#dlg').open && D.id"), A.evaluate("$('#dlg').parentNode.id"), A.evaluate("$('#rp').classList.contains('nt')")], ['p2', 'rpNt', True])
         A.click('#list [data-id="p3"] .ct button:has-text("Editar")'); A.wait_for_timeout(400)
-        eq('«Editar» de una tarjeta: guarda las notas del panel y abre la ficha completa, como siempre', [A.evaluate("$('#dlg').matches(':modal') && D.id"), A.evaluate("$('#dlg').parentNode === document.body"), A.evaluate("$('#dlg').classList.contains('vwdock')"), A.evaluate("$('#rp').classList.contains('nt')")], ['p3', True, False, False])
+        eq('«Editar» de una tarjeta con el panel abierto: el editor entero, en el panel (sin ventana)', [A.evaluate("!$('#dlg').matches(':modal') && D.id"), A.evaluate("$('#dlg').parentNode.id"), A.evaluate("$('#dlg').classList.contains('vwdock')"), A.evaluate("$('#rp').classList.contains('nt')"), A.evaluate("tab")], ['p3', 'rpNt', True, True, 'all'])
         A.evaluate("$('#dlg').close()"); A.wait_for_timeout(200); A.click('#list [data-id="p1"] .au'); A.wait_for_timeout(300)
         # ---- el visor de PDF dentro del panel
         A.click('#rpIn .rppv'); A.wait_for_timeout(1800)

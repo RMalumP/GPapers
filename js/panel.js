@@ -8,23 +8,61 @@
      (VW.dock, js/visor.js). «← Ficha» vuelve a la ficha; «⤢» lo pasa a toda la pantalla y «⇥», desde la pantalla completa, de vuelta al panel.
    · El ancho se cambia arrastrando el borde izquierdo (doble clic: el de siempre). Abierto o cerrado, el ancho y los bloques plegados se recuerdan
      con el estado de la interfaz (app.js → uiState). En el móvil no hay panel. */
-const RP = {on: false, w: 0, id: '', sig: '', gen: 0, fold: new Set()};
+const RP = {on: false, w: 0, id: '', sig: '', gen: 0, fold: new Set(), tab: 'info', back: 'info'};
 const RP_W0 = 380;   // ancho de serie
 const RP_PV = new Map();   // <clave>|<nombre> → vista previa grande (JPEG) de la primera página; solo en esta sesión
 let RP_Q = Promise.resolve();   // se pintan de una en una
 const rpCan = () => !document.documentElement.classList.contains('mv') && !(typeof VW_TAB !== 'undefined' && VW_TAB);
 const rpPrevPos = () => ['top', 'bottom', 'off'].includes(db.settings.rpPrev) ? db.settings.rpPrev : 'top';
 const rpVwOn = () => typeof VW !== 'undefined' && VW.open && VW.dock;
-const rpNtOn = () => $('#dlg').open && $('#dlg').classList.contains('rpdock');   // las notas del paper, en el panel
+const rpNtOn = () => $('#dlg').open && $('#dlg').classList.contains('rpdock');   // el editor del paper (todas sus pestañas o solo las notas), en el panel
+const rpSvOn = () => typeof SV !== 'undefined' && !!SV.dock;   // todas las notas (js/notas.js), en el panel
+/* v40.61: pestañas del panel: 📋 Ficha · ✎ el editor del paper · 📄 el PDF · 📝 todas las notas. Lo que está abierto sigue abierto al cambiar de pestaña
+   (p. ej. el PDF en una y los datos del paper en otra). Solo sale la fila de pestañas cuando hay más de una. */
+const rpTabsOn = () => ['info', ...rpNtOn() ? ['ed'] : [], ...rpVwOn() ? ['vw'] : [], ...rpSvOn() ? ['sv'] : []];
+const rpAct = () => rpTabsOn().includes(RP.tab) ? RP.tab : 'info';
+function rpTab(k) {
+  if (!rpTabsOn().includes(k)) k = 'info'; const was = rpAct(); RP.tab = k; if (k !== was && was !== 'info' || k === 'info') RP.back = was === k ? RP.back : was;
+  rpShow(); if (k === 'info') rpDraw(true); if (k === 'vw') requestAnimationFrame(() => { vwPaneFit(); if (VW.fit) vwFitW(true); });
+  if (k === 'ed') setTimeout(() => $('#dlg .ned, #dlg input')?.focus({preventScroll: true}), 0);
+}
+function rpGo(k) { const was = rpAct(); if (was !== k) RP.back = was; RP.tab = k; }   // al abrir algo en el panel: su pestaña pasa a ser la de delante
+function rpBack() { RP.tab = rpTabsOn().includes(RP.back) && RP.back !== RP.tab ? RP.back : 'info'; RP.back = 'info'; }   // al cerrarlo: la que estaba antes
+const rpTabLbl = (ic, t, full) => `<span class="rptic">${ic}</span><span class="rptn" translate="no">${esc(t)}</span>`;
+function rpTabsDraw() {
+  const bar = $('#rpTabs'); if (!bar) return; const L = rpTabsOn(), a = rpAct(); bar.hidden = L.length < 2 || !RP.on; if (bar.hidden) { bar.innerHTML = ''; return; }
+  const vp = VW.src?.kind === 'paper' ? db.papers.find(p => p.id === VW.src.id) : null, nm = p => shortTxt(p?.alias || p?.title || '', 28);
+  const T = {info: ['📋', 'Ficha', 'La ficha del paper elegido'], ed: ['✎', nm(D) || 'Paper', 'El editor del paper: ' + (D?.alias || D?.title || '')], vw: ['📄', 'PDF', 'El PDF: ' + (vp ? vp.alias || vp.title : vwTitle?.() || '')], sv: ['📝', 'Notas', 'Todas las notas']};
+  const X = {ed: ['rpTabX(\'ed\')', 'Guardar y cerrar el editor'], vw: ['rpTabX(\'vw\')', 'Cerrar el PDF'], sv: ['rpTabX(\'sv\')', 'Cerrar las notas']};
+  bar.innerHTML = `<div class="rptl" role="tablist" aria-label="Pestañas del panel">${L.map(k => `<span class="rptab${k === a ? ' on' : ''}"><button role="tab" aria-selected="${k === a}" data-onclick="rpTab('${k}')" title="${esc(T[k][2])}">${rpTabLbl(T[k][0], T[k][1])}</button>${X[k] ? `<button class="rptx" data-onclick="${X[k][0]}" title="${X[k][1]}" aria-label="${X[k][1]}">✕</button>` : ''}</span>`).join('')}</div>`
+    + (a === 'vw' ? `<span class="rptb"><button class="sm" data-onclick="rpVwDock(false)" title="Abrir el visor completo, a toda la pantalla (en la misma página)">⤢<span class="bl"> Completo</span></button>${VW.src && !VW_TAB ? `<button class="sm" data-onclick="rpVwTab()" title="Abrir el PDF en una pestaña nueva del navegador (en la misma página)">↗<span class="bl"> Pestaña</span></button>` : ''}</span>` : '');
+}
+function rpTabX(k) {   // ✕ de una pestaña
+  if (k === 'ed') { if (rpNtOn()) commit(); return; }   // se guarda (si falta el título, avisa y sigue abierto)
+  if (k === 'vw') { if (rpVwOn()) vwClose(); return; }
+  if (k === 'sv') rpSvEnd();
+}
+async function rpVwTab() {   // el PDF del panel, a una pestaña nueva del navegador, en la misma página
+  if (!rpVwOn() || !VW.src || !VW.file) return; const src = VW.src, file = VW.file, pg = +$('#vwPg')?.value || 0;
+  await vwClose(); VW.pgNext = pg; vwTabOpen(src, file);
+}
+function rpAllNotes(sec) {   // «📝 Abrir todas las notas» de la ficha vacía: la vista de notas, en el panel
+  if (!rpCan()) return svOpen(sec || '');
+  if (!RP.on) rpToggle(true); SV.sec = sec || ''; SV.dock = true; rpGo('sv'); svDraw(); rpShow();
+}
+function rpSvEnd() { if (!SV.dock) return; SV.dock = false; $('#rpSv').innerHTML = ''; rpBack(); rpShow(); rpDraw(true); }
+function svPop() { const sec = SV.sec; rpSvEnd(); svOpen(sec); }   // ⤢ de las notas del panel: a la ventana grande
 function rpToggle(on) {
   on = on == null ? !RP.on : !!on; if (on && !rpCan()) return;
   if (!on && rpNtOn()) { commit(); if (rpNtOn()) return; rpNtEnd(); }   // al cerrar el panel, las notas se guardan (si falta el título, avisa y sigue abierto)
   if (!on && rpVwOn()) vwClose();   // al cerrar el panel se cierra también el PDF que había en él
+  if (!on && rpSvOn()) { SV.dock = false; $('#rpSv').innerHTML = ''; }
   RP.on = on; rpShow(); if (on) { if (!RP.id && KCUR) RP.id = KCUR; rpDraw(true); kMark(); } uiSoon();
 }
 function rpShow() {
   const a = $('#rp'), b = $('#tbRp'); if (!a) return; const on = RP.on && rpCan();
-  a.hidden = !on; a.classList.toggle('vw', on && rpVwOn()); a.classList.toggle('nt', on && rpNtOn() && !rpVwOn()); document.body.classList.toggle('rpon', on);
+  const t = rpAct(); a.hidden = !on; a.classList.toggle('vw', on && t === 'vw'); a.classList.toggle('nt', on && t === 'ed'); a.classList.toggle('sv', on && t === 'sv'); document.body.classList.toggle('rpon', on);
+  rpTabsDraw();
   if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   rpWidth(RP.w, true); sbFit();
 }
@@ -49,7 +87,8 @@ addEventListener('resize', () => { if (rpVwOn() && !rpCan()) rpVwDock(false); if
 /* El paper elegido: el del cursor de la lista (KCUR). kMark (js/lista.js) avisa aquí cada vez que cambia o se repinta la lista */
 function rpFollow() {
   if (!RP.on || !rpCan()) return;
-  if (KCUR && KCUR !== RP.id && db.papers.some(p => p.id === KCUR)) { RP.id = KCUR; uiSoon(); }
+  if (KCUR && KCUR !== RP.id && db.papers.some(p => p.id === KCUR)) { RP.id = KCUR; uiSoon();
+    if (rpAct() === 'ed' && rpNtOn() && D?.id !== KCUR) rpNotes(KCUR, tab); }   // v40.61: con el editor delante, pasa al paper elegido (guardando el que había)
   rpDraw();
 }
 document.addEventListener('click', e => {   // un clic en una tarjeta o fila (no en sus botones, casillas, enlaces o etiquetas) la elige
@@ -107,10 +146,10 @@ function rpDraw(force) {
   const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
   a.classList.toggle('vw', rpVwOn()); a.classList.toggle('nt', rpNtOn() && !rpVwOn());
   const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
-  const sig = p ? JSON.stringify(p) + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : '-';
+  const home = p ? '' : rpHome(), sig = p ? JSON.stringify(p) + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : 'H' + home;
   if (!force && sig === RP.sig) return; RP.sig = sig;
-  const st = box.scrollTop, head = t => `<div class="rph"><b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="openPaper('${p.id}')" title="Editar el paper (todas las pestañas)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
-  if (!p) { box.innerHTML = head('Ficha') + '<p class="empty rpe">Elige un paper de la lista (un clic en su tarjeta o fila, o ↑/↓ con el teclado) para ver aquí sus datos y la vista previa de su PDF.</p>'; return; }
+  const st = box.scrollTop, head = t => `<div class="rph"><b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="rpEdit('${p.id}')" title="Editar el paper aquí, en el panel (todas las pestañas: datos, cita, notas…)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
+  if (!p) { box.innerHTML = head('Tu biblioteca') + home; return; }
   const ab = rpAbs(p), rows = rpRows(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
   box.innerHTML = head('Ficha') + (pos === 'top' ? pv : '')
     + `<h3 class="rptt" translate="no">${retrB(p)}${esc(p.alias || p.title) || '—'}</h3>`
@@ -123,6 +162,20 @@ function rpDraw(force) {
     + (pos === 'bottom' ? pv : '');
   box.scrollTop = st; hydrateImgs(); rpPrevFill(p);
 }
+/* v40.61: sin paper elegido, la ficha cuenta cómo va el proyecto y abre todas las notas */
+function rpHome() {
+  const P = db.papers, N = P.length, cR = {por_leer: 0, leyendo: 0, leido: 0}; let nN = 0, nPdf = 0, nNo = 0;
+  for (const x of P) { cR[x.reading in cR ? x.reading : 'por_leer']++; const k = pNotes(x).length; nN += k; if (!k) nNo++; if (pdfsOf(x).length) nPdf++; }
+  const nt = ntagsAll().length, sel = F.secs.size === 1 ? sec1() : '', rec = REC.map(id => P.find(x => x.id === id)).filter(Boolean).slice(0, 5);
+  const st = (n, t) => `<div class="rphs"><b>${n}</b><small>${t}</small></div>`;
+  return `<p class="empty rpe">Elige un paper de la lista (un clic en su tarjeta o fila, o ↑/↓ con el teclado) para ver aquí sus datos y la vista previa de su PDF.</p>`
+    + `<div class="rphg">${st(N, N === 1 ? 'paper' : 'papers')}${st(db.sections.length, db.sections.length === 1 ? 'sección' : 'secciones')}${st(db.tags.length, db.tags.length === 1 ? 'etiqueta' : 'etiquetas')}${st(nN, nN === 1 ? 'nota' : 'notas')}</div>`
+    + (N ? `<div class="rphr" title="Lectura"><div class="rphbar">${['leido', 'leyendo'].map(k => `<i style="width:${cR[k] / N * 100}%;background:${READ_C[k]}"></i>`).join('')}</div>${Object.entries(READ).map(([k, v]) => `<span><span class="ndot" style="background:${READ_C[k]}"></span> ${v}: <b>${cR[k]}</b></span>`).join('')}</div>` : '')
+    + `<div class="rphb2"><button class="pri" data-onclick="rpAllNotes()" title="Todas las notas del proyecto, aquí en el panel: por sección o por paper, con filtros, para copiar o guardar">📝 Abrir todas las notas</button>${sel ? `<button data-onclick="rpAllNotes('${sel}')" title="Las notas de la sección elegida en la barra">📄 Notas de «${esc(secName(sel))}»</button>` : ''}</div>`
+    + `<ul class="rphl">${N ? `<li>${nPdf} con PDF o EPUB · ${N - nPdf} sin él</li><li>${nNo} sin ninguna nota</li>` : ''}${nt ? `<li>${nt} ${nt === 1 ? 'etiqueta' : 'etiquetas'} de notas</li>` : ''}${db.trash.length ? `<li>${db.trash.length} en la papelera</li>` : ''}</ul>`
+    + (rec.length ? `<h4 class="rph4">Abiertos hace poco</h4><div class="rphrec">${rec.map(x => `<button class="rec" data-onclick="rpPick('${x.id}')" title="${esc(x.title)}" translate="no">${esc(shortTxt(x.alias || x.title) || '(sin título)')}</button>`).join('')}</div>` : '');
+}
+function rpPick(id) { if (!db.papers.some(x => x.id === id)) return; KCUR = id; kMark(); rpFollow(); document.querySelector(`#list [data-id="${id}"]`)?.scrollIntoView({block: 'nearest'}); }
 function rpPrevGo(id, n) { const p = db.papers.find(x => x.id === id), pf = p?.[pdfF(n)]; if (!pf) return; isEpub(pf.name) ? pdfOpen(id, n) : rpPdf(id, n); }
 /* La vista previa: la primera página a lo ancho del panel, del archivo si se puede leer sin preguntar nada; si no, la portada guardada (la miniatura de la lista) */
 async function rpPrevFill(p) {
@@ -150,27 +203,27 @@ function rpPrevSet(v) { setCfg('rpPrev', ['top', 'bottom', 'off'].includes(v) ? 
 /* ---- El visor de PDF dentro del panel (js/visor.js: VW.dock) ---- */
 /* ---- Solo las notas, en el panel: el editor de la ficha (#dlg) en modo notas, como al lado del PDF (vwNotes, js/visor-menu.js), sin tapar la lista.
    💾 Guardar (o Esc) guarda y vuelve a la ficha; ✕ cierra sin guardar. */
-function rpNotes(id) {
+function rpNotes(id, tab0) {   // tab0: la pestaña del editor ('notes' de entrada; 'all' desde ✎ Editar)
   id = id || RP.id; if (!db.papers.some(x => x.id === id)) return; const d = $('#dlg');
-  if (d.open) { if (rpNtOn() && D?.id === id) return d.querySelector('.ned')?.focus(); if (!rpNtOn()) return; commit(); if (!d.open) setTimeout(() => rpNotes(id), 0); return; }   // las de otro paper: se guardan y, cuando el editor ha vuelto a su sitio, se abren las nuevas
-  if (rpVwOn()) vwClose();
+  if (d.open) { if (rpNtOn() && D?.id === id) { rpGo('ed'); rpShow(); if (tab0 && tab0 !== tab) tabSet(tab0); return (d.querySelector('.ned') || d.querySelector('input'))?.focus(); }
+    if (!rpNtOn()) return; commit(); if (!d.open) setTimeout(() => rpNotes(id, tab0), 0); return; }   // las de otro paper: se guardan y, cuando el editor ha vuelto a su sitio, se abre el nuevo
   if (!RP.on) rpToggle(true); RP.id = id; KCUR = id; kMark();
-  d.classList.add('vwdock', 'rpdock'); $('#rpNt').append(d); openPaper(id, true); rpShow();
-  setTimeout(() => d.querySelector('.ned')?.focus(), 0);
+  d.classList.add('vwdock', 'rpdock'); $('#rpNt').append(d); rpGo('ed'); openPaper(id, true, tab0 || 'notes'); rpShow();
+  setTimeout(() => (tab === 'notes' ? d.querySelector('.ned') : null)?.focus(), 0);
 }
-function rpNtEnd() {   // las notas del panel se cerraron (guardadas o no): el editor vuelve a su sitio y vuelve la ficha
+function rpEdit(id) { rpNotes(id, 'all'); }   // ✎ Editar de la ficha (y Editar o doble clic en la lista, con el panel abierto): el editor entero, en el panel
+function rpNtEnd() {   // el editor del panel se cerró (guardado o no): vuelve a su sitio y, al panel, la pestaña que había antes
   const d = $('#dlg'); if (!d.classList.contains('rpdock')) return;
-  d.classList.remove('rpdock'); vwUndock(); rpShow(); rpDraw(true);
+  d.classList.remove('rpdock'); vwUndock(); if (RP.tab === 'ed') rpBack(); rpShow(); rpDraw(true);
 }
 $('#dlg').addEventListener('close', rpNtEnd);
 $('#dlg').addEventListener('keydown', e => {   // Esc en las notas del panel: guarda y vuelve a la ficha (con un menú abierto, solo lo cierra)
   if (e.key !== 'Escape' || !rpNtOn() || e.defaultPrevented || ($('#ctx') && !$('#ctx').hidden)) return; e.preventDefault(); e.stopPropagation(); commit(); });
 async function rpPdf(id, n) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
-  if (rpNtOn()) { commit(); if (rpNtOn()) return; rpNtEnd(); }   // las notas del panel se guardan antes de abrir el PDF en su sitio
   n = n || pdfsOf(p).find(k => !isEpub(p[pdfF(k)].name)); const pf = n && p[pdfF(n)]; if (!pf) return;
   if (isEpub(pf.name) || !vwCan()) return pdfOpen(id, n);   // el EPUB (y sin PDF.js) se abren como siempre
-  if (!RP.on) rpToggle(true); RP.id = id; KCUR = id; kMark();
+  if (!RP.on) rpToggle(true); RP.id = id; KCUR = id; kMark(); rpGo('vw');   // v40.61: el editor del panel, si lo hay, sigue en su pestaña
   vwLib().catch(() => {});
   try {
     const file = await pdfFile(pdfKey(id, n), pf); if (!file) return;
@@ -182,12 +235,13 @@ document.addEventListener('keydown', e => {   // Esc en el visor del panel: una 
   if (e.key !== 'Escape' || e.defaultPrevented || !rpVwOn() || !e.target.closest?.('#vw')) return;
   e.preventDefault(); vwEsc();
 });
-function rpAfterVw() { rpShow(); rpDraw(true); vwPaneFit(); }   // el visor del panel se cerró: vuelve la ficha
+function rpAfterVw() { if (RP.tab === 'vw') rpBack(); rpShow(); rpDraw(true); vwPaneFit(); }   // el visor del panel se cerró: vuelve la pestaña de antes
 /* Del panel a toda la pantalla y al revés, sin volver a abrir el PDF (se queda en la misma página) */
 function rpVwDock(on) {
   if (!VW.open || !!VW.dock === !!on) return; if (on && !rpCan()) return;
   const d = $('#vw'), an = vwAnchor(); if (VW.fs) vwFs(false);
   if (on && !RP.on) { RP.on = true; rpShow(); uiSoon(); }
+  if (on) rpGo('vw');
   VW.skipClose = (VW.skipClose || 0) + 1; d.close();
   if (on) {
     rpVwHost().append(d); d.classList.add('vwpane'); VW.dock = true; d.show();

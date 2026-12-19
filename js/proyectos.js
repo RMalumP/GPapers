@@ -30,7 +30,7 @@ async function psGo(tid) {
     const old = p.id; p.id = idMap.get(old); p.history = [];
     p.tagIds = uq(p.tagIds.map(mapTag).filter(Boolean)); p.sectionIds = uq((p.sectionIds || []).map(mapSec).filter(Boolean));
     if (p.bibIds) { p.bibIds = uq(p.bibIds.map(mapBib).filter(Boolean)).slice(0, 1); if (!p.bibIds.length) delete p.bibIds; }
-    p.notes.forEach(n => { n.sectionId = n.sectionId ? mapSec(n.sectionId) || '' : ''; });
+    p.notes.forEach(n => { n.sectionId = n.sectionId ? mapSec(n.sectionId) || '' : ''; if (n.also) { n.also = uq(n.also.map(mapSec).filter(Boolean)); if (!n.also.length) delete n.also; } });
     p.related = uq(p.related.filter(x => idMap.has(x)).map(x => idMap.get(x))); p.refTo = uq((p.refTo || []).filter(x => idMap.has(x)).map(x => idMap.get(x)));
     const fix = t => [...idMap].reduce((s, [a, b]) => a === b ? s : s.split(`[[p:${a}]]`).join(`[[p:${b}]]`), String(t ?? '')); p.general = fix(p.general); p.notes.forEach(n => n.content = fix(n.content));
     for (const n of PDF_N) { const pf = p[pdfF(n)]; if (!pf) continue; const ok = pdfKey(old, n), nk = pdfKey(p.id, n);   // el PDF, también en el otro proyecto
