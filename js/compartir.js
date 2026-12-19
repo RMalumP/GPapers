@@ -148,6 +148,9 @@ const SH_TRY = 'gp-prueba1';
 const shTry = () => { try { if (localStorage.getItem(SH_TRY) === '1') return true; } catch (e) {} return PJ.list.some(p => p.sh); };
 const shTrySet = on => { try { if (on) localStorage.setItem(SH_TRY, '1'); else localStorage.removeItem(SH_TRY); } catch (e) {} };
 function shBoot() {   // al abrir la app: #prueba1 / #sinprueba, enlace de invitación (#gpshare=<archivo>) o algo pendiente de antes de ir a Google
+  const it = /(?:^#|&)(sinitem|conitem)(?:&|$)/.exec(location.hash);   // en pruebas: no pedir (o volver a pedir) drive.item en este navegador
+  if (it) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} sySet(it[1] === 'sinitem' ? {itemNo: true, itemScope: false} : {itemNo: false});
+    toast(it[1] === 'sinitem' ? 'La app ya no pedirá ni usará drive.item en este navegador. Si Google ya lo dio, quítalo en tu cuenta de Google (Seguridad → Conexiones con terceros → GPapers) y vuelve a conectar.' : 'La app volverá a pedir drive.item la próxima vez que pidas el permiso de la carpeta «GPapers».', [], 12000); }
   const t = /(?:^#|&)(prueba1|sinprueba)(?:&|$)/.exec(location.hash);
   if (t) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} shTrySet(t[1] === 'prueba1');
     toast(t[1] === 'prueba1' ? 'Modo de prueba activado en este navegador: ya puedes compartir proyectos (▾ junto al nombre del proyecto).' : 'Modo de prueba desactivado en este navegador.', [], 6000); }
@@ -169,13 +172,14 @@ async function shShare() {
     ? `Se creará una copia compartida de «${p.name}» como proyecto nuevo y un archivo en la carpeta «GPapers» de tu Google Drive. «${p.name}» sigue siendo solo tuyo.\nDespués eliges con quién compartirlo.`
     : `«${p.name}» pasará a guardarse en un archivo de la carpeta «GPapers» de tu Google Drive, para compartirlo con otras cuentas de Google.\nTodo sigue igual para ti: el proyecto se sincroniza solo, como ahora. Después eliges con quién compartirlo.`, {ok: 'Compartir'})) return;
   clearTimeout(timer); await pjIdle(); clearTimeout(SY.tm); SY.tm = 0; SY.busy = true; syIcon();
+  let paso = 'acceso';   // en qué paso falla (va en el aviso de error)
   try {
-    const tok = await syToken(true), folder = await syVisFolder(tok);
+    const tok = await syToken(true); paso = 'carpeta'; const folder = await syVisFolder(tok); paso = 'archivo';
     const id = main ? uid() : p.id, name = main ? pjUnique(p.name + (isEn() ? ' (shared)' : ' (compartido)')) : p.name;
     const m = JSON.parse(syNormS(JSON.parse(syTokS(db)))), rev = shRev();
     const j = {app: 'gpapers', v: 2, kind: 'shared', pid: id, name, at: new Date().toISOString(), rev, hist: [], db: shWire(m)};
     const f = await shUpload(tok, null, JSON.stringify(j), shFile(name), folder);
-    await idb('readwrite', st => st.put({ver: syVer(f), j}, 'shCache:' + id)).catch(() => {});
+    paso = 'guardar'; await idb('readwrite', st => st.put({ver: syVer(f), j}, 'shCache:' + id)).catch(() => {});
     await shHistSet(id, [{rev, d: m, name}]);
     if (main) {   // la copia: un proyecto nuevo con lo mismo
       const [json, add] = projWire(syUntok(structuredClone(m)));
@@ -192,7 +196,7 @@ async function shShare() {
     if (main) { await pjLeave(); await pjLoad(id); }
     if (syAuto()) sySoon(500);
     shDlg();
-  } catch (e) { SY.busy = false; say('No se pudo compartir el proyecto. ' + syErr(e)); }
+  } catch (e) { SY.busy = false; say(`No se pudo compartir el proyecto (paso: ${paso}${syP().itemScope ? ', con drive.item' : ''}). ` + syErr(e)); }
   finally { SY.busy = false; syIcon(); }
 }
 /* ---- Personas con acceso (lo que da Google Drive) ---- */

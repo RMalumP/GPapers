@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.70: en pruebas, apagar drive.item (#sinitem) y saber en qué paso falla compartir
+- **#sinitem** al final de la dirección: la app deja de pedir y usar `drive.item` en ese navegador (**#conitem** lo vuelve a permitir). Si Google ya lo había dado, hay que quitar GPapers en la cuenta de Google (Seguridad → Conexiones con terceros) y volver a conectar.
+- Si falla «Compartir este proyecto», el aviso dice en qué paso (acceso, carpeta, archivo o guardar) y si el acceso llevaba `drive.item`.
+
 ## v40.69: los errores de Google Drive dicen el motivo
 - Cuando Google Drive rechaza algo, el aviso añade el motivo que da Google (p. ej. «Detalle: drive 400 · invalid: Invalid Value»), en lugar de solo el número. Ayuda a saber qué falla al compartir.
 
