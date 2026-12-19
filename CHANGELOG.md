@@ -15,7 +15,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Lo personal no se comparte**: las estadísticas de lectura, la bandeja de PDF y los ajustes (salvo los tipos y estilos propios que usan los papers). Los PDF enlazados siguen siendo de cada persona.
 - **Solo lectura**: se reciben los cambios y no se sube nada; lo que cambies aquí lo sustituye lo del archivo (con aviso).
 - **Salir o borrar**: quien se unió sale con «🚪 Salir de este proyecto compartido…»; quien lo creó lo borra con su archivo. Si el archivo desaparece o te quitan el acceso, se avisa y te quedas con una copia personal o lo vuelves a elegir.
-- Permiso de Google: el de la carpeta «GPapers» (`drive.file`, el mismo de la copia de los PDF en el Drive normal). Hace falta configurar la clave del selector de Google (`SY_CFG.pickerKey`).
+- Permiso de Google: el de la carpeta «GPapers» (`drive.file`, el mismo de la copia de los PDF en el Drive normal). La clave del selector de Google (`SY_CFG.pickerKey`) es pública: solo vale desde las webs de la app y solo para Google Picker API.
 - Inglés, ayuda, privacidad y una prueba nueva (prueba_compartir: dos cuentas, choque de escrituras, solo lectura, salir y quitar el acceso).
 
 ## v40.65: vista «Lista», compacta

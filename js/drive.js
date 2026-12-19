@@ -20,7 +20,7 @@ const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.go
   server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://sesion.gpaper.es',
   // v40.66: selector de archivos de Google (Picker), para unirse a un proyecto compartido (js/compartir.js). appId: el número del proyecto de Google
   // (el principio del ID de cliente); pickerKey: una clave de API del mismo proyecto con «Google Picker API» activada y limitada a las webs de la app. Vacía = no se puede unirse.
-  appId: '143923429984', pickerKey: typeof SY_PICKER_KEY === 'string' ? SY_PICKER_KEY : ''};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
+  appId: '143923429984', pickerKey: typeof SY_PICKER_KEY === 'string' ? SY_PICKER_KEY : 'AIzaSyBVA-BIWFPygUgJ960jWp5JBtAQnk4aL4M'};   // clave pública (no es un secreto): solo vale desde gpaper.es y rmalump.github.io y solo para Google Picker API   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
 const SY_LOCALSET = ['view', 'tblCols', 'lstCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
 const SY_IDX = 'gpapers-projects.json';   // índice: lista de proyectos y ajustes comunes
 const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy, d: 'gpapers-d-', img: 'gpapers-img-', pdf: 'gpapers-pdf-', key: ''}   // el primer proyecto conserva los nombres de antes (las versiones anteriores lo siguen viendo)
