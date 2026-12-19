@@ -1,0 +1,214 @@
+# Proyectos compartidos entre cuentas de Google (js/compartir.js), en Chromium con un Google Drive simulado de varias cuentas:
+# compartir un proyecto (pasa a un archivo del Drive normal), invitar por correo, unirse con el selector de Google (Picker), cambios de las dos
+# personas, dos escrituras a la vez (la segunda pisa a la primera y no se pierde nada), solo lectura, cambiar el nombre, salir y quitar el acceso.
+import sys, json, os, pathlib, subprocess, time, re, hashlib, itertools, urllib.parse
+from playwright.sync_api import sync_playwright
+folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.').resolve()
+CID = re.search(r"clientId: '([^']+)'", (folder / 'js/drive.js').read_text(encoding='utf-8')).group(1)
+n = fail = 0
+def eq(name, got, want):
+    global n, fail
+    n += 1
+    if got != want:
+        fail += 1; print('FALLA', name, '\n  got :', json.dumps(got, ensure_ascii=False), '\n  want:', json.dumps(want, ensure_ascii=False))
+
+# ---- Google Drive simulado con varias cuentas. Carpeta oculta: de cada cuenta. Drive normal: drive.file (la app solo ve lo que creó esa cuenta o lo que eligió en el Picker)
+USERS = {'tokA': 'ana', 'tokB': 'luis', 'tokC': 'bea'}; MAIL = {u: u + '@example.com' for u in USERS.values()}; BYMAIL = {v: k for k, v in MAIL.items()}
+F = {}; GRANT = {u: set() for u in USERS.values()}; UPS = {}; SEQ = itertools.count(1); CALLS = []
+CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-upload-content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE', 'access-control-expose-headers': 'Location'}
+now = lambda: time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())
+import gzip
+def put(i, content):   # la copia completa de la carpeta oculta llega comprimida: se guarda descomprimida y se sirve comprimida
+    f = F[i]; gz = isinstance(content, (bytes, bytearray)) and content[:2] == b'\x1f\x8b'; f['gz'] = gz
+    f['content'] = gzip.decompress(content).decode('utf-8') if gz else content.decode('utf-8') if isinstance(content, (bytes, bytearray)) else content; f['mt'] = now(); f['ver'] = f.get('ver', 0) + 1
+def meta(i, u):
+    f = F[i]; c = f['content'].encode()
+    m = {'id': i, 'name': f['name'], 'md5Checksum': hashlib.md5(c).hexdigest(), 'modifiedTime': f['mt'], 'size': str(len(c)), 'version': str(f.get('ver', 1)), 'trashed': False}
+    if not f['app']: role = 'owner' if f['owner'] == u else f['perms'].get(u); m.update(ownedByMe=f['owner'] == u, capabilities={'canEdit': role in ('owner', 'writer'), 'canShare': role in ('owner', 'writer')})
+    return m
+def sees(i, u):   # ¿la app, con la cuenta u, puede abrir el archivo i?
+    f = F.get(i)
+    if not f: return False
+    if f['app']: return f['owner'] == u
+    return f['owner'] == u or (u in f['perms'] and i in GRANT[u])
+def drive(route, req):
+    url = urllib.parse.urlparse(req.url); m = req.method; p = url.path; q = urllib.parse.parse_qs(url.query)
+    ok = lambda j, h={}: route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json', **h}, body=json.dumps(j))
+    no = lambda s: route.fulfill(status=s, headers=CORS, body='{}')
+    if m == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
+    if m == 'PUT' and 'upload_id' in q:
+        up = UPS.pop(q['upload_id'][0]); i = up['id'] or 'f%d' % next(SEQ); u = up['u']
+        if not up['id']: F[i] = {'name': up['name'], 'parents': up['parents'], 'owner': u, 'app': up['parents'] == ['appDataFolder'], 'perms': {}}
+        elif up.get('name'): F[i]['name'] = up['name']
+        put(i, req.post_data_buffer); CALLS.append(('subida', u, F[i]['name'])); return ok(meta(i, u))
+    u = USERS.get((req.headers.get('authorization') or '').replace('Bearer ', ''))
+    if not u: return no(401)
+    if p.startswith('/__grant/'): GRANT[u].add(p.split('/')[-1]); return ok({})   # lo que hace el Picker al elegir un archivo
+    if m == 'GET' and p == '/drive/v3/about': return ok({'user': {'emailAddress': MAIL[u]}})
+    if m == 'GET' and p == '/drive/v3/files':
+        qs = q.get('q', [''])[0]
+        if 'appDataFolder' in q.get('spaces', []):
+            mine = [i for i in F if F[i]['app'] and F[i]['owner'] == u]
+            ts = re.findall(r"name (=|contains) '([^']*)'", qs)
+            return ok({'files': [meta(i, u) for i in mine if not ts or any(F[i]['name'] == v if o == '=' else v in F[i]['name'] for o, v in ts)]})
+        return ok({'files': [{'id': i, 'name': F[i]['name']} for i in F if F[i].get('folder') and F[i]['owner'] == u and F[i]['name'] in qs]})   # la carpeta «GPapers»
+    if m == 'POST' and p == '/drive/v3/files':
+        md = json.loads(req.post_data or '{}'); i = 'd%d' % next(SEQ); F[i] = {'name': md['name'], 'content': '', 'parents': ['root'], 'owner': u, 'app': False, 'perms': {}, 'folder': True, 'mt': now()}; GRANT[u].add(i); return ok({'id': i})
+    mp = re.match(r'^/drive/v3/files/([^/]+)/permissions(?:/([^/]+))?$', p)
+    if mp:
+        i, pid = mp.groups()
+        if not sees(i, u): return no(404)
+        f = F[i]
+        if m == 'GET': return ok({'permissions': [{'id': 'p-' + f['owner'], 'type': 'user', 'role': 'owner', 'emailAddress': MAIL[f['owner']], 'displayName': f['owner'].title()}] + [{'id': 'p-' + x, 'type': 'user', 'role': r, 'emailAddress': MAIL[x], 'displayName': x.title()} for x, r in f['perms'].items()]})
+        if f['owner'] != u and f['perms'].get(u) != 'writer': return no(403)
+        if m == 'POST':
+            b = json.loads(req.post_data); x = BYMAIL.get(b['emailAddress'])
+            if not x: return no(400)
+            f['perms'][x] = b['role']; CALLS.append(('compartir', u, x, b['role'], q.get('sendNotificationEmail', [''])[0], q.get('emailMessage', [''])[0])); return ok({'id': 'p-' + x})
+        if m == 'DELETE': f['perms'].pop(pid[2:], None); return route.fulfill(status=204, headers=CORS)
+    mf = re.match(r'^/(upload/)?drive/v3/files/([^/]+)$', p)
+    if mf and not sees(mf.group(2), u) and not F.get(mf.group(2), {}).get('folder'): return no(404)
+    if m == 'GET' and mf and not mf.group(1):
+        i = mf.group(2)
+        if 'alt' in q: return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=gzip.compress(F[i]['content'].encode()) if F[i].get('gz') else F[i]['content'])
+        return ok(meta(i, u) if not F[i].get('folder') else {'id': i, 'trashed': False})
+    if m == 'DELETE' and mf:
+        i = mf.group(2)
+        if F[i]['owner'] != u: return no(403)
+        F.pop(i); return route.fulfill(status=204, headers=CORS)
+    if q.get('uploadType') == ['resumable']:
+        i = mf.group(2) if mf else None
+        if i and not F[i]['app'] and F[i]['owner'] != u and F[i]['perms'].get(u) != 'writer': return no(403)
+        md = json.loads(req.post_data or '{}'); k = str(next(SEQ)); UPS[k] = {'id': i, 'name': md.get('name'), 'parents': md.get('parents'), 'u': u}
+        return ok({}, {'location': 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=' + k})
+    if m == 'PATCH' and mf and mf.group(1): i = mf.group(2); put(i, req.post_data_buffer); return ok(meta(i, u))
+    if m == 'POST' and p == '/upload/drive/v3/files':
+        bnd = req.headers['content-type'].split('boundary=')[1]
+        parts = [x.split('\r\n\r\n', 1)[1] for x in req.post_data.split('--' + bnd) if '\r\n\r\n' in x]
+        md = json.loads(parts[0].strip()); i = 'f%d' % next(SEQ); F[i] = {'name': md['name'], 'parents': md['parents'], 'owner': u, 'app': md['parents'] == ['appDataFolder'], 'perms': {}}
+        put(i, parts[1][:-2] if parts[1].endswith('\r\n') else parts[1]); return ok(meta(i, u))
+    return no(404)
+shared = lambda: [i for i in F if not F[i]['app'] and not F[i].get('folder')]
+doc = lambda i: json.loads(F[i]['content'])
+GOOGLE = """window.SY_SERVER = ''; window.SY_PICKER_KEY = 'clave-de-prueba';
+window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => setTimeout(() => c.callback({access_token: window.__tokv, expires_in: 3600, scope: c.scope}), 5)}), revoke: (t, cb) => cb && cb()}},
+  picker: {ViewId: {DOCS: 'docs'}, DocsViewMode: {LIST: 'list'}, Response: {ACTION: 'action', DOCUMENTS: 'docs'}, Action: {PICKED: 'picked'}, Document: {ID: 'id'},
+    DocsView: class { constructor() { window.__pv = {}; } setMimeTypes(m) { __pv.mime = m; return this; } setMode() { return this; } setIncludeFolders() { return this; } setFileIds(f) { __pv.ids = f; return this; } setQuery(q) { __pv.q = q; return this; } },
+    PickerBuilder: class { constructor() { this.o = {}; } setOAuthToken(t) { this.o.tok = t; return this; } setDeveloperKey(k) { this.o.key = k; return this; } setAppId(a) { this.o.app = a; return this; } setLocale() { return this; } addView() { return this; } setTitle() { return this; }
+      setCallback(c) { this.o.cb = c; return this; } build() { const o = this.o; window.__pk = {key: o.key, app: o.app};
+        return {setVisible: () => { const id = window.__pickId || __pv.ids; fetch('https://www.googleapis.com/__grant/' + id, {headers: {Authorization: 'Bearer ' + o.tok}}).then(() => o.cb({action: 'picked', docs: [{id}]})); }}; } }}};"""
+def login(tok, who): return f"""window.__tokv = '{tok}';
+if (!localStorage.getItem('gp-sync')) localStorage.setItem('gp-sync', JSON.stringify({{on: true, auto: true, cid: '{CID}', fileScope: true, who: '{who}', dev: '{tok}'}}));
+localStorage.setItem('gp-sync-token', JSON.stringify({{t: '{tok}', exp: Date.now() + 3e6, c: '{CID}'}}));"""
+PAPER = "(id, t) => NEWF({id, title: t, authors: [], year: 2024, venue: '', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], reading: 'por_leer', rating: 0, sectionIds: [], created: '2026-01-01T00:00:00.000Z'})"
+SYNC = "(async () => { await syRun(false); for (let i = 0; i < 4 && (SY.tm || SY.again); i++) { clearTimeout(SY.tm); SY.tm = 0; SY.again = false; await syRun(false); } })()"
+def edit(pg, pid, field, val): pg.evaluate(f"(() => {{ const p = db.papers.find(x => x.id === {json.dumps(pid)}); p[{json.dumps(field)}] = {json.dumps(val)}; p.modified = new Date().toISOString(); markDirty(); }})()")
+titles = lambda pg: pg.evaluate("Object.fromEntries(db.papers.map(p => [p.id, p.title]))")
+
+with sync_playwright() as pw:
+    kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
+    b = pw.chromium.launch(**kw); errs = []
+    srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', '8811', '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+    def device(tok, who, hash=''):
+        c = b.new_context(locale='es-ES', viewport={'width': 1200, 'height': 800}, service_workers='block'); c.add_init_script(GOOGLE); c.add_init_script(login(tok, who)); c.route('https://www.googleapis.com/**', drive)
+        p = c.new_page(); p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text and 'Failed to load resource' not in m.text else None)
+        p.on('dialog', lambda d: d.accept()); p.add_init_script("window.ASK_AUTO = 'accept'")
+        p.goto('http://localhost:8811/index.html' + hash); p.wait_for_timeout(1500); p.evaluate(f"window.P = {PAPER}"); p.evaluate(SYNC); return c, p
+
+    # ---- Ana crea «Tesis» y lo comparte
+    cA, A = device('tokA', 'ana@example.com')
+    A.evaluate("pjNew()"); A.wait_for_timeout(400); A.evaluate("pjRename('Tesis')")
+    A.evaluate("db.papers.push(P('t1', 'Uno'), P('t2', 'Dos')); markDirty(); render()"); A.evaluate(SYNC)
+    pid = A.evaluate("PJ.cur")
+    eq('antes de compartir: el proyecto está en la carpeta oculta de Ana', any(F[i]['name'] == f'gpapers-p-{pid}-snap.json' for i in F), True)
+    A.click('#pjBtn')
+    eq('menú: compartir y unirse', A.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent).filter(t => /🤝|📥/.test(t))"), ['🤝 Compartir este proyecto…', '📥 Unirse a un proyecto compartido…'])
+    A.click('#ctx button:has-text("Compartir este proyecto")'); A.wait_for_timeout(1500)
+    S = shared(); fid = S[0] if S else None
+    eq('compartir: un archivo en la carpeta «GPapers» del Drive normal de Ana', [(F[i]['name'], F[i]['owner'], F[F[i]['parents'][0]]['name']) for i in S], [('Tesis (GPapers).json', 'ana', 'GPapers')])
+    j = doc(fid)
+    eq('el archivo: proyecto compartido con sus papers, su rev y sin lo personal', [j['kind'], j['pid'], j['name'], sorted(p['id'] for p in j['db']['papers']), bool(j['rev']), j['hist'], sorted(j['db']['settings'].keys()), 'readLog' in j['db']], ['shared', pid, 'Tesis', ['t1', 't2'], True, [], ['customStyles', 'customTypes'], False])
+    eq('el proyecto apunta al archivo y deja la carpeta oculta', [A.evaluate("pjCur().sh"), A.evaluate("pjCur().shOwn"), any(F[i]['name'].startswith(f'gpapers-p-{pid}-') for i in F if F[i]['app'])], [fid, True, False])
+    eq('se abre la ventana de compartir', A.evaluate("[$('#sh').open, $('#shLink').value.endsWith('#gpshare=' + pjCur().sh)]"), [True, True])
+    A.fill('#shEmail', 'luis@example.com'); A.click('#sh button:has-text("Compartir")'); A.wait_for_timeout(800)
+    c = [x for x in CALLS if x[0] == 'compartir']
+    eq('invitar a Luis: editor, con correo de Google y el enlace dentro', [(x[2], x[3], x[4], '#gpshare=' + fid in x[5]) for x in c], [('luis', 'writer', 'true', True)])
+    eq('la lista de personas', A.evaluate("[...document.querySelectorAll('#sh .shpl li')].map(l => [...l.children].map(c => c.textContent).join(' | '))"), ['Ana ana@example.com | Propietario', 'Luis luis@example.com | Editor | ✕'])
+    A.evaluate("$('#sh').close()"); A.evaluate(SYNC)
+    idx = next(json.loads(F[i]['content']) for i in F if F[i]['app'] and F[i]['owner'] == 'ana' and F[i]['name'] == 'gpapers-projects.json')
+    eq('el índice de Ana lleva el archivo compartido (para sus otros dispositivos)', [e.get('sh') for e in idx['idx']['projects'] if e['id'] == pid], [fid])
+
+    # ---- Luis abre el enlace de invitación y elige el archivo en el Picker
+    cB, B = device('tokB', 'luis@example.com', '#gpshare=' + fid)
+    eq('sin elegirlo en el Picker, la app de Luis no ve el archivo', B.evaluate(f"shRemote(syTokGet(), null, '{fid}').then(r => !!r.lost)"), True)
+    eq('el enlace abre «Unirse» sin quitar nada más', B.evaluate("[$('#sh').open, location.hash, PJ.list.length]"), [True, '', 1])
+    B.click('#sh button:has-text("Elegir en Google Drive")'); B.wait_for_timeout(1500); B.evaluate(SYNC)
+    eq('el Picker: solo ese archivo, con la clave y el número del proyecto', B.evaluate("[__pv.ids, __pv.mime, __pk.key, __pk.app]"), [fid, 'application/json', 'clave-de-prueba', CID.split('-')[0]])
+    eq('Luis se une: el proyecto, sus papers y el mismo id', B.evaluate("[pjCur().name, PJ.cur, pjCur().sh, pjCur().shRo, pjCur().shOwn]") + [titles(B)], ['Tesis', pid, fid, False, False, {'t1': 'Uno', 't2': 'Dos'}])
+    eq('el proyecto de Luis no va a su carpeta oculta', any(F[i]['name'].startswith(f'gpapers-p-{pid}-') for i in F if F[i]['app']), False)
+    B.click('#pjBtn')
+    eq('menú de Luis: compartido y «Salir»', B.evaluate("[[...document.querySelectorAll('#ctx .pji')].map(b => b.textContent.trim()).find(t => t.includes('Tesis')), [...document.querySelectorAll('#ctx button.danger')].map(b => b.textContent)]"), ['✓ Tesis 🤝 compartido · 2 papers', ['🚪 Salir de este proyecto compartido…']])
+    B.evaluate("ctxClose()")
+
+    # ---- Cambios de los dos
+    edit(B, 't1', 'title', 'Uno (Luis)'); B.evaluate(SYNC)
+    edit(A, 't2', 'title', 'Dos (Ana)'); A.evaluate(SYNC); B.evaluate(SYNC)
+    eq('los cambios de cada uno llegan al otro', [titles(A), titles(B)], [{'t1': 'Uno (Luis)', 't2': 'Dos (Ana)'}] * 2)
+    eq('cada escritura recuerda la anterior', doc(fid)['hist'][:1] != [] and len(doc(fid)['hist']) >= 2, True)
+
+    # ---- Dos escrituras a la vez: Luis escribe sin haber visto lo último de Ana (pisa su versión)
+    X = F[fid]['content']; jx = json.loads(X)
+    edit(A, 't1', 'venue', 'Revista de Ana'); A.evaluate(SYNC)
+    eq('Ana escribió', doc(fid)['db']['papers'][0]['venue'], 'Revista de Ana')
+    jl = json.loads(X); next(p for p in jl['db']['papers'] if p['id'] == 't2')['year'] = 1999
+    jl['db']['papers'].append({**jl['db']['papers'][0], 'id': 't3', 'title': 'Tres (Luis)'}); jl.update(rev='luispisa', hist=[jx['rev']] + jx['hist'])
+    put(fid, json.dumps(jl))   # lo que habría escrito la app de Luis partiendo de X
+    A.evaluate(SYNC)
+    t1 = A.evaluate("db.papers.find(p => p.id === 't1').venue"); y2 = A.evaluate("db.papers.find(p => p.id === 't2').year")
+    eq('Ana no pierde lo suyo y recibe lo de Luis', [t1, y2, A.evaluate("db.papers.some(p => p.id === 't3')")], ['Revista de Ana', 1999, True])
+    d = doc(fid); eq('y lo vuelve a escribir, después de la versión de Luis', [next(p['venue'] for p in d['db']['papers'] if p['id'] == 't1'), d['hist'][0]], ['Revista de Ana', 'luispisa'])
+    B.evaluate(SYNC)
+    eq('Luis también lo tiene todo', [B.evaluate("db.papers.find(p => p.id === 't1').venue"), B.evaluate("db.papers.find(p => p.id === 't2').year"), B.evaluate("db.papers.length")], ['Revista de Ana', 1999, 3])
+    # comprobación justo antes de escribir: si el archivo cambió desde que se leyó, no se escribe
+    A.evaluate(f"shRemote(syTokGet(), '{pid}', '{fid}').then(r => window.__R = r)")
+    v0 = F[fid]['ver']; jz = json.loads(F[fid]['content']); jz['rev'] = 'otra'; put(fid, json.dumps(jz))
+    eq('si el archivo cambió desde que se leyó, no se escribe', [A.evaluate("shWrite(syTokGet(), __R, JSON.parse(syNormS(JSON.parse(syTokS(db)))), pjCur().name)"), F[fid]['ver']], [False, v0 + 1])
+    A.evaluate(SYNC)
+
+    # ---- Bea, solo lectura (se une desde el menú, sin enlace)
+    A.evaluate("shDlg()"); A.wait_for_timeout(500); A.fill('#shEmail', 'bea@example.com'); A.select_option('#shRole', 'reader'); A.click('#sh button:has-text("Compartir")'); A.wait_for_timeout(600); A.evaluate("$('#sh').close()")
+    cC, C = device('tokC', 'bea@example.com')
+    C.evaluate(f"window.__pickId = '{fid}'"); C.evaluate("shJoinDlg('')"); C.click('#sh button:has-text("Elegir en Google Drive")'); C.wait_for_timeout(1500); C.evaluate(SYNC)
+    eq('Bea se une en solo lectura', [C.evaluate("pjCur().name"), C.evaluate("pjCur().shRo"), C.evaluate("__pv.q"), C.evaluate("db.papers.length")], ['Tesis', True, 'GPapers', 3])
+    v = F[fid]['ver']; edit(C, 't1', 'title', 'Cambio de Bea'); C.evaluate(SYNC)
+    eq('solo lectura: no se sube nada y se queda lo del archivo', [F[fid]['ver'], C.evaluate("db.papers.find(p => p.id === 't1').title")], [v, 'Uno (Luis)'])
+
+    # ---- Cambiar el nombre
+    B.evaluate("pjRename('Tesis doctoral')"); B.evaluate(SYNC); A.evaluate(SYNC)
+    eq('Luis cambia el nombre: el archivo y el proyecto de Ana también', [F[fid]['name'], doc(fid)['name'], A.evaluate("pjCur().name")], ['Tesis doctoral (GPapers).json', 'Tesis doctoral', 'Tesis doctoral'])
+
+    # ---- Luis sale; Ana quita el acceso a Bea
+    B.evaluate("pjDel()"); B.wait_for_timeout(800); B.evaluate(SYNC)
+    eq('Luis sale: desaparece de su lista y el archivo sigue', [B.evaluate("PJ.list.some(p => p.id === '%s')" % pid), fid in F, A.evaluate("db.papers.length")], [False, True, 3])
+    A.evaluate("shDlg()"); A.wait_for_timeout(500); A.evaluate("window.ASK_AUTO = 'accept'"); A.click('#sh .shpl li:has-text("Bea") button'); A.wait_for_timeout(600); A.evaluate("$('#sh').close()")
+    eq('quitar el acceso a Bea', sorted(F[fid]['perms']), ['luis'])
+    C.evaluate(SYNC)
+    eq('Bea: el proyecto ya no está disponible, con aviso', [C.evaluate("pjCur().shLost"), C.evaluate("$('#toast').textContent.includes('ya no está disponible')")], [True, True])
+    C.evaluate(f"shUnlink('{pid}')"); C.evaluate(SYNC)
+    eq('Bea se queda con una copia personal, en su carpeta oculta', [C.evaluate("!!pjCur().sh"), C.evaluate("db.papers.length"), any(F[i]['name'] == f'gpapers-p-{pid}-snap.json' and F[i]['owner'] == 'bea' for i in F)], [False, 3, True])
+
+    # ---- Ana borra el proyecto: se borra también el archivo
+    A.evaluate("pjDel()"); A.wait_for_timeout(800)
+    eq('Ana borra el proyecto compartido: también su archivo', [fid in F, A.evaluate("PJ.list.some(p => p.id === '%s')" % pid)], [False, False])
+    # ---- El primer proyecto («main») no cambia de sitio: se comparte una copia como proyecto nuevo
+    A.evaluate("pjOpen('main')"); A.wait_for_timeout(800); nMain = A.evaluate("db.papers.length"); antes = len(shared())
+    A.evaluate("shShare()"); A.wait_for_timeout(1800); A.evaluate("$('#sh').open && $('#sh').close()"); A.evaluate(SYNC)
+    eq('compartir el primero: una copia compartida, y el primero sigue siendo personal', [A.evaluate("PJ.cur !== 'main'"), A.evaluate("pjCur().name"), A.evaluate("!!pjCur().sh"), A.evaluate("db.papers.length"), A.evaluate("!!PJ.list.find(p => p.id === 'main').sh"), len(shared()) - antes],
+       [True, 'Ejemplo (compartido)', True, nMain, False, 1])
+    # ---- Un enlace ajeno no puede colar nada en la ventana de «Unirse»
+    C.close(); C = cC.new_page(); C.on('pageerror', lambda e: errs.append(str(e))); C.add_init_script("window.ASK_AUTO = 'accept'")
+    C.goto('http://localhost:8811/index.html#gpshare=' + urllib.parse.quote("x');pjDel();('")); C.wait_for_timeout(2000)
+    eq('enlace de invitación no válido: no se abre nada', C.evaluate("[$('#sh').open, location.hash, PJ.list.length]"), [False, '', 2])
+    eq('sin errores en la consola', errs, [])
+    srv.terminate(); b.close()
+print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

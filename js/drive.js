@@ -17,7 +17,10 @@ const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.go
   covMax: 20 * 1048576,   // v40.54: PDF de Drive de hasta este tamaño se descargan solos para sacar su portada (js/bandeja.js → covDrive); los mayores, al abrirlos
   // servidor de sesión (Cloudflare, el mismo que Supuestos C1; código en RMalumP/SupuestosC1 → servidor/): guarda cifrado el permiso duradero de Google
   // y da un acceso nuevo cada hora sin ventanas, así la sesión no se corta. Vacío = como antes (ventana de Google cada hora). SY_SERVER lo cambia (pruebas).
-  server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://sesion.gpaper.es'};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
+  server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://sesion.gpaper.es',
+  // v40.66: selector de archivos de Google (Picker), para unirse a un proyecto compartido (js/compartir.js). appId: el número del proyecto de Google
+  // (el principio del ID de cliente); pickerKey: una clave de API del mismo proyecto con «Google Picker API» activada y limitada a las webs de la app. Vacía = no se puede unirse.
+  appId: '143923429984', pickerKey: typeof SY_PICKER_KEY === 'string' ? SY_PICKER_KEY : ''};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
 const SY_LOCALSET = ['view', 'tblCols', 'lstCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
 const SY_IDX = 'gpapers-projects.json';   // índice: lista de proyectos y ajustes comunes
 const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy, d: 'gpapers-d-', img: 'gpapers-img-', pdf: 'gpapers-pdf-', key: ''}   // el primer proyecto conserva los nombres de antes (las versiones anteriores lo siguen viendo)
@@ -348,7 +351,7 @@ async function syBack() {   // al volver de Google: canjea el código y termina 
   try { const j = await sySrvPost('/canjear', {codigo: q.get('gpsync')}); sySet({sid: j.sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); }
   catch (e) { return fail(syErr(e)); }
   if (st.file && syOn()) {   // vuelta del permiso de la carpeta «GPapers»
-    if (syP().fileScope) { toast('Permiso concedido: los PDF se copiarán a la carpeta «GPapers» de tu Drive.', [], 4000); if (syAuto()) sySoon(500); }
+    if (syP().fileScope) { if (shPendGet()) setTimeout(shResume, 300); else toast('Permiso concedido: los PDF se copiarán a la carpeta «GPapers» de tu Drive.', [], 4000); if (syAuto()) sySoon(500); }   // venía de compartir o unirse a un proyecto: se sigue
     else toast('Sin ese permiso los PDF se quedan solo en la carpeta oculta.', [], 5000);
     return true;
   }
@@ -401,7 +404,7 @@ async function syUpload(tok, id, name, body, type) {   // id: sustituye ese arch
 const syCache = async N => { const c = await idb('readonly', st => st.get('syncCache' + N.key)).catch(() => null); return c && c.v === 2 ? c : {v: 2, snap: null, deltas: {}}; };   // lo ya descargado de Drive (de cada proyecto)
 const syCacheSet = (N, c) => idb('readwrite', st => st.put(c, 'syncCache' + N.key)).catch(() => {});
 const syForget = async () => { const ks = await idb('readonly', st => st.getAllKeys()).catch(() => []);   // al cerrar sesión: bases y copias descargadas de todos los proyectos
-  await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && k.startsWith('sync')).forEach(k => st.delete(k)); return st.count(); }).catch(() => {}); };
+  await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(sync|shHist|shCache)/.test(k)).forEach(k => st.delete(k)); return st.count(); }).catch(() => {}); };
 const syEmpty = () => ({version: 1, sections: [], tags: [], papers: [], trash: [], settings: {}});
 const syOk = j => j && j.app === 'gpapers';
 async function syRemote(tok, files, N) {   // el proyecto en Drive (con huellas en lugar de imágenes): copia completa + los cambios posteriores, por orden
@@ -429,11 +432,11 @@ async function syCompact(tok, R, mw, refs) {   // reescribe la copia completa y 
 const syDev = () => { let d = syP().dev; if (!d) { d = Math.random().toString(36).slice(2, 8); sySet({dev: d}); } return d; };
 const syWho = async tok => { try { return (await (await syDrive(tok, '/drive/v3/about?fields=user(emailAddress)')).json()).user?.emailAddress || ''; } catch (e) { return ''; } };
 const syBase = N => idb('readonly', st => st.get('syncBase' + N.key)).then(syTokIn).catch(() => null);   // las bases de versiones anteriores llevan las imágenes enteras
-const syBaseSet = (N, d) => idb('readwrite', st => d ? st.put(d, 'syncBase' + N.key) : st.delete('syncBase' + N.key)).catch(() => {});
+const syBaseSet = (N, d) => idb('readwrite', st => { if (d) return st.put(d, 'syncBase' + N.key); st.delete('shHist' + N.key); return st.delete('syncBase' + N.key); }).catch(() => {});   // sin base, tampoco las versiones del proyecto compartido (js/compartir.js)
 /* ---- Índice: proyectos y ajustes comunes ---- */
 const syShared = s => { const o = structuredClone(s || {}); SY_LOCALSET.forEach(k => delete o[k]); return o; };
 const syOwn = s => Object.fromEntries(SY_LOCALSET.filter(k => s && k in s).map(k => [k, s[k]]));
-const pjEntry = p => ({id: p.id, name: p.name, created: p.created || ''});
+const pjEntry = p => ({id: p.id, name: p.name, created: p.created || '', ...(p.sh !== undefined ? {sh: p.sh} : {})});   // sh: archivo del proyecto compartido ('' = ya no lo es)
 const syIdxLocal = s => ({projects: PJ.list.map(pjEntry), settings: syShared(s)});
 function syIdxMerge(L, R, B) {   // sin base (primera vez en este dispositivo) manda Drive en nombres y ajustes; las listas se unen
   const pick = (a, b, c) => c ? syObj(a, b, c, true) : syObj(b, a, null, true);
@@ -454,7 +457,7 @@ async function syIdxPut(tok, f, w) {
 function syIdxApply(M) {   // la lista que llega de Drive: proyectos nuevos de otros dispositivos (☁, se descargan al abrirlos), nombres y bajas
   const old = new Map(PJ.list.map(p => [p.id, p])), ids = new Set(M.projects.map(p => p.id));
   for (const p of PJ.list) if (!ids.has(p.id) && p.id !== PJ.cur) pjDrop(p.id);
-  PJ.list = M.projects.map(e => old.has(e.id) ? Object.assign(old.get(e.id), {name: e.name, created: e.created}) : {...e, remote: true});
+  PJ.list = M.projects.map(e => old.has(e.id) ? Object.assign(old.get(e.id), {name: e.name, created: e.created}, 'sh' in e ? {sh: e.sh} : {}) : {...e, remote: true});   // sin «sh» (lo escribió una versión anterior): se queda el de aquí
   if (!ids.has(PJ.cur) && old.has(PJ.cur)) PJ.list.push(old.get(PJ.cur));
   pjSave(); pjShow();
 }
@@ -465,13 +468,14 @@ async function syGc(tok, files, idx) {   // archivos de proyectos borrados: los 
 }
 
 /* ---- Una vuelta de sincronización ---- */
-const syBlocked = () => [...document.querySelectorAll('dialog[open]')].some(d => !['help', 'pv', 'sy', 'cr', 'vw', 'dlw'].includes(d.id));   // ventanas que editan datos: no se les cambia nada debajo
+const syBlocked = () => [...document.querySelectorAll('dialog[open]')].some(d => !['help', 'pv', 'sy', 'cr', 'vw', 'dlw', 'sh'].includes(d.id));   // ventanas que editan datos: no se les cambia nada debajo
 const syTrivial = () => !db.papers.length && !db.trash.length || path === 'ejemplo_papers.json' && !dirty;   // aquí solo está el ejemplo: manda Drive sin preguntar
 async function syOnce(inter) {
   const id = PJ.cur, N = syNames(id); await SY_BG.get(id);   // si se estaba subiendo en segundo plano, se espera
   const tok = await syToken(inter), full = syGcDue() || PJ.gone.length > 0, files = full ? await syLs(tok) : await syLsFor(tok, N);
-  const [I, iB, R] = await Promise.all([syIdxGet(tok, files), idb('readonly', st => st.get('syncIdxBase')).catch(() => null), syRemote(tok, files, N)]);   // a la vez: menos esperas
-  const rw = R.w ? await syUnwire(tok, R.w, files, N) : null;
+  const shp = shP(id), shSkip = shp && (shp.shLost || !syP().fileScope);   // proyecto compartido (js/compartir.js): sin el permiso de la carpeta «GPapers» en este dispositivo, o perdido, solo se sincroniza el índice
+  const [I, iB, R] = await Promise.all([syIdxGet(tok, files), idb('readonly', st => st.get('syncIdxBase')).catch(() => null), shp ? (shSkip ? {skip: true} : shRemote(tok, id, shp.sh)) : syRemote(tok, files, N)]);   // a la vez: menos esperas
+  const rw = R.sh ? R.w : R.w ? await syUnwire(tok, R.w, files, N) : null;
   const snap = syTokS(db), plain = JSON.parse(snap), curS = await syNormA(plain, snap);
   const iM = I.w ? syIdxMerge(syIdxLocal(plain.settings), I.w, iB) : syIdxLocal(plain.settings);
   for (const p of PJ.list) if ((p.id === id ? dirty : p.dirty) && !iM.projects.some(e => e.id === p.id)) iM.projects.push(pjEntry(p));   // borrado en otro dispositivo, pero aquí tiene cambios sin guardar: se queda
@@ -479,11 +483,22 @@ async function syOnce(inter) {
     if (iM.projects.length) { syIdxApply(iM); return {gone: id}; }
     iM.projects.push(pjEntry(pjCur()));
   }
+  if (R.skip || R.lost) {   // proyecto compartido que no se puede sincronizar aquí: el índice sí
+    if (syTokS(db) !== snap || PJ.cur !== id) { SY.again = true; return {again: true}; }
+    syIdxApply(iM); const iF = syIdxLocal(plain.settings);
+    if (!I.w || syS(iF) !== syS(I.w)) await syIdxPut(tok, I.f, iF);
+    await idb('readwrite', st => st.put(iF, 'syncIdxBase')).catch(() => {});
+    if (R.lost) { shp.shLost = true; shLostAsk(id); } else if (!shp.shLost) shScopeAsk(id);
+    return {news: false};
+  }
   const localS = await syNormA({...plain, settings: {...iM.settings, ...syOwn(plain.settings)}}), local = JSON.parse(localS);   // con los ajustes comunes que llegan del índice
-  let mS = localS, replace = false;
+  if (R.sh) { Object.assign(shp, {shRo: R.ro, shOwn: R.own}); shPrep(rw, local); }   // del archivo compartido: con lo personal de aquí
+  let mS = localS, replace = false, remoteS = null, sb;
   if (rw) {
-    const remoteS = await syNormA(rw), remote = JSON.parse(remoteS), base = await syBase(N);
-    if (base) mS = await syMergeA(localS, remoteS, base);
+    remoteS = await syNormA(rw); const remote = JSON.parse(remoteS), base = R.sh ? (sb = await shBase(id, R))?.d : await syBase(N);
+    if (R.sh && R.ro) { mS = remoteS; if (localS !== remoteS && dirty) toast(`«${shp.name}» está compartido contigo en solo lectura: lo que cambies aquí no se guarda en el proyecto.`, [], 6000, 'sh'); }
+    else if (base) mS = await syMergeA(localS, remoteS, base);
+    else if (sb === null) mS = syNormS(syMerge(local, remote, null));   // sin ninguna versión en común (muy raro): se juntan sin perder nada
     else if (localS === remoteS || syTrivial()) { mS = remoteS; replace = syTrivial(); }
     else { const c = await syAsk(local, remote); if (!c) return {cancel: true};
       mS = c === 'merge' ? syNormS(syMerge(local, remote, null)) : c === 'drive' ? remoteS : localS; replace = c === 'drive'; }
@@ -491,11 +506,15 @@ async function syOnce(inter) {
   if (syTokS(db) !== snap || PJ.cur !== id) { SY.again = true; return {again: true}; }   // cambiaste algo mientras tanto: otra vuelta enseguida
   const m = mS === localS ? local : JSON.parse(mS), news = mS !== curS;
   if (news && syBlocked()) { SY.wait = true; return {wait: true}; }   // se termina al cerrar la ventana
-  syIdxApply(iM);
+  syIdxApply(iM); const shRen = R.sh && shName(shp, R, sb);   // el nombre del proyecto compartido, después del índice (que lo pisaría)
   if (news) syApply(m, replace);
   const iF = syIdxLocal(m.settings);   // primero el índice: un proyecto nuevo nunca queda en Drive sin estar en la lista
   if (!I.w || syS(iF) !== syS(I.w)) await syIdxPut(tok, I.f, iF);
   await idb('readwrite', st => st.put(iF, 'syncIdxBase')).catch(() => {});
+  if (R.sh) {   // proyecto compartido: un solo archivo, con su rev y las anteriores (js/compartir.js)
+    if (!R.ro && (shRen || shp.name !== R.name || !shSame(m, R))) { if (!await shWrite(tok, R, m, shp.name)) { SY.again = true; return {again: true, news}; } }   // el archivo cambió mientras tanto: se vuelve a fusionar
+    else await shHistPush(id, {rev: R.rev, d: m, name: shp.name});
+  } else {
   const [mw, refs] = syWire(m), have = new Set(files.filter(f => f.name.startsWith(N.img)).map(f => f.name.slice(N.img.length)));
   await syPool([...refs].filter(h => !have.has(h)), h => syUpload(tok, null, N.img + h, SY.img.get(h), 'text/plain'));   // cada imagen se sube una sola vez (varias a la vez)
   if (!R.sf || R.n >= SY_CFG.maxDeltas) await syCompact(tok, R, mw, refs);   // primera vez o muchos cambios sueltos: copia completa
@@ -503,6 +522,7 @@ async function syOnce(inter) {
     const name = `${N.d}${String(Date.now()).padStart(14, '0')}-${syDev()}.json`;
     await syUpload(tok, null, name, JSON.stringify({app: 'gpapers', v: 2, at: new Date().toISOString(), patch: p}), 'application/json');
     R.c.deltas[name] = p; await syCacheSet(N, R.c); } }
+  }
   if (full) { await syGc(tok, files, I.w ? iF : null); syGcDone(); }
   await syBaseSet(N, m); sySet({last: Date.now()});
   { const now = syTokS(db); if (now === mS || syNormS(JSON.parse(now), now) === mS) { dirty = false; hdr(); sessionSoon(); } }   // ya está guardado en Drive (normalizado: un ajuste añadido en marcha, como la paleta personalizada, puede ir en otro orden)
@@ -513,6 +533,7 @@ const SY_BG = new Map();   // proyecto → subida en curso
 function syStoredSoon(id) { if (!syAuto() || SY_BG.has(id)) return SY_BG.get(id); const run = syStored(id).catch(() => {}).finally(() => SY_BG.delete(id)); SY_BG.set(id, run); return run; }
 async function syStored(id) {
   const p = PJ.list.find(x => x.id === id); if (!p || p.remote || PJ.cur === id || TAB.passive) return;
+  if (p.sh) return syP().fileScope ? shStored(id) : undefined;   // proyecto compartido: su archivo (js/compartir.js)
   const rec = await idb('readonly', st => st.get('proj:' + id)).catch(() => null); if (!rec) return;
   const N = syNames(id), base = await syBase(N); if (!base) return;   // sin la última versión común: lo resuelve la vuelta normal al abrirlo (puede preguntar)
   const d = await projData(rec).catch(() => null); if (!d || PJ.cur === id) return;
@@ -669,6 +690,7 @@ async function syConnect() {
     if (!r || r.cancel) { if ($('#sy').open) $('#sy').close(); syIcon(); return; }
     sySet({on: true, auto: true, cid: SY_CFG.clientId}); SY.consent = false; $('#auto').disabled = false; $('#auto').checked = true; SY.st = 'idle'; syIcon();
     syWho(syTokGet()).then(w => { if (w) { sySet({who: w}); syIcon(); } });
+    if (shPendGet()) setTimeout(shResume, 800);   // se conectó para compartir o unirse a un proyecto (js/compartir.js): se sigue
     if (r.again || r.wait) sySoon(1000);
     syDlg('✔ Sincronizado', `<p>${r.first ? 'Se ha creado tu copia en Google Drive. ' : r.news ? 'Este dispositivo ya tiene tu biblioteca de Google Drive. ' : 'Este dispositivo ya estaba al día. '}
       La sesión queda iniciada: desde ahora cada cambio se guarda solo en tu Drive (<b>autoguardado activado</b>) hasta que cierres la sesión desde el icono 🔄.</p>`, [['Aceptar', null, true]]);

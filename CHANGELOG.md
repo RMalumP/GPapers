@@ -2,6 +2,22 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.66: proyectos compartidos con otras cuentas de Google
+- **Compartir un proyecto** (▾ del proyecto → «🤝 Compartir este proyecto…»):
+  - El proyecto pasa a guardarse en un archivo de la carpeta «GPapers» de tu Drive normal, «<nombre> (GPapers).json». La carpeta oculta no se puede compartir.
+  - Desde la misma ventana lo compartes por correo, con «Puede editar» o «Solo lectura», ves quién tiene acceso, se lo quitas y copias el enlace de invitación. Google envía el correo con el enlace dentro.
+  - Tu primer proyecto («Mi biblioteca») no cambia de sitio, porque las versiones anteriores lo leen de la carpeta oculta: se comparte una copia como proyecto nuevo.
+- **Unirse** (enlace de invitación, o ▾ → «📥 Unirse a un proyecto compartido…»): se elige el archivo en la ventana de Google (selector de archivos, *Picker*) una sola vez y el proyecto aparece en la lista, en todos tus dispositivos. Con el enlace, el archivo ya viene marcado.
+- **Sincronización** igual que la de siempre, con la fusión a tres bandas:
+  - Cada escritura lleva su identificador y los anteriores. Si dos personas escriben a la vez y una pisa a la otra, la siguiente vuelta lo detecta y fusiona contra la versión de la que partieron las dos: no se pierde nada.
+  - Justo antes de escribir se comprueba que el archivo no ha cambiado; si cambió, se vuelve a fusionar.
+  - Si alguien cambia el nombre del proyecto, cambia para todos (y el nombre del archivo en Drive).
+- **Lo personal no se comparte**: las estadísticas de lectura, la bandeja de PDF y los ajustes (salvo los tipos y estilos propios que usan los papers). Los PDF enlazados siguen siendo de cada persona.
+- **Solo lectura**: se reciben los cambios y no se sube nada; lo que cambies aquí lo sustituye lo del archivo (con aviso).
+- **Salir o borrar**: quien se unió sale con «🚪 Salir de este proyecto compartido…»; quien lo creó lo borra con su archivo. Si el archivo desaparece o te quitan el acceso, se avisa y te quedas con una copia personal o lo vuelves a elegir.
+- Permiso de Google: el de la carpeta «GPapers» (`drive.file`, el mismo de la copia de los PDF en el Drive normal). Hace falta configurar la clave del selector de Google (`SY_CFG.pickerKey`).
+- Inglés, ayuda, privacidad y una prueba nueva (prueba_compartir: dos cuentas, choque de escrituras, solo lectura, salir y quitar el acceso).
+
 ## v40.65: vista «Lista», compacta
 - **Tercera vista, «Lista»** (js/vista-lista.js), además de Tarjetas y Tabla:
   - Una fila baja por paper, en bandas alternas, con una cabecera fina de columnas que se queda arriba al bajar.
