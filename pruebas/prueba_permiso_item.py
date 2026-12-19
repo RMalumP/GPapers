@@ -97,6 +97,15 @@ with sync_playwright() as pw:
     eq('FALLO renovación sin ventana con drive.item rechazado: se repite sin él y da acceso', [req(p), p.evaluate("window.__t"), st(p)['itemNo']], [[f'{APPD} {FILE} {ITEM}', f'{APPD} {FILE}'], 'ok', True])
     c.close()
 
+    c, p = device('', True, {'itemScope': True})
+    p.goto(URL + '#sinitem'); p.reload(); p.wait_for_timeout(2600)
+    eq('#sinitem: se apaga drive.item, se quita de la dirección y avisa', [st(p)['itemNo'], st(p)['itemScope'], p.evaluate("location.hash"), p.evaluate("$('#toast').textContent.includes('ya no pedirá ni usará drive.item')")], [True, False, '', True])
+    grant(p)
+    eq('#sinitem: dar permiso ya no pide drive.item', req(p)[-1], f'{APPD} {FILE}')
+    p.goto(URL + '#conitem'); p.reload(); p.wait_for_timeout(2600); grant(p)
+    eq('#conitem: vuelve a pedirlo', [st(p)['itemNo'], req(p)[-1]], [False, f'{APPD} {FILE} {ITEM}'])
+    c.close()
+
     # ---- Con servidor de sesión
     def entrar(p):
         ENTRAR.clear(); p.evaluate("syGo(true)"); p.wait_for_timeout(1500)
