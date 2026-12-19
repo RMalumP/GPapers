@@ -28,7 +28,7 @@ const shHistGet = id => idb('readonly', st => st.get('shHist:' + id)).then(h => 
 const shHistSet = (id, h) => idb('readwrite', st => st.put(h.slice(0, SH_HIST), 'shHist:' + id)).catch(() => {});
 async function shHistPush(id, e) { const h = await shHistGet(id); if (h[0]?.rev === e.rev) h[0] = e; else h.unshift(e); await shHistSet(id, h); }
 async function shMeta(tok, fid) {
-  return (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(fid)}?fields=id,name,version,md5Checksum,modifiedTime,size,trashed,ownedByMe,capabilities(canEdit,canShare)`)).json();
+  return (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(fid)}?supportsAllDrives=true&fields=id,name,version,md5Checksum,modifiedTime,size,trashed,ownedByMe,capabilities(canEdit,canShare)`)).json();
 }
 /* Lo que hay en Drive: el archivo (de la copia descargada si no ha cambiado) con las imágenes como huellas (ver syTokS en js/drive.js).
    lost: ya no existe o esta cuenta ha perdido el acceso. */
@@ -65,7 +65,7 @@ async function shBase(id, R) {   // base de la fusión: la última versión de a
 }
 async function shUpload(tok, fid, body, name, parent) {   // sin fid: lo crea (en la carpeta parent); name: también cambia el nombre del archivo
   const meta = fid ? (name ? {name} : {}) : {name, parents: [parent], mimeType: SH_MIME, description: 'Proyecto compartido de GPapers. Ábrelo desde la aplicación; no lo edites a mano.'};
-  const r = await syDrive(tok, `/upload/drive/v3/files${fid ? '/' + encodeURIComponent(fid) : ''}?uploadType=resumable&fields=id,md5Checksum,modifiedTime,size,version`, {method: fid ? 'PATCH' : 'POST',
+  const r = await syDrive(tok, `/upload/drive/v3/files${fid ? '/' + encodeURIComponent(fid) : ''}?uploadType=resumable&supportsAllDrives=true&fields=id,md5Checksum,modifiedTime,size,version`, {method: fid ? 'PATCH' : 'POST',
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': SH_MIME}, body: JSON.stringify(meta)});
   const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
   const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': SH_MIME}, body, cache: 'no-store'});
@@ -197,7 +197,7 @@ async function shShare() {
 }
 /* ---- Personas con acceso (lo que da Google Drive) ---- */
 const SH_ROLES = {owner: 'Propietario', organizer: 'Propietario', fileOrganizer: 'Editor', writer: 'Editor', commenter: 'Lector', reader: 'Lector'};
-async function shPeople(tok, fid) { return ((await (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(fid)}/permissions?fields=permissions(id,type,role,emailAddress,displayName)`)).json()).permissions || []); }
+async function shPeople(tok, fid) { return ((await (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(fid)}/permissions?supportsAllDrives=true&fields=permissions(id,type,role,emailAddress,displayName)`)).json()).permissions || []); }
 async function shDlg() {
   ctxClose(); const p = pjCur(); if (!p || !p.sh) return;
   const d = $('#sh'), fid = p.sh, link = shLink(fid);
@@ -222,13 +222,13 @@ async function shAdd() {
   if (!p?.sh) return; if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return toast('Escribe un correo válido.', [], 3000);
   const msg = isEn() ? `I'm sharing the GPapers project «${p.name}» with you. To open it: ${shLink(p.sh)}` : `Te comparto el proyecto «${p.name}» de GPapers. Para abrirlo: ${shLink(p.sh)}`;
   try { const tok = await syToken(false);
-    await syDrive(tok, `/drive/v3/files/${encodeURIComponent(p.sh)}/permissions?sendNotificationEmail=true&emailMessage=${encodeURIComponent(msg)}&fields=id`, {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({type: 'user', role, emailAddress: em})});
+    await syDrive(tok, `/drive/v3/files/${encodeURIComponent(p.sh)}/permissions?supportsAllDrives=true&sendNotificationEmail=true&emailMessage=${encodeURIComponent(msg)}&fields=id`, {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({type: 'user', role, emailAddress: em})});
     toast(role === 'reader' ? `Compartido con ${em} (solo lectura).` : `Compartido con ${em}.`, [], 4000); shDlg();
   } catch (e) { toast(e.estado === 400 ? 'Google no ha aceptado ese correo: tiene que ser de una cuenta de Google.' : e.estado === 403 ? 'No tienes permiso para compartir este archivo.' : syErr(e), [], 6000); }
 }
 async function shRemove(pid) {
   const p = pjCur(); if (!p?.sh || !await askOk('¿Quitarle el acceso al proyecto compartido? Se quedará con una copia personal de lo que tenía.', {ok: 'Quitar acceso', danger: true})) return;
-  try { const tok = await syToken(false); await syDrive(tok, `/drive/v3/files/${encodeURIComponent(p.sh)}/permissions/${encodeURIComponent(pid)}`, {method: 'DELETE'}); shDlg(); }
+  try { const tok = await syToken(false); await syDrive(tok, `/drive/v3/files/${encodeURIComponent(p.sh)}/permissions/${encodeURIComponent(pid)}?supportsAllDrives=true`, {method: 'DELETE'}); shDlg(); }
   catch (e) { toast(syErr(e), [], 5000); }
 }
 async function shCopy() { const v = $('#shLink')?.value; if (v && await copyText(v, $('#sh'))) toast('Enlace copiado.', [], 2000); }
@@ -263,10 +263,14 @@ async function shPick(fid) {
     .setCallback(r => { if (r[P.Response.ACTION] === P.Action.PICKED && r[P.Response.DOCUMENTS]?.[0]) shJoin(r[P.Response.DOCUMENTS][0][P.Document.ID]); })
     .build().setVisible(true);
 }
+const SH_JOIN_WAIT = [800, 1500, 2500, 4000];   // reintentos al unirse (ms)
 async function shJoin(fid) {
   const had = PJ.list.find(x => x.sh === fid); if (had) return had.id === PJ.cur ? toast(`Ya tienes «${had.name}».`, [], 3000) : pjOpen(had.id);
-  let R; try { const tok = await syToken(false); R = await shRemote(tok, null, fid); } catch (e) { return say(/formato/.test(e.message) ? 'Ese archivo no es un proyecto compartido de GPapers.' : syErr(e)); }
-  if (R.lost) return say('No tienes acceso a ese archivo. Pide que lo compartan con tu cuenta de Google y vuelve a intentarlo.');
+  // Recién elegido en el selector, Google puede tardar unos segundos en dar a la app acceso al archivo (mientras, responde «no existe»): se reintenta
+  let R; try { const tok = await syToken(false);
+    for (const w of [0, ...SH_JOIN_WAIT]) { if (w) { if (w === SH_JOIN_WAIT[0]) toast('Esperando a que Google dé acceso al archivo…', [], 4000); await new Promise(r => setTimeout(r, w)); } R = await shRemote(tok, null, fid); if (!R.lost) break; }
+  } catch (e) { return say(/formato/.test(e.message) ? 'Ese archivo no es un proyecto compartido de GPapers.' : syErr(e)); }
+  if (R.lost) return say(`Google no ha dado a la app acceso a ese archivo. Comprueba que está compartido con la cuenta con la que usas GPapers${syP().who ? ` (${syP().who})` : ''} y vuelve a intentarlo.`);
   const id = R.j.pid, old = PJ.list.find(x => x.id === id);
   if (old) Object.assign(old, {sh: fid}); else PJ.list.push({id, name: pjUnique(R.name || (isEn() ? 'Shared project' : 'Proyecto compartido')), created: new Date().toISOString(), sh: fid});
   await idb('readwrite', st => st.put({ver: R.ver, j: R.j}, 'shCache:' + id)).catch(() => {});
@@ -277,6 +281,6 @@ async function shJoin(fid) {
 async function shLeave(p) {
   if (!p.shOwn) return askOk(`¿Salir del proyecto compartido «${p.name}»?\nDesaparece de tu lista en todos tus dispositivos. El proyecto sigue en el Drive de quien lo comparte y las demás personas no notan nada.`, {ok: 'Salir', danger: true});
   if (!await askOk(`¿Borrar el proyecto compartido «${p.name}»?\nSe borra también su archivo de tu Google Drive: las demás personas dejarán de recibir cambios y se quedarán con una copia personal de lo que tengan.`, {ok: 'Borrar', danger: true})) return false;
-  try { const tok = await syToken(false); await syDrive(tok, '/drive/v3/files/' + encodeURIComponent(p.sh), {method: 'DELETE'}); } catch (e) { if (e.estado !== 404) { say('No se pudo borrar el archivo de Google Drive. ' + syErr(e)); return false; } }
+  try { const tok = await syToken(false); await syDrive(tok, '/drive/v3/files/' + encodeURIComponent(p.sh) + '?supportsAllDrives=true', {method: 'DELETE'}); } catch (e) { if (e.estado !== 404) { say('No se pudo borrar el archivo de Google Drive. ' + syErr(e)); return false; } }
   return true;
 }

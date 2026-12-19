@@ -14,7 +14,8 @@ def eq(name, got, want):
 
 # ---- Google Drive simulado con varias cuentas. Carpeta oculta: de cada cuenta. Drive normal: drive.file (la app solo ve lo que creó esa cuenta o lo que eligió en el Picker)
 USERS = {'tokA': 'ana', 'tokB': 'luis', 'tokC': 'bea'}; MAIL = {u: u + '@example.com' for u in USERS.values()}; BYMAIL = {v: k for k, v in MAIL.items()}
-F = {}; GRANT = {u: set() for u in USERS.values()}; UPS = {}; SEQ = itertools.count(1); CALLS = []
+F = {}; GRANT = {u: set() for u in USERS.values()}; LAG = [0]; LAGN = {}; UPS = {}; SEQ = itertools.count(1); CALLS = []
+# LAG: veces que Google aún dice «no existe» justo después de elegir en el Picker (LAGN: lo que queda de cada archivo)
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-upload-content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE', 'access-control-expose-headers': 'Location'}
 now = lambda: time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())
 import gzip
@@ -30,6 +31,7 @@ def sees(i, u):   # ¿la app, con la cuenta u, puede abrir el archivo i?
     f = F.get(i)
     if not f: return False
     if f['app']: return f['owner'] == u
+    if LAGN.get((u, i), 0) > 0: LAGN[(u, i)] -= 1; return False
     return f['owner'] == u or (u in f['perms'] and i in GRANT[u])
 def drive(route, req):
     url = urllib.parse.urlparse(req.url); m = req.method; p = url.path; q = urllib.parse.parse_qs(url.query)
@@ -43,7 +45,7 @@ def drive(route, req):
         put(i, req.post_data_buffer); CALLS.append(('subida', u, F[i]['name'])); return ok(meta(i, u))
     u = USERS.get((req.headers.get('authorization') or '').replace('Bearer ', ''))
     if not u: return no(401)
-    if p.startswith('/__grant/'): GRANT[u].add(p.split('/')[-1]); return ok({})   # lo que hace el Picker al elegir un archivo
+    if p.startswith('/__grant/'): GRANT[u].add(p.split('/')[-1]); LAGN[(u, p.split('/')[-1])] = LAG[0]; return ok({})   # lo que hace el Picker al elegir un archivo
     if m == 'GET' and p == '/drive/v3/about': return ok({'user': {'emailAddress': MAIL[u]}})
     if m == 'GET' and p == '/drive/v3/files':
         qs = q.get('q', [''])[0]
@@ -146,7 +148,7 @@ with sync_playwright() as pw:
     cB, B = device('tokB', 'luis@example.com', '#gpshare=' + fid)
     eq('sin elegirlo en el Picker, la app de Luis no ve el archivo', B.evaluate(f"shRemote(syTokGet(), null, '{fid}').then(r => !!r.lost)"), True)
     eq('el enlace abre «Unirse» sin quitar nada más', B.evaluate("[$('#sh').open, location.hash, PJ.list.length]"), [True, '', 1])
-    B.click('#sh button:has-text("Elegir en Google Drive")'); B.wait_for_timeout(1500); B.evaluate(SYNC)
+    LAG[0] = 2; B.click('#sh button:has-text("Elegir en Google Drive")'); B.wait_for_timeout(4000); LAG[0] = 0; B.evaluate(SYNC)   # Google tarda: dos «no existe» justo después de elegirlo
     eq('el Picker: solo ese archivo, con la clave y el número del proyecto', B.evaluate("[__pv.ids, __pv.mime, __pk.key, __pk.app]"), [fid, 'application/json', 'clave-de-prueba', CID.split('-')[0]])
     eq('Luis se une: el proyecto, sus papers y el mismo id', B.evaluate("[pjCur().name, PJ.cur, pjCur().sh, pjCur().shRo, pjCur().shOwn]") + [titles(B)], ['Tesis', pid, fid, False, False, {'t1': 'Uno', 't2': 'Dos'}])
     eq('la invitación activa la función para Luis', B.evaluate("localStorage.getItem('gp-prueba1')"), '1')
@@ -184,6 +186,9 @@ with sync_playwright() as pw:
     A.evaluate("shDlg()"); A.wait_for_timeout(500); A.fill('#shEmail', 'bea@example.com'); A.select_option('#shRole', 'reader'); A.click('#sh button:has-text("Compartir")'); A.wait_for_timeout(600); A.evaluate("$('#sh').close()")
     cC, C = device('tokC', 'bea@example.com')
     C.evaluate(f"window.__pickId = '{fid}'"); C.evaluate("shJoinDlg('')"); C.click('#sh button:has-text("Elegir en Google Drive")'); C.wait_for_timeout(1500); C.evaluate(SYNC)
+    n0 = C.evaluate("PJ.list.length"); C.evaluate("window.__said = []; { const o = askDlg; askDlg = (m, b) => (__said.push(m), o(m, b)); } 0")
+    C.evaluate("shJoin('noexiste1')"); C.wait_for_timeout(10500)
+    eq('si Google nunca da acceso: reintenta y dice con qué cuenta', [C.evaluate("__said.filter(m => m.startsWith('Google no ha dado a la app acceso a ese archivo') && m.includes('bea@example.com')).length"), C.evaluate("PJ.list.length")], [1, n0])
     eq('Bea se une en solo lectura', [C.evaluate("pjCur().name"), C.evaluate("pjCur().shRo"), C.evaluate("__pv.q"), C.evaluate("db.papers.length")], ['Tesis', True, 'GPapers', 3])
     v = F[fid]['ver']; edit(C, 't1', 'title', 'Cambio de Bea'); C.evaluate(SYNC)
     eq('solo lectura: no se sube nada y se queda lo del archivo', [F[fid]['ver'], C.evaluate("db.papers.find(p => p.id === 't1').title")], [v, 'Uno (Luis)'])
