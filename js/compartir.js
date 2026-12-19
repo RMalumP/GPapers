@@ -69,7 +69,7 @@ async function shUpload(tok, fid, body, name, parent) {   // sin fid: lo crea (e
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': SH_MIME}, body: JSON.stringify(meta)});
   const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
   const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': SH_MIME}, body, cache: 'no-store'});
-  if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+  if (!u.ok) throw await syHttpErr(u);
   return u.json();
 }
 /* Escribe el resultado de la fusión. false: el archivo cambió desde que se leyó (no se escribe; la próxima vuelta vuelve a fusionar). */

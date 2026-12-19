@@ -2,6 +2,9 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.69: los errores de Google Drive dicen el motivo
+- Cuando Google Drive rechaza algo, el aviso añade el motivo que da Google (p. ej. «Detalle: drive 400 · invalid: Invalid Value»), en lugar de solo el número. Ayuda a saber qué falla al compartir.
+
 ## v40.68: unirse a un proyecto compartido, aunque Google tarde en dar acceso
 - Al elegir el archivo en la ventana de Google, Google puede tardar unos segundos en dar a la app acceso a él y, mientras, responde que no existe. Antes salía «No tienes acceso a ese archivo»; ahora la app espera y reintenta (hasta unos 9 s, con el aviso «Esperando a que Google dé acceso al archivo…»).
 - Si aun así no hay acceso, el aviso dice con qué cuenta de Google está conectada la app, para comprobar que el archivo está compartido con esa.

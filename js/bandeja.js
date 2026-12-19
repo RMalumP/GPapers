@@ -273,7 +273,7 @@ async function syVisUp(tok, id, folder, name, bytes) {
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify(id ? {name} : {name, parents: [folder], mimeType: mt})});
   const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
   const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt}, body: bytes, cache: 'no-store'});
-  if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+  if (!u.ok) throw await syHttpErr(u);
   return u.json();
 }
 const visName = s => { if (s.it) return s.it.name; const p = s.p, a = (p.authors[0] || '').split(',')[0].trim();
@@ -317,7 +317,7 @@ async function syBibUp(tok, id, folder, name, text) {
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify(id ? {name} : {name, parents: [folder], mimeType: mt})});
   const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
   const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt + '; charset=UTF-8'}, body: text, cache: 'no-store'});
-  if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+  if (!u.ok) throw await syHttpErr(u);
   return u.json();
 }
 async function syBibVis(tok, pj = PJ.cur) {

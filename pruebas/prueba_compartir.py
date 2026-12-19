@@ -189,6 +189,9 @@ with sync_playwright() as pw:
     n0 = C.evaluate("PJ.list.length"); C.evaluate("window.__said = []; { const o = askDlg; askDlg = (m, b) => (__said.push(m), o(m, b)); } 0")
     C.evaluate("shJoin('noexiste1')"); C.wait_for_timeout(10500)
     eq('si Google nunca da acceso: reintenta y dice con qué cuenta', [C.evaluate("__said.filter(m => m.startsWith('Google no ha dado a la app acceso a ese archivo') && m.includes('bea@example.com')).length"), C.evaluate("PJ.list.length")], [1, n0])
+    eq('un error de Drive enseña el motivo que da Google', C.evaluate("syHttpErr(new Response(JSON.stringify({error: {code: 400, message: 'Invalid Value', errors: [{reason: 'invalid'}]}}), {status: 400})).then(e => [e.message, e.estado, syErr(e)])"),
+       ['drive 400', 400, 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: drive 400 · invalid: Invalid Value)'])
+    eq('sin cuerpo legible, como antes', C.evaluate("syHttpErr(new Response('x', {status: 500})).then(e => syErr(e))"), 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: drive 500)')
     eq('Bea se une en solo lectura', [C.evaluate("pjCur().name"), C.evaluate("pjCur().shRo"), C.evaluate("__pv.q"), C.evaluate("db.papers.length")], ['Tesis', True, 'GPapers', 3])
     v = F[fid]['ver']; edit(C, 't1', 'title', 'Cambio de Bea'); C.evaluate(SYNC)
     eq('solo lectura: no se sube nada y se queda lo del archivo', [F[fid]['ver'], C.evaluate("db.papers.find(p => p.id === 't1').title")], [v, 'Uno (Luis)'])
