@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.64: arreglo de la fila de pestañas de Configuración
+- **Arreglado**: en Windows salía una barra de desplazamiento vertical a la derecha de las pestañas de Configuración. Las pestañas sobresalían 1 px por abajo para tapar la raya; ahora la raya se dibuja de otra forma y la fila no se desplaza en vertical.
+- **En pantallas estrechas**:
+  - Las pestañas siguen deslizándose de lado, pero sin barra.
+  - Un desvanecido a la derecha indica que hay más pestañas.
+  - La pestaña elegida sale centrada también al abrir Configuración directamente en ella (antes podía quedar cortada).
+
 ## v40.63: Configuración ordenada
 - **Seis pestañas en vez de cuatro**: General, Apariencia, Lectura y PDF, Notas y citas, Atajos, y Datos y Drive. Cada una agrupa lo suyo en bloques cortos:
   - **General**: modo de la app; idioma y texto; Instalar y avisos.
