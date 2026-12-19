@@ -87,7 +87,7 @@ function vfMenuHtml(ep) {
 function vfFunMenu(ep) {
   const m = vfMode(), me = `vfFunMenu(${ep ? 'true' : 'false'})`, menu = ep ? epMenu : vwMenu, R = ep ? EP.menuR : VW.menuR;
   const items = VF_GROUPS.map(([g, t]) => `<div class="ctxh">${t}</div>${VF.filter(f => f[1] === g).map(f => { const on = vfOnIn(m, f[0]); return `<button data-keep role="menuitemcheckbox" aria-checked="${on}" data-onclick="vfSet('${m}','${f[0]}',${on ? 0 : 1});${me}">${tick(on)}${esc(f[2])}</button>`; }).join('')}`).join('<hr>');
-  menu(R, `<button data-keep data-onclick="${ep ? 'epCfgMenu()' : 'vwCfgMenu()'}">‹ Volver</button><hr><div class="vwhint">Visor ${m === 'simple' ? 'sencillo' : 'completo'}: lo que quites aquí sigue en el ${m === 'simple' ? 'completo' : 'sencillo'}. Las dos columnas están en Configuración → Apariencia.</div><hr>${items}
+  menu(R, `<button data-keep data-onclick="${ep ? 'epCfgMenu()' : 'vwCfgMenu()'}">‹ Volver</button><hr><div class="vwhint">Visor ${m === 'simple' ? 'sencillo' : 'completo'}: lo que quites aquí sigue en el ${m === 'simple' ? 'completo' : 'sencillo'}. Las dos columnas están en Configuración → Lectura y PDF.</div><hr>${items}
     ${vfCustom(m) ? `<hr><button data-keep data-onclick="vfReset('${m}');${me}">↺ Funciones de serie</button>` : ''}`);
 }
 

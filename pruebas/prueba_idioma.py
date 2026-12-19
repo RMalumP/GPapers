@@ -26,9 +26,9 @@ with sync_playwright() as pw:
     cI, I = page('en-US')
     eq('sistema en inglés: la interfaz en inglés', I.evaluate(HEAD), ['en', 'en', 'auto', '+ New paper', 'Save (Ctrl+S)', 'Words, author:, year:, #tag', 'Example · Paper manager'])
     eq('el ejemplo, en inglés (y las citas en inglés por defecto)', I.evaluate("[db.papers[0].title, pjCur().name, db.settings.export.lang]"), ['Example paper title', 'Example', 'en'])
-    I.evaluate("openCfg('ap')"); I.wait_for_timeout(300)
-    eq('Configuración en inglés, con el ajuste de idioma', I.evaluate("[$('#cfg h2').textContent, [...document.querySelectorAll('#cfg .ctabs button')].map(b => b.textContent), [...$('#cfgLang').options].map(o => [o.value, o.textContent, o.selected])]"),
-       ['Settings', ['Appearance', 'Notes and citations', 'Shortcuts', 'Data and Drive'], [['auto', 'Automatic (system: English)', True], ['es', 'Español', False], ['en', 'English', False]]])
+    I.evaluate("openCfg('ge')"); I.wait_for_timeout(300)
+    eq('Configuración en inglés, con el ajuste de idioma', I.evaluate("[$('#cfg h2').textContent, [...document.querySelectorAll('#cfg .ctabs .cft')].map(b => b.textContent), [...$('#cfgLang').options].map(o => [o.value, o.textContent, o.selected])]"),
+       ['Settings', ['General', 'Appearance', 'Reading and PDF', 'Notes and citations', 'Shortcuts', 'Data and Drive'], [['auto', 'Automatic (system: English)', True], ['es', 'Español', False], ['en', 'English', False]]])
     I.fill('#cfgQ', 'language'); I.wait_for_timeout(200)
     eq('el buscador de ajustes busca en inglés', I.evaluate("!$('#cfgLang').closest('.ci').hidden"), True)
     I.keyboard.press('Escape')

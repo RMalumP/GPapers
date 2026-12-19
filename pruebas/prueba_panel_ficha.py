@@ -69,8 +69,8 @@ with sync_playwright() as pw:
         eq('abajo: después de todo lo demás (y se guarda con los datos)', [A.evaluate("db.settings.rpPrev"), A.evaluate("$('#rpIn').lastElementChild.classList.contains('rppv')"), A.evaluate("dirty")], ['bottom', True, True])
         A.evaluate("rpPrevSet('off')"); A.wait_for_timeout(200)
         eq('no mostrar: sin vista previa', A.evaluate("!!$('#rpIn .rppv')"), False)
-        A.evaluate("openCfg()"); A.wait_for_timeout(300)
-        eq('también en Configuración → Apariencia → Qué se ve', A.evaluate("[...$('#cfg').querySelectorAll('select')].find(s => s.closest('label')?.textContent.includes('Vista previa del PDF en el panel'))?.value"), 'off')
+        A.evaluate("openCfg('ap')"); A.wait_for_timeout(300)
+        eq('también en Configuración → Apariencia → Panel derecho', A.evaluate("[...$('#cfg').querySelectorAll('select')].find(s => s.closest('label')?.textContent.includes('Vista previa del PDF en el panel'))?.value"), 'off')
         A.evaluate("$('#cfg').close()"); A.evaluate("rpPrevSet('top')")
         eq('un valor raro en el archivo vuelve al de serie', A.evaluate("(() => { const o = {rpPrev: 'izquierda'}; setFix(o, SET_SPEC); return o.rpPrev; })()"), 'top')
         # ---- ancho

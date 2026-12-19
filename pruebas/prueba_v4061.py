@@ -66,7 +66,7 @@ with sync_playwright() as pw:
         A.evaluate("$('#cfg').close(); sbTreePosSet('top'); sbModeSet('classic')"); A.wait_for_timeout(100)
         eq('Clásica: sin pestañas', A.evaluate("$('#sbTabs').hidden"), True)
         A.evaluate("openCfg('ap')"); A.wait_for_timeout(200)
-        eq('v40.62: en Clásica, «Secciones arriba o abajo» sigue en Configuración', A.evaluate("document.querySelectorAll('#cfg [aria-label=\"Secciones arriba o abajo\"] button').length"), 2)
+        eq('v40.63: en Clásica, «Secciones arriba o abajo» no sale (solo con Carpetas)', A.evaluate("document.querySelectorAll('#cfg [aria-label=\"Secciones arriba o abajo\"] button').length"), 0)
         A.evaluate("$('#cfg').close()")
         # ---------- notas: la sección del paper por defecto
         A.evaluate("openPaper('p1'); tabSet('notes'); addNotePick(" + EV + ")"); A.wait_for_timeout(150)

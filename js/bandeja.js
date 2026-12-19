@@ -54,7 +54,7 @@ async function inboxAdd(L) {   // L: [{file, h?}]
   }
   db.inbox = [...(db.inbox || []), ...add]; markDirty(); IB.i = db.inbox.length - add.length; inboxDraw();
   toast(`${add.length === 1 ? '1 ' + docKind(add[0].name) : add.length + ' archivos'} en la bandeja «PDF por citar».`, [{t: 'Deshacer', fn: undo}], 5000);
-  if (db.settings.showInbox === false) toast('La sección «PDF por citar» está oculta: actívala en Configuración → Datos y Drive.', [], 5000);
+  if (db.settings.showInbox === false) toast('La sección «PDF por citar» está oculta: actívala en Configuración → Apariencia.', [], 5000);
   for (const it of add) if (vwCan() || isEpub(it.name)) await inboxScan(it.id, PDF_FILES.get(inKey(it.id)));   // el EPUB se lee sin PDF.js (también desde file://)
 }
 async function pdfPage1(doc) {   // miniatura de la primera página (180 px de ancho, JPEG)

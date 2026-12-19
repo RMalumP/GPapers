@@ -164,7 +164,7 @@ with sync_playwright() as pw:
             A.evaluate("$('#epMenu').hidden = true; epClose()"); A.wait_for_timeout(300)
 
             # ---- Configuración → Apariencia
-            A.evaluate("openCfg('ap'); CFG_OPEN.add('vf'); drawCfg()"); A.wait_for_timeout(300)
+            A.evaluate("openCfg('rd'); CFG_OPEN.add('vf'); drawCfg()"); A.wait_for_timeout(300)
             eq(f'{T} Configuración: bloque «Visor de PDF y EPUB» con una fila por función', A.evaluate("[!!$('#cfg .vffun'), document.querySelectorAll('#cfg .vfrow:not(.vfhd)').length]"), [True, A.evaluate("VF.length")])
             A.evaluate("document.querySelector('#cfg .vffun').scrollIntoView({block: 'start'})"); A.wait_for_timeout(200)
             shot('08_config_funciones')

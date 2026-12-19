@@ -589,3 +589,38 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 /* v40.62: la cabecera, fija arriba al bajar por la lista (Configuración → Apariencia → Qué se ve); la barra lateral y el panel derecho, debajo de ella */
 html.stk:not(.mv) header{position:sticky;top:0;z-index:30;background:var(--bg)}
 html.stk:not(.mv) aside,html.stk:not(.mv) #rp{top:var(--sbt,0px)}
+/* v40.63: Configuración ordenada. Arriba, fijos (no se mueven al bajar): título, buscador y pestañas; debajo, solo el contenido se desplaza. Ajustes en filas separadas y descripciones debajo de los botones */
+html:not(.mv) dialog#cfg{width:min(940px,96vw);height:min(780px,92vh)}dialog#cfg{overflow:hidden}dialog#cfg[open]{display:flex;flex-direction:column}
+#cfg>.dh,#cfg>#cfgQ{flex:none}
+#cfg .cfgw{flex:1;min-height:0;display:flex;flex-direction:column}
+#cfg .cnav{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:2px;margin:6px 0 0;padding:0}
+#cfg .cnav button{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:7px 12px 8px;margin-bottom:-1px}
+#cfg .cnav button:hover{background:color-mix(in srgb,var(--pri) 7%,transparent)}
+#cfg .cnav button.on{color:var(--pri)}
+#cfg .cnav .cfi{font-size:.95em}
+#cfg #cfgB{flex:1;min-height:0;overflow:auto;margin:0 -16px;padding:12px 16px 4px;scrollbar-gutter:stable}
+#cfg #cfgB>.cblk:first-child,#cfg #cfgB>.cfgsr:first-child>h3+.cblk{margin-top:4px}
+#cfg .cblk{margin:0 0 12px}#cfg .cblk>summary{font-size:calc(15px * var(--fz,1))}
+#cfg .cblk>.csb{gap:0;padding-top:2px}
+#cfg .cblk>.csb>.ci,#cfg .sct>.ci{padding:7px 0}
+#cfg .cblk>.csb>.ci+.ci,#cfg .sct>.ci+.ci{border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent)}
+#cfg .cblk>.csb>.ci>label:not(.cchk){margin:0}#cfg .ci>.cchk{margin:0}#cfg .ci>.dmode{margin:0}
+#cfg .cmode{flex-direction:column;align-items:flex-start;gap:6px}#cfg .cmode>small{flex:none;width:100%}
+#cfg .csub{padding-left:14px;border-left:2px solid var(--bd)}
+#cfg .cfgact{flex-wrap:nowrap;gap:12px;align-items:center}#cfg .cfgact>button{flex:none}#cfg .cfgact>small{opacity:.8}
+#cfg .cinfo{display:flex;flex-direction:column;gap:6px}#cfg .cinfor{flex-wrap:nowrap;gap:12px;justify-content:space-between;align-items:center}#cfg .cinfor>label{margin:0}#cfg .cinfor>button{flex:none}
+#cfg .cpal .thm{margin:0 0 8px;gap:8px}#cfg .cpalc{display:flex;flex-wrap:wrap;gap:4px}#cfg .uifz{margin:0;flex-wrap:wrap}
+#cfg .sct>.cfgnote2{margin:0 0 4px}#cfg .sct>p.row{margin:10px 0 0}
+#cfg .cfgfoot{margin:4px 0 0}
+@media (min-width:701px){
+  #cfg .ci>label:not(.cchk):has(>select,>input:not([type=checkbox])){display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,44%);align-items:center;column-gap:14px}
+  #cfg .ci>label:not(.cchk):has(>select,>input:not([type=checkbox]))>.lt{order:1}
+  #cfg .ci>label:not(.cchk):has(>select,>input:not([type=checkbox]))>:is(select,input){order:2;width:100%}
+  #cfg .ci>label:not(.cchk):has(>select,>input:not([type=checkbox]))>small.hlpt{order:3;grid-column:1/-1;margin-left:0}
+}
+@media (max-width:700px){
+  #cfg .cnav button{padding:6px 9px 7px}
+  #cfg .cfgact{flex-wrap:wrap}
+}
+#cfg .sct{margin-top:0;gap:0}#cfg .scb button[title]{min-width:0;width:30px;padding:2px 0}#cfg .scb{min-width:164px;justify-content:flex-start}
+#cfg .cfgdr{margin:0 0 4px}#cfg .cfgnote2{margin:2px 0 8px}

@@ -119,7 +119,7 @@ with sync_playwright() as pw:
     pg.evaluate("sbModeSet('classic')"); pg.wait_for_timeout(100)
     eq('Clásica: todo vuelve a su sitio, en su orden', [pg.evaluate("$('#fs-sec').parentElement === $('#sg-filt .sb') && $('#sg-filt .sb').firstElementChild.id"), pg.evaluate("[...$('#sbMain').children].map(e => e.id || e.tagName.toLowerCase()).filter(x => x !== 'button')")],
        ['fs-sec', ['sg-search', 'sg-tree', 'stSplit', 'sbBot', 'sg-sel', 'sg-sort', 'sg-filt', 'hr', 'sg-fav', 'sg-rec', 'sg-rev', 'sg-rl']])
-    pg.evaluate("openCfg && openCfg()"); pg.wait_for_timeout(200)
+    pg.evaluate("openCfg('ap')"); pg.wait_for_timeout(200)
     eq('Configuración → Apariencia: Barra lateral Clásica o Carpetas', pg.evaluate("[...document.querySelectorAll('#cfg [aria-label=\"Barra lateral\"] button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : ''))"), ['Clásica*', 'Carpetas'])
     pg.evaluate("$('#cfg').close()")
     pg.screenshot(path=str(folder / 'pruebas' / '_arbol.png')) if os.environ.get('SHOT') else None

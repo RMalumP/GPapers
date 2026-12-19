@@ -183,8 +183,8 @@ with sync_playwright() as pw:
     eq('y dice cuáles fallaron', 'sin datos en CrossRef (b.pdf)' in A.inner_text('#toast'), True)
     A.evaluate("undo()"); eq('un solo «Deshacer» las quita todas', A.evaluate(f"[db.papers.length - {n0}, db.inbox.length]"), [0, 2])
     A.evaluate("db.inbox = []; markDirty(); inboxDraw()")
-    A.evaluate("openCfg(); cfgTab('da')")
-    eq('Configuración: copia en el Drive normal y la sección de la bandeja', ('Guardar también los PDF en mi Drive normal' in A.inner_text('#cfg'), 'Mostrar la sección «PDF por citar»' in A.inner_text('#cfg')), (True, True))
+    A.evaluate("openCfg(); cfgTab('da')"); t = A.inner_text('#cfg'); A.evaluate("cfgTab('ap')")
+    eq('Configuración: copia en el Drive normal y la sección de la bandeja', ('Guardar también los PDF en mi Drive normal' in t, 'Mostrar la sección «PDF por citar»' in A.inner_text('#cfg')), (True, True))
     A.evaluate("$('#cfg').close()")
     # ---- v39.5: índice, miniaturas, notas aparte, borrar varias, modo noche
     A.evaluate("(async () => { db.papers.push(P('pi', 'Con índice', {pdf: {name: 'prueba_indice.pdf'}})); PDF_FILES.set('pi', new File([await (await fetch('pruebas/prueba_indice.pdf')).blob()], 'prueba_indice.pdf', {type: 'application/pdf'})); markDirty(); render(); pdfOpen('pi'); })(); 0"); A.wait_for_timeout(2000)

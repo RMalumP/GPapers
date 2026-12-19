@@ -31,7 +31,7 @@ with sync_playwright() as pw:
       $('#secF .cw.csub[data-sec="sa11"]').title, getComputedStyle($('#secF .cw.csub[data-sec="sa11"] .chip'), '::before').content]"""), [0, None, 'sa', 'sa1↳1', 'sa11↳2', 'sa2↳1', 'sb', 'Marco › Teorías › Weber', '"↳ "'])
     pg.click('#secF .cw[data-sec="sa1"] .chip'); pg.wait_for_timeout(100)
     eq('un clic en un chip filtra por esa sección (con sus subsecciones)', pg.evaluate("[[...F.secs], visible().map(p => p.id).sort()]"), [['sa1'], ['p2', 'p3']])
-    eq('se guarda en el proyecto y se elige en Configuración', pg.evaluate("(() => { const r = [db.settings.secView]; openCfg(); r.push([...document.querySelectorAll('#cfg [aria-label=\"Secciones de la barra\"] button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : ''))); $('#cfg').close(); return r; })()"),
+    eq('se guarda en el proyecto y se elige en Configuración', pg.evaluate("(() => { const r = [db.settings.secView]; openCfg('ap'); r.push([...document.querySelectorAll('#cfg [aria-label=\"Secciones de la barra\"] button')].map(b => b.textContent + (b.classList.contains('on') ? '*' : ''))); $('#cfg').close(); return r; })()"),
        ['chips', ['Secciones en árbol', 'En chips*']])
     pg.evaluate("F.secs.clear(); render(); stMore(new MouseEvent('click', {clientX: 40, clientY: 40}))")
     eq('⋯ de Secciones: «En árbol» / «En chips»', pg.evaluate("[...document.querySelectorAll('#ctx button')].filter(b => /En árbol|En chips/.test(b.textContent)).map(b => b.textContent.trim())"), ['En árbol', '✓ En chips (circulito y ↳)'])

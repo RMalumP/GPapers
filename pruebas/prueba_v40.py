@@ -112,8 +112,8 @@ with sync_playwright() as pw:
     A.evaluate("""(() => { const p = db.papers[0]; p.pdf = {name: 'prueba.pdf', ann: [{id: 'h1', p: 0, k: 'hl', c: '#ffd400', t: 'Una frase importante', q: [.1, .1, .5, .12]}, {id: 'h2', p: 1, k: 'hl', c: '#ffd400', t: 'Otra frase', m: 'mi comentario', q: [.1, .1, .5, .12]}]};
       p.general = 'Notas generales'; markDirty(); render(); })()"""); A.wait_for_timeout(300)
     eq('el repaso está apagado por defecto: ni barra lateral ni Ctrl+K', A.evaluate("[db.settings.showRev, $('#sg-rev').hidden, CMDS().some(c => /Repaso/.test(c[0]))]"), [False, True, False])
-    A.evaluate("openCfg('ap')"); A.wait_for_timeout(150)
-    eq('se enciende en Configuración → Apariencia', A.evaluate("(() => { const i = [...document.querySelectorAll('#cfg label')].find(l => /Repaso de subrayados/.test(l.textContent)).querySelector('input'); const was = i.checked; i.click(); return [was, db.settings.showRev]; })()"), [False, True])
+    A.evaluate("openCfg('rd')"); A.wait_for_timeout(150)
+    eq('se enciende en Configuración → Lectura y PDF', A.evaluate("(() => { const i = [...document.querySelectorAll('#cfg label')].find(l => /Repaso de subrayados/.test(l.textContent)).querySelector('input'); const was = i.checked; i.click(); return [was, db.settings.showRev]; })()"), [False, True])
     A.evaluate("$('#cfg').close()")
     eq('la barra lateral ofrece el repaso', A.evaluate("[!$('#sg-rev').hidden, $('#revN').textContent, CMDS().some(c => /Repaso/.test(c[0]))]"), [True, '(2)', True])
     A.evaluate("revOpen()"); A.wait_for_timeout(200)
