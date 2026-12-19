@@ -142,11 +142,19 @@ function shResume() {   // al volver de dar permiso (o al abrir un enlace de inv
   if (a.act === 'share') { if (PJ.list.some(p => p.id === a.id)) (a.id === PJ.cur ? shShare() : pjOpen(a.id).then(shShare)); }
   else if (a.act === 'join') shJoinDlg(a.fid || '');
 }
-function shBoot() {   // al abrir la app: enlace de invitación (#gpshare=<archivo>) o algo pendiente de antes de ir a Google
+/* ---- En pruebas (v40.66): compartir solo se ve tras abrir la app con #prueba1 (se recuerda en este navegador; #sinprueba lo quita),
+   con un enlace de invitación o si ya tienes un proyecto compartido. Para los demás la app no cambia. ---- */
+const SH_TRY = 'gp-prueba1';
+const shTry = () => { try { if (localStorage.getItem(SH_TRY) === '1') return true; } catch (e) {} return PJ.list.some(p => p.sh); };
+const shTrySet = on => { try { if (on) localStorage.setItem(SH_TRY, '1'); else localStorage.removeItem(SH_TRY); } catch (e) {} };
+function shBoot() {   // al abrir la app: #prueba1 / #sinprueba, enlace de invitación (#gpshare=<archivo>) o algo pendiente de antes de ir a Google
+  const t = /(?:^#|&)(prueba1|sinprueba)(?:&|$)/.exec(location.hash);
+  if (t) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} shTrySet(t[1] === 'prueba1');
+    toast(t[1] === 'prueba1' ? 'Modo de prueba activado en este navegador: ya puedes compartir proyectos (▾ junto al nombre del proyecto).' : 'Modo de prueba desactivado en este navegador.', [], 6000); }
   const m = /(?:^#|&)gpshare=([^&]+)/.exec(location.hash);
   if (m) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} let fid = ''; try { fid = shId(decodeURIComponent(m[1])); } catch (e) {} if (!fid) return;
     const p = PJ.list.find(x => x.sh === fid); if (p) return p.id === PJ.cur ? toast(`Ya estás en «${p.name}».`, [], 3000) : pjOpen(p.id);
-    return shJoinDlg(fid); }
+    shTrySet(true); return shJoinDlg(fid); }   // te han invitado: la función queda visible
   if (syOn() && syP().fileScope) shResume();
 }
 

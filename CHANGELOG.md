@@ -3,6 +3,7 @@
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
 ## v40.66: proyectos compartidos con otras cuentas de Google
+- **En pruebas**: solo se ve tras abrir la app una vez con **#prueba1** al final de la dirección (gpaper.es/#prueba1). Se recuerda en ese navegador y **#sinprueba** lo quita. También se activa al abrir un enlace de invitación o si ya tienes un proyecto compartido. Para los demás, la app no cambia.
 - **Compartir un proyecto** (▾ del proyecto → «🤝 Compartir este proyecto…»):
   - El proyecto pasa a guardarse en un archivo de la carpeta «GPapers» de tu Drive normal, «<nombre> (GPapers).json». La carpeta oculta no se puede compartir.
   - Desde la misma ventana lo compartes por correo, con «Puede editar» o «Solo lectura», ves quién tiene acceso, se lo quitas y copias el enlace de invitación. Google envía el correo con el enlace dentro.

@@ -117,6 +117,10 @@ with sync_playwright() as pw:
 
     # ---- Ana crea «Tesis» y lo comparte
     cA, A = device('tokA', 'ana@example.com')
+    A.click('#pjBtn')
+    eq('sin #prueba1 no se ve compartir', A.evaluate("[...document.querySelectorAll('#ctx button')].some(b => /🤝|📥/.test(b.textContent))"), False)
+    A.evaluate("ctxClose()"); A.goto('http://localhost:8811/index.html#prueba1'); A.reload(); A.wait_for_timeout(2500); A.evaluate(f"window.P = {PAPER}")
+    eq('#prueba1 lo activa en este navegador y se quita de la dirección', A.evaluate("[localStorage.getItem('gp-prueba1'), location.hash, $('#toast').textContent.includes('Modo de prueba activado')]"), ['1', '', True])
     A.evaluate("pjNew()"); A.wait_for_timeout(400); A.evaluate("pjRename('Tesis')")
     A.evaluate("db.papers.push(P('t1', 'Uno'), P('t2', 'Dos')); markDirty(); render()"); A.evaluate(SYNC)
     pid = A.evaluate("PJ.cur")
@@ -145,6 +149,7 @@ with sync_playwright() as pw:
     B.click('#sh button:has-text("Elegir en Google Drive")'); B.wait_for_timeout(1500); B.evaluate(SYNC)
     eq('el Picker: solo ese archivo, con la clave y el número del proyecto', B.evaluate("[__pv.ids, __pv.mime, __pk.key, __pk.app]"), [fid, 'application/json', 'clave-de-prueba', CID.split('-')[0]])
     eq('Luis se une: el proyecto, sus papers y el mismo id', B.evaluate("[pjCur().name, PJ.cur, pjCur().sh, pjCur().shRo, pjCur().shOwn]") + [titles(B)], ['Tesis', pid, fid, False, False, {'t1': 'Uno', 't2': 'Dos'}])
+    eq('la invitación activa la función para Luis', B.evaluate("localStorage.getItem('gp-prueba1')"), '1')
     eq('el proyecto de Luis no va a su carpeta oculta', any(F[i]['name'].startswith(f'gpapers-p-{pid}-') for i in F if F[i]['app']), False)
     B.click('#pjBtn')
     eq('menú de Luis: compartido y «Salir»', B.evaluate("[[...document.querySelectorAll('#ctx .pji')].map(b => b.textContent.trim()).find(t => t.includes('Tesis')), [...document.querySelectorAll('#ctx button.danger')].map(b => b.textContent)]"), ['✓ Tesis 🤝 compartido · 2 papers', ['🚪 Salir de este proyecto compartido…']])
