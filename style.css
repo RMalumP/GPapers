@@ -507,3 +507,31 @@ aside.fmode.fbh-tag.fbh-read.fbh-rat #sg-filt{display:none}
 aside.min.fmode #sg-tree .fh2 b,aside.min.fmode #sg-tree .fh2 .car,aside.min.fmode #secF .stn,aside.min.fmode #secF .cn,aside.min.fmode #secF .stc,aside.min.fmode #secF .sico,aside.min.fmode #secF .stempty{display:none}
 aside.min.fmode #secF .str{justify-content:center;padding:4px 0}aside.min.fmode #secF .strx{display:none}aside.min.fmode #secF .sdot{width:14px;height:14px}
 aside.min.fmode #stSplit{margin:2px}
+/* ===== v40.61: modo Carpetas: lo de abajo en pestañas (Filtros · Orden · Vistas · Recientes) y las secciones arriba o abajo ===== */
+#sbTabs[hidden]{display:none!important}
+aside.fmode #sbTabs{display:flex;align-items:center;gap:2px;position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--fg) 6%,var(--bg));padding:2px 2px 4px;margin-bottom:2px;border-bottom:1px solid var(--bd)}
+#sbTabs .sbtl{display:flex;flex:1 1 auto;min-width:0;gap:2px}
+#sbTabs .sbt{flex:none;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;padding:5px 4px;border:0;border-radius:7px;background:none;font-size:calc(12px * var(--fz,1));font-weight:600;color:inherit;opacity:.75;white-space:nowrap}
+#sbTabs .sbt .sbtn{overflow:hidden;text-overflow:ellipsis}
+#sbTabs .sbt:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);opacity:1}
+#sbTabs .sbt.on{flex:1 1 auto;background:var(--card);opacity:1;box-shadow:0 0 0 1px var(--bd)}#sbTabs .sbt:not(.on) .sbtn{display:none}#sbTabs .sbt:not(.on){padding:5px 7px}
+#sbTabs .sbt .dot{position:absolute;top:3px;right:4px}
+#sbTabs .sbx{flex:none;border:0;background:none;padding:4px 5px;border-radius:7px;font-size:calc(13px * var(--fz,1));color:inherit;opacity:.75;display:flex;align-items:center;gap:2px}
+#sbTabs .sbx:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);opacity:1}#sbTabs .sbx small{font-size:10px}
+#sbTabs .sbx[hidden]{display:none}
+aside.fmode #sbBot{gap:0}
+aside.fmode #sbBot>hr.sbsep,aside.fmode #sg-rev,aside.fmode #sg-rl{display:none!important}
+aside.fmode:not(.ft-sort) #sg-sort,aside.fmode:not(.ft-filt) #sg-filt,aside.fmode:not(.ft-fav) #sg-fav,aside.fmode:not(.ft-rec) #sg-rec{display:none!important}
+aside.fmode.ft-rec #sg-rec{display:block!important}
+aside.fmode #sg-sort>.sgh,aside.fmode #sg-filt>.sh,aside.fmode #sg-rec>.sh,aside.fmode #sg-fav .sgh .sh{display:none}
+aside.fmode #sg-fav .sgh{justify-content:flex-end;padding-top:2px}
+aside.fmode #sbBot .sg.fold>.sb{display:block}
+aside.fmode #sbBot .sg>.sb{padding-top:4px}
+aside.fmode #recE{margin:6px 8px;font-size:calc(13px * var(--fz,1))}
+aside.fmode #sg-filt .fs{margin-top:2px}
+/* las secciones abajo: lo de abajo pasa arriba (tras la búsqueda) y el árbol, al final */
+aside.fmode.fdown #sbBot{order:1}aside.fmode.fdown #stSplit{order:2}aside.fmode.fdown #sg-tree{order:3}
+aside.min.fmode #sbTabs .sbtn,aside.min.fmode #sbTabs .sbx{display:none}aside.min.fmode #sbTabs{flex-direction:column}
+/* el árbol ocupa lo que necesita, hasta su parte del alto (--sth); lo que sobra, para lo de abajo. El pie, en una línea */
+aside.fmode #sg-tree{flex:0 1 auto;max-height:calc(var(--sth,.6) * 100%)}
+aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:11px;margin:0 4px}
