@@ -638,7 +638,7 @@ function syClick(e) {
   ctxShow({preventDefault() {}, stopPropagation() {}, ...at}, `<div class="ctxh">Google Drive${p.who ? ' · ' + esc(p.who) : ''}<br>${esc(SY_TXT[st])}${p.last ? ' · ' + syAgo(p.last) : ''}${SY.ms ? `<br><small>Última vuelta: ${(SY.ms / 1000).toLocaleString('es', {maximumFractionDigits: 1})} s</small>` : ''}</div>`
     + (st === 'reconnect' ? '<button data-onclick="ctxClose();syConnect()">🔑 Volver a conectar</button>' : '')
     + `<button data-onclick="ctxClose();syNow()">🔄 Sincronizar ahora</button><button data-onclick="ctxClose();syAutoSet(!syAuto())">${tick(syAuto())}Autoguardado en Drive</button>`
-    + '<button data-onclick="ctxClose();syIntro()">❔ ¿Cómo funciona?</button><button data-onclick="ctxClose();syLogout()">🚪 Cerrar sesión</button><button class="danger" data-onclick="ctxClose();syWipe()">🗑 Borrar mis datos de Google Drive</button>');
+    + '<button data-onclick="ctxClose();syIntro()">❔ ¿Cómo funciona?</button><button data-onclick="ctxClose();syLogout()">🚪 Cerrar sesión</button><button class="danger" data-onclick="ctxClose();syLeaveWipe()">🧹 Cerrar sesión y borrar este dispositivo</button><button class="danger" data-onclick="ctxClose();syWipe()">🗑 Borrar mis datos de Google Drive</button>');
 }
 async function syNow() {
   const r = await syRun(false, true);
@@ -716,6 +716,25 @@ async function syLogout(quiet) {
   PJ.list = PJ.list.filter(p => !p.remote); pjSave(); pjShow();   // los proyectos que solo están en Drive dejan de verse aquí (siguen en tu Drive)
   $('#auto').checked = auto; if (!FSA) $('#auto').disabled = true; syIcon(); if ($('#pv').open) openPriv(); if ($('#cfg').open) drawCfg();
   if (!quiet) toast('Sesión de Google Drive cerrada. Tus datos siguen en este dispositivo y en tu Drive.', [], 5000);
+}
+/* Cerrar sesión y borrar este dispositivo (ordenadores que no son tuyos): primero sube lo pendiente; si no puede, no borra nada.
+   Después cierra la sesión y vacía todo lo de GPapers en este navegador (IndexedDB y los gp-* de localStorage). Tu Google Drive no se toca. */
+async function syLeaveWipe() {
+  if (!syOn() || TAB.passive) return;
+  const pdf = !db.settings.pdfDrive;
+  if (!await askOk(`Se subirán a Google Drive los cambios pendientes, se cerrará la sesión y se borrará de este navegador todo lo de GPapers: proyectos, ${pdf ? 'PDF guardados aquí (no se suben a tu Drive), ' : ''}copias de seguridad y ajustes. Lo que hay en tu Google Drive no se toca.\nPensado para un ordenador que no es tuyo.`, {ok: 'Cerrar sesión y borrar', danger: true})) return;
+  toast('Subiendo a Google Drive lo pendiente…', [], 0, 'sy');
+  try { await syRun(true, true); await syStoredAll(); }
+  catch (e) { syToastOff(); return say('No se ha borrado nada: no se pudo subir lo pendiente a Google Drive. ' + syErr(e)); }
+  syToastOff();
+  const left = PJ.list.filter(p => !p.remote && (p.id === PJ.cur ? dirty : p.dirty)).map(p => '«' + p.name + '»');
+  if (left.length && !await askOk(`No se han podido subir a Google Drive los cambios de ${left.join(', ')}. Si sigues, se pierden.`, {ok: 'Borrar igualmente', danger: true})) return;
+  await syLogout(true);
+  BOOTED = false; RELOADING = true; clearTimeout(tSes); clearTimeout(tUi); clearTimeout(timer); dirty = false; window.onbeforeunload = null;   // a partir de aquí no se guarda nada más
+  try { await idb('readwrite', st => st.clear()); }
+  catch (e) { BOOTED = true; RELOADING = false; return say(`Se ha cerrado la sesión, pero no se pudieron borrar los datos de este navegador (${e?.name || 'IndexedDB'}). Bórralos desde los ajustes del navegador.`); }
+  for (const S of [localStorage, sessionStorage]) try { Object.keys(S).filter(k => k.startsWith('gp-')).forEach(k => S.removeItem(k)); } catch (e) {}
+  location.replace(location.pathname + location.search);   // arranca limpia
 }
 async function syWipe() {
   const only = PJ.list.filter(p => p.remote).map(p => '«' + p.name + '»');
