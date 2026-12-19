@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.72: drive.item apagado (estropeaba compartir y unirse)
+- Con `drive.item` en el acceso, Google rechazaba buscar la carpeta «GPapers» (`drive 400 · badRequest`, paso «carpeta») y no daba a la app acceso al archivo elegido en el selector al unirse (404). Sin él, compartir funcionaba.
+- Ya no se pide, ni siquiera con #prueba1. Solo se pide si se activa a propósito con **#conitem** (#sinitem lo vuelve a apagar).
+- La ventana de Google da solo los permisos que pide la app (`include_granted_scopes: false`), así un `drive.item` dado antes no vuelve a colarse en el acceso.
+- Con el servidor de sesión el permiso duradero sigue llevando lo que se dio: quien ya dio `drive.item` debe quitar GPapers en su cuenta de Google (Seguridad → Conexiones con terceros) y volver a conectar.
+
 ## v40.71: «Cerrar sesión y borrar este dispositivo»
 - Nuevo botón en el menú 🔄 y en Configuración → Google Drive, pensado para ordenadores que no son tuyos.
 - Primero sube a Google Drive lo pendiente; si no puede, no borra nada. Si algún proyecto no se pudo subir, lo dice y pregunta antes de seguir.

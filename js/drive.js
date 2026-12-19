@@ -289,11 +289,14 @@ function syGesture() {   // sin acceso: el siguiente clic o tecla (en cualquier 
 const syGis = () => window.google?.accounts?.oauth2 ? Promise.resolve() : new Promise((ok, ko) => {
   const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ok; s.onerror = () => ko(Error('red')); document.head.appendChild(s); });
 const SY_ITEM = 'https://www.googleapis.com/auth/drive.item';   // en pruebas (#prueba1, js/compartir.js): las carpetas y archivos que el usuario elige en el selector de Google
-const syItemWant = () => typeof shTry === 'function' && shTry() && !syP().itemNo;   // itemNo: Google no lo aceptó una vez; no se vuelve a pedir
+// v40.72: apagado salvo que se active con #conitem (itemNo === false). Con drive.item, Google rechazaba buscar la carpeta «GPapers» (400) y no daba acceso
+// al archivo elegido en el selector (404). itemNo: true = no pedirlo (también si Google no lo aceptó)
+const syItemOn = () => syP().itemNo === false;
+const syItemWant = () => typeof shTry === 'function' && shTry() && syItemOn();
 // drive.file solo si se activó la copia en el Drive normal (js/bandeja.js); drive.item solo al pedir ese permiso en modo de pruebas, o si ya se dio (las renovaciones sin ventana no pueden pedir uno nuevo)
 const syScopes = file => 'https://www.googleapis.com/auth/drive.appdata' + (file || syP().fileScope ? ' https://www.googleapis.com/auth/drive.file' : '')
-  + ((file && syItemWant()) || (syP().itemScope && !syP().itemNo) ? ' ' + SY_ITEM : '');
-const syItemBad = (e, sc) => /invalid_scope/i.test(String(e || '')) && String(sc || '').includes('drive.item') && !syP().itemNo && (sySet({itemNo: true, itemScope: false}), true);   // Google rechaza drive.item: se marca y se sigue sin él
+  + ((file && syItemWant()) || (syP().itemScope && syItemOn()) ? ' ' + SY_ITEM : '');
+const syItemBad = (e, sc) => /invalid_scope/i.test(String(e || '')) && String(sc || '').includes('drive.item') && syItemOn() && (sySet({itemNo: true, itemScope: false}), true);   // Google rechaza drive.item: se marca y se sigue sin él
 function syToken(inter) {   // inter = false: renueva el acceso sin ventana (solo si ya se dio el permiso y sigue abierta la sesión de Google)
   const t = syTokGet(); if (t) return Promise.resolve(t);
   if (SY.tokP) return SY.tokP;   // ya se está pidiendo (p. ej. desde el clic que reconecta): no se abre otra ventana
@@ -303,7 +306,7 @@ function syTokAsk(inter) {
   if (sySrv()) return sySrvTok().catch(e => { if (!e.caido) throw e; return syTokAsk(inter); });   // con servidor: sin ventana, con la llave; caído: la ventana de antes
   return syGis().then(() => new Promise((ok, ko) => {
     const lim = inter ? 0 : setTimeout(() => ko(Error('silencio')), 15000), fin = () => clearTimeout(lim), sc = syScopes();
-    google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: sc, ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
+    google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: sc, include_granted_scopes: false, ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
       callback: r => { fin(); if (r && r.access_token) { syTokPut(r.access_token, +r.expires_in); syScopeSeen(r.scope); ok(r.access_token); } else if (syItemBad(r && r.error, sc)) syTokAsk(inter).then(ok, ko); else ko(Error(r && r.error || 'denegado')); },
       error_callback: e => { fin(); ko(Error(e && e.type || 'cerrada')); }}).requestAccessToken({prompt: inter ? '' : 'none'});
   }));
@@ -338,7 +341,7 @@ async function sySrvTok() {
 }
 function syGo(file) {   // a la página de permiso de Google (file: también la carpeta «GPapers» del Drive normal); antes se guarda la copia de trabajo, como en twaGo
   const est = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const al = file || syP().fileScope ? SY_FILE + ((file && syItemWant()) || (syP().itemScope && !syP().itemNo) ? ' ' + SY_ITEM : '') : '';   // drive.item: como en syScopes
+  const al = file || syP().fileScope ? SY_FILE + ((file && syItemWant()) || (syP().itemScope && syItemOn()) ? ' ' + SY_ITEM : '') : '';   // drive.item: como en syScopes
   try { localStorage.setItem('gp-sync-est', JSON.stringify({est, file: !!file, item: al.includes('drive.item')})); } catch (e) {}
   const q = new URLSearchParams({app: 'gpapers', estado: est, volver: location.href.split('#')[0]});
   if (syP().who) q.set('cuenta', syP().who);

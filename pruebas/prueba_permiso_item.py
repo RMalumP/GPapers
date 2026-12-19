@@ -14,9 +14,9 @@ def eq(name, got, want):
 FILE, ITEM, APPD = 'https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/drive.item', 'https://www.googleapis.com/auth/drive.appdata'
 # Google simulado: anota cada petición de permiso y contesta según window.__resp (por defecto, da todo lo pedido)
 GOOGLE = """window.__req = []; window.__resp = sc => ({access_token: 'tok' + __req.length, expires_in: 3599, scope: sc});
-window.google = {accounts: {oauth2: {initTokenClient: o => ({requestAccessToken: a => { __req.push([o.scope, a && a.prompt]); const r = __resp(o.scope); setTimeout(() => o.callback(r), 0); }})}}};"""
+window.google = {accounts: {oauth2: {initTokenClient: o => ({requestAccessToken: a => { __req.push([o.scope, a && a.prompt, o.include_granted_scopes]); const r = __resp(o.scope); setTimeout(() => o.callback(r), 0); }})}}};"""
 def start(srv, prueba, extra=None):
-    st = {'on': True, 'auto': False, 'cid': CID, 'who': 'ana@example.com', 'dev': 'd1'}; st.update(extra or {})
+    st = {'on': True, 'auto': False, 'cid': CID, 'who': 'ana@example.com', 'dev': 'd1', **({'itemNo': False} if prueba else {})}; st.update(extra or {})
     return (f"window.SY_SERVER = {json.dumps(srv)};\n" + GOOGLE +
             f"\nif (!sessionStorage.getItem('ini')) {{ sessionStorage.setItem('ini', '1'); localStorage.setItem('gp-sync', {json.dumps(json.dumps(st))}); "
             + ("localStorage.setItem('gp-prueba1', '1'); " if prueba else "localStorage.removeItem('gp-prueba1'); ") + "}")
@@ -45,6 +45,13 @@ with sync_playwright() as pw:
     grant = lambda p: (p.evaluate("syGrantFile()"), p.wait_for_timeout(300))
 
     # ---- Sin servidor (ventana de Google)
+    c, p = device('', True, {'itemNo': None})
+    grant(p)
+    eq('v40.72: con #prueba1 pero sin #conitem, drive.item no se pide', req(p), [f'{APPD} {FILE}'])
+    eq('la ventana de Google da solo lo pedido (no arrastra permisos de antes)', p.evaluate("__req.map(r => r[2])"), [False])
+    p.evaluate("localStorage.removeItem('gp-sync-token'); syTokAsk(false)"); p.wait_for_timeout(300)
+    eq('tampoco al renovar sin ventana', p.evaluate("__req.map(r => r[2])"), [False, False])
+    c.close()
     c, p = device('', False)
     eq('sin #prueba1: el permiso de la carpeta no pide drive.item', p.evaluate("syScopes(true)"), f'{APPD} {FILE}')
     grant(p)
