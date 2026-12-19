@@ -21,6 +21,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Las herramientas** (Preparar la búsqueda, Recuperar el proyecto de prueba, Comprobar retractados) llevan la explicación al lado del botón.
 - **Sin cambios en los datos**: ningún ajuste cambia de nombre ni de valor, y el buscador de ajustes sigue contando las coincidencias de cada pestaña.
 - La ayuda y los avisos dicen ya en qué pestaña está cada ajuste. Todo traducido al inglés.
+- **Menos pruebas**: de 69 archivos a 14. Queda una prueba de navegador por área (principal, proyectos, sincronización, visor, EPUB, Word, móvil, idioma y nombres de los `data-on`), más las rápidas de versión, eventos, citas, extensión y VS Code. GitHub las pasa en 3 grupos en vez de 5.
 
 ## v40.62: arreglos de las pestañas del panel derecho y de la barra Carpetas
 - **Arreglado**: con el editor (o el PDF) abierto en el panel, la pestaña «Ficha» no volvía a la ficha: el panel seguía enseñando el editor. Ahora se ve siempre la pestaña elegida y lo demás sigue abierto en la suya.
