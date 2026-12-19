@@ -518,7 +518,7 @@ aside.fmode #sbTabs{display:flex;align-items:center;gap:2px;position:sticky;top:
 #sbTabs .sbt .dot{position:absolute;top:3px;right:4px}
 #sbTabs .sbx{flex:none;border:0;background:none;padding:4px 5px;border-radius:7px;font-size:calc(13px * var(--fz,1));color:inherit;opacity:.75;display:flex;align-items:center;gap:2px}
 #sbTabs .sbx:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);opacity:1}#sbTabs .sbx small{font-size:10px}
-#sbTabs .sbx[hidden]{display:none}
+#sbTabs .sbx[hidden],#sbTabs .sbt[hidden]{display:none}
 aside.fmode #sbBot{gap:0}
 aside.fmode #sbBot>hr.sbsep,aside.fmode #sg-rev,aside.fmode #sg-rl{display:none!important}
 aside.fmode:not(.ft-sort) #sg-sort,aside.fmode:not(.ft-filt) #sg-filt,aside.fmode:not(.ft-fav) #sg-fav,aside.fmode:not(.ft-rec) #sg-rec{display:none!important}
@@ -531,13 +531,14 @@ aside.fmode #recE{margin:6px 8px;font-size:calc(13px * var(--fz,1))}
 aside.fmode #sg-filt .fs{margin-top:2px}
 /* las secciones abajo: lo de abajo pasa arriba (tras la búsqueda) y el árbol, al final */
 aside.fmode.fdown #sbBot{order:1}aside.fmode.fdown #stSplit{order:2}aside.fmode.fdown #sg-tree{order:3}
-aside.min.fmode #sbTabs .sbtn,aside.min.fmode #sbTabs .sbx{display:none}aside.min.fmode #sbTabs{flex-direction:column}
+aside.min.fmode #sbTabs .sbtn,aside.min.fmode #sbTabs .sbx,aside.min.fmode #sbTabs .sbt .dot{display:none}aside.min.fmode #sbTabs{flex-direction:column;border-bottom:0;padding:2px 0}
+aside.min.fmode #sbTabs .sbtl{flex-direction:column;width:100%;gap:2px}aside.min.fmode #sbTabs .sbt{flex:none;width:100%;padding:7px 0;justify-content:center;box-shadow:none}aside.min.fmode #sbTabs .sbt.on{background:none}
 /* el árbol ocupa lo que necesita, hasta su parte del alto (--sth); lo que sobra, para lo de abajo. El pie, en una línea */
 aside.fmode #sg-tree{flex:0 1 auto;max-height:calc(var(--sth,.6) * 100%)}
 aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:11px;margin:0 4px}
 /* ===== v40.61: pestañas del panel derecho (Ficha · editor · PDF · notas) ===== */
 #rp{container:rpbox/inline-size}
-@container rpbox (max-width:520px){#rpTabs .rptab:not(.on) .rptn{display:none}#rpTabs .rptb .bl{display:none}}
+@container rpbox (max-width:420px){#rpTabs .rptb .bl{display:none}}
 #rpTabs{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px 0 10px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--fg) 4%,var(--bg))}
 #rpTabs[hidden]{display:none}
 #rpTabs .rptl{display:flex;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -567,11 +568,9 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 .rphl{margin:0 0 10px;padding-left:18px;font-size:calc(13px * var(--fz,1));opacity:.85}
 .rph4{margin:10px 0 4px;font-size:calc(13px * var(--fz,1))}.rphrec{display:flex;flex-direction:column;gap:2px}.rphrec .rec{text-align:left}
 /* el editor al lado del PDF o en el panel: pestañas en una fila de iconos (el nombre, en la elegida) */
-#dlg.vwdock .dtabs{display:flex;gap:2px;margin:4px 0 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--bd)}
-#dlg.vwdock .dtabs button{flex:none;display:flex;align-items:center;gap:4px;padding:6px 8px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;opacity:.65;color:inherit}
+#dlg.vwdock .dtabs{display:flex;flex-wrap:wrap;gap:0 2px;margin:4px 0 10px;border-bottom:1px solid var(--bd)}
+#dlg.vwdock .dtabs button{flex:none;display:flex;align-items:center;gap:4px;padding:6px 7px;font-size:calc(13px * var(--fz,1));white-space:nowrap;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;opacity:.65;color:inherit}
 #dlg.vwdock .dtabs button.on{opacity:1;border-bottom-color:var(--pri);font-weight:600;background:none;color:inherit}
-#dlg.vwdock .dtabs button:not(.on) .dtn{display:none}
-@container vwdlg (min-width:560px){#dlg.vwdock .dtabs button:not(.on) .dtn{display:inline}}
 #dlg.vwdock .grid{grid-template-columns:1fr}
 @container vwdlg (min-width:560px){#dlg.vwdock .grid{grid-template-columns:1fr 1fr}}
 /* notas: secciones de arriba y etiquetas propias */
@@ -582,3 +581,11 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 .ntagin{padding:4px 8px}.ntagin input{width:100%}.ntagl{max-height:220px;overflow:auto}
 .ntagf{margin-top:6px;padding-top:4px;border-top:1px dashed var(--bd)}.ntagf>small{display:block;opacity:.75;margin:0 0 2px 2px}
 .grid label.cchk,.svf label.cchk{flex-direction:row!important;align-items:center}
+/* v40.62: «Seguir leyendo», más bajo y discreto (el mismo diseño) */
+#cont{margin:4px 0 8px;border-radius:8px;font-size:calc(13px * var(--fz,1))}
+#cont .cmain{padding:3px 10px;gap:6px;align-items:center;font-size:inherit;line-height:1.35}
+#cont .cmain small{font-size:calc(12px * var(--fz,1))}
+#cont .cx{padding:0 9px;font-size:calc(12px * var(--fz,1));line-height:1}
+/* v40.62: la cabecera, fija arriba al bajar por la lista (Configuración → Apariencia → Qué se ve); la barra lateral y el panel derecho, debajo de ella */
+html.stk:not(.mv) header{position:sticky;top:0;z-index:30;background:var(--bg)}
+html.stk:not(.mv) aside,html.stk:not(.mv) #rp{top:var(--sbt,0px)}

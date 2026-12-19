@@ -136,8 +136,10 @@ const SB_MOVE = ['#sg-sel', '#sg-sort', '#sg-filt', '#sbMain > hr.sbsep', '#sg-f
 const SB_TABS = [['filt', '🎚️', 'Filtros', () => ['tag', 'read', 'rat'].some(sbBotOn)], ['sort', '⇅', 'Orden', () => sbBotOn('sort')], ['fav', '⭐', 'Vistas', () => sbBotOn('fav')], ['rec', '🕘', 'Recientes', () => sbBotOn('rec')]];
 const sbTreeDown = () => db.settings.sbTreePos === 'bottom';
 function sbTreePosSet(v) { db.settings.sbTreePos = v === 'bottom' ? 'bottom' : 'top'; markDirty(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); }
+function sbSwSet(on) { db.settings.sbSwHide = !on; markDirty(); sbTabsDraw(); }   // v40.62: el botón ⤓/⤒ de la barra, a la vista o no
 function sbTreeFlip() { sbTreePosSet(sbTreeDown() ? 'top' : 'bottom'); }
-function sbTab(k) { try { localStorage.setItem('gp-sbtab', k); } catch (e) {} sbTabsDraw(); const b = $(`#sbTabs [data-t="${k}"]`); if (b && document.activeElement?.closest?.('#sbTabs')) b.focus(); }
+function sbTab(k) { const a = $('#side'); if (a?.classList.contains('min')) { a.classList.remove('min'); uiSoon(); }   // v40.62: con la barra plegada, un icono la despliega en esa pestaña
+  try { localStorage.setItem('gp-sbtab', k); } catch (e) {} sbTabsDraw(); const b = $(`#sbTabs [data-t="${k}"]`); if (b && document.activeElement?.closest?.('#sbTabs')) b.focus(); }
 function sbTabKey(e) { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return; const B = [...document.querySelectorAll('#sbTabs .sbt:not([hidden])')], i = B.indexOf(e.target.closest('.sbt')); if (i < 0) return; e.preventDefault();
   const j = e.key === 'Home' ? 0 : e.key === 'End' ? B.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + B.length) % B.length; sbTab(B[j].dataset.t); }
 function sbTabsDraw() {
@@ -150,7 +152,7 @@ function sbTabsDraw() {
   const so = bar.querySelector('[data-t="sort"]'); if (so) so.title = 'Orden: ' + ($('#sortSum')?.textContent || '');
   const rec = $('#recE'); if (rec) rec.hidden = !!$('#recL')?.children.length;
   for (const k of ['rev', 'rl']) { const x = bar.querySelector(`.sbx[data-x="${k}"]`); if (x) { x.hidden = !sbBotOn(k) || !!$('#sg-' + k)?.hidden; const n = $(k === 'rev' ? '#revN' : '#rlN'); x.querySelector('small').textContent = n?.textContent || ''; } }
-  const sw = bar.querySelector('.sbsw'); if (sw) { const d = sbTreeDown(); sw.textContent = d ? '⤒' : '⤓'; sw.title = d ? 'Poner las secciones arriba' : 'Poner las secciones abajo'; sw.setAttribute('aria-label', sw.title); }
+  const sw = bar.querySelector('.sbsw'); if (sw) { sw.hidden = !!db.settings.sbSwHide; const d = sbTreeDown(); sw.textContent = d ? '⤒' : '⤓'; sw.title = d ? 'Poner las secciones arriba' : 'Poner las secciones abajo'; sw.setAttribute('aria-label', sw.title); }
 }
 function sbTabsMake() {   // la fila de pestañas, una vez
   if ($('#sbTabs')) return; const bot = $('#sbBot'); if (!bot) return;
