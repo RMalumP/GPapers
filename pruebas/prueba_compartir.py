@@ -97,7 +97,7 @@ GOOGLE = """window.SY_SERVER = ''; window.SY_PICKER_KEY = 'clave-de-prueba';
 window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => setTimeout(() => c.callback({access_token: window.__tokv, expires_in: 3600, scope: c.scope}), 5)}), revoke: (t, cb) => cb && cb()}},
   picker: {ViewId: {DOCS: 'docs'}, DocsViewMode: {LIST: 'list'}, Response: {ACTION: 'action', DOCUMENTS: 'docs'}, Action: {PICKED: 'picked'}, Document: {ID: 'id'},
     DocsView: class { constructor() { window.__pv = {}; } setMimeTypes(m) { __pv.mime = m; return this; } setMode() { return this; } setIncludeFolders() { return this; } setFileIds(f) { __pv.ids = f; return this; } setQuery(q) { __pv.q = q; return this; } },
-    PickerBuilder: class { constructor() { this.o = {}; } setOAuthToken(t) { this.o.tok = t; return this; } setDeveloperKey(k) { this.o.key = k; return this; } setAppId(a) { this.o.app = a; return this; } setLocale() { return this; } addView() { return this; } setTitle() { return this; }
+    PickerBuilder: class { constructor() { this.o = {}; } setAuthUser(u) { window.__pkUser = u; return this; } setOAuthToken(t) { this.o.tok = t; return this; } setDeveloperKey(k) { this.o.key = k; return this; } setAppId(a) { this.o.app = a; return this; } setLocale() { return this; } addView() { return this; } setTitle() { return this; }
       setCallback(c) { this.o.cb = c; return this; } build() { const o = this.o; window.__pk = {key: o.key, app: o.app};
         return {setVisible: () => { const id = window.__pickId || __pv.ids; fetch('https://www.googleapis.com/__grant/' + id, {headers: {Authorization: 'Bearer ' + o.tok}}).then(() => o.cb({action: 'picked', docs: [{id}]})); }}; } }}};"""
 def login(tok, who): return f"""if (!sessionStorage.getItem('nologin')) {{ window.__tokv = '{tok}';
@@ -152,6 +152,7 @@ with sync_playwright() as pw:
     LAG[0] = 2; B.click('#sh button:has-text("Elegir en Google Drive")'); B.wait_for_timeout(4000); LAG[0] = 0; B.evaluate(SYNC)   # Google tarda: dos «no existe» justo después de elegirlo
     eq('el Picker: solo ese archivo, con la clave y el número del proyecto', B.evaluate("[__pv.ids, __pv.mime, __pk.key, __pk.app]"), [fid, 'application/json', 'clave-de-prueba', CID.split('-')[0]])
     eq('Luis se une: el proyecto, sus papers y el mismo id', B.evaluate("[pjCur().name, PJ.cur, pjCur().sh, pjCur().shRo, pjCur().shOwn]") + [titles(B)], ['Tesis', pid, fid, False, False, {'t1': 'Uno', 't2': 'Dos'}])
+    eq('con varias cuentas abiertas: el selector usa la cuenta de la app', B.evaluate("window.__pkUser"), 'luis@example.com')
     eq('la invitación activa la función para Luis', B.evaluate("localStorage.getItem('gp-prueba1')"), '1')
     eq('el proyecto de Luis no va a su carpeta oculta', any(F[i]['name'].startswith(f'gpapers-p-{pid}-') for i in F if F[i]['app']), False)
     B.click('#pjBtn')

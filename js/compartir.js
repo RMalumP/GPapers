@@ -245,6 +245,7 @@ function shJoinDlg(fid) {
     <li>${fid ? 'Pulsa «Elegir en Google Drive» y, en la ventana de Google, elige el archivo «… (GPapers).json» (ya viene marcado).' : 'Pulsa «Elegir en Google Drive» y, en la ventana de Google, elige el archivo «… (GPapers).json» (está en «Compartidos conmigo»).'}</li>
     <li>El proyecto aparece en tu lista y se sincroniza solo, como los tuyos. Solo hay que elegirlo una vez: sirve para todos tus dispositivos.</li></ol>
     <p class="empty"><small>La aplicación solo podrá abrir el archivo que elijas; nada más de tu Drive.</small></p>
+    <p class="empty"><small>Si la ventana de Google pide iniciar sesión o luego dice que no hay acceso: con varias cuentas de Google abiertas en este navegador, usa un perfil o una ventana con solo la cuenta de la app; en una ventana de incógnito o con la protección contra rastreo de Firefox, abre la app en una ventana normal o desactiva la protección para esta web.</small></p>
     <div class="row sybt"><button class="pri" data-onclick="shPick('${esc(fid || '')}')">Elegir en Google Drive</button></div>`;
   if (!d.open) d.showModal();
 }
@@ -262,7 +263,11 @@ async function shPick(fid) {
   if (fid && typeof v.setFileIds === 'function') v.setFileIds(fid);   // del enlace de invitación: solo ese archivo
   else if (typeof v.setQuery === 'function') v.setQuery('GPapers');
   if ($('#sh').open) $('#sh').close();
-  new P.PickerBuilder().setOAuthToken(tok).setDeveloperKey(SY_CFG.pickerKey).setAppId(SY_CFG.appId).setLocale(isEn() ? 'en' : 'es').addView(v)
+  const B = new P.PickerBuilder();
+  // con varias cuentas de Google abiertas en el navegador, el selector usa la principal y no la de la app (pide iniciar sesión o da acceso a la otra):
+  // setAuthUser (sin documentar; solo si existe) le dice cuál usar
+  if (syP().who && typeof B.setAuthUser === 'function') try { B.setAuthUser(syP().who); } catch (e) {}
+  B.setOAuthToken(tok).setDeveloperKey(SY_CFG.pickerKey).setAppId(SY_CFG.appId).setLocale(isEn() ? 'en' : 'es').addView(v)
     .setTitle(isEn() ? 'Choose the shared project (GPapers)' : 'Elige el proyecto compartido (GPapers)')
     .setCallback(r => { if (r[P.Response.ACTION] === P.Action.PICKED && r[P.Response.DOCUMENTS]?.[0]) shJoin(r[P.Response.DOCUMENTS][0][P.Document.ID]); })
     .build().setVisible(true);
