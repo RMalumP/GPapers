@@ -2,6 +2,16 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.62: arreglos de las pestañas del panel derecho y de la barra Carpetas
+- **Arreglado**: con el editor (o el PDF) abierto en el panel, la pestaña «Ficha» no volvía a la ficha: el panel seguía enseñando el editor. Ahora se ve siempre la pestaña elegida y lo demás sigue abierto en la suya.
+- **Pestañas más claras**: las del panel se llaman Ficha, Editar, PDF y Notas, y las del editor (en el panel y al lado del PDF) Todo, Datos, Cita, Notas, Clasificar e Historial, solo con su nombre: los iconos se veían de tamaños y estilos distintos según el sistema. Si no caben, pasan a una segunda línea.
+- **Arreglado**: con la barra lateral plegada en el modo Carpetas, la fila de pestañas de abajo salía cortada. Ahora va en una columna de iconos y pulsar uno despliega la barra en esa pestaña.
+- **Arreglado**: la pestaña Recientes salía aunque estuviera desactivada en «Qué se ve debajo».
+- **La cabecera, fija arriba** al bajar por la lista, con la barra lateral y el panel derecho debajo de ella (de serie; se quita en Configuración → Apariencia → Qué se ve, `settings.stickyBar`). Solo en el ordenador.
+- **«Seguir leyendo», más bajo**: la franja sobre la lista ocupa menos alto (mismo diseño, letra algo más pequeña).
+- **Secciones arriba o abajo, siempre en Configuración** (Apariencia → Barra lateral), también con la barra Clásica, y una casilla para quitar el botón ⤓/⤒ de la barra (`settings.sbSwHide`).
+- **Pruebas**: `prueba_v4061.py` comprueba que «Ficha» y «Editar» cambian de verdad lo que se ve, la barra plegada y Recientes desactivada.
+
 ## v40.61: pestañas en el panel derecho (editor, PDF y notas a la vez), barra Carpetas en pestañas y notas con secciones de arriba y etiquetas propias
 - **Editar en el panel derecho, sin ventana**: con el panel ▥ abierto, «✎ Editar» de la ficha (y «Editar» o el doble clic en la lista) abre el editor entero dentro del panel, con todas sus pestañas (Todo, Datos, Cita, Notas, Clasificar, Historial) en una fila de iconos que cabe en un sitio estrecho. 💾 o Esc guardan; ✕ cierra sin guardar. Con el editor delante, elegir otro paper en la lista lo guarda y pasa a ese.
 - **Pestañas del panel**: 📋 Ficha, ✎ el editor y 📄 el PDF, cada uno en su pestaña y abiertos a la vez (p. ej. el PDF en una y la cita en otra). La fila de pestañas sale cuando hay más de una; su ✕ cierra cada una (el editor, guardando). En la del PDF, **«⤢ Completo»** lo abre a toda la pantalla y **«↗ Pestaña»** en una pestaña nueva del navegador, en la misma página. En el visor del panel, 📝 Notas abre el editor en su pestaña.

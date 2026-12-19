@@ -28,13 +28,13 @@ function rpTab(k) {
 }
 function rpGo(k) { const was = rpAct(); if (was !== k) RP.back = was; RP.tab = k; }   // al abrir algo en el panel: su pestaña pasa a ser la de delante
 function rpBack() { RP.tab = rpTabsOn().includes(RP.back) && RP.back !== RP.tab ? RP.back : 'info'; RP.back = 'info'; }   // al cerrarlo: la que estaba antes
-const rpTabLbl = (ic, t, full) => `<span class="rptic">${ic}</span><span class="rptn" translate="no">${esc(t)}</span>`;
+const rpTabLbl = t => `<span class="rptn">${esc(t)}</span>`;   // v40.62: solo el nombre (los iconos se veían distintos en cada sistema)
 function rpTabsDraw() {
   const bar = $('#rpTabs'); if (!bar) return; const L = rpTabsOn(), a = rpAct(); bar.hidden = L.length < 2 || !RP.on; if (bar.hidden) { bar.innerHTML = ''; return; }
-  const vp = VW.src?.kind === 'paper' ? db.papers.find(p => p.id === VW.src.id) : null, nm = p => shortTxt(p?.alias || p?.title || '', 28);
-  const T = {info: ['📋', 'Ficha', 'La ficha del paper elegido'], ed: ['✎', nm(D) || 'Paper', 'El editor del paper: ' + (D?.alias || D?.title || '')], vw: ['📄', 'PDF', 'El PDF: ' + (vp ? vp.alias || vp.title : vwTitle?.() || '')], sv: ['📝', 'Notas', 'Todas las notas']};
+  const vp = VW.src?.kind === 'paper' ? db.papers.find(p => p.id === VW.src.id) : null;
+  const T = {info: ['', 'Ficha', 'La ficha del paper elegido'], ed: ['', 'Editar', 'El editor del paper: ' + (D?.alias || D?.title || '')], vw: ['', 'PDF', 'El PDF: ' + (vp ? vp.alias || vp.title : vwTitle?.() || '')], sv: ['', 'Notas', 'Todas las notas']};
   const X = {ed: ['rpTabX(\'ed\')', 'Guardar y cerrar el editor'], vw: ['rpTabX(\'vw\')', 'Cerrar el PDF'], sv: ['rpTabX(\'sv\')', 'Cerrar las notas']};
-  bar.innerHTML = `<div class="rptl" role="tablist" aria-label="Pestañas del panel">${L.map(k => `<span class="rptab${k === a ? ' on' : ''}"><button role="tab" aria-selected="${k === a}" data-onclick="rpTab('${k}')" title="${esc(T[k][2])}">${rpTabLbl(T[k][0], T[k][1])}</button>${X[k] ? `<button class="rptx" data-onclick="${X[k][0]}" title="${X[k][1]}" aria-label="${X[k][1]}">✕</button>` : ''}</span>`).join('')}</div>`
+  bar.innerHTML = `<div class="rptl" role="tablist" aria-label="Pestañas del panel">${L.map(k => `<span class="rptab${k === a ? ' on' : ''}"><button role="tab" aria-selected="${k === a}" data-onclick="rpTab('${k}')" title="${esc(T[k][2])}">${rpTabLbl(T[k][1])}</button>${X[k] ? `<button class="rptx" data-onclick="${X[k][0]}" title="${X[k][1]}" aria-label="${X[k][1]}">✕</button>` : ''}</span>`).join('')}</div>`
     + (a === 'vw' ? `<span class="rptb"><button class="sm" data-onclick="rpVwDock(false)" title="Abrir el visor completo, a toda la pantalla (en la misma página)">⤢<span class="bl"> Completo</span></button>${VW.src && !VW_TAB ? `<button class="sm" data-onclick="rpVwTab()" title="Abrir el PDF en una pestaña nueva del navegador (en la misma página)">↗<span class="bl"> Pestaña</span></button>` : ''}</span>` : '');
 }
 function rpTabX(k) {   // ✕ de una pestaña
@@ -144,7 +144,7 @@ function rpDocs(p) {
 }
 function rpDraw(force) {
   const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
-  a.classList.toggle('vw', rpVwOn()); a.classList.toggle('nt', rpNtOn() && !rpVwOn());
+  { const t = rpAct(); a.classList.toggle('vw', t === 'vw'); a.classList.toggle('nt', t === 'ed'); a.classList.toggle('sv', t === 'sv'); }   // v40.62: la pestaña elegida (antes, lo abierto tapaba la ficha)
   const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
   const home = p ? '' : rpHome(), sig = p ? JSON.stringify(p) + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : 'H' + home;
   if (!force && sig === RP.sig) return; RP.sig = sig;
