@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.68: unirse a un proyecto compartido, aunque Google tarde en dar acceso
+- Al elegir el archivo en la ventana de Google, Google puede tardar unos segundos en dar a la app acceso a él y, mientras, responde que no existe. Antes salía «No tienes acceso a ese archivo»; ahora la app espera y reintenta (hasta unos 9 s, con el aviso «Esperando a que Google dé acceso al archivo…»).
+- Si aun así no hay acceso, el aviso dice con qué cuenta de Google está conectada la app, para comprobar que el archivo está compartido con esa.
+- Los archivos de proyectos compartidos también funcionan si están en una unidad compartida (`supportsAllDrives`).
+
 ## v40.67: permiso drive.item, solo en modo de pruebas (#prueba1)
 - Con **#prueba1** activado, al dar el permiso de la carpeta «GPapers» se pide también **`drive.item`** (no sensible): acceso a las carpetas y archivos que eliges en el selector de Google. Sin #prueba1 no cambia nada: se pide lo de siempre.
 - Las renovaciones sin ventana solo lo piden si ya se dio (Google no deja pedir un permiso nuevo sin ventana). Si lo quitas en la pantalla de Google, la app deja de contar con él.

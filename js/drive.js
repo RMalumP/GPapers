@@ -389,7 +389,7 @@ const syVer = f => f.md5Checksum || `${f.modifiedTime}:${f.size}`;
 const SY_GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 const syGz = s => new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then(b => new Blob([b], {type: 'application/gzip'}));
 async function syGet(tok, id) {
-  const b = new Uint8Array(await (await syDrive(tok, `/drive/v3/files/${id}?alt=media`)).arrayBuffer());
+  const b = new Uint8Array(await (await syDrive(tok, `/drive/v3/files/${id}?alt=media&supportsAllDrives=true`)).arrayBuffer());
   if (b[0] === 0x1f && b[1] === 0x8b) { if (!SY_GZ) throw Error('formato'); return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
   return JSON.parse(new TextDecoder().decode(b));
 }
