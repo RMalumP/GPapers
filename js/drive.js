@@ -174,7 +174,7 @@ async function syUploadFile(tok, id, name, file) {   // siempre reanudable: el a
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': docMime(file.name)}, body: JSON.stringify(id ? {} : {name, parents: ['appDataFolder']})});
   const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
   const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': docMime(file.name)}, body: file, cache: 'no-store'});
-  if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+  if (!u.ok) throw await syHttpErr(u);
   return u.json();
 }
 async function pdfLocal(id) {   // id: clave del hueco (pdfKey). El PDF si este dispositivo puede leerlo ahora sin preguntar
@@ -366,8 +366,13 @@ async function syBack() {   // al volver de Google: canjea el código y termina 
 }
 async function syDrive(tok, ruta, o = {}) {
   const r = await fetch('https://www.googleapis.com' + ruta, {...o, cache: 'no-store', headers: {Authorization: 'Bearer ' + tok, ...o.headers}});
-  if (!r.ok) { const e = Error('drive ' + r.status); e.estado = r.status; throw e; }
+  if (!r.ok) throw await syHttpErr(r);
   return r;
+}
+async function syHttpErr(r) {   // error de Google Drive: «drive <código>» y, aparte (e.det), el motivo que da Google, para el aviso (no entra en e.message: las comprobaciones por texto no lo ven)
+  const e = Error('drive ' + r.status); e.estado = r.status;
+  try { const j = (await r.json()).error || {}, why = j.errors?.[0]?.reason || j.status || ''; e.det = String((why ? why + ': ' : '') + (j.message || '')).slice(0, 160); } catch (x) {}
+  return e;
 }
 const SY_FID = new Map();   // nombre → archivo de Drive (id y tamaño) de los PDF vistos al listar: abrir uno no tiene que buscarlo antes
 async function syLs(tok, q = "name contains 'gpapers-'", signal) {   // archivos de esta aplicación en la carpeta oculta (que comparte con otras webs del mismo proyecto de Google); q: solo esos
@@ -400,7 +405,7 @@ async function syUpload(tok, id, name, body, type) {   // id: sustituye ese arch
     const r = await syDrive(tok, `/upload/drive/v3/files${id ? '/' + id : ''}?uploadType=resumable${F}`, {method: id ? 'PATCH' : 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type}, body: meta});
     const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
     const u = await fetch(loc, {method: 'PUT', headers: {'Content-Type': type}, body, cache: 'no-store'});
-    if (!u.ok) { const e = Error('drive ' + u.status); e.estado = u.status; throw e; }
+    if (!u.ok) throw await syHttpErr(u);
     return u.json();
   }
   if (id) return (await syDrive(tok, `/upload/drive/v3/files/${id}?uploadType=media${F}`, {method: 'PATCH', headers: {'Content-Type': type}, body})).json();
@@ -687,7 +692,7 @@ function syErr(e) {
   if (/formato/.test(m)) return 'El archivo de sincronización de Google Drive no es de esta aplicación.';
   if (e && e.estado === 403) return 'Google ha rechazado el acceso a la carpeta oculta (puede que falte activar Google Drive API en el proyecto).';
   if (/reanudable/.test(m)) return 'Google no ha dado la dirección para subir la copia grande. Vuelve a intentarlo en unos minutos.';
-  return 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: ' + m.slice(0, 80) + ')';
+  return 'No se ha podido sincronizar. Vuelve a intentarlo en unos minutos. (Detalle: ' + m.slice(0, 80) + (e && e.det ? ' · ' + e.det : '') + ')';
 }
 async function syConnect() {
   if (sySrv() && !sySid() && await syAlive()) return syGo();   // con servidor: a la página de Google y vuelta (syBack); caído: la ventana de antes
