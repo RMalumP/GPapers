@@ -23,7 +23,8 @@ const hdr = () => { syIcon(); fitBars(); sbFit(); };   // syIcon también redibu
 // no caben enteras, pasan debajo en varias líneas (clase «wrapc»), como en el móvil, en vez de quedar tapadas
 let FIT_RO = null;
 /* Barra lateral (ordenador): fija y del alto de la pantalla; arriba (bajo la cabecera, que se va al bajar) y abajo el pie siempre a la vista */
-function sbFit() { const h = $('header'), a = $('#side'); if (!h || !a) return; const v = Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px'; if (a.style.getPropertyValue('--sbt') !== v) { a.style.setProperty('--sbt', v); $('#rp')?.style.setProperty('--sbt', v); sbFootFit(); } }
+function sbFit() { const h = $('header'), a = $('#side'); if (!h || !a) return; document.documentElement.style.setProperty('--hdh', h.offsetHeight + 'px');   // v40.65: la cabecera de columnas de la Lista va justo debajo de la cabecera fija
+  const v = Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px'; if (a.style.getPropertyValue('--sbt') !== v) { a.style.setProperty('--sbt', v); $('#rp')?.style.setProperty('--sbt', v); sbFootFit(); } }
 /* Pie de la barra: con su texto si todo cabe; en fila de iconos solo si lo de arriba no cabe con el pie normal (se mide siempre con el normal: no parpadea) */
 let SBF_RO = null;
 function sbFootFit() {
@@ -360,21 +361,23 @@ const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos(
     <div class="row"><button class="sm" data-onclick="toggleNotes('${p.id}')" data-oncontextmenu="viewNotes(event,'${p.id}')" title="Clic: desplegar notas · Clic derecho: abrir el visor de notas">Notas (${pNotes(p).length}) ${EXP.has(p.id) ? '▾' : '▸'}</button>${annsBtn(p)}${relCount(p) ? `<button class="sm" data-onclick="viewRel('${p.id}')" title="Relaciones: relacionados, cita a y citado por">🔗 ${relCount(p)}</button>` : ''}</div>${EXP.has(p.id) ? notesHTML(p) : ''}${EXA.has(p.id) ? annsHTML(p) : ''}${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? `<div class="docl">${pdfBtns(p, false)}</div>` : ''}</article>`;
 /* ---- Columnas de la tabla: se pueden mover (arrastrando la cabecera o con su clic derecho) y ocultar.
    La casilla, la miniatura y ✕ son fijas; el título siempre se ve. Se guardan en db.settings.tblCols, propio de cada dispositivo (no se sincroniza). */
-const COLS = {title: 'Título', author: 'Autores', year: 'Año', venue: 'Revista / editorial', reading: 'Lectura', rating: '★', sections: 'Secciones', tags: 'Etiquetas', bib: '📚 Bibliografía', notes: 'Notas'};
+const COLS = {title: 'Título', author: 'Autores', year: 'Año', venue: 'Revista / editorial', reading: 'Lectura', rating: '★', sections: 'Secciones', tags: 'Etiquetas', bib: '📚 Bibliografía', notes: 'Notas', att: '📎'};
 const COL_SORT = {title: 1, author: 1, year: 1, venue: 1, reading: 1, rating: 1, sections: 1, tags: 1, bib: 1};
 const COL_PX = {author: 120, year: 50, venue: 100, reading: 86, rating: 100, sections: 80, tags: 90, bib: 100, notes: 132};   // lo que deja de ocupar la tabla al ocultarla
-const COL_NAME = {rating: 'Valoración (★)'};
-const colKeys = () => Object.keys(COLS).filter(k => k !== 'bib' || bibVis());   // la columna 📚 solo existe con el botón 📚 pulsado
+const COL_NAME = {rating: 'Valoración (★)', att: 'Documentos (📎)'};
+const colKeys = () => Object.keys(COLS).filter(k => (k !== 'bib' || bibVis()) && (k !== 'att' || viewOf() === 'list'));   // la columna 📚 solo existe con el botón 📚 pulsado; 📎, solo en la vista Lista
+const colSet = () => viewOf() === 'list' ? 'lstCols' : 'tblCols';   // v40.65: la vista Lista tiene sus propias columnas
 function tblCols() {   // orden de las columnas visibles y conjunto de las ocultas
-  const c = db.settings.tblCols || {}, ks = colKeys(), o = (Array.isArray(c.order) ? c.order : []).filter((k, i, a) => ks.includes(k) && a.indexOf(k) === i);
+  const c = db.settings[colSet()] || (viewOf() === 'list' ? {hidden: LST_HID0} : {}), ks = colKeys(), o = (Array.isArray(c.order) ? c.order : []).filter((k, i, a) => ks.includes(k) && a.indexOf(k) === i);
   ks.forEach(k => { if (!o.includes(k)) o.splice(ks.indexOf(k) <= o.length ? ks.indexOf(k) : o.length, 0, k); });   // las que falten, en su sitio de siempre
   const hid = new Set((Array.isArray(c.hidden) ? c.hidden : []).filter(k => ks.includes(k) && k !== 'title'));
   return {order: o, hidden: hid, vis: o.filter(k => !hid.has(k))};
 }
 function setTblCols(order, hidden) {   // como la vista: se recuerda en el JSON sin crear pasos de deshacer
-  const def = colKeys(), o = order.join() === def.join() ? undefined : order, h = [...hidden];
-  db.settings.tblCols = o || h.length ? {...(o ? {order: o} : {}), ...(h.length ? {hidden: h} : {})} : undefined;
-  if (!db.settings.tblCols) delete db.settings.tblCols;
+  const def = colKeys(), o = order.join() === def.join() ? undefined : order, h = [...hidden], K = colSet();
+  if (K === 'lstCols') { const h0 = LST_HID0.filter(k => def.includes(k)); db.settings.lstCols = !o && h.length === h0.length && h0.every(k => hidden.has(k)) ? undefined : {...(o ? {order: o} : {}), hidden: h}; }   // en la Lista, «ninguna oculta» también se guarda
+  else db.settings.tblCols = o || h.length ? {...(o ? {order: o} : {}), ...(h.length ? {hidden: h} : {})} : undefined;
+  if (!db.settings[K]) delete db.settings[K];
   foldSnap(); dirty = true; touch(); render();
 }
 const tdSecs = p => p.sectionIds.map(secById).filter(s => s && !secHid(s.id));
@@ -398,7 +401,7 @@ const rowMv = (p, from, C) => {   // móvil: la fila es una ficha de dos líneas
   const meta = C.filter(k => MV_META[k]).map(k => MV_META[k](p)).filter(Boolean), rest = C.filter(k => !MV_META[k] && k !== 'title').map(k => CELL[k](p).replace(/^<td/, '<div').replace(/<\/td>$/, '</div>'));
   return `<tr class="rw" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><td class="c-sel"><input type="checkbox" aria-label="Seleccionar" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"></td><td class="c-img timg">${thumbHTML(p, 'xs')}</td>${CELL.title(p)}<td class="c-del"><button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></td>${meta.length || rest.length ? `<td class="mvx">${meta.length ? `<div class="mvm">${meta.join('<i>·</i>')}</div>` : ''}${rest.join('')}</td>` : ''}</tr>${EXP.has(p.id) ? `<tr class="rn"><td></td><td>${notesHTML(p)}</td></tr>` : ''}`;
 };
-const rowHTML = (p, from, C = tblCols().vis) => document.documentElement.classList.contains('mv') ? rowMv(p, from, C) : `<tr class="rw" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}>
+const rowHTML = (p, from, C = tblCols().vis) => viewOf() === 'list' ? zlRow(p, from, C) : document.documentElement.classList.contains('mv') ? rowMv(p, from, C) : `<tr class="rw" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}>
   <td class="c-sel"><input type="checkbox" aria-label="Seleccionar" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"></td>
   <td class="c-img timg">${thumbHTML(p, 'xs')}</td>${C.map(k => CELL[k](p)).join('')}
   <td class="c-del"><button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></td></tr>${EXP.has(p.id) ? `<tr class="rn"><td></td><td colspan="${C.length + 2}">${notesHTML(p)}</td></tr>` : ''}`;
@@ -438,7 +441,7 @@ function colMove(k, to, after) {   // arrastrar una cabecera sobre otra
   const {order, hidden} = tblCols(); if (k === to || !order.includes(k) || !order.includes(to)) return;
   order.splice(order.indexOf(k), 1); order.splice(order.indexOf(to) + (after ? 1 : 0), 0, k); setTblCols(order, hidden);
 }
-const items = (l, from) => db.settings.view === 'table' ? (l.length ? tableHTML(l, from) : '') : l.map(p => card(p, from)).join('');
+const items = (l, from) => viewOf() === 'list' ? (l.length ? zlTable(l, from) : '') : viewOf() === 'table' ? (l.length ? tableHTML(l, from) : '') : l.map(p => card(p, from)).join('');
 function groupsOf(L) {   // [sección, sus papers] en el orden en que se ven (con el orden manual de cada sección, si es el criterio principal)
   const FS = secFSet(), G = F.noSec ? [] : secTreeV(0, id => F.secs.has(id)).map(x => x.s).filter(s => !F.secs.size || FS.has(s.id)).map(s => [s, L.filter(p => p.sectionIds.includes(s.id))]);   // en orden de árbol; con subsecciones, cada una con sus papers
   if (!F.secs.size) G.push([{id: '', name: 'Sin sección', color: '#888888'}, L.filter(p => !p.sectionIds.some(i => secById(i) && !secHid(i)))]);   // v40.60: con los que solo están en secciones ocultas
@@ -457,8 +460,9 @@ function secMore(k) {   // añade la siguiente parte de una sección sin repinta
   fitTags(); hydrateImgs(); moreWatch();
 }
 function listHTML(L) {
-  GMORE.clear(); if (!F.group) return items(L, '');
-  return groupsOf(L).map(([s, l]) => { const k = s.id || '_', fo = FOLD.has(k), n = l.length; let more = '';
+  GMORE.clear(); const zh = viewOf() === 'list' && L.length ? zlHead() : '';   // la Lista: una sola cabecera de columnas, arriba
+  if (!F.group) return zh + items(L, '');
+  return zh + groupsOf(L).map(([s, l]) => { const k = s.id || '_', fo = FOLD.has(k), n = l.length; let more = '';
     if (!fo && n > LIST.step) { GMORE.set(k, {l, shown: LIST.step}); l = l.slice(0, LIST.step); more = gMoreHTML(k); }
     const dd = s.id ? secDepth(s.id) : 0;   // subsección: con sangría; si una madre está plegada, no se ve
     if (dd && secAnc(s.id).some(x => FOLD.has(x))) return '';
@@ -512,7 +516,7 @@ function render() {
   tg('#tbSec', F.tbSec, 'Sección', F.secs.size || F.noSec); tg('#tbTag', F.tbTag, 'Etiquetas', F.tags.size || F.exTags.size || F.noTag);
   $('#secF2').hidden = !F.tbSec; $('#tagF2').hidden = !F.tbTag; $('#grpChk').checked = F.group;
   selDraw(0);
-  $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf)); advDraw(); $('#d-tr').hidden = !db.trash.length; $('#trLbl').textContent = $('#side .trb').title = 'Papelera' + (db.trash.length ? ` (${db.trash.length})` : ''); $('#tbView').innerHTML = db.settings.view === 'table' ? '▦<span class="bl"> Tarjetas</span>' : '☰<span class="bl"> Tabla</span>'; $('#tbCols').hidden = db.settings.view !== 'table';
+  $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf)); advDraw(); $('#d-tr').hidden = !db.trash.length; $('#trLbl').textContent = $('#side .trb').title = 'Papelera' + (db.trash.length ? ` (${db.trash.length})` : ''); { const [, ic, t] = viewNext(); $('#tbView').innerHTML = `${ic}<span class="bl"> ${t}</span>`; $('#tbView').title = `Clic: pasar a la vista «${t}» · Clic derecho: elegir la vista (tarjetas, tabla o lista)`; } $('#tbCols').hidden = viewOf() === 'cards';
   F.sorts = F.sorts.filter(s => Object.hasOwn(sortOpts(), s.k)); if (!F.sorts.length) F.sorts = [{k: 'title', d: 1}];   // una clasificación borrada deja de ordenar
   const nextKey = Object.keys(SORTS).find(k => !F.sorts.some(s => s.k === k)) || 'title';
   const so = sortOpts(); $('#sortSum').textContent = F.sorts.map(s => (so[s.k] || s.k).replace(/ \(.*\)$/, '') + (s.d > 0 ? ' ▲' : ' ▼')).join(' · ') + (F.group ? ' · por sección' : '');   // el orden actual, en la cabecera de Ordenar
@@ -524,7 +528,7 @@ function render() {
 }
 function listDraw() {   // solo la lista y su cuenta
   const L = visible(), part = !F.group && L.length > LIST.step;   // sin agrupar, las listas largas se pintan por partes
-  LIST.L = L; LIST.shown = part ? LIST.step : L.length;
+  LIST.L = L; LIST.shown = part ? LIST.step : L.length; $('#list').classList.toggle('zlv', viewOf() === 'list');
   $('#list').innerHTML = (listHTML(part ? L.slice(0, LIST.step) : L) + (part ? moreHTML() : '')) || emptyHTML();
   listNarrow(); fitTags(); hydrateImgs(); moreWatch(); uiSoon(); kMark();
   LIST.n = L.length; countDraw();
@@ -957,18 +961,20 @@ document.addEventListener('keydown', e => {
   const k = e.key, has = KCUR && db.papers.some(p => p.id === KCUR);
   if (k === 'ArrowDown' || k === 'j') { e.preventDefault(); kMove(1); }
   else if (k === 'ArrowUp' || k === 'k') { e.preventDefault(); kMove(-1); }
+  else if ((k === '+' || k === '-') && viewOf() === 'list') { e.preventDefault(); zlAll(k === '+'); }   // todas desplegadas o plegadas
   else if (!has) return;
   else if (k === 'Enter' || k === 'o') { e.preventDefault(); openPaper(KCUR); }
   else if (k === ' ' || k === 'x') { e.preventDefault(); toggleSel(KCUR); const c = $(`#list [data-id="${KCUR}"] input[type=checkbox]`); if (c) c.checked = SEL.has(KCUR); }
   else if (k === 'Delete') { e.preventDefault(); const L = kItems(), i = L.findIndex(x => x.dataset.id === KCUR), nx = L[i + 1] || L[i - 1]; const id = KCUR; delPaper(id); if (!db.papers.some(p => p.id === id)) { KCUR = nx ? nx.dataset.id : ''; kMark(true); } }
   else if (k === 'Escape') { KCUR = ''; kMark(); }
+  else if ((k === 'ArrowRight' || k === 'ArrowLeft') && viewOf() === 'list') { e.preventDefault(); zlTw(KCUR, k === 'ArrowRight'); kMark(); }   // v40.65: desplegar o plegar sus notas y documentos
 });
 /* ---- Paleta de órdenes (Ctrl+K): busca acciones y papers por nombre ---- */
 const CMDS = () => [
   ['＋ Nuevo paper', () => openPaper()], ['📥 Importar: buscar por DOI, ISBN o título', () => openImport('doi')], ['📄 Importar desde archivo', () => openImport('file')], ['📋 Importar: pegar BibTeX, RIS o citas', () => openImport('text')], ['🗃️ PDF sin cita a la bandeja «PDF por citar»', () => inboxPick()],
   ['📤 Exportar citas', () => openEx()], ['💾 Guardar', () => save(false)], ['💾 Guardar como…', () => save(true)], ['📂 Abrir un archivo JSON', () => doOpen()],
   ['⚙️ Configuración', () => openCfg()], ['❓ Ayuda', () => openHelp()], ['🗑️ Papelera', () => trOpen()], ['🕸️ Relaciones', () => grOpen()], ['🧬 Buscar duplicados', () => dpOpen()], ['🛟 Copias de seguridad', () => bkOpen()],
-  [db.settings.view === 'table' ? '▦ Ver como tarjetas' : '☰ Ver como tabla', () => viewToggle()], ['☰ Plegar o desplegar la barra lateral', () => sbToggle()], ['☑ Seleccionar los visibles', () => selVisible()],
+  ['▦ Ver como tarjetas', () => setView('cards')], ['☰ Ver como tabla', () => setView('table')], ['≣ Ver como lista', () => setView('list')], ['☰ Plegar o desplegar la barra lateral', () => sbToggle()], ['☑ Seleccionar los visibles', () => selVisible()],
   ['✕ Quitar la selección', () => selNone()], ['🧹 Limpiar todos los filtros', () => fClrAll()], ['🔄 Sincronizar con Google Drive', () => syOn() ? syNow() : syConnect()], ['🔍 Buscar en la lista', () => SC_ACT.find()],
   ['📖 Seguir leyendo', () => contRead()], ...db.settings.showRev ? [['🧠 Repaso de subrayados', () => revOpen()]] : [], ...db.settings.showStats ? [['📊 Estadísticas de lectura', () => rlOpen()]] : [], ['🔗 Buscar relaciones con OpenAlex', () => relFind()], ['⚠ Comprobar si algún paper está retractado', () => retrCheck()],
   ['🗂 Exportar a Markdown para Obsidian (.zip)', () => obsSave()]];

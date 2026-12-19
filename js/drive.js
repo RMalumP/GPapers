@@ -18,7 +18,7 @@ const SY_CFG = {clientId: '143923429984-45e8m3bmn1315r9ceet2sb19iuq4f9qj.apps.go
   // servidor de sesión (Cloudflare, el mismo que Supuestos C1; código en RMalumP/SupuestosC1 → servidor/): guarda cifrado el permiso duradero de Google
   // y da un acceso nuevo cada hora sin ventanas, así la sesión no se corta. Vacío = como antes (ventana de Google cada hora). SY_SERVER lo cambia (pruebas).
   server: typeof SY_SERVER === 'string' ? SY_SERVER : 'https://sesion.gpaper.es'};   // big: a partir de aquí, subida reanudable · maxDeltas: cambios sueltos antes de rehacer la copia completa
-const SY_LOCALSET = ['view', 'tblCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
+const SY_LOCALSET = ['view', 'tblCols', 'lstCols', 'bibShow'];   // ajustes propios de cada dispositivo: no se sincronizan
 const SY_IDX = 'gpapers-projects.json';   // índice: lista de proyectos y ajustes comunes
 const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy, d: 'gpapers-d-', img: 'gpapers-img-', pdf: 'gpapers-pdf-', key: ''}   // el primer proyecto conserva los nombres de antes (las versiones anteriores lo siguen viendo)
   : {snap: `gpapers-p-${id}-snap.json`, legacy: null, d: `gpapers-p-${id}-d-`, img: `gpapers-p-${id}-img-`, pdf: `gpapers-p-${id}-pdf-`, key: ':' + id};
