@@ -270,7 +270,9 @@ with sync_playwright() as pw:
     eq('activar la copia pide el permiso de Google una vez', D1.evaluate("[db.settings.pdfVis, !!$('#toast') && $('#toast').innerText.includes('Dar permiso')]"), [True, True])
     D1.evaluate("$('#cfg').close()"); D1.click('#toast button:has-text("Dar permiso")'); D1.wait_for_timeout(5000)
     vis = [f for f in STORE.values() if f.get('parents') and f['parents'] != ['appDataFolder'] and f['name'].endswith('.pdf')]
-    eq('se crea la carpeta «GPapers» y dentro el PDF con nombre legible', ([f['name'] for f in STORE.values() if f.get('mime') == 'application/vnd.google-apps.folder'], [f['name'] for f in vis]), (['GPapers'], ['Pérez 2024 - Paper con PDF.pdf']))
+    fo = {i: f for i, f in STORE.items() if f.get('mime') == 'application/vnd.google-apps.folder'}; sub = D1.evaluate("visPjName(PJ.cur)")
+    eq('se crea la carpeta «GPapers», dentro la del proyecto y en ella el PDF con nombre legible', (sorted((f['name'], fo.get(f['parents'][0], {}).get('name', 'raíz')) for f in fo.values()), [(f['name'], fo[f['parents'][0]]['name']) for f in vis]),
+       (sorted([('GPapers', 'raíz'), (sub, 'GPapers')]), [('Pérez 2024 - Paper con PDF.pdf', sub)]))
     eq('la copia lleva la anotación dentro', [b'para Drive' in f['content'].encode('latin-1') or 'para Drive' in f['content'] or 'FEFF0070' in f['content'].upper() for f in vis], [True])
     eq('el paper recuerda el archivo para actualizarlo', D1.evaluate("!!db.papers[0].pdf.vid"), True)
     n1 = len(vis); D1.evaluate("syRun(false)"); D1.wait_for_timeout(1500)

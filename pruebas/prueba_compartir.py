@@ -24,7 +24,7 @@ def put(i, content):   # la copia completa de la carpeta oculta llega comprimida
     f['content'] = gzip.decompress(content).decode('utf-8') if gz else content.decode('utf-8') if isinstance(content, (bytes, bytearray)) else content; f['mt'] = now(); f['ver'] = f.get('ver', 0) + 1
 def meta(i, u):
     f = F[i]; c = f['content'].encode()
-    m = {'id': i, 'name': f['name'], 'md5Checksum': hashlib.md5(c).hexdigest(), 'modifiedTime': f['mt'], 'size': str(len(c)), 'version': str(f.get('ver', 1)), 'trashed': False}
+    m = {'id': i, 'name': f['name'], 'parents': f.get('parents') or [], 'md5Checksum': hashlib.md5(c).hexdigest(), 'modifiedTime': f['mt'], 'size': str(len(c)), 'version': str(f.get('ver', 1)), 'trashed': False}
     if not f['app']: role = 'owner' if f['owner'] == u else f['perms'].get(u); m.update(ownedByMe=f['owner'] == u, capabilities={'canEdit': role in ('owner', 'writer'), 'canShare': role in ('owner', 'writer')})
     return m
 def sees(i, u):   # ¿la app, con la cuenta u, puede abrir el archivo i?
@@ -54,9 +54,13 @@ def drive(route, req):
             mine = [i for i in F if F[i]['app'] and F[i]['owner'] == u]
             ts = re.findall(r"name (=|contains) '([^']*)'", qs)
             return ok({'files': [meta(i, u) for i in mine if not ts or any(F[i]['name'] == v if o == '=' else v in F[i]['name'] for o, v in ts)]})
-        return ok({'files': [{'id': i, 'name': F[i]['name']} for i in F if F[i].get('folder') and F[i]['owner'] == u and F[i]['name'] in qs]})   # la carpeta «GPapers»
+        if "'me' in owners" in qs:   # los archivos de proyectos compartidos de esta cuenta (lista de «sin usar»)
+            return ok({'files': [{**meta(i, u), 'permissions': [{'emailAddress': MAIL[F[i]['owner']], 'role': 'owner', 'type': 'user'}] + [{'emailAddress': MAIL[x], 'role': r, 'type': 'user'} for x, r in F[i]['perms'].items()]}
+                                 for i in F if not F[i]['app'] and not F[i].get('folder') and F[i]['owner'] == u]})
+        nm = re.search(r"name='((?:[^'\\]|\\.)*)'", qs); par = re.search(r"'([^']+)' in parents", qs); nm = nm and re.sub(r"\\(.)", r'\1', nm.group(1))
+        return ok({'files': [{'id': i, 'name': F[i]['name']} for i in F if F[i].get('folder') and F[i]['owner'] == u and F[i]['name'] == nm and (not par or par.group(1) in F[i]['parents'])]})   # «GPapers» y sus subcarpetas
     if m == 'POST' and p == '/drive/v3/files':
-        md = json.loads(req.post_data or '{}'); i = 'd%d' % next(SEQ); F[i] = {'name': md['name'], 'content': '', 'parents': ['root'], 'owner': u, 'app': False, 'perms': {}, 'folder': True, 'mt': now()}; GRANT[u].add(i); return ok({'id': i})
+        md = json.loads(req.post_data or '{}'); i = 'd%d' % next(SEQ); F[i] = {'name': md['name'], 'content': '', 'parents': md.get('parents') or ['root'], 'owner': u, 'app': False, 'perms': {}, 'folder': True, 'mt': now()}; GRANT[u].add(i); return ok({'id': i})
     mp = re.match(r'^/drive/v3/files/([^/]+)/permissions(?:/([^/]+))?$', p)
     if mp:
         i, pid = mp.groups()
@@ -85,6 +89,8 @@ def drive(route, req):
         md = json.loads(req.post_data or '{}'); k = str(next(SEQ)); UPS[k] = {'id': i, 'name': md.get('name'), 'parents': md.get('parents'), 'u': u}
         return ok({}, {'location': 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=' + k})
     if m == 'PATCH' and mf and mf.group(1): i = mf.group(2); put(i, req.post_data_buffer); return ok(meta(i, u))
+    if m == 'PATCH' and mf and 'addParents' in q:   # mover a otra carpeta
+        f = F[mf.group(2)]; f['parents'] = [x for x in f['parents'] if x not in q.get('removeParents', [''])[0].split(',')] + q['addParents'][0].split(','); CALLS.append(('mover', u, f['name'])); return ok({'id': mf.group(2)})
     if m == 'POST' and p == '/upload/drive/v3/files':
         bnd = req.headers['content-type'].split('boundary=')[1]
         parts = [x.split('\r\n\r\n', 1)[1] for x in req.post_data.split('--' + bnd) if '\r\n\r\n' in x]
@@ -92,6 +98,10 @@ def drive(route, req):
         put(i, parts[1][:-2] if parts[1].endswith('\r\n') else parts[1]); return ok(meta(i, u))
     return no(404)
 shared = lambda: [i for i in F if not F[i]['app'] and not F[i].get('folder')]
+def path(i):   # las carpetas donde está el archivo, de fuera adentro
+    out, x = [], (F[i].get('parents') or [None])[0]
+    while x in F: out.append(F[x]['name']); x = (F[x].get('parents') or [None])[0]
+    return '/'.join(reversed(out))
 doc = lambda i: json.loads(F[i]['content'])
 GOOGLE = """window.SY_SERVER = ''; window.SY_PICKER_KEY = 'clave-de-prueba';
 window.google = {accounts: {oauth2: {initTokenClient: c => ({requestAccessToken: o => setTimeout(() => c.callback({access_token: window.__tokv, expires_in: 3600, scope: c.scope}), 5)}), revoke: (t, cb) => cb && cb()}},
@@ -132,7 +142,7 @@ with sync_playwright() as pw:
     eq('menú: compartir y unirse', A.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent).filter(t => /🤝|📥/.test(t))"), ['🤝 Compartir este proyecto…', '📥 Unirse a un proyecto compartido…'])
     A.click('#ctx button:has-text("Compartir este proyecto")'); A.wait_for_timeout(1500)
     S = shared(); fid = S[0] if S else None
-    eq('compartir: un archivo en la carpeta «GPapers» del Drive normal de Ana', [(F[i]['name'], F[i]['owner'], F[F[i]['parents'][0]]['name']) for i in S], [('Tesis (GPapers).json', 'ana', 'GPapers')])
+    eq('compartir: un archivo en «GPapers/Proyectos compartidos» del Drive normal de Ana', [(F[i]['name'], F[i]['owner'], path(i)) for i in S], [('Tesis (GPapers).json', 'ana', 'GPapers/Proyectos compartidos')])
     j = doc(fid)
     eq('el archivo: proyecto compartido con sus papers, su rev y sin lo personal', [j['kind'], j['pid'], j['name'], sorted(p['id'] for p in j['db']['papers']), bool(j['rev']), j['hist'], sorted(j['db']['settings'].keys()), 'readLog' in j['db']], ['shared', pid, 'Tesis', ['t1', 't2'], True, [], ['customStyles', 'customTypes'], False])
     eq('el proyecto apunta al archivo y deja la carpeta oculta', [A.evaluate("pjCur().sh"), A.evaluate("pjCur().shOwn"), any(F[i]['name'].startswith(f'gpapers-p-{pid}-') for i in F if F[i]['app'])], [fid, True, False])
@@ -144,6 +154,15 @@ with sync_playwright() as pw:
     A.evaluate("$('#sh').close()"); A.evaluate(SYNC)
     idx = next(json.loads(F[i]['content']) for i in F if F[i]['app'] and F[i]['owner'] == 'ana' and F[i]['name'] == 'gpapers-projects.json')
     eq('el índice de Ana lleva el archivo compartido (para sus otros dispositivos)', [e.get('sh') for e in idx['idx']['projects'] if e['id'] == pid], [fid])
+    # ---- v40.74: un archivo compartido de antes, suelto en «GPapers», pasa a «Proyectos compartidos»; si lo moviste tú a otro sitio, no se toca
+    gp = next(i for i in F if F[i].get('folder') and F[i]['name'] == 'GPapers' and F[i]['owner'] == 'ana'); sub = F[fid]['parents'][0]
+    F[fid]['parents'] = [gp]; A.evaluate(f"idb('readwrite', st => st.delete('visPlaced:{fid}')).then(() => 0)"); edit(A, 't1', 'year', 2025); A.evaluate(SYNC); A.wait_for_timeout(600)
+    eq('el de antes, suelto en «GPapers»: a «Proyectos compartidos» (la misma carpeta, sin crear otra)', [path(fid), F[fid]['parents'], sum(1 for i in F if F[i].get('folder') and F[i]['owner'] == 'ana')], ['GPapers/Proyectos compartidos', [sub], 2])
+    nm = len([c for c in CALLS if c[0] == 'mover']); edit(A, 't1', 'year', 2024); A.evaluate(SYNC); A.wait_for_timeout(400)
+    eq('ya colocado: no se vuelve a mirar', len([c for c in CALLS if c[0] == 'mover']), nm)
+    F[fid]['parents'] = ['otra-carpeta']; A.evaluate(f"idb('readwrite', st => st.delete('visPlaced:{fid}')).then(() => 0)"); edit(A, 't1', 'year', 2025); A.evaluate(SYNC); A.wait_for_timeout(600)
+    eq('si lo moviste tú a otra carpeta, se queda ahí', F[fid]['parents'], ['otra-carpeta'])
+    F[fid]['parents'] = [sub]
 
     # ---- Luis abre el enlace de invitación y elige el archivo en el Picker
     cB, B = device('tokB', 'luis@example.com', '#gpshare=' + fid)
@@ -220,6 +239,29 @@ with sync_playwright() as pw:
     A.evaluate("shShare()"); A.wait_for_timeout(1800); A.evaluate("$('#sh').open && $('#sh').close()"); A.evaluate(SYNC)
     eq('compartir el primero: una copia compartida, y el primero sigue siendo personal', [A.evaluate("PJ.cur !== 'main'"), A.evaluate("pjCur().name"), A.evaluate("!!pjCur().sh"), A.evaluate("db.papers.length"), A.evaluate("!!PJ.list.find(p => p.id === 'main').sh"), len(shared()) - antes],
        [True, 'Ejemplo (compartido)', True, nMain, False, 1])
+    copia = A.evaluate("PJ.cur"); cfid = A.evaluate("pjCur().sh")
+    idx = next(json.loads(F[i]['content']) for i in F if F[i]['app'] and F[i]['owner'] == 'ana' and F[i]['name'] == 'gpapers-projects.json')
+    eq('la copia recuerda que es la de «Ejemplo» (también en el índice)', [A.evaluate("pjCur().shFrom"), [e.get('shFrom') for e in idx['idx']['projects'] if e['id'] == copia]], ['main', ['main']])
+    A.evaluate("pjOpen('main')"); A.wait_for_timeout(800); antes = len(shared())
+    A.evaluate("shShare()"); A.wait_for_timeout(1500)
+    eq('compartir «Ejemplo» otra vez: abre su copia, no hace otra', [len(shared()) - antes, A.evaluate("PJ.cur") == copia, A.evaluate("$('#sh').open"), A.evaluate("$('#toast').textContent.includes('ya tiene su copia compartida')")], [0, True, True, True])
+    A.evaluate("$('#sh').close()")
+    A.evaluate(f"(() => {{ const p = PJ.list.find(x => x.id === '{copia}'); delete p.shFrom; }})()"); A.evaluate("pjOpen('main')"); A.wait_for_timeout(800); A.evaluate("shShare()"); A.wait_for_timeout(1500)
+    eq('las copias de antes (sin la marca) se reconocen por el nombre', [len(shared()) - antes, A.evaluate("PJ.cur") == copia], [0, True])
+    A.evaluate("$('#sh').open && $('#sh').close()")
+    # ---- v40.74: «Archivos compartidos sin usar»: los tuyos que ya no son de ningún proyecto de tu lista
+    for k, (nmf, per) in {'viejo1': ('Ejemplo (compartido) (GPapers).json', {'luis': 'writer'}), 'viejo2': ('Ejemplo (compartido) (GPapers).json', {})}.items():
+        F[k] = {'name': nmf, 'content': '{}', 'parents': [F[cfid]['parents'][0]], 'owner': 'ana', 'app': False, 'perms': per, 'mt': now()}
+    F['otrojson'] = {'name': 'notas.json', 'content': '{}', 'parents': ['root'], 'owner': 'ana', 'app': False, 'perms': {}, 'mt': now()}
+    F['deluis'] = {'name': 'Otro (GPapers).json', 'content': '{}', 'parents': ['root'], 'owner': 'luis', 'app': False, 'perms': {'ana': 'writer'}, 'mt': now()}
+    A.click('#pjBtn'); A.click('#ctx button:has-text("Archivos compartidos sin usar")'); A.wait_for_timeout(1000)
+    eq('la lista: solo los tuyos sin proyecto, con quién están compartidos', A.evaluate("[...document.querySelectorAll('#sh .shpl li')].map(l => l.querySelector('span').textContent + ' | ' + l.querySelector('small').textContent.split(' · ')[0])"),
+       ['Ejemplo (compartido) (GPapers).json | Compartido con luis@example.com', 'Ejemplo (compartido) (GPapers).json | Sin compartir con nadie'])
+    A.click('#sh .shpl li:nth-child(2) button:has-text("Borrar")'); A.wait_for_timeout(1000)
+    eq('borrar uno: desaparece de Drive y de la lista; lo demás sigue', ['viejo1' in F, 'viejo2' in F, cfid in F, 'deluis' in F, A.evaluate("document.querySelectorAll('#sh .shpl li').length")], [True, False, True, True, 1])
+    A.click('#sh .shpl li button:has-text("Borrar")'); A.wait_for_timeout(1000)
+    eq('sin ninguno: lo dice', A.evaluate("$('#sh .empty')?.textContent"), 'No hay archivos compartidos sin usar.')
+    A.evaluate("$('#sh').close()"); F.pop('deluis'); F.pop('otrojson')
     # ---- Un enlace ajeno no puede colar nada en la ventana de «Unirse»
     C.close(); C = cC.new_page(); C.on('pageerror', lambda e: errs.append(str(e))); C.add_init_script("window.ASK_AUTO = 'accept'")
     C.goto('http://localhost:8811/index.html#gpshare=' + urllib.parse.quote("x');pjDel();('")); C.wait_for_timeout(2000)

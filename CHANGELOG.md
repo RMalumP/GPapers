@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.74: la carpeta «GPapers» ordenada y sin copias repetidas al compartir
+- Dentro de «GPapers» del Drive normal, cada cosa en su subcarpeta: **«Proyectos compartidos»** (los archivos de los proyectos que compartes) y **una carpeta por proyecto** (sus PDF y EPUB anotados, su .bib y sus capturas). El «Registro de consultas web.txt» sigue en «GPapers».
+- Lo que ya estaba suelto en «GPapers» se mueve a su subcarpeta la primera vez que la app lo toca (una vez por archivo). Si lo moviste tú a otra carpeta, se queda donde está.
+- Compartir «Mi biblioteca» (el primer proyecto) cuando ya tiene su copia compartida abre esa copia en lugar de crear otra.
+- Nuevo en ▾ (con #prueba1): **«Archivos compartidos sin usar…»**, la lista de tus archivos de proyectos compartidos que ya no son de ningún proyecto de tu lista, con quién está compartido cada uno y un botón para borrarlo. No se borra nada solo, porque Google no avisa de si alguien se unió.
+- Si cambias el nombre de un proyecto, lo nuevo va a una carpeta con el nombre nuevo; lo ya subido se queda en la del nombre anterior.
+
 ## v40.73: unirse con varias cuentas de Google abiertas
 - Con varias cuentas de Google abiertas en el navegador, el selector de Google usaba la principal y no la de la app: pedía iniciar sesión o daba el permiso a la otra cuenta («Google no ha dado a la app acceso…»). Ahora se le indica la cuenta de la app (`setAuthUser`, sin documentar por Google: se usa solo si existe).
 - La ventana «Unirse» explica qué hacer si aun así falla (perfil con una sola cuenta; incógnito o protección contra rastreo de Firefox).

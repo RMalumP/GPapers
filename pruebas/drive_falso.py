@@ -28,11 +28,14 @@ def drive(route, req):
         if ' or ' in qs:   # varios nombres: «name = 'x'» exacto o «name contains 'y'»
             ts = re.findall(r"name (=|contains) '([^']*)'", qs)
             return ok({'files': [meta(i) for i in STORE if any(STORE[i]['name'] == v if o == '=' else v in STORE[i]['name'] for o, v in ts)]})
+        if "mimeType='application/vnd.google-apps.folder'" in qs:   # una carpeta del Drive normal: por su nombre exacto (y dentro de cuál, si se dice)
+            nm = re.sub(r"\\(.)", r'\1', re.search(r"name='((?:[^'\\]|\\.)*)'", qs).group(1)); par = re.search(r"'([^']+)' in parents", qs)
+            return ok({'files': [meta(i) for i in STORE if STORE[i].get('mime') == 'application/vnd.google-apps.folder' and STORE[i]['name'] == nm and (not par or par.group(1) in STORE[i]['parents'])]})
         sub = qs.split("'")[1] if qs else ''
         return ok({'files': [meta(i) for i in STORE if sub in STORE[i]['name']]})
     if m == 'GET' and p == '/drive/v3/about': return ok({'user': {'emailAddress': 'yo@example.com'}})
     if m == 'GET' and p.startswith('/drive/v3/files/') and 'alt' not in q:   # metadatos (carpeta «GPapers» del Drive normal)
-        i = p.split('/')[-1]; return ok({'id': i, 'trashed': False}) if i in STORE else route.fulfill(status=404, headers=CORS, body='{}')
+        i = p.split('/')[-1]; return ok({'id': i, 'trashed': False, 'parents': STORE[i].get('parents') or []}) if i in STORE else route.fulfill(status=404, headers=CORS, body='{}')
     if m == 'POST' and p == '/drive/v3/files':   # crear una carpeta (Drive normal)
         md = json.loads(req.post_data or '{}'); i = 'f%d' % next(SEQ); STORE[i] = {'name': md['name'], 'content': '', 'parents': md.get('parents', ['root']), 'mt': now(), 'mime': md.get('mimeType')}; CALLS.append(('POST-carpeta', md['name'])); return ok({'id': i})
     if m == 'GET' and p.startswith('/drive/v3/files/'):

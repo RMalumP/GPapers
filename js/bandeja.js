@@ -268,6 +268,28 @@ async function syVisFolder(tok) {
   id = j.files?.[0]?.id || (await (await syDrive(tok, '/drive/v3/files?fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({name: 'GPapers', mimeType: 'application/vnd.google-apps.folder'})})).json()).id;
   try { localStorage.setItem('gp-vis-folder', id); } catch (e) {} return id;
 }
+/* v40.74: la carpeta «GPapers» por dentro: una subcarpeta por proyecto (sus PDF, su .bib y sus capturas) y «Proyectos compartidos»
+   (los archivos de los proyectos que compartes). Lo que estaba suelto en «GPapers» se mueve a su sitio la primera vez que se toca;
+   lo que hayas movido tú a otra carpeta no se toca. */
+const VIS_SHARED = 'Proyectos compartidos', VIS_SUB = new Map();   // subcarpeta → su id (en esta sesión)
+const visSafe = n => String(n || '').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+const visPjName = pj => visSafe(PJ.list.find(p => p.id === pj)?.name) || (pj === 'main' ? 'Mi biblioteca' : 'Proyecto');
+async function syVisSub(tok, name) {   // la subcarpeta «name» de «GPapers» (la busca o la crea)
+  const root = await syVisFolder(tok), k = root + '/' + name; if (VIS_SUB.has(k)) return VIS_SUB.get(k);
+  const q = `name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and '${root}' in parents and trashed=false`;
+  const j = await (await syDrive(tok, '/drive/v3/files?pageSize=10&fields=files(id)&q=' + encodeURIComponent(q))).json();
+  const id = j.files?.[0]?.id || (await (await syDrive(tok, '/drive/v3/files?fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({name, mimeType: 'application/vnd.google-apps.folder', parents: [root]})})).json()).id;
+  VIS_SUB.set(k, id); return id;
+}
+async function syVisPlace(tok, id, to) {   // si el archivo está suelto en «GPapers», a su subcarpeta (una vez por archivo y dispositivo); to: el id o una función que lo da
+  if (!id || !to) return; const k = 'visPlaced:' + id;
+  if (await idb('readonly', st => st.get(k)).catch(() => null)) return;
+  try { if (typeof to === 'function') to = await to();
+    const root = await syVisFolder(tok), {parents = []} = await (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(id)}?fields=parents&supportsAllDrives=true`)).json();
+    if (parents.includes(root) && !parents.includes(to)) await syDrive(tok, `/drive/v3/files/${encodeURIComponent(id)}?addParents=${encodeURIComponent(to)}&removeParents=${encodeURIComponent(root)}&supportsAllDrives=true&fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: '{}'});
+    await idb('readwrite', st => st.put(to, k)).catch(() => {});
+  } catch (e) { if (e.estado === 401) throw e; }   // si no se puede, se queda donde está
+}
 async function syVisUp(tok, id, folder, name, bytes) {
   const mt = docMime(name), r = await syDrive(tok, `/upload/drive/v3/files${id ? '/' + id : ''}?uploadType=resumable&fields=id`, {method: id ? 'PATCH' : 'POST',
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify(id ? {name} : {name, parents: [folder], mimeType: mt})});
@@ -289,11 +311,11 @@ async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive
     try {
       const file = await pdfLocal(s.key) || (s.pf.from && await pdfLocal(s.pf.from)) || await pdfFromDrive(s.key, s.pf.name, true); if (!file || file.size > SY_CFG.pdfMax) continue;
       const name = visName(s), sig = syHash(JSON.stringify(s.pf.ann || []) + '|' + file.size + '|' + name), k = `pdfVis:${pj}:${s.key}`, rec = await idb('readonly', st => st.get(k)).catch(() => null);
-      const vid = s.pf.vid || VIS_IDS.get(pj + ':' + s.key); if (rec === sig && vid) continue;
+      const vid = s.pf.vid || VIS_IDS.get(pj + ':' + s.key); if (rec === sig && vid) { await syVisPlace(tok, vid, async () => folder ||= await syVisSub(tok, visPjName(pj))); continue; }
       let bytes; try { if (isEpub(s.pf.name)) throw 0; bytes = await vwPdfOut(file, s.pf.ann || []); } catch (e) { bytes = new Uint8Array(await file.arrayBuffer()); }   // cifrado (o EPUB): se sube tal cual
-      folder ||= await syVisFolder(tok);
+      folder ||= await syVisSub(tok, visPjName(pj));
       let r; try { r = await syVisUp(tok, vid, folder, name, bytes); } catch (e) { if (vid && e.estado === 404) r = await syVisUp(tok, null, folder, name, bytes); else throw e; }   // la borraste de Drive: se crea otra
-      if (r.id) VIS_IDS.set(pj + ':' + s.key, r.id); await idb('readwrite', st => st.put(sig, k)).catch(() => {});
+      if (r.id) VIS_IDS.set(pj + ':' + s.key, r.id); await idb('readwrite', st => st.put(sig, k)).catch(() => {}); if (vid && r.id) await syVisPlace(tok, r.id, folder);
       if (r.id && r.id !== s.pf.vid) { const live = PJ.cur === pj && pdfSlots(db, false).find(x => x.key === s.key); if (live && live.pf.vid !== r.id) { live.pf.vid = r.id; if (live.it) live.it.up = new Date().toISOString(); else live.p.modified = new Date().toISOString(); markDirty(); } }
     } catch (e) { if (e.estado === 401) throw e; if (e.estado === 403 && !SY.visWarned) { SY.visWarned = true; toast('No se pudo copiar un PDF a tu Drive normal: falta el permiso o el Drive está lleno.', [{t: 'Dar permiso', fn: syGrantFile}], 8000); } console.debug('[visible]', e); }
   }
@@ -325,10 +347,11 @@ async function syBibVis(tok, pj = PJ.cur) {
   try {
     const text = bibVisText(), name = bibVisName(), sig = syHash(text + '|' + name), k = 'bibVis:' + pj, lk = 'gp-bib-' + pj;
     let id = null; try { id = localStorage.getItem(lk); } catch (e) {}
-    const rec = await idb('readonly', st => st.get(k)).catch(() => null); if (rec === sig && id) return;
-    const folder = await syVisFolder(tok);
+    const rec = await idb('readonly', st => st.get(k)).catch(() => null); if (rec === sig && id) return syVisPlace(tok, id, () => syVisSub(tok, visPjName(pj)));
+    const folder = await syVisSub(tok, visPjName(pj));
     let r; try { r = await syBibUp(tok, id, folder, name, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, name, text); else throw e; }   // lo borraste de Drive: se crea otro
     if (r.id) try { localStorage.setItem(lk, r.id); } catch (e) {}
+    if (id && r.id) await syVisPlace(tok, r.id, folder);
     await idb('readwrite', st => st.put(sig, k)).catch(() => {});
   } catch (e) { if (e.estado === 401) throw e; console.debug('[bib]', e); }
 }
@@ -474,7 +497,7 @@ async function shotVis(tok, pj = PJ.cur) {
       let n = 0;
       for (const [ext, mt] of [['pdf', 'application/pdf'], ['png', 'image/png']]) {
         const [f] = await syLs(tok, `name = '${shotPre(pj)}${s.key}.${ext}'`); if (!f) continue;
-        const bytes = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob(), folder = await syVisFolder(tok);
+        const bytes = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob(), folder = await syVisSub(tok, visPjName(pj));
         const r = await syDrive(tok, '/upload/drive/v3/files?uploadType=resumable&fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify({name: `${s.name}.${ext}`, parents: [folder], mimeType: mt})});
         const loc = r.headers.get('Location'); if (!loc) continue;
         if ((await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt}, body: bytes, cache: 'no-store'})).ok) n++;
