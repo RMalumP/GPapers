@@ -2,6 +2,30 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.67: permiso drive.item, solo en modo de pruebas (#prueba1)
+- Con **#prueba1** activado, al dar el permiso de la carpeta «GPapers» se pide también **`drive.item`** (no sensible): acceso a las carpetas y archivos que eliges en el selector de Google. Sin #prueba1 no cambia nada: se pide lo de siempre.
+- Las renovaciones sin ventana solo lo piden si ya se dio (Google no deja pedir un permiso nuevo sin ventana). Si lo quitas en la pantalla de Google, la app deja de contar con él.
+- **Si Google lo rechaza** (`invalid_scope`), la app lo anota, vuelve a pedir el permiso una sola vez sin él y sigue con `drive.file` como antes. Si cancelas, no se marca nada.
+- Servidor de sesión (RMalumP/SupuestosC1 → `servidor/worker.mjs`): GPapers puede pedir `drive.item` además de `drive.file`. **Hay que volver a desplegar el servidor** en Cloudflare; hasta entonces, con #prueba1, la página de permiso del servidor dice «Permiso no permitido».
+- Prueba nueva: `pruebas/prueba_permiso_item.py` (cuándo se pide y los fallos: rechazo, rechazo total sin bucles, permiso desmarcado, cancelar, renovación, servidor).
+
+## v40.66: proyectos compartidos con otras cuentas de Google
+- **En pruebas**: solo se ve tras abrir la app una vez con **#prueba1** al final de la dirección (gpaper.es/#prueba1). Se recuerda en ese navegador y **#sinprueba** lo quita. También se activa al abrir un enlace de invitación o si ya tienes un proyecto compartido. Para los demás, la app no cambia.
+- **Compartir un proyecto** (▾ del proyecto → «🤝 Compartir este proyecto…»):
+  - El proyecto pasa a guardarse en un archivo de la carpeta «GPapers» de tu Drive normal, «<nombre> (GPapers).json». La carpeta oculta no se puede compartir.
+  - Desde la misma ventana lo compartes por correo, con «Puede editar» o «Solo lectura», ves quién tiene acceso, se lo quitas y copias el enlace de invitación. Google envía el correo con el enlace dentro.
+  - Tu primer proyecto («Mi biblioteca») no cambia de sitio, porque las versiones anteriores lo leen de la carpeta oculta: se comparte una copia como proyecto nuevo.
+- **Unirse** (enlace de invitación, o ▾ → «📥 Unirse a un proyecto compartido…»): se elige el archivo en la ventana de Google (selector de archivos, *Picker*) una sola vez y el proyecto aparece en la lista, en todos tus dispositivos. Con el enlace, el archivo ya viene marcado.
+- **Sincronización** igual que la de siempre, con la fusión a tres bandas:
+  - Cada escritura lleva su identificador y los anteriores. Si dos personas escriben a la vez y una pisa a la otra, la siguiente vuelta lo detecta y fusiona contra la versión de la que partieron las dos: no se pierde nada.
+  - Justo antes de escribir se comprueba que el archivo no ha cambiado; si cambió, se vuelve a fusionar.
+  - Si alguien cambia el nombre del proyecto, cambia para todos (y el nombre del archivo en Drive).
+- **Lo personal no se comparte**: las estadísticas de lectura, la bandeja de PDF y los ajustes (salvo los tipos y estilos propios que usan los papers). Los PDF enlazados siguen siendo de cada persona.
+- **Solo lectura**: se reciben los cambios y no se sube nada; lo que cambies aquí lo sustituye lo del archivo (con aviso).
+- **Salir o borrar**: quien se unió sale con «🚪 Salir de este proyecto compartido…»; quien lo creó lo borra con su archivo. Si el archivo desaparece o te quitan el acceso, se avisa y te quedas con una copia personal o lo vuelves a elegir.
+- Permiso de Google: el de la carpeta «GPapers» (`drive.file`, el mismo de la copia de los PDF en el Drive normal). La clave del selector de Google (`SY_CFG.pickerKey`) es pública: solo vale desde las webs de la app y solo para Google Picker API.
+- Inglés, ayuda, privacidad y una prueba nueva (prueba_compartir: dos cuentas, choque de escrituras, solo lectura, salir y quitar el acceso).
+
 ## v40.65: vista «Lista», compacta
 - **Tercera vista, «Lista»** (js/vista-lista.js), además de Tarjetas y Tabla:
   - Una fila baja por paper, en bandas alternas, con una cabecera fina de columnas que se queda arriba al bajar.

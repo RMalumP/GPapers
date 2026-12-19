@@ -3,7 +3,7 @@
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '40.65';   // debe coincidir con la versión de sw.js
+const APP_V = '40.67';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
@@ -101,7 +101,7 @@ bootApp().finally(() => { RENDER_HOLD = false; RENDER_HELD = false; render(); af
   else if (syOn() && syP().cid !== SY_CFG.clientId) {   // la sesión era de otro proyecto de Google (otra carpeta oculta): hay que dar permiso al nuevo una vez
     SY.st = 'reconnect'; SY.consent = true; syIcon(); toast('La sincronización con Google Drive ha cambiado de proyecto: pulsa «Conectar» y da permiso una vez. Tus datos siguen aquí.', [{t: 'Conectar', fn: syConnect}], 0, 'sy');
   } else if (syAuto()) afterPaint(() => syRun(false).then(() => setTimeout(syStoredAll, 2000)));
-  if (VW_TAB) vwSatBoot(); setTimeout(mdAviso, 7000); bvStart(back); });   // con la sesión de Google Drive recordada, se trae lo último al abrir (cuando la lista ya se ve)
+  if (VW_TAB) vwSatBoot(); setTimeout(mdAviso, 7000); bvStart(back); setTimeout(shBoot, back ? 2500 : 1200); });   // v40.66: enlace de invitación a un proyecto compartido (#gpshare=…) o lo pendiente de antes de ir a Google   // con la sesión de Google Drive recordada, se trae lo último al abrir (cuando la lista ya se ve)
 }
 render();
 lastSnap = snapDb();
