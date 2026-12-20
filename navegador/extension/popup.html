@@ -36,6 +36,7 @@
     <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> 📄 El PDF <small id="fPdfN"></small></label>
     <label id="fLegF" class="fila" hidden><input type="checkbox" id="fLeg" checked> 📖 La versión para leer <small>(texto: se busca y se subraya)</small></label>
     <label id="fCapF" class="fila" hidden><input type="checkbox" id="fCap" checked> 📸 Guardar también una captura de la página (PDF y PNG)</label>
+    <label id="fHtmlF" class="fila" hidden><input type="checkbox" id="fHtml" checked> 🌐 Guardar también el HTML de la página <small>(para verla sin conexión)</small></label>
     <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 ¿A qué paper de GPaper va la captura?</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
     <p id="qgNada" class="nota">Solo los datos de la referencia.</p>
     <div id="donde"><h3 class="blk" id="dondeT">Dónde</h3>
@@ -97,6 +98,7 @@
   <div id="cuenta" class="cuenta"></div>
   <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
   <label class="fila"><input type="checkbox" id="aCap" checked> Al guardar una página web, guardar también una captura de la página entera (PDF y PNG)</label>
+  <label class="fila"><input type="checkbox" id="aHtml" checked> Al guardar una página web, guardar también el HTML de la página (en un solo archivo, con sus estilos e imágenes, sin scripts)</label>
   <label class="fila"><input type="checkbox" id="aLeg" checked> Al guardar una página web, guardar también la versión para leer (el texto del artículo, para buscarlo y subrayarlo en GPaper)</label>
   <label class="fila"><input type="checkbox" id="aPdf" checked> Guardar el PDF siempre que lo encuentre (y, si la página no lo da, buscar uno gratuito)</label>
   <label class="campo">Estilo para «Copiar cita»<select id="aEst"></select></label>
