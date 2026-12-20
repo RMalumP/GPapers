@@ -553,14 +553,24 @@ aside.min #fs-sec .fhx{display:none}
 /* ===== v40.59: modo Carpetas de la barra lateral: secciones arriba (--sth del alto), separador y lo demás debajo ===== */
 #sg-tree[hidden],#stSplit[hidden],#sbBot[hidden]{display:none!important}
 html:not(.mv) aside.fmode #sbMain{overflow:hidden;padding-bottom:0}
-aside.fmode #sg-tree{display:flex;flex-direction:column;flex:0 1 calc(var(--sth,.6) * 100%);min-height:90px;overflow:hidden;padding:0 2px}
+aside.fmode #sg-tree{display:flex;flex-direction:column;flex:var(--sth,.6) 1 0;min-height:64px;overflow:hidden;padding:0 2px}
 aside.fmode #sg-tree #fs-sec{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0}
 aside.fmode #sg-tree #fs-sec>.fh2{flex:none;margin-top:4px}
 aside.fmode #sg-tree #fs-sec>.fsb{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
 aside.fmode #sg-tree #fs-sec.fold>.fsb{display:none}
 aside.fmode #stSplit{flex:none;height:9px;margin:2px 6px;cursor:row-resize;border-radius:4px;background:linear-gradient(var(--bd),var(--bd)) center/40px 3px no-repeat;touch-action:none}
 aside.fmode #stSplit:hover,aside.fmode #stSplit.on,aside.fmode #stSplit:focus-visible{background-color:color-mix(in srgb,var(--pri) 25%,transparent);outline:none}
-aside.fmode #sbBot{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-height:70px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:6px}
+aside.fmode #sbBot{display:flex;flex-direction:column;gap:2px;flex:calc(1 - var(--sth,.6)) 1 0;min-height:44px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:6px}
+/* v0.40.92: lo de abajo, compacto cuando le falta alto (js/arbol.js → sbBotFit): c1 más apretado; c2 chips más pequeños y sin el número; c3 además en filas que se deslizan de lado */
+#sbBot.c1 #sbTabs .sbt{padding:3px 4px}#sbBot.c1 #sbTabs .sbt:not(.on){padding:3px 6px}#sbBot.c1 #sbTabs .ic{font-size:calc(14px * var(--fz,1))}#sbBot.c1 #sbTabs{padding:1px 2px 2px}
+#sbBot.c1 .sb{padding-top:0;padding-bottom:4px;gap:4px}#sbBot.c1 .fh2{margin:2px 0 2px!important}#sbBot.c1 .fs{margin-top:0}
+#sbBot.c1 .chip{font-size:calc(12px * var(--fz,1));padding:0 8px;margin:1px 3px 1px 0;border-width:1.5px}
+#sbBot.c1 #sortUI{gap:4px}#sbBot.c1 #sortUI select,#sbBot.c1 #sortUI button{padding:3px 8px}#sbBot.c1 #sg-sort label{font-size:calc(13px * var(--fz,1))}
+#sbBot.c1 #sg-fav .sgh{padding-top:0}#sbBot.c1 #favL,#sbBot.c1 #sg-fav .empty,#sbBot.c1 #sg-rec .empty{font-size:calc(12px * var(--fz,1))}#sbBot.c1 .fav button{padding:2px 6px}
+#sbBot.c2 .chip{font-size:calc(11.5px * var(--fz,1));padding:0 7px;margin:1px 2px 1px 0}#sbBot.c2 .chip .cn{display:none}#sbBot.c2 .fh2{font-size:calc(12px * var(--fz,1))}
+#sbBot.c3 #tagF,#sbBot.c3 #readF{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#sbBot.c3 #tagF::-webkit-scrollbar,#sbBot.c3 #readF::-webkit-scrollbar{display:none}
+#sbBot.c3 #tagF>*,#sbBot.c3 #readF>*{flex:none;white-space:nowrap}#sbBot.c3 #tagF,#sbBot.c3 #readF{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:20px}
+#sbBot.c2 #sortUI{flex-direction:row;align-items:center}#sbBot.c2 #sortUI>.row{flex:1;min-width:0}#sbBot.c2 #sortUI>button{flex:none;white-space:nowrap;font-size:0;padding:3px 10px}#sbBot.c2 #sortUI>button::first-letter{font-size:calc(15px * var(--fz,1))}
 aside.fmode.fbh-sort #sg-sort,aside.fmode.fbh-tag #fs-tag,aside.fmode.fbh-read #fs-read,aside.fmode.fbh-rat #fs-rat,aside.fmode.fbh-rat #fs-yr,aside.fmode.fbh-fav #sg-fav,aside.fmode.fbh-rec #sg-rec,aside.fmode.fbh-rev #sg-rev,aside.fmode.fbh-rl #sg-rl{display:none!important}
 aside.fmode.fbh-tag.fbh-read.fbh-rat #sg-filt{display:none}
 aside.min.fmode #sg-tree .fh2 b,aside.min.fmode #sg-tree .fh2 .car,aside.min.fmode #secF .stn,aside.min.fmode #secF .cn,aside.min.fmode #secF .stc,aside.min.fmode #secF .sico,aside.min.fmode #secF .stempty{display:none}
@@ -592,8 +602,7 @@ aside.fmode #sg-filt .fs{margin-top:2px}
 aside.fmode.fdown #sbBot{order:1}aside.fmode.fdown #stSplit{order:2}aside.fmode.fdown #sg-tree{order:3}
 aside.min.fmode #sbTabs .sbtn,aside.min.fmode #sbTabs .sbx,aside.min.fmode #sbTabs .sbt .dot{display:none}aside.min.fmode #sbTabs{flex-direction:column;border-bottom:0;padding:2px 0}
 aside.min.fmode #sbTabs .sbtl{flex-direction:column;width:100%;gap:2px}aside.min.fmode #sbTabs .sbt{flex:none;width:100%;padding:7px 0;justify-content:center;box-shadow:none}aside.min.fmode #sbTabs .sbt.on{background:none}
-/* el árbol ocupa lo que necesita, hasta su parte del alto (--sth); lo que sobra, para lo de abajo. El pie, en una línea */
-aside.fmode #sg-tree{flex:0 1 auto;max-height:calc(var(--sth,.6) * 100%)}
+/* v0.40.92: el árbol y lo de abajo se reparten el alto según --sth (donde dejes la raya: js/arbol.js → stSplitDown). El pie, en una línea */
 aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:11px;margin:0 4px}
 /* ===== v40.61: pestañas del panel derecho (Ficha · editor · PDF · notas) ===== */
 #rp{container:rpbox/inline-size}

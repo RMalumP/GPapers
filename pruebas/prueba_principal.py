@@ -302,6 +302,32 @@ with sync_playwright() as pw:
     eq('una sección de la lista abre sus notas', pg.evaluate("[rpSvOn(), SV.sec]"), [True, 'sA'])
     pg.evaluate("rpSvEnd(); SV.group = 'paper'; SV.sec = ''")
     pg.evaluate("rpSvEnd(); rpToggle(false); SV.group = 'paper'; SV.order = 'list'; db.tags.length = 0; db.sections = db.sections.filter(s => s.id !== 'sA'); render()")
+    # v0.40.92: barra en modo Carpetas: la raya va a la par del ratón; lo de abajo se compacta antes de desplazarse; Repaso y Estadísticas, igual que en Configuración
+    pg.evaluate("""for (let i = 0; i < 12; i++) db.sections.push({id: 'zs' + i, name: 'Zona ' + i, color: '#2e86de'}); for (let i = 0; i < 5; i++) db.tags.push({id: 'zt' + i, name: 'Etiq ' + i, color: '#16a085'});
+      db.settings.sbMode = 'folders'; render(); sbModeApply(); sbTab('filt')"""); pg.wait_for_timeout(100)
+    spl = "(r => [r.left + r.width / 2, r.top + r.height / 2])($('#stSplit').getBoundingClientRect())"
+    got = []
+    for y in [420, 600]:
+        s0 = pg.evaluate(spl); pg.mouse.move(s0[0], s0[1]); pg.mouse.down(); pg.mouse.move(s0[0], y, steps=4); pg.mouse.up(); pg.wait_for_timeout(100); got.append(abs(pg.evaluate(spl)[1] - y) <= 3)
+    eq('Carpetas: la raya entre las secciones y lo de abajo va a la par del ratón (también pasada la mitad)', got, [True, True])
+    eq('con poco alto, lo de abajo se compacta antes de sacar la barra de desplazamiento', pg.evaluate("[$('#sbBot').classList.contains('c1'), $('#sbBot').clientHeight >= 44]"), [True, True])
+    s0 = pg.evaluate(spl); pg.mouse.move(s0[0], s0[1]); pg.mouse.down(); pg.mouse.move(s0[0], 150, steps=4); pg.mouse.up(); pg.wait_for_timeout(100)
+    eq('y con sitio de sobra vuelve a lo normal', pg.evaluate("$('#sbBot').className"), '')
+    pg.evaluate("db.settings.showStats = false; db.settings.showRev = false; sbBotSet('rl', true)")
+    eq('⋯ → «Estadísticas de lectura» activa la opción de Configuración y sale su botón (aunque aún no haya lecturas)', pg.evaluate("[db.settings.showStats, !$('#sg-rl').hidden, !$('#sbTabs .sbx[data-x=rl]').hidden]"), [True, True, True])
+    pg.evaluate("setCfg('showStats', false); rlDraw0(); setCfg('showRev', true); revDraw0()")
+    eq('y al revés: lo de Configuración sale marcado o no en ⋯', pg.evaluate("[sbBotOn('rl'), $('#sbTabs .sbx[data-x=rl]').hidden, sbBotOn('rev'), $('#sbTabs .sbx[data-x=rev]').hidden]"), [False, True, True, False])
+    pg.click('#sbTabs .sbm'); pg.wait_for_timeout(100); m0 = pg.evaluate("[$('#ctx').style.left, $('#ctx').style.top]")
+    pg.click('#ctx button:has-text("Recientes")'); pg.wait_for_timeout(100)
+    eq('el menú ⋯ se queda donde estaba al marcar una opción (a la derecha de la barra)', pg.evaluate("[!$('#ctx').hidden, $('#ctx').style.left, $('#ctx').style.top, parseFloat($('#ctx').style.left) >= $('#side').getBoundingClientRect().right]"), [True, m0[0], m0[1], True])
+    pg.evaluate("ctxClose(); sbBotSet('rec', false)")
+    eq('estadísticas: guardar lo que se lee va aparte del botón (y los proyectos de antes siguen igual)', pg.evaluate("""[(() => { db.settings.showStats = false; db.settings.rlLog = true; delete db.readLog; RL.s = 120; rlFlush(); return !!db.readLog && Object.keys(db.readLog).length; })(),
+      (() => { db.settings.rlLog = false; delete db.readLog; RL.s = 120; rlFlush(); return !!db.readLog; })(),
+      validate({papers: [], tags: [], sections: [], settings: {showStats: true}}).settings.rlLog, validate({papers: [], tags: [], sections: [], settings: {showStats: false}}).settings.rlLog,
+      validate({papers: [], tags: [], sections: [], settings: {showStats: true, rlLog: false}}).settings.rlLog]"""), [1, False, True, False, False])
+    pg.evaluate("delete db.readLog")
+    pg.evaluate("""db.settings.showRev = false; revDraw0(); db.sections = db.sections.filter(s => !s.id.startsWith('zs')); db.tags = db.tags.filter(t => !t.id.startsWith('zt'));
+      db.settings.sbMode = 'classic'; localStorage.removeItem('gp-sth'); render(); sbModeApply()""")
     # v0.40.90: la ayuda, con una barra lateral de temas y un tema cada vez
     pg.evaluate("openHelp()"); pg.wait_for_timeout(100)
     vis = "[...document.querySelectorAll('#hpb > .hps')].filter(s => !s.hidden).map(s => s.id)"

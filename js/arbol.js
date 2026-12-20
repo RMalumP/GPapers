@@ -122,12 +122,16 @@ function stMore(e) {   // el ⋯ del bloque de secciones: opciones del árbol y 
 /* ===== Modo Carpetas de la barra lateral ===== */
 const SB_BOT = [['sort', 'Ordenar'], ['tag', 'Etiquetas'], ['read', 'Lectura'], ['rat', 'Valoración y años'], ['fav', 'Vistas'], ['rec', 'Recientes'], ['rev', 'Repaso de subrayados'], ['rl', 'Estadísticas de lectura']];
 const SB_BOT_DEF = {sort: true, tag: true, read: true, rat: true, fav: true, rec: false, rev: false, rl: false};
-const sbBotOn = k => { const o = db.settings.sbBot; return o && typeof o[k] === 'boolean' ? o[k] : SB_BOT_DEF[k]; };
+/* v0.40.92: «Repaso de subrayados» y «Estadísticas de lectura» son la misma casilla aquí y en Configuración (showRev, showStats) */
+const SB_CFG = {rev: 'showRev', rl: 'showStats'};
+const sbBotOn = k => { if (SB_CFG[k]) return !!db.settings[SB_CFG[k]]; const o = db.settings.sbBot; return o && typeof o[k] === 'boolean' ? o[k] : SB_BOT_DEF[k]; };
 const sbMode = () => db.settings.sbMode === 'folders' && !document.documentElement.classList.contains('mv') ? 'folders' : 'classic';
 function secViewSet(v) { db.settings.secView = v === 'chips' ? 'chips' : 'tree'; markDirty(); render(); if ($('#cfg')?.open) drawCfg(); }   // v40.60: secciones de la barra en árbol o en chips
 function sbModeSet(m) { db.settings.sbMode = m === 'folders' ? 'folders' : 'classic'; markDirty(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); }
-function sbBotSet(k, on) { db.settings.sbBot = {...SB_BOT_DEF, ...(db.settings.sbBot || {}), [k]: !!on}; markDirty(); sbModeApply(); }
-function sbBotMenu(e) {
+function sbBotSet(k, on) { if (SB_CFG[k]) { if (k === 'rl') rlCfgShow(!!on); else setCfg(SB_CFG[k], !!on); revDraw0(); rlDraw0(); sbModeApply(); if ($('#cfg')?.open) drawCfg(); return; }
+  db.settings.sbBot = {...SB_BOT_DEF, ...(db.settings.sbBot || {}), [k]: !!on}; markDirty(); sbModeApply(); }
+function sbBotMenu(e) {   // v0.40.92: siempre pegado al botón ⋯ de la barra (al marcar una opción ya no salta a donde se hizo clic)
+  const b = $('#sbTabs .sbm'); if (b?.offsetParent) { const r = b.getBoundingClientRect(), sr = $('#side').getBoundingClientRect(); const e0 = e; e = {preventDefault: () => e0?.preventDefault?.(), stopPropagation: () => e0?.stopPropagation?.(), clientX: sr.right + 6, clientY: r.top}; }   // a la derecha de la barra, a la altura de ⋯
   ctxShow(e, `<div class="ctxh">${sbTreeDown() ? 'Encima de las secciones' : 'Debajo de las secciones'}</div>` + SB_BOT.map(([k, t]) => `<button data-onclick="sbBotSet('${k}',${!sbBotOn(k)});sbBotMenu(event)">${tick(sbBotOn(k))}${t}</button>`).join('')
     + `<hr><div class="ctxh">Las secciones</div><button data-onclick="ctxClose();sbTreePosSet('top')">${tick(!sbTreeDown())}Arriba</button><button data-onclick="ctxClose();sbTreePosSet('bottom')">${tick(sbTreeDown())}Abajo</button>`);
 }
@@ -139,7 +143,7 @@ function sbTreePosSet(v) { db.settings.sbTreePos = v === 'bottom' ? 'bottom' : '
 function sbSwSet(on) { db.settings.sbSwHide = !on; markDirty(); sbTabsDraw(); }   // v40.62: el botón ⤓/⤒ de la barra, a la vista o no
 function sbTreeFlip() { sbTreePosSet(sbTreeDown() ? 'top' : 'bottom'); }
 function sbTab(k) { const a = $('#side'); if (a?.classList.contains('min')) { a.classList.remove('min'); uiSoon(); }   // v40.62: con la barra plegada, un icono la despliega en esa pestaña
-  try { localStorage.setItem('gp-sbtab', k); } catch (e) {} sbTabsDraw(); const b = $(`#sbTabs [data-t="${k}"]`); if (b && document.activeElement?.closest?.('#sbTabs')) b.focus(); }
+  try { localStorage.setItem('gp-sbtab', k); } catch (e) {} sbTabsDraw(); sbBotFit(); const b = $(`#sbTabs [data-t="${k}"]`); if (b && document.activeElement?.closest?.('#sbTabs')) b.focus(); }
 function sbTabKey(e) { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return; const B = [...document.querySelectorAll('#sbTabs .sbt:not([hidden])')], i = B.indexOf(e.target.closest('.sbt')); if (i < 0) return; e.preventDefault();
   const j = e.key === 'Home' ? 0 : e.key === 'End' ? B.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + B.length) % B.length; sbTab(B[j].dataset.t); }
 function sbTabsDraw() {
@@ -159,7 +163,7 @@ function sbTabsMake() {   // la fila de pestañas, una vez
   const d = document.createElement('div'); d.id = 'sbTabs'; d.hidden = true;
   d.innerHTML = '<div class="sbtl" role="tablist" aria-label="Debajo de las secciones">' + SB_TABS.map(([k, ic, t]) => `<button class="sbt" role="tab" data-t="${k}" data-onclick="sbTab('${k}')" data-onkeydown="sbTabKey(event)" title="${t}"><span class="ic">${ic}</span><span class="sbtn">${t}</span>${k === 'filt' ? '<span class="dot" hidden></span>' : ''}</button>`).join('') + '</div>'
     + '<button class="sbx" data-x="rev" data-onclick="revOpen()" title="Repaso de subrayados" hidden>🧠<small></small></button><button class="sbx" data-x="rl" data-onclick="rlOpen()" title="Estadísticas de lectura" hidden>📊<small></small></button>'
-    + '<button class="sbx sbsw" data-onclick="sbTreeFlip()"></button><button class="sbx" data-onclick="sbBotMenu(event)" title="Qué se ve debajo de las secciones" aria-label="Qué se ve debajo de las secciones">⋯</button>';
+    + '<button class="sbx sbsw" data-onclick="sbTreeFlip()"></button><button class="sbx sbm" data-onclick="sbBotMenu(event)" title="Qué se ve debajo de las secciones" aria-label="Qué se ve debajo de las secciones">⋯</button>';
   bot.prepend(d);
   $('#recL')?.insertAdjacentHTML('afterend', '<p class="empty" id="recE" hidden>Aún no has abierto ningún paper.</p>');
 }
@@ -170,14 +174,29 @@ function sbModeApply() {
   else { if (fs.parentElement !== home) home.prepend(fs); let at = bot; for (const s of SB_MOVE) { const el = bot.querySelector(s.replace('#sbMain > ', '')); if (el) { at.after(el); at = el; } } }
   sbTabsMake(); a.classList.toggle('fmode', f); a.classList.toggle('fdown', f && sbTreeDown()); tree.hidden = !f; $('#stSplit').hidden = !f; bot.hidden = !f;
   for (const [k] of SB_BOT) a.classList.toggle('fbh-' + k, f && !sbBotOn(k));
-  const r = +localStorage.getItem('gp-sth'); a.style.setProperty('--sth', r >= .2 && r <= .85 ? String(r) : '.6');
-  sbTabsDraw(); if (typeof sbFootFit === 'function') sbFootFit();
+  const r = +localStorage.getItem('gp-sth'); a.style.setProperty('--sth', r >= SB_R0 && r <= SB_R1 ? String(r) : '.6');
+  sbTabsDraw(); if (typeof sbFootFit === 'function') sbFootFit(); sbBotFit();
 }
+/* v0.40.92: el separador va a la par del ratón y llega casi de arriba abajo: --sth es la parte de las secciones en el alto que comparten con lo de
+   abajo (antes era una parte de toda la barra, con el menú y el buscador: pasada la mitad ya no se movía). */
+const SB_R0 = .06, SB_R1 = .94;
 function stSplitDown(e) {   // el separador entre las secciones y lo de abajo: arrastrar reparte el alto; doble clic: 60/40
-  if (e.button !== 0) return; e.preventDefault(); const a = $('#side'), m = $('#sbMain'), bx = m.getBoundingClientRect(), sp = $('#stSplit'); sp.classList.add('on');
-  const dn = a.classList.contains('fdown'), mv = ev => { const r = Math.max(.2, Math.min(.85, (dn ? bx.bottom - ev.clientY : ev.clientY - bx.top) / bx.height)); a.style.setProperty('--sth', r.toFixed(3)); };
+  if (e.button !== 0) return; e.preventDefault(); const a = $('#side'), sp = $('#stSplit'), t = $('#sg-tree').getBoundingClientRect(), b = $('#sbBot').getBoundingClientRect(); sp.classList.add('on');
+  const dn = a.classList.contains('fdown'), top = Math.min(t.top, b.top), bot = Math.max(t.bottom, b.bottom), h = bot - top - sp.offsetHeight, off = dn ? bot - e.clientY - t.height : e.clientY - top - t.height;   // off: dónde se cogió la raya
+  const set = r => a.style.setProperty('--sth', Math.max(SB_R0, Math.min(SB_R1, r)).toFixed(3)), at = () => $('#sg-tree').getBoundingClientRect().height;
+  const mv = ev => { const want = (dn ? bot - ev.clientY : ev.clientY - top) - off; set(want / h); set(+a.style.getPropertyValue('--sth') + (want - at()) / h); };   // y se corrige lo que falte (márgenes de dentro)
   const up = () => { sp.classList.remove('on'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('gp-sth', a.style.getPropertyValue('--sth')); } catch (er) {} };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
+/* v0.40.92: si a lo de abajo (Filtros, Orden, Vistas…) le queda poco alto, primero se compacta (c1: más apretado; c2: chips más pequeños y sin
+   el número; c3: las etiquetas y la lectura en una fila que se desliza de lado) y solo si aun así no cabe sale la barra de desplazamiento */
+let SBB_RO = null, SBB_MO = null, SBB_T = 0;
+function sbBotFit() {
+  const b = $('#sbBot'); if (!b) return;
+  if (!SBB_RO && window.ResizeObserver) { SBB_RO = new ResizeObserver(() => sbBotFit()); SBB_RO.observe(b); SBB_MO = new MutationObserver(() => { cancelAnimationFrame(SBB_T); SBB_T = requestAnimationFrame(sbBotFit); }); SBB_MO.observe(b, {childList: true, subtree: true}); }
+  b.classList.remove('c1', 'c2', 'c3'); if (b.hidden || !$('#side')?.classList.contains('fmode') || !b.clientHeight) return;
+  const over = () => b.scrollHeight > b.clientHeight + 1;
+  for (const c of ['c1', 'c2', 'c3']) { if (!over()) break; b.classList.add(c); }
+}
 function stSplitReset() { try { localStorage.removeItem('gp-sth'); } catch (e) {} $('#side').style.setProperty('--sth', '.6'); }
-function stSplitKey(e) { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const a = $('#side'), r = Math.max(.2, Math.min(.85, (+a.style.getPropertyValue('--sth') || .6) + ((e.key === 'ArrowUp') !== a.classList.contains('fdown') ? -.05 : .05))); a.style.setProperty('--sth', r.toFixed(3)); try { localStorage.setItem('gp-sth', r.toFixed(3)); } catch (er) {} }
+function stSplitKey(e) { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const a = $('#side'), r = Math.max(SB_R0, Math.min(SB_R1, (+a.style.getPropertyValue('--sth') || .6) + ((e.key === 'ArrowUp') !== a.classList.contains('fdown') ? -.05 : .05))); a.style.setProperty('--sth', r.toFixed(3)); try { localStorage.setItem('gp-sth', r.toFixed(3)); } catch (er) {} }

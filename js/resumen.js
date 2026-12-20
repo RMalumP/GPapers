@@ -151,10 +151,10 @@ function revToday() {   // los de hoy: siempre los mismos durante el día
   return L.map(x => ({x, w: [st.s[x.a.id] ?? -1, lbl[x.a.c] ? 0 : 1, revHash(x.a.id + ':' + d)]})).sort((A, B) => A.w[0] - B.w[0] || A.w[1] - B.w[1] || A.w[2] - B.w[2]).slice(0, REV_N).map(y => y.x);
 }
 let REV = {L: [], i: 0};
-function revDraw0() {   // la entrada de la barra lateral: solo con subrayados
-  const g = $('#sg-rev'); if (!g) return; const n = db.settings.showRev ? revAll().length : 0; g.hidden = !n; if (!n) return;
+function revDraw0() {   // la entrada de la barra lateral: si está activado (v0.40.92: también sin subrayados aún; al abrirla lo explica)
+  const g = $('#sg-rev'); if (!g) return; const on = !!db.settings.showRev, n = on ? revAll().length : 0; g.hidden = !on; if (!n) { $('#revN').textContent = ''; return sbTabsDraw(); }
   const st = revSt(), d = revDay(), left = revToday().filter(x => st.s[x.a.id] !== d).length;
-  $('#revN').textContent = left ? `(${left})` : '✓'; $('#revN').title = left ? `${left} por repasar hoy` : 'Repaso de hoy hecho';
+  $('#revN').textContent = left ? `(${left})` : '✓'; $('#revN').title = left ? `${left} por repasar hoy` : 'Repaso de hoy hecho'; sbTabsDraw();
 }
 function revOpen() {
   REV = {L: revToday(), i: 0}; if (!REV.L.length) return toast(revAll().length ? 'Ya conoces todos tus subrayados: vuelven dentro de un tiempo.' : 'Aún no hay subrayados con texto en los PDF o EPUB de este proyecto.', [], 4000);
@@ -224,9 +224,9 @@ function rlSum(A, n) { const o = {s: 0, p: 0, d: new Set(), days: 0}; for (let i
 function rlStreak(A) {   // días seguidos con al menos un minuto de lectura, hasta hoy (o hasta ayer, si hoy aún no has leído)
   const ok = i => (A.get(rlDay(rlBack(i)))?.s || 0) >= 60; let i = ok(0) ? 0 : 1, n = 0; while (ok(i)) { n++; i++; } return n;
 }
-function rlDraw0() {   // la entrada de la barra lateral: solo si hay algo guardado
-  const g = $('#sg-rl'); if (!g) return; const has = !!db.settings.showStats && !!db.readLog && Object.keys(db.readLog).length > 0; g.hidden = !has; if (!has) return;
-  const t = rlSum(rlAgg(), 1); $('#rlN').textContent = t.s >= 60 ? `(${rlFmt(t.s)} hoy)` : '';
+function rlDraw0() {   // la entrada de la barra lateral: si está activado (v0.40.92: también antes de leer nada; se ven a cero)
+  const g = $('#sg-rl'); if (!g) return; const on = !!db.settings.showStats, has = on && !!db.readLog && Object.keys(db.readLog).length > 0; g.hidden = !on; if (!has) { $('#rlN').textContent = ''; return sbTabsDraw(); }
+  const t = rlSum(rlAgg(), 1); $('#rlN').textContent = t.s >= 60 ? `(${rlFmt(t.s)} hoy)` : ''; sbTabsDraw();
 }
 function rlOpen() {
   let d = $('#rl'); if (!d) { d = document.createElement('dialog'); d.id = 'rl'; document.body.append(d); }
@@ -250,6 +250,7 @@ function rlDraw() {
     const D2 = new Set(secDesc(sc.id)), L = db.papers.filter(p => p.sectionIds.some(i => D2.has(i))); return [sc, L.length, L.filter(p => p.reading === 'leido').length]; }).filter(x => x[1]);
   const prog = secs.length ? `<h3 class="rlh">Avance por sección (papers leídos)</h3><div class="rlm">${secs.map(([sc, n, r]) => `<div title="${esc(secPath(sc.id))}: ${r} de ${n} leídos"><span>${secDepth(sc.id) ? '↳ ' : ''}${esc(shortTxt(sc.name))}</span><i style="width:${r / n * 100}%"></i><b>${r}/${n}</b></div>`).join('')}</div>` : '';
   d.innerHTML = `<div class="dh"><h2>📊 Estadísticas de lectura</h2><div class="dbtn"><button data-onclick="$('#rl').close()">Cerrar ✕</button></div></div>
+    ${db.settings.rlLog ? '' : `<p class="hint rloff">⏸ Ahora no se guarda lo que lees. <button class="sm" data-onclick="setCfg('rlLog',true);rlDraw()">⏱ Empezar a guardar</button></p>`}
     ${empty ? '<p class="hint">Aún no hay lectura guardada. Cuenta el tiempo que lees PDF y EPUB en el visor de la app (de todos tus dispositivos, si usas Google Drive).</p>' + prog : `
     <div class="rlts">${tile('Hoy', T)}${tile('Últimos 7 días', W)}${tile('Últimos 30 días', M)}<div class="rlt"><small>Racha</small><b>${streak} ${streak === 1 ? 'día' : 'días'}</b><span>seguidos leyendo (≥ 1 min)</span></div></div>
     <h3 class="rlh">Minutos de lectura al día · últimos 30 días</h3>
