@@ -331,7 +331,7 @@ with sync_playwright() as pw:
     # v0.40.90: la ayuda, con una barra lateral de temas y un tema cada vez
     pg.evaluate("openHelp()"); pg.wait_for_timeout(100)
     vis = "[...document.querySelectorAll('#hpb > .hps')].filter(s => !s.hidden).map(s => s.id)"
-    eq('ayuda: barra con los 17 temas en 4 grupos y se ve solo el elegido', pg.evaluate(f"[document.querySelectorAll('#help .hpi').length, document.querySelectorAll('#help .hpg').length, {vis}.length, !!$('#help .hpi.on')]"), [17, 4, 1, True])
+    eq('ayuda: barra con los 18 temas en 4 grupos y se ve solo el elegido', pg.evaluate(f"[document.querySelectorAll('#help .hpi').length, document.querySelectorAll('#help .hpg').length, {vis}.length, !!$('#help .hpi.on')]"), [18, 4, 1, True])
     pg.click('#help .hpi[data-id="atajos"]'); pg.wait_for_timeout(100)
     eq('un clic en un tema lo muestra (marcado en la barra) y se recuerda', pg.evaluate(f"[{vis}, $('#help .hpi.on').dataset.id, uiState().help]"), [['hp_atajos'], 'atajos', ['atajos']])
     pg.click('#help .hpnx.nx'); pg.wait_for_timeout(100)

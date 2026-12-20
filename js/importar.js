@@ -322,7 +322,7 @@ async function impDoi() {   // un DOI, un ISBN o un título (este da varios resu
     impDraw();
   } catch (e) { $('#iMsg').textContent = e.message; }
 }
-function impPick(i) { const r = IMP.refs[i]; if (!r) return; r.on = !r.bad; IMP = {mode: 'prev', refs: [r], from: IMP.from, intro: IMP.intro}; impDraw(); }   // from: desde una cita del visor
+function impPick(i) { const r = IMP.refs[i]; if (!r) return; r.on = !r.bad; IMP = {mode: 'prev', refs: [r], from: IMP.from, fromMany: IMP.fromMany, intro: IMP.intro}; impDraw(); }   // from: desde una cita del visor; fromMany: desde «Lo que te falta» de tus PDF
 function impDraw() {
   const m = IMP.mode, close = `<button data-onclick="$('#imp').close()">Cancelar</button>`;
   let h = `<h2>${m === 'fill' ? 'Datos de CrossRef' : m === 'oa' ? 'Datos de OpenAlex' : 'Importar referencias'}</h2>`;
@@ -366,6 +366,7 @@ function impGo() {
   if (useAbs) L.forEach((r, i) => absNoteAdd(db.papers[n0 + i], r.abs, r.kw));   // v40.59: el resumen y las palabras clave, en una nota con su plantilla
   const rel = typeof vxRefLink === 'function' ? vxRefLink(db.papers.slice(n0).map(p => p.id)) : 0;   // desde una cita del visor, queda en Relaciones
   markDirty(); $('#imp').close(); if (VW.open && !VW.dock) RENDER_VW = true; else render(); toast(`Se añadieron ${L.length === 1 ? "1 paper" : L.length + " papers"}.${rel ? ' En Relaciones, como citado por el que lees.' : ''}`, [{t: "Deshacer", fn: undo}], 6000);   // una sola operación: un único Ctrl+Z la deshace
+  const nw = db.papers.slice(n0).map(p => p.id); if (!rel) setTimeout(() => rbNewPapers(nw), 1500);   // v0.41: ¿ya los citaban tus PDF?
 }
 async function doiFill() {   // botón «Buscar» junto al DOI en la ventana de editar
   try { IMP = {mode: 'fill', ref: await fetchDoi(D.doi)}; impDraw(); $('#imp').showModal(); } catch (e) { say(e.message); }
@@ -425,7 +426,7 @@ function relDraw() {
 function relOn(i, v) { REL.props[i].on = v; relDraw(); }
 function relGo() {
   const L = REL.props.filter(x => x.on); let n = 0;
-  for (const x of L) { const p = db.papers.find(q => q.id === x.a); if (p && db.papers.some(q => q.id === x.b) && !(p.refTo ||= []).includes(x.b)) { p.refTo.push(x.b); logChange(p, 'Relación «cita a» desde OpenAlex'); n++; } }
+  for (const x of L) { const p = db.papers.find(q => q.id === x.a); if (p && db.papers.some(q => q.id === x.b) && !(p.refTo ||= []).includes(x.b)) { p.refTo.push(x.b); rmSet(p, 'ref', x.b, {o: 'oa', at: rmToday()}); logChange(p, 'Relación «cita a» desde OpenAlex'); n++; } }
   if (!n) return; markDirty(); $('#imp').close(); render(); if ($('#gr').open) grDraw();
   toast(`${n === 1 ? 'Se añadió 1 relación' : `Se añadieron ${n} relaciones`} «cita a».`, [{t: 'Deshacer', fn: undo}], 6000);
 }

@@ -87,7 +87,7 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
    o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['rlLog', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
-  ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'],
+  ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
   ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['vanAll', 'b'], ['ppChap', 'b'], ['disamb', 'b'], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']]];
 function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
@@ -108,6 +108,8 @@ function validate(d) {
   d.inbox = inboxClean(d.inbox);
   d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(t => t && t.at && t.paper && t.paper.id && typeof t.paper.title === 'string' && Array.isArray(t.paper.authors) && trashLeft(t) > 0);   // la papelera caduca a los 5 días
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
+  d.papers.forEach(p => { if (p.relMeta) { for (const k of Object.keys(p.relMeta)) if (!(k[0] === 'r' ? p.related : p.refTo).includes(k.slice(2))) delete p.relMeta[k]; if (!Object.keys(p.relMeta).length) delete p.relMeta; }   // v0.41: sin datos de relaciones que no existen
+    if (p.relNo) { p.relNo = p.relNo.filter(k => byId.has(k.slice(2))); if (!p.relNo.length) delete p.relNo; } });
   [...d.tags, ...d.sections].forEach((x, i) => { if (!x.id || typeof x.name !== 'string') throw Error(`etiqueta/sección n.º ${i + 1} sin id o nombre`); });
   d.sections.forEach(s => { s.tagIds ??= []; if (s.parentId != null) s.parentId = typeof s.parentId === 'string' ? idFix(s.parentId) : ''; });  // compatibilidad con archivos antiguos
   d.sections.forEach(s => { if (s.hide != null && !['chips', 'side', 'all'].includes(s.hide)) delete s.hide; });   // v40.60: secciones ocultas

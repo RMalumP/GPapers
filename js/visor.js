@@ -153,6 +153,7 @@ async function vwOpen(src, file) {
     if (forced) toast(`Página ${start + 1}, la citada en Word.`, [], 3000); else if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
     if (!VW.szOk) vwSizes(gen); vwIdle(() => vwForeign(gen));   // las anotaciones de otros programas, cuando el visor está quieto
     vxOnOpen(gen);   // columna a columna, marcas, regla y texto reconocido (OCR)
+    rbAfterOpen(gen);   // v0.41: la bibliografía del PDF y las «cita a» que faltan (js/relaciones-auto.js)
     if (VW.crop) vwCropCalc(gen);   // el recorte, también al volver a abrir (se había quedado dentro del comentario de arriba)
   } catch (e) {
     if (gen !== VW.gen) return; console.error(e);

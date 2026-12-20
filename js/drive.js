@@ -239,12 +239,12 @@ async function syPool(items, fn, n = 6) {   // fn sobre cada elemento, hasta n a
   await Promise.all(Array.from({length: Math.min(n, items.length)}, work));
 }
 let SY_PDF = Promise.resolve();   // los PDF de cada vuelta, en cola y en segundo plano
-const SY_EXTRA = "name contains '-word-' or name contains '-typst-' or name contains '-web-' or name = 'gpapers-ext-ajustes.json'";
+const SY_EXTRA = "name contains '-word-' or name contains '-typst-' or name contains '-web-' or name = 'gpapers-ext-ajustes.json' or name contains '-bibs.json'";
 function syPdfJob(j) {
   const run = SY_PDF.then(async () => { if (PJ.cur !== j.id || !syOn()) return;
     try { await syPdfs(j.tok, j.files, j.m, j.N, j.id); await syPdfsVis(j.tok, j.m, j.id); await syBibVis(j.tok, j.id);
       const ex = PJ.cur === j.id ? await syLs(j.tok, SY_EXTRA) : [];   // lo de Word, Typst y la extensión: un solo listado para los cuatro (antes, uno cada uno y uno detrás de otro)
-      await wordCitesLoad(j.tok, j.id, ex); await tyLoad(j.tok, j.id, ex); await webLoad(j.tok, j.id, ex); await extAjLoad(j.tok, j.id, ex); await regVis(j.tok); await shotVis(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
+      await wordCitesLoad(j.tok, j.id, ex); await tyLoad(j.tok, j.id, ex); await webLoad(j.tok, j.id, ex); await extAjLoad(j.tok, j.id, ex); await rbDriveSync(j.tok, j.id, ex); await regVis(j.tok); await shotVis(j.tok, j.id); } catch (e) { if (e.estado === 401) syTokDel(); } });
   SY_PDF = run.catch(() => {}); return run;
 }
 async function syUnwire(tok, w, files, N) {   // deja cada imagen como su huella (ver syTokS) y trae a SY.img las que este dispositivo no tiene
