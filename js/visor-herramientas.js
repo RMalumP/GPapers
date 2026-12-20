@@ -27,16 +27,21 @@ const vxSleep = () => new Promise(r => setTimeout(r, 0));
 /* ---- El texto de una página, en líneas (puntos de la página como se ve, escala 1; origen arriba a la izquierda) ---- */
 async function vxLines(p) {
   vxReset(); if (VX.lines.has(p.i)) return VX.lines.get(p.i);
-  const ow = VX.ocr.get(p.i); let boxes = [];
-  if (ow) { p.proxy ||= await VW.doc.getPage(p.i + 1); vwVp(p); boxes = ow.map(w => { const b = vwBoxes(p, w.q)[0]; return b && {x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, h: b.h, s: w.t}; }).filter(Boolean); }
-  else {
-    p.proxy ||= await VW.doc.getPage(p.i + 1); const v = vwVp(p), tc = await p.proxy.getTextContent();
-    for (const it of tc.items) {
-      if (typeof it.str !== 'string' || !it.str.trim() || !it.transform) continue; const t = it.transform, h = Math.hypot(t[2], t[3]) || it.height || 10;
-      const [a, b, c, d] = v.convertToViewportRectangle([t[4], t[5] - h * .2, t[4] + (it.width || 0), t[5] + h * .85]);
-      boxes.push({x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d), h: Math.abs(d - b) / 1.05, s: it.str});
-    }
+  const ow = VX.ocr.get(p.i); let out;
+  if (ow) { p.proxy ||= await VW.doc.getPage(p.i + 1); vwVp(p); out = vxLinesOf(ow.map(w => { const b = vwBoxes(p, w.q)[0]; return b && {x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, h: b.h, s: w.t}; }).filter(Boolean)); }
+  else { p.proxy ||= await VW.doc.getPage(p.i + 1); out = vxLinesTc(await p.proxy.getTextContent(), vwVp(p)); }
+  VX.lines.set(p.i, out); return out;
+}
+function vxLinesTc(tc, v) {   // el texto de PDF.js (getTextContent) y la geometría de la página → líneas (también sin el visor: js/relaciones-auto.js)
+  const boxes = [];
+  for (const it of tc.items) {
+    if (typeof it.str !== 'string' || !it.str.trim() || !it.transform) continue; const t = it.transform, h = Math.hypot(t[2], t[3]) || it.height || 10;
+    const [a, b, c, d] = v.convertToViewportRectangle([t[4], t[5] - h * .2, t[4] + (it.width || 0), t[5] + h * .85]);
+    boxes.push({x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d), h: Math.abs(d - b) / 1.05, s: it.str});
   }
+  return vxLinesOf(boxes);
+}
+function vxLinesOf(boxes) {   // cajas de texto → líneas ordenadas de arriba abajo
   boxes.sort((a, b) => (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2 || a.x0 - b.x0);
   const L = [];
   for (const b of boxes) {   // misma altura (centro a menos de media letra) y cerca a lo ancho: misma línea; un hueco grande la parte (dos columnas)
@@ -44,29 +49,27 @@ async function vxLines(p) {
     if (ln) { const sp = b.x0 - ln.x1 > b.h * .15 && !/[\s-]$/.test(ln.s) ? ' ' : ''; if (b.x0 >= ln.x1 - 1) ln.s += sp + b.s; else ln.s = b.s + ' ' + ln.s; ln.x0 = Math.min(ln.x0, b.x0); ln.x1 = Math.max(ln.x1, b.x1); ln.y0 = Math.min(ln.y0, b.y0); ln.y1 = Math.max(ln.y1, b.y1); ln.h = Math.max(ln.h, b.h); }
     else L.push({...b});
   }
-  L.forEach(l => l.s = l.s.replace(/\s+/g, ' ').trim()); const out = L.filter(l => l.s).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
-  VX.lines.set(p.i, out); return out;
+  L.forEach(l => l.s = l.s.replace(/\s+/g, ' ').trim()); return L.filter(l => l.s).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
 }
 /* Bloques de lectura de una página: [{x0, y0, x1, y1, lines}] en orden (lo de arriba a todo el ancho, columna izquierda, derecha, lo de abajo).
    Columnas: un hueco vertical sin texto entre el 30 % y el 70 % del ancho, con bastante texto a cada lado. */
 async function vxCols(p) {
   vxReset(); if (VX.cols.has(p.i)) return VX.cols.get(p.i);
-  const L = await vxLines(p), W = p.w, box = ls => ({x0: Math.min(...ls.map(l => l.x0)), y0: Math.min(...ls.map(l => l.y0)), x1: Math.max(...ls.map(l => l.x1)), y1: Math.max(...ls.map(l => l.y1)), lines: ls});
-  let out = [];
-  if (L.length) {
-    const narrow = L.filter(l => l.x1 - l.x0 < W * .55), bins = new Float32Array(Math.ceil(W / 2) + 1);
-    for (const l of narrow) for (let x = Math.max(0, Math.floor(l.x0 / 2)); x <= Math.min(bins.length - 1, Math.ceil(l.x1 / 2)); x++) bins[x] += l.y1 - l.y0;
-    let best = null;
-    for (let x = Math.floor(W * .3 / 2); x <= Math.ceil(W * .7 / 2); x++) if (bins[x] === 0) { const g = x * 2, a = narrow.filter(l => l.x1 <= g), b = narrow.filter(l => l.x0 >= g);
-      if (a.length >= 5 && b.length >= 5 && narrow.length >= 12 && (!best || Math.abs(g - W / 2) < Math.abs(best - W / 2))) best = g; }
-    if (best != null) {
-      const left = L.filter(l => l.x1 <= best + 2), right = L.filter(l => l.x0 >= best - 2), mid = L.filter(l => l.x1 > best + 2 && l.x0 < best - 2);
-      const cTop = Math.min(...[...left, ...right].map(l => l.y0)), cBot = Math.max(...[...left, ...right].map(l => l.y1));
-      const top = mid.filter(l => l.y1 <= cTop + 4 || l.y0 < cTop), bot = mid.filter(l => !top.includes(l));
-      out = [top, left, right, bot].filter(x => x.length).map(box);
-    } else out = [box(L)];
-  }
-  VX.cols.set(p.i, out); return out;
+  const out = vxColsOf(await vxLines(p), p.w); VX.cols.set(p.i, out); return out;
+}
+function vxColsOf(L, W) {   // líneas de una página (de ancho W) → bloques de lectura
+  const box = ls => ({x0: Math.min(...ls.map(l => l.x0)), y0: Math.min(...ls.map(l => l.y0)), x1: Math.max(...ls.map(l => l.x1)), y1: Math.max(...ls.map(l => l.y1)), lines: ls});
+  if (!L.length) return [];
+  const narrow = L.filter(l => l.x1 - l.x0 < W * .55), bins = new Float32Array(Math.ceil(W / 2) + 1);
+  for (const l of narrow) for (let x = Math.max(0, Math.floor(l.x0 / 2)); x <= Math.min(bins.length - 1, Math.ceil(l.x1 / 2)); x++) bins[x] += l.y1 - l.y0;
+  let best = null;
+  for (let x = Math.floor(W * .3 / 2); x <= Math.ceil(W * .7 / 2); x++) if (bins[x] === 0) { const g = x * 2, a = narrow.filter(l => l.x1 <= g), b = narrow.filter(l => l.x0 >= g);
+    if (a.length >= 5 && b.length >= 5 && narrow.length >= 12 && (!best || Math.abs(g - W / 2) < Math.abs(best - W / 2))) best = g; }
+  if (best == null) return [box(L)];
+  const left = L.filter(l => l.x1 <= best + 2), right = L.filter(l => l.x0 >= best - 2), mid = L.filter(l => l.x1 > best + 2 && l.x0 < best - 2);
+  const cTop = Math.min(...[...left, ...right].map(l => l.y0)), cBot = Math.max(...[...left, ...right].map(l => l.y1));
+  const top = mid.filter(l => l.y1 <= cTop + 4 || l.y0 < cTop), bot = mid.filter(l => !top.includes(l));
+  return [top, left, right, bot].filter(x => x.length).map(box);
 }
 async function vxPageStr(i) {   // el texto de una página, tal cual (con mayúsculas), para las siglas y el texto adaptado
   vxReset(); if (VX.raw.has(i)) return VX.raw.get(i); const p = VW.pages[i]; if (!p) return '';
@@ -93,10 +96,7 @@ async function vxRefText(p, t) {   // la referencia a la que lleva un enlace: de
 }
 const vxIsRef = s => s.length > 25 && /\b(1[89]|20)\d{2}\b/.test(s);
 const vxDoiIn = s => { const m = /\b10\.\d{4,9}\/[^\s"<>]+/.exec(String(s).replace(/doi\.org\/\s+/gi, 'doi.org/')); return m ? normDoi(m[0].replace(/[.,;)\]]+$/, '')) : ''; };
-function vxRefHave(s) {   // ¿ya está en la biblioteca? Mismo DOI, o su título está dentro del texto de la referencia
-  const d = vxDoiIn(s); if (d) { const p = db.papers.find(q => normDoi(q.doi) === d); if (p) return p; }
-  const n = ' ' + normTitle(s) + ' '; return db.papers.find(q => { const t = normTitle(q.title); return t.length >= 15 && n.includes(' ' + t + ' '); }) || null;
-}
+function vxRefHave(s) { return relMatch(s)?.p || null; }   // ¿ya está en la biblioteca? Mismo DOI o arXiv, o su título (con el autor y el año para estar seguros): js/relaciones-auto.js
 async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la referencia, con «Abrir» o «➕ Añadir a GPaper»
   const p = VW.pages[t.i]; if (!p) return; let s = ''; try { s = await vxRefText(p, t); } catch (e) { return; }
   if (LN.t !== t || pp.hidden || !vxIsRef(s) || !vfOn('refadd')) return;
@@ -117,9 +117,10 @@ async function vxRefAdd() {
     toast('Elige la referencia y pulsa «Importar».', [], 1500); impDraw(); if (!$('#imp').open) $('#imp').showModal();
   } catch (e) { toast(e.message || 'No se pudo buscar la referencia.', [], 4500); }
 }
-function vxRefLink(ids) {   // tras importar desde una cita: el paper que se lee «cita a» los nuevos (Relaciones)
-  const P = IMP?.from && db.papers.find(p => p.id === IMP.from); if (!P || !ids.length) return 0;
-  P.refTo = [...new Set([...(P.refTo || []), ...ids])]; P.modified = new Date().toISOString(); return ids.length;
+function vxRefLink(ids) {   // tras importar desde una cita (o desde «Lo que te falta» de tus PDF): el paper que se lee «cita a» los nuevos (Relaciones)
+  const F = [...new Set([IMP?.from, ...(IMP?.fromMany || [])].filter(Boolean))].map(id => db.papers.find(p => p.id === id)).filter(Boolean); if (!F.length || !ids.length) return 0;
+  for (const P of F) { P.refTo = [...new Set([...(P.refTo || []), ...ids])]; ids.forEach(id => rmSet(P, 'ref', id, {o: 'pdf', at: rmToday()})); P.modified = new Date().toISOString(); }
+  return ids.length;
 }
 
 /* ===== 2 · ▥ Columna a columna ===== */

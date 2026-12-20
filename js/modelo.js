@@ -49,13 +49,13 @@ const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustitu
   {id: 't_ide', name: 'Idea propia', text: '**Idea:** \n**Relación con mi tema:** \n**Siguiente paso:** '}, TPL_ABS()];
 function TPL_ABS() { const en = typeof isEn === 'function' && isEn(); return en ? {id: 't_abs', name: 'Abstract and keywords', text: '**Abstract:** \n**Keywords:** '} : {id: 't_abs', name: 'Resumen y palabras clave', text: '**Resumen:** \n**Palabras clave:** '}; }   // v40.59: la rellenan Importar y la extensión
 const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // formato de «Copiar como cita» (js/citar.js)
-const defSettings = () => ({citeFmt: 'word', bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
+const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
 let db = {version: 1, sections: [], tags: [], papers: [], trash: [], inbox: [], settings: defSettings()}, path = null, dirty = false, auto = false, D, tab = 'data', MG, timer;
-const F = {cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), ntags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
+const F = {norel: false, cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), ntags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
 const SEL = new Set();   // ids de papers seleccionados
 const READ = {por_leer: 'Por leer', leyendo: 'Leyendo', leido: 'Leído'};   // estado de lectura (único por paper)
 const READ_N = {por_leer: 0, leyendo: 1, leido: 2}, READ_C = {por_leer: '#888888', leyendo: '#2457c5', leido: '#27ae60'};
-const SORTS = {created: 'Fecha de creación', modified: 'Última modificación', title: 'Título', author: 'Autor', year: 'Año', venue: 'Revista/editorial', accessed: 'Fecha de consulta', reading: 'Estado de lectura', rating: 'Valoración', sections: 'Secciones', tags: 'Etiquetas', manual: 'Orden manual (arrastrando)'};
+const SORTS = {created: 'Fecha de creación', modified: 'Última modificación', title: 'Título', author: 'Autor', year: 'Año', venue: 'Revista/editorial', accessed: 'Fecha de consulta', reading: 'Estado de lectura', rating: 'Valoración', citedIn: 'Más citado en tu biblioteca', sections: 'Secciones', tags: 'Etiquetas', manual: 'Orden manual (arrastrando)'};
 /* Clasificaciones para ordenar (db.orders): varias por proyecto, cada una de etiquetas o de secciones, con su forma de escribir los valores.
    Cada etiqueta o sección guarda su valor en rk[idClasificación] (texto tal cual se escribió: «3», «C», «III»…). */
 const ORD_FMT = {num: 'Números (1, 2, 3…)', alpha: 'Letras (A, B, C…)', roman: 'Números romanos (I, II, III…)', text: 'Texto libre (orden alfabético)'};
@@ -121,7 +121,7 @@ function ordVal(o, raw) {   // número para comparar (o texto, en «texto libre�
   const n = Number(s.replace(',', '.')); return Number.isFinite(n) ? n : null;
 }
 const KEY = {created: p => p.created || '', modified: p => p.modified || p.created || '', title: p => p.alias || p.title, author: p => p.authors[0] || '',
-  year: p => +p.year || 0, venue: p => p.venue || '', accessed: p => p.accessed || '', reading: p => READ_N[p.reading] ?? 0, rating: p => p.rating || 0,
+  year: p => +p.year || 0, venue: p => p.venue || '', accessed: p => p.accessed || '', reading: p => READ_N[p.reading] ?? 0, rating: p => p.rating || 0, citedIn: p => -(citedBy().get(p.id) || 0),
   sections: p => listKey(p.sectionIds, secTree().map(x => x.s)), tags: p => listKey(p.tagIds, db.tags), bib: p => listKey(p.bibIds || [], bibL())};   // por su puesto en la lista de Gestionar (la primera que tenga, luego la siguiente…); sin ninguna, al final
 function listKey(ids, L) { const n = ids.map(i => L.findIndex(x => x.id === i)).filter(i => i >= 0); return n.length ? n.sort((a, b) => a - b).map(i => String(i).padStart(5, '0')).join(' ') : null; }
 const TYPES = {articulo: 'Artículo de revista', libro: 'Libro', capitulo: 'Capítulo', congreso: 'Congreso', tesis: 'Tesis', web: 'Página web', prensa: 'Artículo de prensa', blog: 'Entrada de blog',
@@ -173,6 +173,24 @@ function imgOk(i) {   // imagen del paper: URL, archivo local enlazado (solo el 
 }
 const KEY_RX = /^[A-Za-z0-9_][A-Za-z0-9_:.+-]{0,63}$/;   // clave de cita: lo que aceptan BibTeX, biblatex y Pandoc sin escapar
 const PDF_N = [1, 2], pdfF = n => n === 2 ? 'pdf2' : 'pdf', pdfKey = (id, n) => n === 2 ? id + '~2' : id;   // hasta dos PDF o EPUB por paper: el campo del paper («pdf», «pdf2») y la clave de su archivo
+/* Relaciones con contenido (v0.41): p.relMeta = {'c:<id>' (este paper cita a id) o 'r:<id>' (relacionados): {o: origen, cf: 'media' si el emparejamiento es dudoso,
+   t: tipo, n: nota, pg: páginas del PDF donde lo cita, at: fecha}}. Sin datos = puesta a mano, sin tipo ni nota. */
+const REL_TC = {'': 'Sin tipo', apoya: 'Se apoya en', amplia: 'Amplía', critica: 'Critica o discute', metodo: 'Usa su método o datos', replica: 'Replica', responde: 'Responde a', revisa: 'Lo resume (revisión)'};
+const REL_TR = {'': 'Sin tipo', tema: 'Mismo tema', complementa: 'Se complementan', contradice: 'Se contradicen', version: 'Versiones del mismo trabajo', serie: 'Misma serie o proyecto'};
+function relMetaClean(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const out = {};
+  for (const [k, m] of Object.entries(v)) {
+    if (!/^[rc]:[\w~-]{1,80}$/.test(k) || !m || typeof m !== 'object') continue; const o = {};
+    if (['pdf', 'oa', 'word', 'sug'].includes(m.o)) o.o = m.o;
+    if (m.cf === 'media') o.cf = 'media';
+    if (typeof m.t === 'string' && m.t && Object.hasOwn(k[0] === 'r' ? REL_TR : REL_TC, m.t)) o.t = m.t;
+    if (typeof m.n === 'string' && m.n.trim()) o.n = m.n.trim().slice(0, 500);
+    if (Array.isArray(m.pg)) { const pg = [...new Set(m.pg.filter(x => Number.isInteger(x) && x > 0 && x < 100000))].slice(0, 50); if (pg.length) o.pg = pg; }
+    if (typeof m.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.at)) o.at = m.at;
+    if (Object.keys(o).length) out[k] = o;
+  }
+  return Object.keys(out).length ? out : null;
+}
 function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, importados, papelera) sin tocar los existentes
   for (const k of STR_F) p[k] = typeof p[k] === 'string' ? p[k] : '';
   p.editors = Array.isArray(p.editors) ? p.editors.filter(x => typeof x === 'string' && x.trim()) : [];
@@ -186,6 +204,8 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
   if (!p.shots.length) delete p.shots;   // capturas de páginas web (PDF y PNG en la carpeta oculta de Drive), hechas con la extensión; no cuentan como los PDF del paper
   if (typeof p.cited !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.cited)) delete p.cited;   // citado en tu trabajo (fecha de la primera vez; solo se guarda si lo está)
   if (typeof p.key !== 'string' || !KEY_RX.test(p.key)) delete p.key;   // clave de cita fija (BibTeX, Pandoc), solo si se fijó
+  const rm = relMetaClean(p.relMeta); if (rm) p.relMeta = rm; else delete p.relMeta;   // v0.41: datos de cada relación (js/relaciones-auto.js)
+  const rn = Array.isArray(p.relNo) ? [...new Set(p.relNo.filter(k => typeof k === 'string' && /^[rc]:[\w~-]{1,80}$/.test(k)))].slice(-300) : []; if (rn.length) p.relNo = rn; else delete p.relNo;   // propuestas descartadas
   return p;
 }
 /* ===== PDF: subrayados, comentarios y notas (visor, js/visor.js) =====
@@ -266,6 +286,7 @@ const VF = [
   ['fig', 'nv', '🖼 Pestaña Figuras', 0, 'Las figuras y tablas del PDF'],
   ['card', 'nv', '🪪 Tarjeta de la referencia al pasar el ratón por una cita', 0, 'Título, autores, resumen y ➕ Añadir a GPaper'],
   ['refs', 'nv', '📚 Pestaña Referencias', 0, 'La bibliografía del PDF, para añadirla a GPaper'],
+  ['relpdf', 'nv', '🔗 Relaciones «cita a» desde la bibliografía del PDF', 0, 'Propone enlazar los papers de tu biblioteca que cita el PDF'],
   ['tocgen', 'nv', '📑 Índice sacado del texto', 0, 'En los PDF que no traen índice'],
   ['left', 'nv', '⏱ Tiempo que falta', 0, 'A tu ritmo de lectura'],
   ['cmdk', 'nv', '🔎 Buscar una orden (Ctrl+K)', 0, 'Dentro del visor'],

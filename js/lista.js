@@ -143,7 +143,7 @@ function visible() {
   return sortList(db.papers.filter(p => (!webOff || !p.webExt) && (!T.length || qTest(p, T))
     && (!F.secs.size || p.sectionIds.some(s => FS.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!bibOn() || ((!F.bibs.size || F.bibs.has(bibOf(p)?.id)) && (!F.noBib || !bibOf(p)))) && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
-    && (!F.ntags.size || !ntagsShow() || [...F.ntags].some(t => hasNtag(p, t))) && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
+    && (!F.ntags.size || !ntagsShow() || [...F.ntags].some(t => hasNtag(p, t))) && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.norel || !relCount(p)) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
 }
 /* ---- Búsqueda avanzada: condiciones campo · condición · valor, que se cumplan todas o alguna ---- */
 const ADV_F = {any: 'Cualquier campo', title: 'Título', authors: 'Autores', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', notes: 'Notas'};
@@ -192,6 +192,7 @@ function actList() {   // filtros aplicados, cada uno con su forma de quitarlo
   if (F.yFrom || F.yTo) A.push(['📅 ' + fYears(), "fClr('years')"]);
   if (F.retr) A.push(['⚠ Retractados', "fClr('retr')"]);
   if (F.cited) A.push([F.cited === 'si' ? '❝ Citados' : '❝ Sin citar', "fClr('cited')"]);
+  if (F.norel) A.push(['🔗 Sin relaciones', "fClr('norel')"]);
   const nA = advRules().length; if (nA) A.push(['🔎 Búsqueda avanzada (' + nA + (nA === 1 ? ' condición)' : ' condiciones)'), "fClr('adv')"]);
   return A;
 }
@@ -200,7 +201,7 @@ function fClr(k, id) {
   else if (k === 'read') F.read = ''; else if (k === 'min') F.minRating = 0; else if (k === 'years') F.yFrom = F.yTo = 0; else if (k === 'adv') F.adv.rules = []; else if (k === 'cited') F.cited = ''; else F[k] = false;
   render();
 }
-function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.ntags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
+function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.norel = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.ntags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
 function actDraw() {
   const A = actList(), el = $('#actF'); el.hidden = !A.length;
   const cn = $('#count'), row = $('main>.row');   // en el móvil, con filtros, la cuenta va a la derecha de su fila en vez de ocupar una línea propia
@@ -254,9 +255,11 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   $('#tagF').innerHTML = (db.tags.length || !ntagsShow() || !ntagsAll().length ? tagC(1) : '') + ntC(); $('#modeB').textContent = (F.mode === 'all' ? 'Todas' : 'Alguna') + ' ▾'; mgFit(); $('#tagF2').innerHTML = tagC(0); tagQDraw();
   const nRe = db.papers.filter(p => p.retracted).length; if (!nRe) F.retr = false;
   const nCi = db.papers.filter(p => p.cited).length; if (!nCi) F.cited = '';
+  const nRl = db.papers.filter(p => relCount(p)).length; if (!nRl) F.norel = false;   // v0.41: los que aún no tienen ninguna relación
   $('#readF').innerHTML = [['', 'Todos'], ...Object.entries(READ)].map(([k, v]) => chip({name: v, color: k ? READ_C[k] : '#888888'}, F.read === k, `setRead('${k}')`, 0, '', k ? cR[k] : N)).join('')
     + (nRe ? chip({name: '⚠ Retractados', color: '#b3261e'}, !!F.retr, 'put(F,\'retr\',!F.retr,render)', 0, '', nRe) : '')
-    + (nCi ? chip({name: '❝ Citados', color: '#6a4fb3'}, F.cited === 'si', 'citedF(\'si\')', 0, '', nCi) + chip({name: 'Sin citar', color: '#888888'}, F.cited === 'no', 'citedF(\'no\')', 0, '', db.papers.length - nCi) : '');   // solo si hay alguno citado   // solo si hay alguno
+    + (nCi ? chip({name: '❝ Citados', color: '#6a4fb3'}, F.cited === 'si', 'citedF(\'si\')', 0, '', nCi) + chip({name: 'Sin citar', color: '#888888'}, F.cited === 'no', 'citedF(\'no\')', 0, '', db.papers.length - nCi) : '')
+    + (nRl ? chip({name: '🔗 Sin relaciones', color: '#7c5cc4'}, !!F.norel, 'put(F,\'norel\',!F.norel,render)', 0, '', db.papers.length - nRl) : '');   // solo si hay alguno citado   // solo si hay alguno
   const rp = $('#readP'); rp.hidden = !N; rp.innerHTML = N ? ['leido', 'leyendo'].map(k => `<i style="width:${cR[k] / N * 100}%;background:${READ_C[k]}"></i>`).join('') : '';
   rp.title = `Progreso de lectura: ${cR.leido} leídos, ${cR.leyendo} leyendo y ${cR.por_leer} por leer, de ${N}`;
   $('#minR').textContent = (F.minRating ? '★ ≥ ' + F.minRating : 'Cualquiera') + ' ▾'; $('#minR').classList.toggle('on', !!F.minRating); $('#yFrom').value = F.yFrom || ''; $('#yTo').value = F.yTo || '';
