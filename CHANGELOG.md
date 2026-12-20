@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.85: notas (fase 4): el texto de los subrayados del PDF, bien recogido
+
+- **Palabras enteras:** si la selección empieza o acaba a mitad de palabra, se amplía a la palabra entera (también lo que se subraya). Antes salían trozos como «isitada» o «ersal».
+- **Espacio entre líneas:** el texto ya no junta el final de una línea con el principio de la siguiente («enel», «Londresla»): se mira dónde está cada trozo en la página y se pone un espacio si cambia de línea o hay hueco. Igual al copiar texto del visor.
+- **Los subrayados que ya tenías:** «📄 Traer anotaciones del PDF» (pestaña «Notas» del paper) vuelve a leer del propio PDF el texto de cada subrayado y lo arregla. Solo se cambia si el texto nuevo tiene las mismas letras que el de antes (más el resto de las palabras cortadas), así nunca se estropea uno que estaba bien ni uno traído de Acrobat u otro programa.
+- Pruebas: prueba_visor pasa a 130.
+
 ## v0.40.84: notas (fase 3): la pestaña «Notas» de cada paper
 
 - **Barra arriba** (fija al desplazarse): buscar en las notas del paper (sin distinguir mayúsculas ni tildes; las que coinciden se abren y se cuenta «n de m»), filtrar por sección y **▸ / ▾** para plegar o desplegar todas. Al redibujar el editor el filtro sigue puesto; lo escrito no se toca.
