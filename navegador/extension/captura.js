@@ -164,3 +164,72 @@ function capZip(files) {
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, tam, true); e.setUint32(16, off, true);
   return new Blob([...partes, ...dir, new Uint8Array(e.buffer)]);
 }
+
+/* ---- v1.7: el HTML de la página, en un solo archivo (como las instantáneas de Zotero): la página tal como se ve (con lo que ha dibujado su JavaScript),
+   con sus estilos dentro y sus imágenes dentro (data:), sin scripts, para abrirla sin conexión aunque la web cambie o desaparezca.
+   Las fuentes y los fondos de las hojas de estilo se quedan con su dirección (si no hay conexión, se ven con las fuentes de siempre). ---- */
+function capHtmlPagina() {   // en la página: el HTML ya preparado, con marcas para lo que se baja desde la extensión (hojas de otro sitio e imágenes)
+  const abs = (u, base) => { try { return new URL(u, base || location.href).href; } catch (e) { return u; } };
+  const cssAbs = (t, base) => t.replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi, (m, q, u) => !u.trim() || /^(data:|#|about:)/i.test(u.trim()) ? m : `url("${abs(u.trim(), base).replace(/"/g, '%22')}")`)
+    .replace(/@import\s+(['"])([^'"]+)\1/gi, (m, q, u) => `@import "${abs(u, base)}"`);
+  const hojas = new Map(), fuera = [];   // nodo <style>/<link> de la página → su CSS (o una marca si es de otro sitio y no se puede leer aquí)
+  for (const s of document.styleSheets) { if (!s.ownerNode) continue; let t = null; try { t = [...s.cssRules].map(r => r.cssText).join('\n'); } catch (e) {}
+    if (t != null) hojas.set(s.ownerNode, cssAbs(t, s.href || location.href)); else if (s.href) { hojas.set(s.ownerNode, `/*gpcss:${fuera.length}*/`); fuera.push(s.href); } }
+  let adopt = ''; try { adopt = (document.adoptedStyleSheets || []).map(s => [...s.cssRules].map(r => r.cssText).join('\n')).join('\n'); } catch (e) {}
+  const orig = [...document.documentElement.querySelectorAll('*')], clon = document.documentElement.cloneNode(true), copia = [...clon.querySelectorAll('*')], imgs = [], quitar = [];
+  const img = u => { if (!/^(https?|blob):/i.test(u)) return u; let i = imgs.indexOf(u); if (i < 0) { if (imgs.length >= 400) return u; i = imgs.push(u) - 1; } return `gpimg:${i}`; };
+  const ATTR_URL = ['href', 'src', 'poster', 'action', 'cite', 'background', 'data', 'formaction', 'xlink:href'];
+  orig.forEach((o, i) => {
+    const c = copia[i]; if (!c) return; const t = c.localName;
+    if (/^(script|noscript|iframe|frame|frameset|object|embed|applet|portal|template|base)$/.test(t) || (t === 'link' && !hojas.has(o) && !/icon/i.test(o.rel)) || (t === 'meta' && /refresh|content-security-policy|content-type|charset/i.test((o.httpEquiv || '') + (o.getAttribute('charset') != null ? 'charset' : '')))) {
+      if (/^i?frame$/.test(t) && o.src && /^https?:/.test(o.src)) { const a = document.createElement('a'); a.href = o.src; a.textContent = '[contenido incrustado: ' + o.src + ']'; a.style.cssText = 'display:block;padding:8px;border:1px dashed #999'; quitar.push([c, a]); }
+      else quitar.push([c, null]); return;
+    }
+    if (hojas.has(o)) { const st = document.createElement('style'); if (o.media?.mediaText || o.getAttribute('media')) st.setAttribute('media', o.getAttribute('media')); st.textContent = hojas.get(o); quitar.push([c, st]); return; }
+    for (const a of [...c.attributes]) {
+      const n = a.name.toLowerCase(), v = a.value;
+      if (n.startsWith('on') || /^\s*(javascript|vbscript):/i.test(v) || n === 'srcdoc' || n === 'nonce' || n === 'integrity') { c.removeAttribute(a.name); continue; }
+      if (ATTR_URL.includes(n) && v && !v.startsWith('#') && !/^(data|mailto|tel):/i.test(v)) c.setAttribute(a.name, abs(v));
+      if (n === 'style' && /url\(/i.test(v)) c.setAttribute('style', cssAbs(v, location.href));
+    }
+    if (t === 'img') { const u = o.currentSrc || o.src; if (u) c.setAttribute('src', img(u)); c.removeAttribute('srcset'); c.removeAttribute('sizes'); c.removeAttribute('loading'); c.removeAttribute('decoding'); }
+    else if (t === 'source' && o.parentElement?.localName === 'picture') quitar.push([c, null]);
+    else if (t === 'source' || t === 'video' || t === 'audio' || t === 'track') { c.removeAttribute('srcset'); if (t === 'video' && o.poster) c.setAttribute('poster', img(o.poster)); }
+    else if (t === 'input') { if (/^(checkbox|radio)$/i.test(o.type)) { if (o.checked) c.setAttribute('checked', ''); else c.removeAttribute('checked'); } else if (!/^(password|file|hidden)$/i.test(o.type)) c.setAttribute('value', o.value); else if (/password/i.test(o.type)) c.removeAttribute('value'); }
+    else if (t === 'textarea') c.textContent = o.value;
+    else if (t === 'select') [...c.options].forEach((op, k) => { if (o.options[k]?.selected) op.setAttribute('selected', ''); else op.removeAttribute('selected'); });
+    else if (t === 'canvas') try { const im = document.createElement('img'); im.src = o.toDataURL(); im.width = o.width; im.height = o.height; im.style.cssText = o.style.cssText; im.className = o.className; quitar.push([c, im]); } catch (e) {}
+    else if (t === 'details' && o.open) c.setAttribute('open', '');
+  });
+  for (const [c, n] of quitar) if (n) c.replaceWith(n); else c.remove();
+  const head = clon.querySelector('head') || clon.insertBefore(document.createElement('head'), clon.firstChild), hoy = new Date();
+  const meta = (k, v) => { const m = document.createElement('meta'); m.setAttribute(k, v); return m; };
+  const csp = meta('http-equiv', 'Content-Security-Policy'); csp.setAttribute('content', "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'");
+  const extra = document.createElement('style'); extra.textContent = adopt;
+  head.prepend(meta('charset', 'utf-8'), csp, meta('name', 'gpaper-guardada'), ...(adopt ? [extra] : []));
+  head.querySelector('meta[name="gpaper-guardada"]').setAttribute('content', `${location.href} · ${hoy.toISOString()}`);
+  const html = `<!DOCTYPE html>\n<!-- Guardada con GPaper desde ${location.href.replace(/--/g, '%2D%2D')} el ${hoy.getDate()}/${hoy.getMonth() + 1}/${hoy.getFullYear()} -->\n` + clon.outerHTML;
+  return {html, imgs, fuera, url: location.href, titulo: document.title};
+}
+const CAP_HTML_MAX = 40 * 1048576;   // como mucho unos 40 MB (las imágenes que no caben se quedan con su dirección)
+async function capturaHtml(tabId, progreso = () => {}) {
+  const tab = await B.tabs.get(tabId); if (!/^https?:/i.test(tab.url || '')) throw Error('El HTML de esta página no se puede guardar.');
+  const [{result: R} = {}] = await B.scripting.executeScript({target: {tabId}, func: capHtmlPagina});
+  if (!R?.html) throw Error('No se pudo leer el HTML de esta página.');
+  let html = R.html, total = html.length;
+  const baja = async (u, ms = 15000) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); try { const r = await fetch(u, {credentials: 'include', signal: ac.signal}); if (!r.ok) throw Error(r.status); return r; } finally { clearTimeout(t); } };
+  for (const [i, href] of R.fuera.entries()) {   // hojas de estilo de otro sitio (la página no las deja leer; la extensión, sí)
+    progreso(`Guardando el HTML de la página: estilos (${i + 1} de ${R.fuera.length})…`);
+    let css = ''; try { css = (await (await baja(href)).text()).replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi, (m, q, u) => { u = u.trim(); if (!u || /^(data:|#|about:)/i.test(u)) return m; try { return `url("${new URL(u, href).href.replace(/"/g, '%22')}")`; } catch (e) { return m; } }).replace(/@import\s+(['"])([^'"]+)\1/gi, (m, q, u) => { try { return `@import "${new URL(u, href).href}"`; } catch (e) { return m; } }); } catch (e) { css = `@import url("${href}");`; }
+    html = html.replace(`/*gpcss:${i}*/`, () => css.replace(/<\/style/gi, '<\\/style')); total += css.length;
+  }
+  const datos = [];
+  for (const [i, u] of R.imgs.entries()) {
+    if (i % 5 === 0) progreso(`Guardando el HTML de la página: imágenes (${i + 1} de ${R.imgs.length})…`);
+    let d = u;
+    try { const b = await (await baja(u)).blob(); if (/^image\//.test(b.type) && b.size < 8 * 1048576 && total + b.size * 1.37 < CAP_HTML_MAX) { d = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(u); f.readAsDataURL(b); }); total += d.length; } } catch (e) {}
+    datos.push(/^blob:/i.test(d) ? '' : d);
+  }
+  html = html.replace(/gpimg:(\d+)/g, (m, i) => (datos[+i] ?? m).replace(/"/g, '%22'));
+  return new Blob([html], {type: 'text/html;charset=utf-8'});
+}

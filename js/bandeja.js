@@ -454,28 +454,41 @@ async function regVis(tok) {
 /* ---- v40.41: capturas de páginas web que hace la extensión: gpapers-shot-<id>.pdf y .png en la carpeta oculta. Son archivos aparte (no ocupan los dos PDF del paper)
    y se pueden enlazar a cualquier paper (desde la extensión). 🖼 abre un menú con cada captura: imagen, PDF, la web y quitarla. Con la copia en el Drive normal, se copian a «GPapers» ---- */
 const shotPre = pj => pj === 'main' ? 'gpapers-shot-' : `gpapers-p-${pj}-shot-`;
+const shotF = s => s?.f?.length ? s.f : ['png', 'pdf'];   // v40.93: qué tiene cada captura (las de antes, imagen y PDF; ahora también el HTML de la página, o solo el HTML)
+const SHOT_MT = {png: 'image/png', pdf: 'application/pdf', html: 'text/html'};
 function shotMenu(e, id) {
   const p = db.papers.find(x => x.id === id); if (!p?.shots?.length) return;
   ctxShow(e, `<div class="ctxh">🖼 Capturas de páginas web</div>` + p.shots.map((s, i) => `<div class="ctxh" style="font-weight:normal">${esc(s.name)}</div>`
-    + `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>`
+    + (shotF(s).includes('png') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>` : '')
+    + (shotF(s).includes('html') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'html')" title="La página tal como la guardaste, con sus estilos e imágenes y sin scripts">🌐 Abrir el HTML guardado</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'html',1)">⬇ Descargar el HTML</button>` : '')
     + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
     + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
 }
-async function shotOpen(id, i = 0, ext = 'png') {   // la imagen, dentro de GPaper (ajustada al ancho o a tamaño real); el PDF, en otra pestaña
+async function shotOpen(id, i = 0, ext = 'png', bajar = 0) {   // la imagen, dentro de GPaper (ajustada al ancho o a tamaño real); el PDF y el HTML, en otra pestaña (o se descargan)
   const s = db.papers.find(x => x.id === id)?.shots?.[i]; if (!s) return;
-  const w = ext === 'pdf' ? window.open('', '_blank') : null; if (w) w.document.title = 'Captura…';
+  const w = ext !== 'png' && !bajar ? window.open('', '_blank') : null; if (w) w.document.title = 'Captura…';
+  const blob = async b => ext === 'html' ? new Blob([shotHtmlSafe(await b.text())], {type: 'text/html;charset=utf-8'}) : new Blob([b], {type: SHOT_MT[ext]});
+  const dar = u => { if (ext === 'png') return shotView(s, u); if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = `${s.name}.${ext}`; a.click(); } setTimeout(() => URL.revokeObjectURL(u), 120000); };
   const loc = await shotLocal(s.key, ext);   // guardada sin Drive, en este navegador
-  if (loc) { const u = URL.createObjectURL(new Blob([loc], {type: ext === 'pdf' ? 'application/pdf' : 'image/png'})); if (ext === 'png') return shotView(s, u); if (w) w.location.href = u; setTimeout(() => URL.revokeObjectURL(u), 120000); return; }
+  if (loc) return dar(URL.createObjectURL(await blob(loc)));
   if (!syAvail() || !syOn()) { w?.close(); return toast('Para ver la captura, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000); }
   try {
     if (ext === 'png') shotView(s, null);
     const tok = await syToken(true), [f] = await syLs(tok, `name = '${shotPre(s.pj)}${s.key}.${ext}'`);
     if (!f) { w?.close(); $('#shotDlg')?.close(); return toast('No se encontró la captura en Google Drive.', [], 6000); }
-    const u = URL.createObjectURL(new Blob([await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob()], {type: ext === 'pdf' ? 'application/pdf' : 'image/png'}));
-    if (ext === 'png') return shotView(s, u);
-    if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = `${s.name}.${ext}`; a.click(); }
-    setTimeout(() => URL.revokeObjectURL(u), 120000);
+    dar(URL.createObjectURL(await blob(await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob())));
   } catch (e) { w?.close(); $('#shotDlg')?.close(); toast('No se pudo abrir la captura de Google Drive.', [], 6000); }
+}
+/* el HTML guardado se abre en una pestaña de GPaper (blob:), así que se limpia otra vez aquí aunque la extensión ya lo deja sin scripts:
+   fuera scripts, marcos, objetos, formularios que envían, atributos on* y enlaces javascript:, y una política que no deja ejecutar nada */
+function shotHtmlSafe(t) {
+  const d = new DOMParser().parseFromString(String(t || ''), 'text/html');
+  d.querySelectorAll('script,noscript,iframe,frame,frameset,object,embed,applet,portal,base,meta[http-equiv]').forEach(e => e.remove());
+  for (const e of d.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name) || a.name === 'srcdoc' || /^\s*(javascript|vbscript|data:text\/html)/i.test(a.value) && /^(href|src|action|formaction|xlink:href|data|poster)$/i.test(a.name)) e.removeAttribute(a.name);
+  d.querySelectorAll('form').forEach(f => f.setAttribute('action', '#'));
+  const m = d.createElement('meta'); m.httpEquiv = 'Content-Security-Policy'; m.content = "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"; d.head.prepend(m);
+  const c = d.createElement('meta'); c.setAttribute('charset', 'utf-8'); d.head.prepend(c);
+  return '<!DOCTYPE html>\n' + d.documentElement.outerHTML;
 }
 function shotView(s, u) {   // visor de la captura dentro de GPaper
   let d = $('#shotDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'shotDlg'; d.className = 'shotdlg'; document.body.appendChild(d); d.addEventListener('close', () => { const im = d.querySelector('img'); if (im?.src.startsWith('blob:')) URL.revokeObjectURL(im.src); d.innerHTML = ''; }); }
@@ -495,7 +508,7 @@ async function shotVis(tok, pj = PJ.cur) {
     const k = 'gp-shotvis-' + s.key; try { if (localStorage.getItem(k)) continue; } catch (e) { continue; }
     try {
       let n = 0;
-      for (const [ext, mt] of [['pdf', 'application/pdf'], ['png', 'image/png']]) {
+      for (const ext of shotF(s)) { const mt = SHOT_MT[ext];
         const [f] = await syLs(tok, `name = '${shotPre(pj)}${s.key}.${ext}'`); if (!f) continue;
         const bytes = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob(), folder = await syVisSub(tok, visPjName(pj));
         const r = await syDrive(tok, '/upload/drive/v3/files?uploadType=resumable&fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify({name: `${s.name}.${ext}`, parents: [folder], mimeType: mt})});
@@ -549,7 +562,7 @@ function webIn(C, j, files) {
   const {pj, now, used, added, upd, inb, dois, tits} = C, nm = s => s.replace(/[\\/:*?"<>|\n\r]+/g, ' ').slice(0, 260);
   const pdf = j.pdf && typeof j.pdf.name === 'string' && /^w-[a-z0-9]{4,40}$/.test(j.pdf.key || '') && (!files || files.pdf) ? (files && !files.drive ? {name: nm(j.pdf.name)} : {name: nm(j.pdf.name), from: j.pdf.key}) : null;   // con Drive, también su copia allí
   const keep = (p, slot) => { if (files?.pdf) pdfKeep(slot === 'in' ? inKey(p) : pdfKey(p.id, slot), new File([files.pdf], pdf.name, {type: docMime(pdf.name)})); };   // sin Drive: el archivo, en la copia de este navegador
-  const shot = j.shot && typeof j.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(j.shot.key || '') ? {name: nm(j.shot.name), key: j.shot.key, pj, url: typeof j.shot.url === 'string' && /^https?:\/\//.test(j.shot.url) ? j.shot.url.slice(0, 2000) : '', at: typeof j.at === 'string' ? j.at.slice(0, 30) : now} : null, img = imgOk({kind: 'data', data: j.img});   // captura de la página entera
+  const shot = j.shot && typeof j.shot.name === 'string' && /^[a-z0-9]{4,40}$/.test(j.shot.key || '') ? {name: nm(j.shot.name), key: j.shot.key, pj, url: typeof j.shot.url === 'string' && /^https?:\/\//.test(j.shot.url) ? j.shot.url.slice(0, 2000) : '', at: typeof j.at === 'string' ? j.at.slice(0, 30) : now, ...(Array.isArray(j.shot.f) && j.shot.f.some(x => SHOT_MT[x]) ? {f: [...new Set(j.shot.f.filter(x => SHOT_MT[x]))]} : {})} : null, img = imgOk({kind: 'data', data: j.img});   // captura de la página entera
   if (shot && files) shotKeep(shot.key, files);
   if (j.link) {   // solo la captura, enlazada a un paper que ya tenías (si lo borraste, se queda en Drive)
     const tgt = db.papers.find(p => p.id === j.link);
@@ -586,13 +599,13 @@ async function webFin(C) {
 }
 /* ---- v40.41: la extensión también funciona sin Google Drive: con GPaper abierto en este navegador, le entrega lo guardado directamente
    (por navegador/extension/app-puente.js, con window.postMessage). Lo de otro proyecto espera en la extensión hasta que abras ese proyecto ---- */
-const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.shotPng, 'shotb:' + key + '.png'); if (f.shotPdf) st.put(f.shotPdf, 'shotb:' + key + '.pdf'); }).catch(() => {});
+const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.shotPng, 'shotb:' + key + '.png'); if (f.shotPdf) st.put(f.shotPdf, 'shotb:' + key + '.pdf'); if (f.shotHtml) st.put(f.shotHtml, 'shotb:' + key + '.html'); }).catch(() => {});
 const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
 function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
   return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
     papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name}))};
 }
-async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf}}] → los ids que se han recogido
+async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf, shotHtml}}] → los ids que se han recogido
   const C = webCtx(PJ.cur), ok = [];
   for (const it of items) { if (!it || it.pj !== PJ.cur || !it.j || it.j.kind !== 'web') continue; try { webIn(C, it.j, it.files || {}); ok.push(it.id); } catch (e) { console.debug('[extensión]', e); } }
   await webFin(C); return ok;

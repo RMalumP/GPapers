@@ -209,7 +209,7 @@ async function colaDe(pj) {
 const aUrl = b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); });
 async function colaPara(pj, max = 30) {   // para la pestaña de GPaper: los archivos en data: URL (los mensajes de la extensión no llevan Blob)
   const L = (await colaDe(pj)).slice(0, max), out = [];
-  for (const x of L) { const files = {drive: !!x.drive}; for (const k of ['pdf', 'shotPng', 'shotPdf']) if (x.files?.[k] instanceof Blob && x.files[k].size < 40 * 1048576) files[k] = await aUrl(x.files[k]); out.push({id: x.id, pj: x.pj, j: x.j, files}); }
+  for (const x of L) { const files = {drive: !!x.drive}; for (const k of ['pdf', 'shotPng', 'shotPdf', 'shotHtml']) if (x.files?.[k] instanceof Blob && x.files[k].size < 40 * 1048576) files[k] = await aUrl(x.files[k]); out.push({id: x.id, pj: x.pj, j: x.j, files}); }
   return out;
 }
 async function colaEntrega() {   // avisa a las pestañas de GPaper abiertas de que hay algo para recoger
@@ -222,6 +222,7 @@ async function deApp(m) {   // pregunta a una pestaña de GPaper abierta (resume
   return null;
 }
 
+const capNombre = (it, d = new Date()) => `Captura ${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()} - ` + String(it.titulo || it.ref?.csl?.title || (it.url || '').replace(/^https?:\/\//, '')).replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110);
 /* ---- Guardar: un archivo por paper en la carpeta privada; GPaper lo añade al sincronizar ---- */
 async function guardar(trabajo, progreso = () => {}) {
   const tok = await token();   // v1.3: sin Drive conectado, se guarda solo en este navegador (GPaper lo recoge al abrirlo aquí)
@@ -239,12 +240,20 @@ async function guardar(trabajo, progreso = () => {}) {
     if (!it.pdf && doiIt && trabajo.oa) { progreso('Buscando un PDF gratuito' + n + '…'); it.pdf = (await oaInfo(doiIt)).pdf || ''; }   // OpenAlex (los datos de Unpaywall)
     let pdf = null, shot = null, img = ''; const F = {};   // los archivos, también para entregarlos a GPaper en este navegador
     if (it.captura && it.tabId) try {   // la página entera, como archivo aparte (no ocupa los PDF del paper): PDF y PNG, y una miniatura para la ficha
-      const c = await capturaPagina(it.tabId, t => progreso(t + n)), d = new Date(), base = `Captura ${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()} - ` + String(it.titulo || it.ref?.csl?.title || (it.url || '').replace(/^https?:\/\//, '')).replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110);
+      const c = await capturaPagina(it.tabId, t => progreso(t + n)), base = capNombre(it);
       progreso(`Guardando la captura en ${dnd} (${((c.pdf.size + c.png.size) / 1048576).toFixed(1)} MB)${n}…`);
       await sube(`${P}shot-${id}.pdf`, c.pdf, 'application/pdf'); await sube(`${P}shot-${id}.png`, c.png, 'image/png'); F.shotPdf = c.pdf; F.shotPng = c.png;
       shot = {name: base, key: id, url: it.url || ''};
       img = c.mini.length < 300000 ? c.mini : ''; if (c.cortada) avisos.push('La página es muy larga: la captura solo llega hasta una parte (unos 20 000 píxeles).');
-    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (it.enlace) continue; }
+    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); if (it.enlace && !it.html) continue; }
+    if (it.html && it.tabId) try {   // v1.7: el HTML de la página, en un solo archivo (va con la captura: se abre desde 🖼 en GPaper)
+      progreso('Guardando el HTML de la página' + n + '…'); const h = await capturaHtml(it.tabId, t => progreso(t + n));
+      progreso(`Guardando el HTML en ${dnd} (${(h.size / 1048576).toFixed(1)} MB)${n}…`);
+      await sube(`${P}shot-${id}.html`, h, 'text/html'); F.shotHtml = h;
+      if (!shot) shot = {name: capNombre(it), key: id, url: it.url || ''};
+      shot.f = [...(F.shotPng ? ['png', 'pdf'] : []), 'html'];
+    } catch (e) { if (e.estado === 401) throw e; avisos.push(e.message); }
+    if (it.enlace && !shot) continue;
     if (it.legible && it.tabId && !it.enlace && !it.pdf) try {   // v1.3: la versión para leer (EPUB con el texto del artículo): es el documento de la web en GPaper
       progreso('Preparando la versión para leer' + n + '…'); const e = await capturaLegible(it.tabId);
       await sube(`${P}pdf-w-${id}`, e, 'application/epub+zip'); F.pdf = e; pdf = {name: nombrePdf(it).replace(/\.pdf$/, '') + ' (web para leer).epub', key: 'w-' + id, size: e.size};
@@ -265,7 +274,7 @@ async function guardar(trabajo, progreso = () => {}) {
       sec: trabajo.sec || '', tag: trabajo.tag || '', ...(trabajo.tags?.length ? {tags: trabajo.tags.slice(0, 30).map(String)} : {}), ...(trabajo.tagsNew?.length ? {tagsNew: trabajo.tagsNew.slice(0, 30).map(x => String(x).slice(0, 60))} : {}), reading: trabajo.lectura || '', url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
     await sube(`${P}web-${id}.json`, JSON.stringify(j), 'application/json'); await colaPon({id, pj, j, files: F, drive: !!tok});
     hechos.push(it.ref?.csl?.title || it.titulo || pdf?.name || 'PDF');
-    reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (shot ? ', con captura' : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
+    reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (shot ? (shot.f?.includes('html') ? (shot.f.includes('png') ? ', con captura y HTML' : ', con el HTML') : ', con captura') : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
   }
   if (!hechos.length) throw Error(avisos.join(' ') || 'No se guardó nada.');
   indiceAnade(pj, trabajo.items.filter(i => !i.enlace)).catch(() => {}); registra(reg).catch(() => {}); colaEntrega();
@@ -396,7 +405,7 @@ async function itemDePestana(tab) {   // lo mismo que la ventana: los datos de l
 const DOI_SEL = /10\.\d{4,9}\/[^\s"'<>]+/;
 async function alMenu(info, tab) {
   const id = String(info.menuItemId), nueva = url => B.tabs.create({url, index: tab ? tab.index + 1 : undefined});
-  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = '', aCap = true, aLeg = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap', 'aLeg']);
+  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = '', aCap = true, aHtml = true, aLeg = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap', 'aHtml', 'aLeg']);
   const copia = (t, txt) => B.scripting.executeScript({target: {tabId: t}, args: [txt], func: d => navigator.clipboard.writeText(d).catch(() => { const a = document.createElement('textarea'); a.value = d; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); })}).catch(() => {});
   if (id === 'abrir') return nueva(web || GP.web);
   if (id === 'scholarAct') return nueva('https://scholar.google.com/?hl=es');
@@ -408,7 +417,7 @@ async function alMenu(info, tab) {
     await B.scripting.executeScript({target: {tabId: tab.id}, args: [r.doi], func: d => navigator.clipboard.writeText(d).catch(() => { const t = document.createElement('textarea'); t.value = d; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); })}).catch(() => {});
     return marca(tab.id, true, 'DOI copiado: ' + r.doi);
   }
-  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; if (it.web && aCap) it.captura = true; if (it.web && aLeg) it.legible = true; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
+  if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; if (it.web && aCap) it.captura = true; if (it.web && aHtml) it.html = true; if (it.web && aLeg) it.legible = true; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
   if (id === 'pdf') return guardarRapido({pj, lectura, items: [{pdf: info.linkUrl, tabId: tab?.id, url: info.pageUrl, titulo: ''}]}, tab?.id);
   if (id === 'enlaceDoi') {
     const u = info.linkUrl || '', ax = (u.match(/arxiv\.org\/abs\/([^?#v]+)/) || [])[1], pm = (u.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/) || [])[1], d = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi((decodeURIComponent(u).match(DOI_SEL) || [''])[0]).replace(/[.,;)]+$/, '');

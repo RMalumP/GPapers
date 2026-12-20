@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.93: guardar el HTML de la página desde el navegador (extensión 1.7.0)
+
+- **Extensión 1.7.0: 🌐 el HTML de la página**, además de la captura en imagen y PDF. Al guardar una web, la extensión guarda la página en **un solo archivo .html** tal como se ve (con lo que ha dibujado su JavaScript y lo escrito en los formularios, sin contraseñas), con sus **estilos dentro** (también los de otro sitio, que baja la extensión), las **imágenes dentro** (hasta unos 40 MB) y **sin scripts** ni atributos `on…` ni enlaces `javascript:`, con una política que no deja ejecutar nada. Casilla «🌐 Guardar también el HTML de la página» en la ventana (también en «Solo la captura», para enlazarlo a un paper que ya tienes) y en ⚙; el clic derecho y Alt+Mayús+S lo usan según ⚙. Código en `navegador/extension/captura.js` (`capHtmlPagina`, `capturaHtml`).
+- **En GPaper**, el menú **🖼 Captura** suma «🌐 Abrir el HTML guardado» (en otra pestaña, limpiado otra vez por `shotHtmlSafe`) y «⬇ Descargar el HTML»; la ficha, un botón «HTML». Cada captura recuerda qué tiene (`f`: imagen y PDF, HTML o todo); las de antes siguen igual. Con la copia en el Drive normal, el .html también va a la carpeta «GPapers».
+- Pruebas: prueba_extension pasa a 143 (el HTML con estilos de otro sitio, imagen dentro, el campo escrito y sin scripts; abrirlo desde GPaper).
+
 ## v0.40.92: la barra lateral (modo Carpetas) se reparte a tu gusto; estadísticas de lectura
 
 - **La raya entre las secciones y lo de abajo** va ahora a la par del ratón y llega casi de arriba abajo. Antes la parte de cada una se medía sobre toda la barra (con el menú y el buscador) y el árbol solo crecía hasta lo que necesitaba: pasada la mitad ya no se movía.
