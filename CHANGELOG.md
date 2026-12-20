@@ -2,6 +2,16 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.83: notas (fases 1 y 2): buscador compacto y notas más legibles
+
+- **Buscador en una sola fila:** buscar · **Filtros (n)** · **Ver ▾** · **Exportar ▾**. Los desplegables (sección, etiqueta del paper, etiqueta de la nota, lectura y «Solo la lista actual») solo salen al pulsar «Filtros»; los filtros puestos se ven como chips con ✕ («Quitar todos» si hay varios).
+- **Nada se sale del panel:** las columnas ya no se ensanchan con los nombres largos de secciones o etiquetas; la cabecera y el buscador quedan fijos y en el panel hay una sola barra de desplazamiento.
+- **Ver ▾** junta agrupar, orden, «Las notas enteras / Solo el principio de cada nota» y «Plegar / Desplegar todo». **Exportar ▾** junta copiar en Markdown, con formato y guardar .md. Filtros y vista se recuerdan.
+- **Notas más legibles:** cada paper o grupo se pliega con ▾ y muestra su número de notas; el título ya no es un enlace grande subrayado; los chips son más pequeños y los nombres largos se recortan.
+- **Citas del PDF:** las líneas «cita» (p. N) salen como lista, con su comentario debajo, y **p. N abre el PDF en esa página** (en el panel).
+- Al pasar el ratón por una nota: **✎** la abre en el editor del paper, justo en esa nota, y **📋** la copia con su referencia. Lo buscado se resalta.
+- Pruebas: prueba_principal pasa a 141.
+
 ## v0.40.82: soltar el paper de la ficha; todas las notas, agrupadas de más formas
 
 - **Panel derecho (ficha):** el paper elegido ya se puede soltar: botón **←** junto a «Ficha», **Esc** en la lista u **otro clic** en su tarjeta (un doble clic no cuenta). Vuelve el resumen de la biblioteca con «📝 Abrir todas las notas».

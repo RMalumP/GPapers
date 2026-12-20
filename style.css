@@ -76,7 +76,31 @@ aside.min .dot{position:absolute;top:6px;right:6px}.sb .chip{margin:2px 4px 2px 
 @media(max-width:480px){.fmtw.open .fmtc>.fmt{overflow-x:auto}}
 a.nl{color:var(--pri);cursor:pointer;text-decoration:underline dotted}a.nl:hover{background:color-mix(in srgb,var(--pri) 12%,transparent);border-radius:4px}
 .nl.broken{color:var(--red);font-size:.9em}.nt.hl{outline:2px solid var(--pri);border-radius:8px;padding:4px}
-.svp{margin-top:12px}.svp h3{margin:0 0 4px}.svp .nt{margin:6px 0 6px 10px}#svB{max-height:50vh;overflow:auto;border-top:1px solid var(--bd);margin-top:8px}
+/* Vista de todas las notas (js/notas.js, v0.40.83-84): una fila de búsqueda, filtros plegables, notas plegables por paper o grupo */
+#sv{width:min(860px,96vw)}#sv .svtop{position:sticky;top:0;z-index:2;background:var(--bg)}
+.svtop{padding-bottom:6px;border-bottom:1px solid var(--bd)}
+.svhd{display:flex;align-items:center;gap:6px;padding:2px 0 8px}.svhd h2{flex:1 1 auto;min-width:0;margin:0;font-size:calc(16px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svbar{display:flex;gap:6px;align-items:center;min-width:0}.svbar .svq{flex:1 1 120px;min-width:0;width:auto}.svbar .sm{flex:none;white-space:nowrap}
+.svfb.act{border-color:var(--pri);color:var(--pri)}.svfb b{display:inline-block;min-width:1.4em;padding:0 4px;border-radius:9px;background:var(--pri);color:#fff;font-size:.85em;text-align:center}
+.svf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px 8px;margin-top:8px}
+.svf label{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:calc(12px * var(--fz,1));opacity:.9}.svf select{width:100%;min-width:0}
+.svf .svsw{flex-direction:row;align-items:center;gap:6px;grid-column:1/-1}
+.svact{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:6px;min-height:1.2em}.svact #svMsg{margin-left:auto;opacity:.65}
+.svx{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:12px;font-size:calc(12px * var(--fz,1));background:var(--card);border:1px solid var(--bd)}.svx0{background:none;border-style:dashed}
+#svB{max-height:62vh;overflow:auto}#rpSv #svB{max-height:none;overflow:visible}
+.svp{margin-top:10px}.svph{display:flex;align-items:baseline;gap:6px;margin:0 0 4px;font-size:calc(14px * var(--fz,1));line-height:1.3}
+.svph .svtw{flex:none;border:0;background:none;padding:0 2px;cursor:pointer;opacity:.6;transition:transform .15s}.svp.shut .svtw{transform:rotate(-90deg)}.svp.shut>.svpb{display:none}
+.svph a.nl{color:inherit;text-decoration:none;font-weight:600}.svph a.nl:hover{text-decoration:underline}.svph .svau{font-weight:400;opacity:.65}.svph .svc{margin-left:auto;font-weight:400;opacity:.55}
+.svpb{padding-left:12px;border-left:2px solid var(--bd);margin-left:6px}
+.svn{position:relative;margin:4px 0 10px}.svnm{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:calc(12px * var(--fz,1))}.svnm .chip{font-size:calc(11px * var(--fz,1));padding:0 7px;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.svnm:empty{display:none}
+.svnm .svpt{font-weight:600;color:inherit;text-decoration:none}.svnm .svau{opacity:.6;margin-right:4px}
+.svna{position:absolute;top:-2px;right:0;display:flex;gap:2px;opacity:0;transition:opacity .12s;background:var(--bg);border-radius:6px;box-shadow:0 0 0 4px var(--bg)}.svn:hover .svna,.svn:focus-within .svna{opacity:1}.svna .sm{padding:0 6px;font-size:calc(12px * var(--fz,1))}
+@media (hover:none){.svna{opacity:1}}
+.svnx>p{margin:4px 0}.svah{font-size:calc(12px * var(--fz,1));opacity:.6;margin:2px 0 4px}
+.svqs{list-style:none;margin:4px 0;padding:0}.svqs>li{margin:0 0 6px;padding:2px 0 2px 10px;border-left:3px solid #f1c40f55}
+.svpg{border:0;background:none;padding:0 2px;color:var(--pri);cursor:pointer;font-size:.9em;white-space:nowrap;text-decoration:underline dotted}.svqm{font-style:italic;opacity:.85;margin-top:2px}
+#svB mark{background:#ffe066;color:#111;border-radius:2px}
+#svB.svcmp .svnx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer}#svB.svcmp .svnx.open{display:block}
 .lkr{display:block;width:100%;text-align:left;margin-top:4px}
 .trb{margin-top:auto}.trb+.cfgb{margin-top:0}
 .sbinfo{margin:6px 0 0;padding:0 10px;font-size:calc(13px * var(--fz,1));line-height:1.35;opacity:.75}.sbinfo a{color:inherit}aside.min .sbinfo{display:none}   /* qué es la app y enlace a la privacidad, siempre visibles (lo pide Google para verificar la marca) */
@@ -553,12 +577,7 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 #rpTabs .rptb{flex:none;display:flex;gap:4px;padding-bottom:4px}
 #rpSv{display:none;flex:1 1 auto;min-height:0;overflow:auto;padding:0 12px 16px;scrollbar-width:thin;overscroll-behavior:contain}
 #rp.sv #rpIn{display:none}#rp.sv #rpSv{display:block}
-#rpSv .svhd{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--bd);margin-bottom:8px}
-#rpSv .svhd h2{flex:1 1 auto;margin:0;font-size:calc(16px * var(--fz,1))}
-#rpSv .grid{grid-template-columns:1fr 1fr;gap:6px 8px}#rpSv .grid .w{grid-column:1/-1}#rpSv .svbt{flex-wrap:wrap;gap:6px}
-#sv .svhd h2{margin:0}
-.svf .cchk{display:flex;gap:6px;align-items:center;font-weight:400}
-.svs h3{display:flex;align-items:center;gap:6px}.svpt{display:block;opacity:.8;margin-bottom:2px}
+#rpSv .svtop{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:10px}
 /* la ficha sin paper: cómo va el proyecto */
 .rphg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
 @container rp (max-width:300px){.rphg{grid-template-columns:repeat(2,1fr)}}
@@ -582,7 +601,7 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 #dlg .nfold summary .ntb{margin-left:auto}
 .ntagin{padding:4px 8px}.ntagin input{width:100%}.ntagl{max-height:220px;overflow:auto}
 .ntagf{margin-top:6px;padding-top:4px;border-top:1px dashed var(--bd)}.ntagf>small{display:block;opacity:.75;margin:0 0 2px 2px}
-.grid label.cchk,.svf label.cchk{flex-direction:row!important;align-items:center}
+.grid label.cchk{flex-direction:row!important;align-items:center}
 /* v40.62: «Seguir leyendo», más bajo y discreto (el mismo diseño) */
 #cont{margin:4px 0 8px;border-radius:8px;font-size:calc(13px * var(--fz,1))}
 #cont .cmain{padding:3px 10px;gap:6px;align-items:center;font-size:inherit;line-height:1.35}

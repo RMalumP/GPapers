@@ -296,7 +296,7 @@ function lkSearch() {
 function lkInsert(code) { $('#lk').close(); edInsert(LK.key, code, true); }
 /* ===== Vista de notas (📄): por sección, etiqueta del paper, etiqueta de la nota, lectura o solo la lista actual; agrupadas por paper, sección, etiqueta, lectura o año.
    v40.61: también se abre dentro del panel derecho (SV.dock: «Abrir todas las notas» de la ficha vacía) ===== */
-let SV = {sec: '', q: '', order: 'list', ptag: '', ntag: '', read: '', list: false, group: 'paper', dock: false};
+let SV = {sec: '', q: '', order: 'list', ptag: '', ntag: '', read: '', list: false, group: 'paper', dock: false, fo: false, dens: 'full'};
 function orderBy(L, ord) {
   const key = p => sortKeyOf(p, ex().particles), cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
   if (ord === 'new') return [...L].sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')) || cmp(a, b));   // v0.40.82: los añadidos hace poco, primero
@@ -340,32 +340,113 @@ function svOpen(sec, e) {
   SV.dock = false; svDraw(); if (!$('#sv').open) $('#sv').showModal();
 }
 function svClose() { if (SV.dock) rpSvEnd(); else $('#sv').close(); }
-function svListSet(v) { SV.list = !!v; svDraw(); }
-function svSet() { uiSoon(); svDraw(); }   // la forma de agruparlas y el orden se recuerdan (app.js → uiState)
+function svListSet(v) { SV.list = !!v; svSet(); }
+function svSet() { uiSoon(); svDraw(); }   // lo elegido se recuerda (app.js → uiState): agrupación, orden, filtros y cómo se muestran
+/* v0.40.83: arriba, una sola fila: buscar · Filtros (n) · Ver ▾ · Exportar ▾. Los filtros se despliegan con su botón y los activos salen como
+   chips con ✕; la cabecera y el buscador se quedan fijos y en el panel hay una sola barra de desplazamiento. */
+const svNF = () => [SV.sec, SV.ptag, SV.ntag, SV.read, SV.list].filter(Boolean).length;
+function svFo() { SV.fo = !SV.fo; svSet(); if (SV.fo) svHost()?.querySelector('.svf select')?.focus(); }
+function svUnset(k) { if (k === 'all') { SV.sec = SV.ptag = SV.ntag = SV.read = ''; SV.list = false; } else SV[k] = k === 'list' ? false : ''; svSet(); }
+function svActive() {   // los filtros puestos, como chips que se quitan con un clic
+  const c = (k, t, col) => `<button class="svx" data-onclick="svUnset('${k}')" title="Quitar este filtro">${col ? `<span class="ndot" style="background:${esc(col)}"></span>` : ''}${esc(t)} <span aria-hidden="true">✕</span></button>`;
+  const L = [SV.sec && c('sec', secPath(SV.sec) || secName(SV.sec), secById(SV.sec)?.color), SV.ptag && c('ptag', tagById(SV.ptag)?.name || '', tagById(SV.ptag)?.color),
+    SV.ntag && c('ntag', '#' + SV.ntag, ntagColor(SV.ntag)), SV.read && c('read', READ[SV.read], READ_C[SV.read]), SV.list && c('list', 'Solo la lista actual')].filter(Boolean);
+  return L.join('') + (L.length > 1 ? `<button class="svx svx0" data-onclick="svUnset('all')">Quitar todos</button>` : '');
+}
 function svDraw() {
-  const h = svHost(); if (!h) return; if (!SV_G[SV.group]) SV.group = 'paper'; if (!SV_O[SV.order]) SV.order = 'list'; const opt = (k, v, cur) => `<option value="${esc(k)}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`, nts = ntagsAll();
-  if (SV.ntag && !nts.some(t => norm(t) === norm(SV.ntag))) SV.ntag = '';
-  h.innerHTML = `<div class="svhd"><h2>${esc(svTitle())}</h2>${SV.dock ? `<button class="sm" data-onclick="svPop()" title="Abrir en una ventana grande">⤢</button><button class="sm" data-onclick="svClose()" title="Cerrar y volver a la ficha" aria-label="Cerrar">✕</button>` : ''}</div><div class="grid svf">
-    <label>Sección<select data-onchange="put(SV,'sec',this.value,svDraw)">${opt('', 'Todas', SV.sec)}${secOpts(SV.sec)}</select></label>
-    <label>Agrupar<select data-onchange="put(SV,'group',this.value,svSet)">${Object.entries(SV_G).map(([k, v]) => opt(k, v, SV.group)).join('')}</select></label>
-    <label>Etiqueta del paper<select data-onchange="put(SV,'ptag',this.value,svDraw)">${opt('', 'Cualquiera', SV.ptag)}${db.tags.map(t => opt(t.id, t.name, SV.ptag)).join('')}</select></label>
-    <label>Etiqueta de la nota<select data-onchange="put(SV,'ntag',this.value,svDraw)" ${nts.length ? '' : 'disabled title="Aún no hay etiquetas de notas: se ponen con 🏷 en cada nota"'}>${opt('', 'Cualquiera', SV.ntag)}${nts.map(t => opt(t, '#' + t, SV.ntag)).join('')}</select></label>
-    <label>Lectura<select data-onchange="put(SV,'read',this.value,svDraw)">${opt('', 'Cualquiera', SV.read)}${Object.entries(READ).map(([k, v]) => opt(k, v, SV.read)).join('')}</select></label>
-    <label>Orden de los papers<select data-onchange="put(SV,'order',this.value,svSet)">${Object.entries(SV_O).map(([k, v]) => opt(k, v, SV.order)).join('')}</select></label>
-    <label class="w">Filtrar<input id="svQ" value="${esc(SV.q)}" placeholder="Texto en las notas, título, autor o etiqueta" data-oninput="put(SV,'q',this.value,svBody)"></label>
-    <label class="chk"><input type="checkbox" ${SV.list ? 'checked' : ''} data-onchange="svListSet(this.checked)"> <span>Solo los papers de la lista actual (con la búsqueda y los filtros de la barra)</span></label></div>
-    <div id="svB"></div><div class="row svbt" style="margin-top:12px"><button class="pri" data-onclick="svCopy()">Copiar (Markdown)</button><button data-onclick="svCopyRich()">Copiar con formato</button><button data-onclick="svSave()">Guardar .md</button><small id="svMsg"></small>${SV.dock ? '' : `<button style="margin-left:auto" data-onclick="svClose()">Cerrar</button>`}</div>`;
+  const h = svHost(); if (!h) return; if (!SV_G[SV.group]) SV.group = 'paper'; if (!SV_O[SV.order]) SV.order = 'list';
+  const opt = (k, v, cur) => `<option value="${esc(k)}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`, nts = ntagsAll();
+  if (SV.ntag && !nts.some(t => norm(t) === norm(SV.ntag))) SV.ntag = ''; if (SV.sec && !secById(SV.sec)) SV.sec = '';
+  if (SV.ptag && !tagById(SV.ptag)) SV.ptag = ''; if (SV.read && !READ[SV.read]) SV.read = '';
+  const nf = svNF(), q = h.querySelector('#svQ'), foc = q && document.activeElement === q;
+  h.innerHTML = `<div class="svtop"><div class="svhd"><h2>${esc(svTitle())}</h2>${SV.dock ? `<button class="sm" data-onclick="svPop()" title="Abrir en una ventana grande" aria-label="Abrir en una ventana grande">⤢</button>` : ''}<button class="sm" data-onclick="svClose()" title="${SV.dock ? 'Cerrar y volver a la ficha' : 'Cerrar'}" aria-label="Cerrar">✕</button></div>
+    <div class="svbar"><input type="search" id="svQ" class="svq" value="${esc(SV.q)}" placeholder="Buscar en las notas…" aria-label="Buscar en las notas, el título, el autor o las etiquetas" data-oninput="put(SV,'q',this.value,svBody)">
+      <button class="sm svfb${SV.fo ? ' on' : ''}${nf ? ' act' : ''}" aria-expanded="${!!SV.fo}" data-onclick="svFo()" title="Sección, etiquetas, lectura o solo la lista actual">Filtros${nf ? ` <b>${nf}</b>` : ''}</button>
+      <button class="sm" data-onclick="svViewMenu(event)" title="Cómo se agrupan, ordenan y muestran las notas">Ver ▾</button>
+      <button class="sm" data-onclick="svExpMenu(event)" title="Copiar o guardar estas notas">Exportar ▾</button></div>
+    ${SV.fo ? `<div class="svf">
+      <label>Sección<select data-onchange="put(SV,'sec',this.value,svSet)">${opt('', 'Todas', SV.sec)}${secOpts(SV.sec)}</select></label>
+      <label>Etiqueta del paper<select data-onchange="put(SV,'ptag',this.value,svSet)">${opt('', 'Cualquiera', SV.ptag)}${db.tags.map(t => opt(t.id, t.name, SV.ptag)).join('')}</select></label>
+      <label>Etiqueta de la nota<select data-onchange="put(SV,'ntag',this.value,svSet)" ${nts.length ? '' : 'disabled title="Aún no hay etiquetas de notas: se ponen con 🏷 en cada nota"'}>${opt('', 'Cualquiera', SV.ntag)}${nts.map(t => opt(t, '#' + t, SV.ntag)).join('')}</select></label>
+      <label>Lectura<select data-onchange="put(SV,'read',this.value,svSet)">${opt('', 'Cualquiera', SV.read)}${Object.entries(READ).map(([k, v]) => opt(k, v, SV.read)).join('')}</select></label>
+      <label class="svsw" title="Solo los papers que se ven en la lista, con la búsqueda y los filtros de la barra"><input type="checkbox" ${SV.list ? 'checked' : ''} data-onchange="svListSet(this.checked)"> Solo la lista actual</label></div>` : ''}
+    <div class="svact">${svActive()}<small id="svMsg" aria-live="polite"></small></div></div>
+    <div id="svB" class="${SV.dens === 'short' ? 'svcmp' : ''}"></div>`;
+  if (foc) { const n = h.querySelector('#svQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
   svBody();
 }
+function svViewMenu(e) {   // Ver ▾: agrupar, orden, cómo se muestran y plegar o desplegar todo
+  const o = (k, v, cur, f) => `<button data-onclick="ctxClose();put(SV,'${f}','${k}',svSet)">${tick(cur === k)}${esc(v)}</button>`;
+  ctxShow(e, `<div class="ctxh">Agrupar</div>${Object.entries(SV_G).map(([k, v]) => o(k, v, SV.group, 'group')).join('')}<hr><div class="ctxh">Orden de los papers</div>${Object.entries(SV_O).map(([k, v]) => o(k, v, SV.order, 'order')).join('')}`
+    + `<hr><div class="ctxh">Mostrar</div>${o('full', 'Las notas enteras', SV.dens === 'short' ? 'short' : 'full', 'dens')}${o('short', 'Solo el principio de cada nota', SV.dens === 'short' ? 'short' : 'full', 'dens')}`
+    + `<hr><button data-onclick="ctxClose();svFoldAll(true)">▸ Plegar todo</button><button data-onclick="ctxClose();svFoldAll(false)">▾ Desplegar todo</button>`);
+}
+function svExpMenu(e) {
+  ctxShow(e, `<div class="ctxh">Lo que se ve, con su agrupación</div><button data-onclick="ctxClose();svCopy()">Copiar (Markdown)</button><button data-onclick="ctxClose();svCopyRich()">Copiar con formato (para Word o Docs)</button><button data-onclick="ctxClose();svSave()">Guardar .md</button>`);
+}
+/* v0.40.83: cada paper o grupo se pliega (▸); cada nota lleva arriba sus chips y, al pasar el ratón, ✎ editar y 📋 copiar; las citas del PDF
+   «…» (p. N) salen como lista y su página abre el PDF en ella; lo buscado se resalta. «Solo el principio»: dos líneas por nota (un clic la abre). */
+SV.shut = new Set();
+function svTw(k) { setHas(SV.shut, k, !SV.shut.has(k)); const el = svHost()?.querySelector(`#svB [data-k="${CSS.escape(k)}"]`); if (el) { el.classList.toggle('shut', SV.shut.has(k)); el.querySelector('.svtw')?.setAttribute('aria-expanded', !SV.shut.has(k)); } }
+function svFoldAll(on) { SV.shut.clear(); if (on) svHost()?.querySelectorAll('#svB [data-k]').forEach(e => SV.shut.add(e.dataset.k)); svBody(); }
+const svPdfN = (p, n) => { const m = /^annpdf(\d)/.exec(n.id || ''), L = pdfsOf(p).filter(k => !isEpub(p[pdfF(k)].name)); return m && L.includes(+m[1]) ? +m[1] : L[0] || 0; };
+const SV_QL = /^\s*«([\s\S]+)»\s*\((?:[^()]*?,\s*)?p\.\s*(\d+)\)\s*$/;   // «cita» (p. 4) o «cita» (Autor, 2020, p. 4)
+function svMd(p, n) {   // el texto de la nota: las líneas «cita» (p. N) van como lista de citas; lo demás, como siempre
+  const L = String(n.content || '').split(/\r?\n/), pn = svPdfN(p, n), out = []; let buf = [], qs = [];
+  const fb = () => { if (buf.length) out.push(md(buf.join('\n'))); buf = []; }, fq = () => { if (qs.length) out.push(`<ul class="svqs">${qs.join('')}</ul>`); qs = []; };
+  L.forEach((line, i) => {
+    const h = i === 0 && /^Anotaciones del (PDF|EPUB)( «.*»)?$/.exec(line.trim()); if (h) { out.push(`<div class="svah">${esc(line.trim())}</div>`); return; }
+    const m = SV_QL.exec(line);
+    if (m) { fb(); qs.push(`<li><span class="svqt">${mdInline(m[1])}</span> ${pn ? `<button class="svpg" data-onclick="svPg('${p.id}',${pn},${+m[2]})" title="Abrir el PDF en la página ${m[2]}">p. ${m[2]}</button>` : `<small>p. ${m[2]}</small>`}</li>`); return; }
+    if (!line.trim()) { if (qs.length) return; buf.push(line); return; }
+    if (qs.length && !/^\s*«/.test(line)) { qs[qs.length - 1] = qs[qs.length - 1].replace(/<\/li>$/, `<div class="svqm">${mdInline(line)}</div></li>`); return; }   // el comentario de esa cita
+    fq(); buf.push(line);
+  });
+  fb(); fq(); return out.join('');
+}
+function svPg(id, n, pg) {   // p. N de una cita: el PDF en esa página (en el panel si se puede; si no, como siempre)
+  if (!SV.dock && $('#sv').open) $('#sv').close();
+  if (rpVwOn() && VW.src?.kind === 'paper' && VW.src.id === id && VW.src.n === n && typeof vwGo === 'function') { rpGo('vw'); rpShow(); return vwGo(pg - 1); }
+  if (rpCan()) { VW.pgNext = pg; return rpPdf(id, n); }
+  pdfOpen(id, n, null, pg - 1);
+}
+function svEdit(pid, nid) {   // ✎ de una nota: el editor de ese paper, en esa nota
+  if (!db.papers.some(p => p.id === pid)) return;
+  const go = () => { const b = $(`#dlg .nbox[data-key="${CSS.escape(nid)}"]`); if (!b) return; b.scrollIntoView({block: 'center'}); b.querySelector('.ned')?.focus(); };
+  if (SV.dock || rpCan()) { if (!SV.dock) $('#sv').close(); rpNotes(pid); setTimeout(go, 60); return; }
+  $('#sv').close(); openPaper(pid, false, 'notes'); setTimeout(go, 60);
+}
+async function svCopyN(pid, nid) {
+  const p = db.papers.find(x => x.id === pid), n = p && pNotes(p).find(x => x.id === nid); if (!n) return;
+  toast((await copyText(`${plainLinks(n.content.trim())}\n\n— ${p.alias || p.title} (${svAuth(p)})`)) ? 'Nota copiada.' : 'No se pudo copiar.', [], 2000);
+}
+function svMarkQ(root) {   // resalta lo buscado (sin distinguir mayúsculas ni tildes)
+  const q = norm(SV.q).trim(); if (!q || !root) return;
+  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: t => t.parentElement.closest('.svnx, .svpt2') && !t.parentElement.closest('mark') ? 1 : 2}), T = [];
+  while (W.nextNode()) T.push(W.currentNode);
+  for (const t of T) {
+    const v = t.nodeValue, flat = [...v].map(c => norm(c) || c).join('');   // norm por letra: mismos índices que el texto
+    if (flat.length !== v.length) continue; let i = flat.indexOf(q); if (i < 0) continue;
+    const fr = document.createDocumentFragment(); let at = 0;
+    while (i >= 0) { fr.append(v.slice(at, i)); const m = document.createElement('mark'); m.textContent = v.slice(i, i + q.length); fr.append(m); at = i + q.length; i = flat.indexOf(q, at); }
+    fr.append(v.slice(at)); t.replaceWith(fr);
+  }
+}
+document.addEventListener('click', e => {   // «Solo el principio»: un clic en una nota la abre entera (y otro la vuelve a recoger)
+  const x = e.target.closest?.('#svB.svcmp .svnx'); if (!x || e.target.closest('a,button') || String(getSelection?.() || '').trim()) return; x.classList.toggle('open');
+});
 const svNoteChips = n => n.gen ? '' : noteAlso(n).map(id => `<small class="nalso" title="También en «${esc(secPath(id))}»">+ ${esc(secName(id))}</small>`).join('') + ntagsOf(n).map(t => ntagChip(t, 1)).join('');
 const svSecChip = n => chip(n.gen ? GEN_N : secById(n.sectionId) || {name: 'Sin sección', color: '#888888'}, 1);
+const svNote = (p, n, pre) => `<div class="nt svn"><div class="svnm">${pre || ''}${svNoteChips(n)}<span class="svna"><button class="sm" data-onclick="svEdit('${p.id}','${n.id}')" title="Editar esta nota" aria-label="Editar esta nota">✎</button><button class="sm" data-onclick="svCopyN('${p.id}','${n.id}')" title="Copiar esta nota" aria-label="Copiar esta nota">📋</button></span></div><div class="ntx md svnx" translate="no">${svMd(p, n)}</div></div>`;
+const svHead = (k, inner, cnt) => `<h3 class="svph"><button class="svtw" data-onclick="svTw('${esc(k)}')" aria-expanded="${!SV.shut.has(k)}" aria-label="Plegar o desplegar">▾</button>${inner} <small class="svc">${cnt}</small></h3>`;
 function svBody() {
   const b = svHost()?.querySelector('#svB'); if (!b) return; const rows = svData();
   b.innerHTML = (SV.group !== 'paper'
-    ? svGroups().map(({s, it}) => `<div class="svp svs"><h3><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(svGName(s))} <small>(${it.length})</small></h3>${it.map(({p, n}) => `<div class="nt"><small class="svpt"><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> · ${esc(svAuth(p))}</small>${SV.group === 'sec' ? '' : svSecChip(n)}${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join('')
-    : rows.map(({p, ns}) => `<div class="svp"><h3><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> <small>${esc(svAuth(p))}</small></h3>${ns.map(n => `<div class="nt">${SV.sec ? '' : svSecChip(n)}${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join(''))
-    || '<p class="empty">No hay notas que coincidan.</p>';
-  const m = svHost().querySelector('#svMsg'); if (m) m.textContent = `${rows.length} papers · ${rows.reduce((a, r) => a + r.ns.length, 0)} notas`;
+    ? svGroups().map(({s, it}) => { const k = 'g:' + svGName(s).replace(/['"\\]/g, '_'); return `<div class="svp svs${SV.shut.has(k) ? ' shut' : ''}" data-k="${esc(k)}">${svHead(k, `<span class="ndot" style="background:${esc(s.color || '#888')}"></span> <span class="svgn">${esc(svGName(s))}</span>`, it.length)}<div class="svpb">${it.map(({p, n}) => svNote(p, n, `<a class="nl svpt" data-t="p" data-id="${p.id}" translate="no">${esc(shortTxt(p.alias || p.title) || '—')}</a><small class="svau">${esc(svAuth(p))}</small>${SV.group === 'sec' ? '' : svSecChip(n)}`)).join('')}</div></div>`; }).join('')
+    : rows.map(({p, ns}) => { const k = 'p:' + p.id; return `<div class="svp${SV.shut.has(k) ? ' shut' : ''}" data-k="${esc(k)}">${svHead(k, `<a class="nl svpt2" data-t="p" data-id="${p.id}" translate="no">${esc(p.alias || p.title)}</a> <small class="svau">${esc(svAuth(p))}</small>`, ns.length)}<div class="svpb">${ns.map(n => svNote(p, n, SV.sec ? '' : svSecChip(n))).join('')}</div></div>`; }).join(''))
+    || `<p class="empty">${svNF() || SV.q ? 'No hay notas que coincidan.' : 'Aún no hay notas. Se escriben en «📝 Notas» de cada paper.'}</p>`;
+  svMarkQ(b);
+  const m = svHost().querySelector('#svMsg'), nn = rows.reduce((a, r) => a + r.ns.length, 0); if (m) m.textContent = `${rows.length} ${rows.length === 1 ? 'paper' : 'papers'} · ${nn} ${nn === 1 ? 'nota' : 'notas'}`;
 }
 const svTagsTxt = n => ntagsOf(n).length ? ' ' + ntagsOf(n).map(t => '#' + t).join(' ') : '';
 const svLblG = n => SV.group === 'sec' ? '' : ` [${noteLabel(n)}]`;
