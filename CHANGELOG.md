@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.42.2: iconos de las citas en los cinco estilos
+
+- Los emojis nuevos de las citas (🔵 Quitar el azul, 🩺 PubMed) y el 🪪 de la tarjeta de la referencia no tenían dibujo propio y salían como emoji del sistema. Ahora tienen su icono en los cinco estilos (Color, Tipo emoji, Duotono, Contorno y Color suave).
+
 ## v0.42.1: las citas detectadas se ven en azul
 
 - Las citas del texto que el visor reconoce se pintaban con un fondo casi invisible (sobre todo en el móvil). Ahora el texto de la cita sale **en azul**, como un enlace, con un fondo suave y una raya debajo; en modo noche, en azul claro.
