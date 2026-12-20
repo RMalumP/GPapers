@@ -2,6 +2,16 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.80: menú ⋯ en cada tarjeta
+- Nuevo botón **⋯** en cada tarjeta (también en «Dos columnas»), entre las estrellas y la ✕. La ✕ y la fila «Seleccionar · Editar · 📋» siguen igual. El menú (`js/menu-tarjeta.js`) reúne lo que se puede hacer con ese paper:
+  - Arriba: título, autores, año y tipo; cuatro accesos: Copiar cita, Editar, Nueva nota y Abrir PDF (o Adjuntar PDF si no tiene).
+  - Lectura (Por leer · Leyendo · Leído) y estrellas, sin cerrar el menú. Pulsar otra vez la misma estrella quita la valoración.
+  - **Notas** (si tiene): verlas y copiarlas todas. **Documentos** (si tiene): cada PDF o EPUB por su nombre y sus anotaciones, adjuntar otro, cambiar o quitar, y copiar subrayados y anotaciones.
+  - Copiar como BibTeX y el DOI (o el enlace). Organizar: Sección y Etiquetas (dentro del mismo menú, con «‹ Volver»), copiar o mover a otro proyecto, relaciones, completar con OpenAlex y abrir en la web.
+  - Al final, en rojo: Enviar a la papelera.
+- En el ordenador sale bajo el ⋯, pegado a su derecha (encima si no cabe debajo). En el móvil, el ⋯ va junto a la ✕ y el menú sube desde abajo, con botones grandes.
+- «Mover o copiar a otro proyecto» acepta ahora un solo paper (`psOpen(id)`), además de la selección.
+
 ## v40.79: iconos «Color» de serie; fuera los emojis del sistema
 - Nuevo estilo **«Color»** (el «A» de la primera propuesta): cada icono plano, relleno de su color y con el borde más oscuro. Pasa a ser **el de serie**; los demás (Tipo emoji, Duotono, Contorno, Color suave) siguen en Configuración → Apariencia → Iconos.
 - Se quita la opción «Emojis del sistema»: la app usa siempre sus propios iconos. Quien la tuviera elegida pasa a «Color».

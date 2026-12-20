@@ -4,8 +4,10 @@
 /* ===== Mover o copiar papers a otro proyecto =====
    Los papers seleccionados (con sus notas, etiquetas, secciones y las relaciones entre ellos) pasan a la copia de trabajo del otro
    proyecto. Las etiquetas y secciones se buscan por nombre y, si no existen allí, se crean. Se ve al abrir ese proyecto. */
-function psOpen() {
-  const ids = [...SEL].filter(id => db.papers.some(p => p.id === id)), T = PJ.list.filter(p => p.id !== PJ.cur && !p.remote), R = PJ.list.filter(p => p.id !== PJ.cur && p.remote);
+let PS_ONE = '';   // v40.80: un solo paper (menú ⋯ de la tarjeta) en lugar de la selección
+function psOpen(one) {
+  PS_ONE = typeof one === 'string' ? one : '';
+  const ids = (PS_ONE ? [PS_ONE] : [...SEL]).filter(id => db.papers.some(p => p.id === id)), T = PJ.list.filter(p => p.id !== PJ.cur && !p.remote), R = PJ.list.filter(p => p.id !== PJ.cur && p.remote);
   if (!ids.length) return toast('Selecciona antes los papers que quieres mover o copiar (casilla «Seleccionar» de cada uno).', [], 4000);
   if (!T.length && R.length) return toast(`Tus otros proyectos solo están en Google Drive: abre una vez el de destino en este dispositivo (▾ junto al nombre) y vuelve a intentarlo.`, [], 6000);
   if (!T.length) return toast('Necesitas otro proyecto en este dispositivo: crea uno con ▾ junto al nombre del proyecto.', [], 4500);
@@ -17,7 +19,7 @@ function psOpen() {
   $('#ps').showModal();
 }
 async function psGo(tid) {
-  const mode = document.querySelector('#ps input[name=psm]:checked')?.value || 'copy', ids = [...SEL].filter(id => db.papers.some(p => p.id === id)), tp = PJ.list.find(p => p.id === tid);
+  const mode = document.querySelector('#ps input[name=psm]:checked')?.value || 'copy', ids = (PS_ONE ? [PS_ONE] : [...SEL]).filter(id => db.papers.some(p => p.id === id)), tp = PJ.list.find(p => p.id === tid);
   const rec = await idb('readonly', st => st.get('proj:' + tid)).catch(() => null); let d; try { d = await projData(rec); if (!d) throw 0; } catch (e) { return say('No se pudo leer el proyecto de destino.'); }
   const src = ids.map(id => structuredClone(db.papers.find(p => p.id === id))), srcTags = new Map(db.tags.map(t => [t.id, t])), srcSecs = new Map(db.sections.map(s => [s.id, s])), srcBib = new Map(bibL().map(s => [s.id, s]));
   const low = s => String(s).trim().toLowerCase(), tagMap = new Map(), secMap = new Map(), have = new Set(d.papers.map(p => p.id).concat(d.trash.map(t => t.paper.id)));
@@ -45,7 +47,7 @@ async function psGo(tid) {
   const [json, add] = projWire(d);
   await idb('readwrite', st => projPut(st, 'proj:' + tid, {...rec, dirty: true, at: new Date().toISOString(), json}, add)).then(() => projSaved(add)).catch(() => {});
   Object.assign(tp, {n: d.papers.length, dirty: true});
-  if (mode === 'move') { const S = new Set(ids); db.papers = db.papers.filter(p => !S.has(p.id)); db.papers.forEach(q => { q.related = q.related.filter(x => !S.has(x)); q.refTo = (q.refTo || []).filter(x => !S.has(x)); }); SEL.clear(); markDirty(); render(); } else { SEL.clear(); render(); }
+  if (mode === 'move') { const S = new Set(ids); db.papers = db.papers.filter(p => !S.has(p.id)); db.papers.forEach(q => { q.related = q.related.filter(x => !S.has(x)); q.refTo = (q.refTo || []).filter(x => !S.has(x)); }); PS_ONE ? SEL.delete(PS_ONE) : SEL.clear(); markDirty(); render(); } else { if (!PS_ONE) SEL.clear(); render(); }
   pjSave(); $('#ps').close();
   toast(`${ids.length} ${ids.length === 1 ? 'paper' : 'papers'} ${mode === 'move' ? 'movido' + (ids.length === 1 ? '' : 's') : 'copiado' + (ids.length === 1 ? '' : 's')} a «${tp.name}».`, [{t: 'Abrir ese proyecto', fn: () => pjOpen(tid)}], 8000);
 }

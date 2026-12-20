@@ -249,3 +249,9 @@ html.mv #fname .fnf{display:none}
 /* v40.76: barra inferior: todos los iconos en una caja del alto del «＋», así los nombres quedan a la misma altura */
 html.mv #mvNav .ic{height:34px;display:flex;align-items:center;justify-content:center}
 @media (orientation:landscape) and (max-height:500px){html.mv #mvNav .ic{height:30px}}
+/* v40.80: menú ⋯ de cada tarjeta: el botón junto a la ✕ y el menú como hoja que sube desde abajo */
+html.mv .card .ct{padding-right:84px}html.mv .card .ct .mo{position:absolute;top:8px;right:44px;min-height:32px;min-width:36px;border-color:transparent;background:none;font-size:18px}
+html.mv #ctx.pm{left:0!important;right:0;top:auto!important;bottom:0;width:auto;max-width:none;max-height:80dvh;border-radius:16px 16px 0 0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax #0006}
+html.mv #ctx.pm::before{content:'';display:block;flex:none;width:40px;height:4px;border-radius:2px;background:var(--bd);margin:0 auto 6px}
+html.mv #ctx.pm .pmg>button,html.mv #ctx.pm>button{min-height:44px}html.mv #ctx.pm .seg button{min-height:38px}html.mv #ctx.pm .pms button{min-height:40px;font-size:26px;padding:0 6px}
+html.mv #ctx.pm .pmq button{padding:8px 2px}
