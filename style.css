@@ -183,7 +183,18 @@ aside.min #sg-search .sgh input{display:none}
 @media(max-width:560px){.ctr{grid-template-columns:1fr}}
 
 /* F12: ayuda */
-#help{width:min(860px,96vw)}#hpq{width:100%;margin:6px 0 4px}.hp h4{margin:14px 0 4px}.hp p,.hp ul,.hp ol{margin:6px 0}.hp li{margin:3px 0}.hp code,kbd{background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:0 4px;font-size:.9em}
+#help{width:min(1000px,96vw);height:min(760px,92vh);display:flex;flex-direction:column;overflow:hidden}#help:not([open]){display:none}#hpq{width:100%;margin:0 0 8px}
+.hpw{flex:1;min-height:0;display:grid;grid-template-columns:230px 1fr;gap:0;margin:6px -16px -16px;border-top:1px solid var(--bd)}
+.hpn{position:relative;min-width:0;overflow:auto;padding:12px 10px 16px 14px;border-right:1px solid var(--bd);background:color-mix(in srgb,var(--card) 60%,var(--bg))}
+.hpg{font-size:calc(11px * var(--fz,1));text-transform:uppercase;letter-spacing:.06em;opacity:.55;margin:12px 6px 4px}.hpg:first-of-type{margin-top:4px}
+.hpi{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:7px;cursor:pointer;line-height:1.25}
+.hpi:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}.hpi.on{background:color-mix(in srgb,var(--pri) 14%,transparent);color:var(--pri);font-weight:600}
+.hpic{width:1.4em;text-align:center;flex:none}.hpil{flex:1;min-width:0}.hpk{font-size:calc(11px * var(--fz,1));background:var(--pri);color:var(--onpri,#fff);border-radius:9px;padding:0 6px}.hpk:empty{display:none}
+#hpb{overflow:auto;padding:14px 22px 22px}.hps>h3{margin:0 0 8px;font-size:calc(19px * var(--fz,1))}.hps:not([hidden])~.hps:not([hidden]){margin-top:22px;padding-top:16px;border-top:1px solid var(--bd)}
+mark.hpm{background:#f1c40f66;color:inherit;border-radius:2px}.hpi[hidden],.hpg[hidden],.hpnav[hidden]{display:none}
+.hpnav{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:12px;border-top:1px solid var(--bd)}.hpnx{max-width:48%}.hpnx.nx{margin-left:auto}
+@media(max-width:700px){#help{height:92vh}.hpw{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.hpn{overflow:visible;border-right:0;border-bottom:1px solid var(--bd);padding:8px 10px}.hpl{position:relative;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+  .hpn #hpq{margin:0 0 8px}.hpg{display:none}.hpi{width:auto;flex:none;white-space:nowrap;padding:5px 9px;border:1px solid var(--bd);border-radius:16px}#hpb{padding:12px 14px 18px}}.hp h4{margin:14px 0 4px}.hp p,.hp ul,.hp ol{margin:6px 0}.hp li{margin:3px 0}.hp code,kbd{background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:0 4px;font-size:.9em}
 .hpt{border-collapse:collapse;width:100%;margin:6px 0}.hpt th,.hpt td{border-top:1px solid var(--bd);padding:4px 8px;text-align:left;vertical-align:top;font-weight:400}.hpt th{white-space:nowrap;width:1%}
 #hpb>details{scroll-margin-top:64px}
 
@@ -482,7 +493,9 @@ html.simple #sg-fav,html.simple #fs-adv,html.simple #tbCols,html.simple #sbFoot 
 
 /* Panel derecho «▥ Ficha» (js/panel.js): la ficha del paper elegido y, en el mismo sitio, el visor de PDF */
 #app{grid-template-columns:auto 1fr auto}
-#rp{position:sticky;top:0;align-self:start;width:var(--rpw,380px);height:calc(100vh - var(--sbt,0px));height:calc(100dvh - var(--sbt,0px));border-left:1px solid var(--bd);background:var(--bg);display:flex;flex-direction:column;min-width:0;margin-left:16px}
+#rp{position:sticky;top:0;align-self:start;width:var(--rpw,380px);height:calc(100vh - var(--sbt,0px));height:calc(100dvh - var(--sbt,0px));border-left:1px solid var(--bd);background:var(--bg);display:flex;flex-direction:column;min-width:0}
+/* v0.40.90: entre la lista y el panel, el mismo hueco a cada lado de la raya (antes 48 px a la izquierda: margen de la lista + hueco + margen del panel) */
+html:not(.mv) #app:has(> #rp:not([hidden])) main{padding-right:2px}
 #rp[hidden],html.mv #rp,html.mv #tbRp{display:none}
 #rpGrip{position:absolute;top:0;left:-4px;width:7px;height:100%;cursor:col-resize;z-index:3}
 #rpGrip:hover,#rpGrip:focus-visible,#rp.rs #rpGrip{background:color-mix(in srgb,var(--pri) 35%,transparent);outline:0}

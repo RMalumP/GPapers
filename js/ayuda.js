@@ -1,9 +1,17 @@
 'use strict';
 /* Ayuda (botón ❓ o F1). Se carga justo después de js/config.js. */
 /* ===== Ayuda: botón ❓ de la cabecera (o F1) ===== */
-const HELP_OPEN = new Set(['inicio']);
-let HP_ALL = false;   // ayuda completa desplegada (por defecto solo «Empezar aquí»)
-const helpSec = (id, title, body, rest) => `<details class="cs${rest ? ' hprest' : ''}" id="hp_${id}" ${rest && !HP_ALL ? 'hidden' : ''} ${HELP_OPEN.has(id) ? 'open' : ''} data-ontoggle="setHas(HELP_OPEN,'${id}',this.open)"><summary>${title}</summary><div class="csb hp">${body}</div></details>`;
+const HELP_OPEN = new Set(['inicio']);   // v0.40.90: el tema elegido (se recuerda: app.js → uiState)
+let HP_Q = '';   // lo buscado en la ayuda
+/* v0.40.90: la ayuda, con una barra lateral de temas (agrupados) y un tema cada vez; al buscar, salen todos los temas con lo buscado, resaltado.
+   En pantallas estrechas los temas van en una fila que se desplaza. */
+const HP_NAV = [['Empezar', [['inicio', '🚀', 'Empezar aquí'], ['proyectos', '📁', 'Proyectos'], ['archivos', '💾', 'Archivos y guardado'], ['sync', '🔄', 'Google Drive'], ['pwa', '📱', 'App instalada']]],
+  ['Trabajar', [['lista', '📋', 'Lista principal'], ['lateral', '🗂️', 'Barra lateral'], ['paper', '✏️', 'Editar un paper'], ['extras', '🧰', 'Copias, PDF y más'], ['importar', '📥', 'Importar'], ['exportar', '📤', 'Exportar citas'], ['derecho', '⚖️', 'Derecho']]],
+  ['Personalizar', [['config', '⚙️', 'Configuración'], ['tipos', '🧩', 'Tipos propios'], ['estilos', '🎨', 'Estilos de cita'], ['atajos', '⌨️', 'Atajos de teclado']]],
+  ['Más', [['datos', '🔒', 'Datos y privacidad']]]];
+const HP_IDS = HP_NAV.flatMap(([, L]) => L.map(x => x[0]));
+const hpCur = () => { const c = [...HELP_OPEN].at(-1); return HP_IDS.includes(c) ? c : 'inicio'; };
+const helpSec = (id, title, body) => `<section class="hps" id="hp_${id}" aria-labelledby="hpt_${id}"><h3 id="hpt_${id}">${title}</h3><div class="hp">${body}</div></section>`;
 const helpTbl = rows => `<table class="hpt">${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</table>`;
 function helpHTML() {
   const sc = db.settings.shortcuts, kb = a => `<kbd>${esc(sc[a] || 'sin asignar')}</kbd>`;
@@ -12,7 +20,7 @@ function helpHTML() {
       <li><b>Guardar 💾</b> (${kb('save')}) guarda el proyecto en su archivo. En <b>«Archivo ▾»</b> tienes Abrir, Guardar como, Importar referencias y el Autoguardado.</li>
       <li><b>Google Drive 🔄</b>: guarda todos tus proyectos en tu propio Drive y los mantiene iguales en todos tus dispositivos.</li>
       <li><b>+ Nuevo paper</b> añade el primero; los filtros y el orden están en la barra lateral, y «Exportar citas» arriba.</li>
-      <li>Sin cuenta ni servidor: todo está en tu navegador y en tus archivos. Al empezar se abre un ejemplo para probar. Esta ayuda: <kbd>F1</kbd>; todo lo demás, en «Ver toda la ayuda».</li></ul>`],
+      <li>Sin cuenta ni servidor: todo está en tu navegador y en tus archivos. Al empezar se abre un ejemplo para probar. Esta ayuda: <kbd>F1</kbd>; los demás temas, en la barra de la izquierda (o busca arriba).</li></ul>`],
     archivos: ['Archivos, guardado y autoguardado', `<ul><li><b>Archivo ▾ → Abrir</b> (${kb('open')}): abre un archivo JSON como proyecto. También ahí: <b>Guardar como</b>, <b>Importar referencias</b> (.bib, .ris, texto o DOI; ${kb('import')}) y el <b>Autoguardado</b>.</li>
       <li><b>Guardar 💾</b> (${kb('save')}) y <b>Guardar como</b> guardan el proyecto abierto en su archivo, con el nombre del proyecto: en Chrome y Edge de escritorio escriben directamente en el archivo; en otros navegadores se descarga una copia.</li>
       <li><b>Autoguardado</b> (solo Chrome/Edge): guarda solo, un segundo después de cada cambio. La primera vez pide el archivo. Con Google Drive conectado funciona en cualquier navegador y guarda en tu Drive.</li>
@@ -174,18 +182,49 @@ function helpHTML() {
       <li>Las imágenes <b>enlazadas</b> solo se ven en el navegador donde las elegiste; si vas a llevar el JSON a otro equipo, usa la <b>copia incrustada</b> o una URL.</li>
       <li>Los estilos y tipos propios viajan dentro del JSON, así que se ven igual en cualquier navegador que lo abra.</li></ul>`]
   };
+  const cur = hpCur(), i = HP_IDS.indexOf(cur), it = id => HP_NAV.flatMap(([, L]) => L).find(x => x[0] === id), nb = (id, dir) => id ? `<button class="hpnx${dir ? ' nx' : ''}" data-onclick="helpGo('${id}')" title="${dir ? 'Tema siguiente' : 'Tema anterior'}">${dir ? '' : '<span aria-hidden="true">←</span> '}<span aria-hidden="true">${it(id)[1]}</span> <span>${esc(it(id)[2])}</span>${dir ? ' <span aria-hidden="true">→</span>' : ''}</button>` : '<span></span>';
   return `<div class="dh"><h2>Ayuda</h2><div class="dbtn"><button data-onclick="$('#help').close()">Cerrar ✕</button></div></div>
-    <input id="hpq" type="search" placeholder="Buscar en la ayuda…" data-oninput="helpFilter(this.value)" aria-label="Buscar en la ayuda">
-    <div id="hpb">${Object.entries(S).map(([id, [t, b]]) => helpSec(id, t, b, id !== 'inicio')).join('')}<button id="hpMore" class="hpmore" data-onclick="hpMore()">${HP_ALL ? 'Ocultar el resto de la ayuda ▴' : `Ver toda la ayuda (${Object.keys(S).length - 1} temas) ▾`}</button></div>`;
+    <div class="hpw"><nav class="hpn" aria-label="Temas de la ayuda"><input id="hpq" type="search" value="${esc(HP_Q)}" placeholder="Buscar en la ayuda…" data-oninput="helpFilter(this.value)" aria-label="Buscar en la ayuda">
+      <div class="hpl">${HP_NAV.map(([g, L]) => `<div class="hpg">${esc(g)}</div>${L.map(([id, ic, t]) => `<button class="hpi${id === cur ? ' on' : ''}" data-id="${id}" ${id === cur ? 'aria-current="true"' : ''} data-onclick="helpGo('${id}')"><span class="hpic" aria-hidden="true">${ic}</span><span class="hpil">${esc(t)}</span><small class="hpk"></small></button>`).join('')}`).join('')}</div></nav>
+    <div id="hpb">${HP_IDS.map(id => helpSec(id, S[id][0], S[id][1])).join('')}<div class="hpnav">${nb(HP_IDS[i - 1], 0)}${nb(HP_IDS[i + 1], 1)}</div></div></div>`;
 }
-function helpFilter(q) {
-  q = norm(q).trim(); let n = 0; $('#hpMore').hidden = !!q;   // al buscar se busca en toda la ayuda
-  document.querySelectorAll('#hpb > details').forEach(d => { const hit = !q || norm(d.textContent).includes(q); d.hidden = !hit || (!q && d.classList.contains('hprest') && !HP_ALL); if (hit) n++; if (q && hit) d.open = true; });
-  $('#hpEmpty')?.remove(); if (!n) $('#hpb').insertAdjacentHTML('beforeend', '<p class="empty" id="hpEmpty">Nada encontrado.</p>');
+function helpShow() {   // sin buscar: solo el tema elegido; buscando: todos los que lo dicen, con lo buscado resaltado y cuántas veces en la barra
+  const q = norm(HP_Q).trim(), cur = hpCur(); let n = 0;
+  $('#hpb')?.querySelectorAll('mark.hpm').forEach(m => m.replaceWith(m.textContent)); $('#hpb')?.normalize();
+  document.querySelectorAll('#hpb > .hps').forEach(sec => { const id = sec.id.slice(3), k = q ? hpMark(sec, q) : 0, it = $(`#help .hpi[data-id="${id}"]`);
+    sec.hidden = q ? !k : id !== cur; if (k) n++;
+    if (it) { it.hidden = !!q && !k; it.querySelector('.hpk').textContent = q && k ? k : ''; it.classList.toggle('on', !q && id === cur); } });
+  document.querySelectorAll('#help .hpg').forEach(g => { let x = g.nextElementSibling, any = false; while (x && x.classList.contains('hpi')) { any ||= !x.hidden; x = x.nextElementSibling; } g.hidden = !any; });
+  const nv = $('#help .hpnav'); if (nv) nv.hidden = !!q;
+  $('#hpEmpty')?.remove(); if (q && !n) $('#hpb').insertAdjacentHTML('afterbegin', '<p class="empty" id="hpEmpty">Nada encontrado.</p>');
 }
-function hpMore() { HP_ALL = !HP_ALL; $('#help').innerHTML = helpHTML(); }
+function hpMark(root, q) {   // resalta q (sin distinguir mayúsculas ni tildes) dentro de root; devuelve cuántas veces sale
+  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), T = []; let k = 0;
+  while (W.nextNode()) T.push(W.currentNode);
+  for (const t of T) {
+    const v = t.nodeValue, flat = [...v].map(c => norm(c) || c).join(''); if (flat.length !== v.length) { if (norm(v).includes(q)) k++; continue; }
+    let i = flat.indexOf(q); if (i < 0) continue;
+    const fr = document.createDocumentFragment(); let at = 0;
+    while (i >= 0) { k++; fr.append(v.slice(at, i)); const m = document.createElement('mark'); m.className = 'hpm'; m.textContent = v.slice(i, i + q.length); fr.append(m); at = i + q.length; i = flat.indexOf(q, at); }
+    fr.append(v.slice(at)); t.replaceWith(fr);
+  }
+  return k;
+}
+function hpSeeOn() {   // el tema elegido, a la vista en la barra (sin mover la ventana: en el móvil la fila se desplaza de lado)
+  const on = $('#help .hpi.on'), l = on?.parentElement, n = $('#help .hpn'); if (!on) return;
+  if (l.scrollWidth > l.clientWidth) l.scrollLeft = on.offsetLeft - l.offsetLeft - (l.clientWidth - on.offsetWidth) / 2;
+  else if (on.offsetTop + on.offsetHeight > n.scrollTop + n.clientHeight || on.offsetTop < n.scrollTop) n.scrollTop = on.offsetTop - n.clientHeight / 2;
+}
+function helpFilter(q) { HP_Q = q; helpShow(); }
+function helpGo(id) {   // un tema de la barra (o ← →): buscando, va a ese tema en los resultados; si no, se ve solo ese
+  if (!HP_IDS.includes(id)) return;
+  if (norm(HP_Q).trim()) return document.getElementById('hp_' + id)?.scrollIntoView({block: 'start', behavior: 'smooth'});
+  HELP_OPEN.clear(); HELP_OPEN.add(id); uiSoon(); $('#help').innerHTML = helpHTML(); helpShow();
+  hpSeeOn(); $('#help').scrollTop = 0; $('#hpb').scrollTop = 0;
+}
 function openHelp(id) {
-  if (id) { HELP_OPEN.add(id); if (id !== 'inicio') HP_ALL = true; } $('#help').innerHTML = helpHTML(); if (!$('#help').open) $('#help').showModal();
-  if (id) setTimeout(() => document.getElementById('hp_' + id)?.scrollIntoView({block: 'start'}));
+  if (id && HP_IDS.includes(id)) { HELP_OPEN.clear(); HELP_OPEN.add(id); HP_Q = ''; }
+  $('#help').innerHTML = helpHTML(); helpShow(); if (!$('#help').open) $('#help').showModal();
+  hpSeeOn();
 }
 document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); openHelp(); } });

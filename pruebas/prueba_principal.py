@@ -302,6 +302,21 @@ with sync_playwright() as pw:
     eq('una sección de la lista abre sus notas', pg.evaluate("[rpSvOn(), SV.sec]"), [True, 'sA'])
     pg.evaluate("rpSvEnd(); SV.group = 'paper'; SV.sec = ''")
     pg.evaluate("rpSvEnd(); rpToggle(false); SV.group = 'paper'; SV.order = 'list'; db.tags.length = 0; db.sections = db.sections.filter(s => s.id !== 'sA'); render()")
+    # v0.40.90: la ayuda, con una barra lateral de temas y un tema cada vez
+    pg.evaluate("openHelp()"); pg.wait_for_timeout(100)
+    vis = "[...document.querySelectorAll('#hpb > .hps')].filter(s => !s.hidden).map(s => s.id)"
+    eq('ayuda: barra con los 17 temas en 4 grupos y se ve solo el elegido', pg.evaluate(f"[document.querySelectorAll('#help .hpi').length, document.querySelectorAll('#help .hpg').length, {vis}.length, !!$('#help .hpi.on')]"), [17, 4, 1, True])
+    pg.click('#help .hpi[data-id="atajos"]'); pg.wait_for_timeout(100)
+    eq('un clic en un tema lo muestra (marcado en la barra) y se recuerda', pg.evaluate(f"[{vis}, $('#help .hpi.on').dataset.id, uiState().help]"), [['hp_atajos'], 'atajos', ['atajos']])
+    pg.click('#help .hpnx.nx'); pg.wait_for_timeout(100)
+    eq('«→» pasa al tema siguiente', pg.evaluate(vis), ['hp_datos'])
+    pg.fill('#hpq', 'PAPELERA'); pg.wait_for_timeout(100)
+    eq('buscar enseña todos los temas que lo dicen, con lo buscado resaltado y cuántas veces en la barra', pg.evaluate(f"[{vis}.length > 1, document.querySelectorAll('#hpb mark.hpm').length > 1, [...document.querySelectorAll('#help .hpi')].filter(x => !x.hidden).every(x => +x.querySelector('.hpk').textContent > 0), $('#help .hpnav').hidden]"), [True, True, True, True])
+    pg.fill('#hpq', 'xyzzy'); pg.wait_for_timeout(100)
+    eq('sin resultados lo dice', pg.evaluate("[!!$('#hpEmpty'), [...document.querySelectorAll('#help .hpi')].every(x => x.hidden)]"), [True, True])
+    pg.fill('#hpq', ''); pg.wait_for_timeout(100)
+    eq('al borrar la búsqueda vuelve al tema elegido, sin resaltes', pg.evaluate(f"[{vis}, document.querySelectorAll('#hpb mark').length]"), [['hp_datos'], 0])
+    pg.evaluate("openHelp('inicio'); $('#help').close()")
     # ---- iconos propios (js/iconos.js; antes prueba_iconos.py): los emojis de la interfaz pasan a dibujos propios en los cinco estilos;
     # no se tocan los cuadros de texto, las <option> ni los textos del usuario marcados; en inglés se traduce igual
     URL = 'file://' + str(folder / 'index.html')

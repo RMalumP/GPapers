@@ -139,7 +139,7 @@ with sync_playwright() as pw:
     eq('y los cambios del que se deja llegan a Drive', any(sx in STORE[i]['name'] and 'en segundo plano' in STORE[i]['content'] for i in STORE), True)
     X.evaluate(f"pjOpen('{sx}')"); X.wait_for_timeout(1200)
     eq('al volver sigue todo y sin cambios pendientes', X.evaluate("[db.papers.map(p => p.title).sort(), dirty]"), [['en segundo plano', 'z'], False])
-    eq('la ayuda tiene su apartado de proyectos', X.evaluate("openHelp('proyectos'); $('#hp_proyectos').open && $('#hp_proyectos').textContent.includes('Guardar como')"), True)
+    eq('la ayuda tiene su apartado de proyectos', X.evaluate("openHelp('proyectos'); !$('#hp_proyectos').hidden && $('#hp_proyectos').textContent.includes('Guardar como')"), True)
     eq('sin errores', [e for e in errs if 'could not be cloned' not in e], [])   # el archivo simulado no se puede guardar en IndexedDB (uno real sí)
     srv.terminate(); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

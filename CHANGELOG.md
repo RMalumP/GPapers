@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.90: la ayuda, con una barra lateral de temas; mismo hueco entre la lista y el panel
+
+- La ayuda (❓ o F1) tiene ahora una **barra a la izquierda con los 17 temas**, con icono y agrupados (Empezar, Trabajar, Personalizar, Más). Se ve **un tema cada vez**, con «← anterior» y «siguiente →» al final; recuerda el último que abriste. Antes eran desplegables uno debajo de otro, con «Ver toda la ayuda» para ver el resto.
+- **Buscar** (arriba de la barra) enseña todos los temas que lo dicen, con lo buscado **resaltado**, y en la barra cuántas veces sale en cada tema (un clic va a ese tema).
+- En el **móvil** los temas van en una fila que se desplaza de lado, bajo el buscador.
+- **Lista y panel derecho**: el hueco a cada lado de la raya que los separa es ahora el mismo (antes había 48 px del lado de la lista y 19 del lado del panel). La lista gana ese espacio.
+- Pruebas: prueba_principal pasa a 169.
+
 ## v0.40.89: con el servidor bloqueado, «Sincronizar ahora» usa la ventana de Google de antes
 
 - Si el servidor de sesión no contesta y pulsas **🔄 Sincronizar ahora**, se usa directamente la ventana de Google de siempre (acceso de una hora), sin esperar al servidor. Si aún no se sabía que estaba caído, se prueba primero y, al no contestar, se pasa a la ventana.
