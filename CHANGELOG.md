@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.89: con el servidor bloqueado, «Sincronizar ahora» usa la ventana de Google de antes
+
+- Si el servidor de sesión no contesta y pulsas **🔄 Sincronizar ahora**, se usa directamente la ventana de Google de siempre (acceso de una hora), sin esperar al servidor. Si aún no se sabía que estaba caído, se prueba primero y, al no contestar, se pasa a la ventana.
+- El autoguardado sigue igual que en la v0.40.87: espera sin pedir nada y lo envía cuando el servidor vuelve. La ventana solo se abre cuando tú pides sincronizar.
+- Sale del menú de 🔄 «Usar la ventana de Google mientras tanto»: ya lo hace «Sincronizar ahora».
+- Pruebas: prueba_compartir pasa a 90.
+
 ## v0.40.88: las notas dicen de dónde salen y qué es cada cosa del PDF
 
 - Cada nota lleva una etiqueta: **✍ Tuya** (escrita en la pestaña «Notas») o **📄 Del PDF** (las «Anotaciones del PDF» traídas del PDF o EPUB). Sale en «Todas las notas», en la ficha, en la lista y en la pestaña «Notas» del editor; las tuyas llevan además una raya azul a la izquierda.

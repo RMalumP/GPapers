@@ -322,10 +322,10 @@ const sySrv = () => !!SY_CFG.server && Date.now() > (SY.srvDown || 0), sySid = (
 const sySrvDown = () => { SY.srvDown = Date.now() + SY_CAIDA; };
 /* v0.40.87: con la llave de sesión ya guardada, si el servidor no contesta (p. ej. bloqueado por LaLiga durante un partido: sigue en Cloudflare)
    ya NO se abre la ventana de Google ni se pide reconectar: los cambios esperan en el dispositivo y se vuelve a probar el servidor cada 5 minutos
-   (y al volver a la pestaña o a la red). Quien quiera sincronizar ya puede elegir «Usar la ventana de Google mientras tanto» (SY.gisOk). */
+   (y al volver a la pestaña o a la red). v0.40.89: si pides «🔄 Sincronizar ahora», se usa la ventana de Google de antes, como siempre (SY.gisOk,
+   solo durante esa vuelta: el autoguardado sigue esperando sin pedir nada). */
 const syQuiet = inter => !inter && !!sySid() && !SY.gisOk;
 const syWaitSrv = () => { SY.st = 'srv'; syIcon(); sySoon(Math.max(5000, (SY.srvDown || 0) - Date.now() + 1000)); };
-function syGisNow() { SY.gisOk = true; syToastOff(); syRun(false, true); }   // desde un clic: la ventana de Google de antes, mientras el servidor no conteste
 function sySrvRetry() { SY.srvDown = 0; syRun(false, true); }
 async function sySrvPost(ruta, datos) {
   const caido = m => { sySrvDown(); const e = Error(m); e.caido = true; return e; };
@@ -633,7 +633,7 @@ function syLoaded() { syBaseSet(syNames(PJ.cur), null); if (syAuto()) sySoon(500
 
 /* ---- Icono, menú y ventanas ---- */
 const SY_TXT = {off: 'Conectar con Google Drive', busy: 'Sincronizando…', ok: 'Sincronizado', pend: 'Cambios pendientes de sincronizar', wait: 'Cierra la ventana abierta para terminar de sincronizar',
-  reconnect: 'Sincronización cortada: se reconecta con tu próximo clic', srv: 'El servidor de sesión no contesta (¿bloqueo de LaLiga?): los cambios esperan aquí y se envían solos cuando vuelva', error: 'No se pudo sincronizar (se reintentará)', manual: 'Autoguardado desactivado: sincroniza a mano'};
+  reconnect: 'Sincronización cortada: se reconecta con tu próximo clic', srv: 'El servidor de sesión no contesta (¿bloqueo de LaLiga?): los cambios esperan aquí y se envían solos cuando vuelva; «Sincronizar ahora» usa la ventana de Google', error: 'No se pudo sincronizar (se reintentará)', manual: 'Autoguardado desactivado: sincroniza a mano'};
 const syAgo = ts => { const m = Math.round((Date.now() - ts) / 6e4); if (m < 1) return 'ahora mismo'; if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60); if (h < 24) return `hace ${h} ${h === 1 ? 'hora' : 'horas'}`; const d = Math.round(h / 24); return `hace ${d} ${d === 1 ? 'día' : 'días'}`; };
 const syState = () => !syOn() ? 'off' : ['busy', 'wait', 'reconnect', 'error', 'srv'].includes(SY.st) ? SY.st : dirty ? (syAuto() ? 'pend' : 'manual') : 'ok';
@@ -657,14 +657,13 @@ function syClick(e) {
   const at = mv ? {clientX: innerWidth, clientY: document.querySelector('header').getBoundingClientRect().bottom + 4} : {clientX: r.left, clientY: r.bottom + 4};
   ctxShow({preventDefault() {}, stopPropagation() {}, ...at}, `<div class="ctxh">Google Drive${p.who ? ' · ' + esc(p.who) : ''}<br>${esc(SY_TXT[st])}${p.last ? ' · ' + syAgo(p.last) : ''}${SY.ms ? `<br><small>Última vuelta: ${(SY.ms / 1000).toLocaleString('es', {maximumFractionDigits: 1})} s</small>` : ''}</div>`
     + (st === 'reconnect' ? '<button data-onclick="ctxClose();syConnect()">🔑 Volver a conectar</button>' : '')
-    + (st === 'srv' ? '<button data-onclick="ctxClose();sySrvRetry()">↻ Volver a probar el servidor</button><button data-onclick="ctxClose();syGisNow()" title="Abre la ventana de Google de siempre: da un acceso de una hora sin pasar por el servidor de sesión">🪟 Usar la ventana de Google mientras tanto</button>' : '')
+    + (st === 'srv' ? '<button data-onclick="ctxClose();sySrvRetry()">↻ Volver a probar el servidor</button>' : '')
     + `<button data-onclick="ctxClose();syNow()">🔄 Sincronizar ahora</button><button data-onclick="ctxClose();syAutoSet(!syAuto())">${tick(syAuto())}Autoguardado en Drive</button>`
     + '<button data-onclick="ctxClose();syIntro()">❔ ¿Cómo funciona?</button><button data-onclick="ctxClose();syLogout()">🚪 Cerrar sesión</button><button class="danger" data-onclick="ctxClose();syLeaveWipe()">🧹 Cerrar sesión y borrar este dispositivo</button><button class="danger" data-onclick="ctxClose();syWipe()">🗑 Borrar mis datos de Google Drive</button>');
 }
 async function syNow() {
-  if (SY.st === 'srv') SY.srvDown = 0;   // «Sincronizar ahora»: vuelve a probar el servidor ya
-  const r = await syRun(false, true);
-  if (SY.st === 'srv') return toast('El servidor de sesión no contesta (puede estar bloqueado durante un partido de LaLiga). Tus cambios esperan aquí y se enviarán solos.', [{t: 'Usar la ventana de Google', fn: syGisNow}], 8000, 'sy');
+  SY.gisOk = true; syToastOff(); let r;   // a mano: si el servidor de sesión no contesta, la ventana de Google de antes (con el servidor ya caído, directamente, dentro del clic)
+  try { r = await syRun(false, true); } finally { SY.gisOk = false; }
   if (SY.st === 'reconnect') toast('Hay que volver a conectar con Google.', [{t: 'Conectar', fn: syConnect}], 8000, 'sy');
   else if (SY.st === 'error') toast(syErr(SY.err));
   else if (r && r.wait) toast('Cierra la ventana abierta para terminar de sincronizar.', [], 4000);
