@@ -442,3 +442,14 @@ html.mv #vw #vwSide{order:0;height:auto;border-top:0;border-right:0;border-botto
 #vw.vwpane.pnw .vwsgrip{display:none}
 #vw.vwpane.pnxs .vwz .vwib,#vw.vwpane.pnxs .vwh .vwt{display:none}#vw.vwpane.pnxs .vwh .vwpg{margin-right:auto}
 .vwtbmc{display:flex;gap:6px;padding:6px 8px}#ctx .vwtbmc .vwc{background:var(--c);border:2px solid color-mix(in srgb,var(--c) 60%,#000);width:26px;height:26px;min-width:26px;padding:0;border-radius:50%}#ctx .vwtbmc .vwc.on{outline:2px solid var(--pri);outline-offset:2px}
+/* v0.42: citas del texto como enlaces, búsqueda rápida y filtro de la pestaña Referencias */
+.lccites{position:absolute;inset:0;pointer-events:none;z-index:2}
+.lccite{position:absolute;border-bottom:calc(var(--scale-factor) * 1.2px) dotted color-mix(in srgb,var(--pri) 80%,transparent);background:color-mix(in srgb,var(--pri) 9%,transparent);border-radius:2px}
+#vw.night .lccite{background:color-mix(in srgb,var(--pri) 22%,transparent)}
+.lccard .lcweb{flex-wrap:wrap;gap:4px;font-size:calc(12px * var(--fz,1));opacity:.9}.lccard .lcweb button{padding:2px 7px}.lccard .lcweb span{align-self:center}
+.lccard .lcmany{display:flex;flex-direction:column;gap:4px;max-height:min(50vh,340px);overflow:auto}
+.lccard .lcmr{text-align:left;background:none;border:1px solid var(--bd);border-radius:6px;padding:4px 6px;font:inherit;color:inherit;cursor:pointer;line-height:1.35}.lccard .lcmr:hover{border-color:var(--pri)}
+.lcq{display:flex;align-items:center;gap:6px;margin:2px 4px 6px}.lcq input{flex:1;min-width:0}.lcq .lcqn{opacity:.6;white-space:nowrap}
+.lcref:has(.lcrb){flex-wrap:wrap}.lcref:has(.lcrb) .lcrt{flex-basis:100%}.lcref .lcrb{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px;flex:1 1 100%;margin-top:-2px}
+.lcref .lcsteps{display:inline-flex;align-items:center;gap:1px}.lcref .lcsteps .lcra{padding:3px 5px}.lcref .lcst{opacity:.7;min-width:2.4em;text-align:center;font-size:calc(11px * var(--fz,1))}
+.lcmiss{color:#c92a2a}#vw.night .lcmiss{color:#ff8787}

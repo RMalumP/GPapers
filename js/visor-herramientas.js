@@ -41,35 +41,90 @@ function vxLinesTc(tc, v) {   // el texto de PDF.js (getTextContent) y la geomet
   }
   return vxLinesOf(boxes);
 }
-function vxLinesOf(boxes) {   // cajas de texto → líneas ordenadas de arriba abajo
+function vxLinesOf(boxes) {   // cajas de texto → líneas ordenadas de arriba abajo (cada línea guarda sus trozos en sg, para partirla por las columnas)
   boxes.sort((a, b) => (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2 || a.x0 - b.x0);
   const L = [];
   for (const b of boxes) {   // misma altura (centro a menos de media letra) y cerca a lo ancho: misma línea; un hueco grande la parte (dos columnas)
-    const cy = (b.y0 + b.y1) / 2, ln = L.slice(-12).find(l => Math.abs((l.y0 + l.y1) / 2 - cy) < Math.max(2, Math.min(l.h, b.h) * .5) && b.x0 - l.x1 < Math.max(9, b.h * 1.1) && l.x0 - b.x1 < Math.max(9, b.h * 1.1));
-    if (ln) { const sp = b.x0 - ln.x1 > b.h * .15 && !/[\s-]$/.test(ln.s) ? ' ' : ''; if (b.x0 >= ln.x1 - 1) ln.s += sp + b.s; else ln.s = b.s + ' ' + ln.s; ln.x0 = Math.min(ln.x0, b.x0); ln.x1 = Math.max(ln.x1, b.x1); ln.y0 = Math.min(ln.y0, b.y0); ln.y1 = Math.max(ln.y1, b.y1); ln.h = Math.max(ln.h, b.h); }
-    else L.push({...b});
+    const cy = (b.y0 + b.y1) / 2, dy = l => Math.abs((l.y0 + l.y1) / 2 - cy), ln = L.slice(-12).filter(l => dy(l) < Math.max(2, Math.min(l.h, b.h) * .5) && b.x0 - l.x1 < Math.max(9, b.h * 1.1) && l.x0 - b.x1 < Math.max(9, b.h * 1.1)).sort((a, c) => (b.x0 >= a.x0 - 1 && b.x0 - a.x1 < b.h * 1.1 ? 0 : 2) + dy(a) / b.h - (b.x0 >= c.x0 - 1 && b.x0 - c.x1 < b.h * 1.1 ? 0 : 2) - dy(c) / b.h)[0];   // de las líneas posibles, la que sigue justo (un «23.» con su texto, no con la columna de al lado)
+    if (ln) { ln.sg.push(b); ln.x0 = Math.min(ln.x0, b.x0); ln.x1 = Math.max(ln.x1, b.x1); ln.y0 = Math.min(ln.y0, b.y0); ln.y1 = Math.max(ln.y1, b.y1); ln.h = Math.max(ln.h, b.h); }
+    else L.push({x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, h: b.h, sg: [b]});
   }
-  L.forEach(l => l.s = l.s.replace(/\s+/g, ' ').trim()); return L.filter(l => l.s).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+  L.forEach(l => l.s = vxJoin(l.sg)); return L.filter(l => l.s).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
 }
-/* Bloques de lectura de una página: [{x0, y0, x1, y1, lines}] en orden (lo de arriba a todo el ancho, columna izquierda, derecha, lo de abajo).
-   Columnas: un hueco vertical sin texto entre el 30 % y el 70 % del ancho, con bastante texto a cada lado. */
+function vxJoin(sg) {   // los trozos de una línea, de izquierda a derecha, con un espacio donde hay hueco
+  sg.sort((a, b) => a.x0 - b.x0); let s = '', x1 = -1e9;
+  for (const b of sg) { if (s && (b.x0 - x1 > b.h * .15 || b.x0 < x1 - 1) && !/[\s-]$/.test(s)) s += ' '; s += b.s; x1 = Math.max(x1, b.x1); }
+  return s.replace(/\s+/g, ' ').trim();
+}
+function vxLineOf(sg) { return {x0: Math.min(...sg.map(b => b.x0)), y0: Math.min(...sg.map(b => b.y0)), x1: Math.max(...sg.map(b => b.x1)), y1: Math.max(...sg.map(b => b.y1)), h: Math.max(...sg.map(b => b.h)), sg, s: vxJoin(sg)}; }
+/* Bloques de lectura de una página: [{x0, y0, x1, y1, lines}] en orden de lectura. Columnas (2, 3 o más): huecos verticales sin texto entre el 12 % y el
+   88 % del ancho, con bastante texto a cada lado y pocas líneas que los crucen. Las líneas que juntan trozos de dos columnas (un hueco estrecho) se parten.
+   Lo que cruza todas las columnas (títulos, pies de figura anchos, cabeceras) corta la página en franjas: en cada franja, columna a columna. */
 async function vxCols(p) {
   vxReset(); if (VX.cols.has(p.i)) return VX.cols.get(p.i);
   const out = vxColsOf(await vxLines(p), p.w); VX.cols.set(p.i, out); return out;
 }
+function vxGutters(L, W) {   // las x de los huecos entre columnas
+  const S = L.flatMap(l => l.sg || [l]), narrow = S.filter(s => s.x1 - s.x0 < W * .55); if (narrow.length < 12) return [];
+  const bins = new Float32Array(Math.ceil(W / 2) + 2);
+  for (const s of narrow) for (let x = Math.max(0, Math.floor(s.x0 / 2)); x <= Math.min(bins.length - 1, Math.ceil(s.x1 / 2)); x++) bins[x] += s.y1 - s.y0;
+  let G = [];
+  for (let x = Math.floor(W * .12 / 2), a = -1; x <= Math.ceil(W * .88 / 2) + 1; x++) {
+    if (bins[x] === 0 && x <= Math.ceil(W * .88 / 2)) { if (a < 0) a = x; continue; }
+    if (a >= 0 && x - a >= 2) G.push({g: a + x, w: x - a}); a = -1;   // una racha de 2 o más casillas vacías (de 2 puntos): su centro
+  }
+  const cross = g => S.filter(s => s.x0 < g - 1 && s.x1 > g + 1).length;
+  for (let k = 0; k < 20 && G.length; k++) {   // se quitan, de uno en uno, los huecos que no separan columnas de verdad
+    G.sort((a, b) => a.g - b.g);
+    for (let j = 1; j < G.length; j++) if (G[j].g - G[j - 1].g < W * .08) { G.splice(G[j].w > G[j - 1].w ? j - 1 : j, 1); j--; }
+    const cut = [-1e9, ...G.map(x => x.g), 1e9], n = cut.slice(1).map((hi, c) => narrow.filter(s => s.x0 >= cut[c] - 2 && s.x1 <= hi + 2).length);
+    const bad = G.map((x, j) => ({j, m: Math.min(n[j], n[j + 1]), ok: n[j] >= 5 && n[j + 1] >= 5 && cross(x.g) < Math.min(n[j], n[j + 1])})).filter(x => !x.ok).sort((a, b) => a.m - b.m)[0];
+    if (!bad) return G.map(x => x.g); G.splice(bad.j, 1);
+  }
+  return [];
+}
 function vxColsOf(L, W) {   // líneas de una página (de ancho W) → bloques de lectura
-  const box = ls => ({x0: Math.min(...ls.map(l => l.x0)), y0: Math.min(...ls.map(l => l.y0)), x1: Math.max(...ls.map(l => l.x1)), y1: Math.max(...ls.map(l => l.y1)), lines: ls});
   if (!L.length) return [];
-  const narrow = L.filter(l => l.x1 - l.x0 < W * .55), bins = new Float32Array(Math.ceil(W / 2) + 1);
-  for (const l of narrow) for (let x = Math.max(0, Math.floor(l.x0 / 2)); x <= Math.min(bins.length - 1, Math.ceil(l.x1 / 2)); x++) bins[x] += l.y1 - l.y0;
-  let best = null;
-  for (let x = Math.floor(W * .3 / 2); x <= Math.ceil(W * .7 / 2); x++) if (bins[x] === 0) { const g = x * 2, a = narrow.filter(l => l.x1 <= g), b = narrow.filter(l => l.x0 >= g);
-    if (a.length >= 5 && b.length >= 5 && narrow.length >= 12 && (!best || Math.abs(g - W / 2) < Math.abs(best - W / 2))) best = g; }
-  if (best == null) return [box(L)];
-  const left = L.filter(l => l.x1 <= best + 2), right = L.filter(l => l.x0 >= best - 2), mid = L.filter(l => l.x1 > best + 2 && l.x0 < best - 2);
-  const cTop = Math.min(...[...left, ...right].map(l => l.y0)), cBot = Math.max(...[...left, ...right].map(l => l.y1));
-  const top = mid.filter(l => l.y1 <= cTop + 4 || l.y0 < cTop), bot = mid.filter(l => !top.includes(l));
-  return [top, left, right, bot].filter(x => x.length).map(box);
+  // 1 · franjas: se corta donde hay un hueco grande de arriba abajo (cambio de 2 a 3 columnas, título de sección…)
+  const H = L.map(l => l.h).sort((a, b) => a - b), mh = H[H.length >> 1] || 10, S = [...L].sort((a, b) => a.y0 - b.y0), bands = [];
+  let cur = [], y1 = -1e9;
+  for (const l of S) { if (cur.length && l.y0 - y1 > mh * .8) { bands.push(cur); cur = []; } cur.push(l); y1 = Math.max(y1, l.y1); }
+  if (cur.length) bands.push(cur);
+  // 2 · las columnas de cada franja; una franja pequeña sin columnas toma las de al lado si nada las cruza
+  const crosses = (ls, G) => ls.some(l => (l.sg || [l]).some(s => G.some(g => s.x0 < g - 1 && s.x1 > g + 1)));
+  const B = bands.map(ls => ({ls, G: vxGutters(ls, W)}));
+  const spread = (ls, G) => new Set(ls.map(l => G.filter(g => l.x0 >= g).length)).size >= 2;   // tiene líneas en dos columnas o más
+  for (let k = 0; k < 2; k++) B.forEach((b, j) => { if (b.G.length || b.ls.length > 14) return; const n = [B[j - 1], B[j + 1]].find(x => x?.G.length && !crosses(b.ls, x.G) && spread(b.ls, x.G)); if (n) b.G = n.G; });
+  // 3 · franjas seguidas con las mismas columnas: juntas (se lee la columna izquierda entera antes que la derecha)
+  const same = (a, b) => a.length === b.length && a.every((g, k) => Math.abs(g - b[k]) < 8), grp = [];
+  for (const b of B) { const g = grp.at(-1); if (g && same(g.G, b.G)) g.ls.push(...b.ls); else grp.push({ls: [...b.ls], G: b.G}); }
+  return grp.flatMap(g => vxColsIn(g.ls, g.G));
+}
+function vxRows(ls) {   // dentro de una columna, los trozos de la misma altura son una sola línea («16.» y su texto, que venían de líneas distintas)
+  ls.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0); const out = [];
+  for (const l of ls) { const o = out.slice(-3).find(o => Math.abs((o.y0 + o.y1) / 2 - (l.y0 + l.y1) / 2) < Math.min(o.h, l.h) * .5 && (l.x0 - o.x1 < Math.max(9, l.h * 1.5) && o.x0 - l.x1 < Math.max(9, l.h * 1.5)));
+    if (o) out[out.indexOf(o)] = vxLineOf([...(o.sg || [o]), ...(l.sg || [l])]); else out.push(l); }
+  return out.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+}
+function vxColsIn(L, G) {   // unas líneas con sus huecos entre columnas → bloques en orden de lectura
+  const box = ls => ({x0: Math.min(...ls.map(l => l.x0)), y0: Math.min(...ls.map(l => l.y0)), x1: Math.max(...ls.map(l => l.x1)), y1: Math.max(...ls.map(l => l.y1)), lines: ls});
+  if (!G.length) return [box([...L].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0))];
+  const col = x => G.filter(g => x >= g).length, full = [], pcs = [];
+  for (const l of L) {
+    const sg = l.sg || [l];
+    if (sg.some(s => G.some(g => s.x0 < g - 1 && s.x1 > g + 1))) { const a = col(l.x0 + 1), b = col(l.x1 - 1); if (a === 0 && b === G.length) full.push(l); else pcs.push({l, c: a}); continue; }   // cruza un hueco: entera
+    const by = new Map(); for (const s of sg) { const c = col((s.x0 + s.x1) / 2); if (!by.has(c)) by.set(c, []); by.get(c).push(s); }
+    for (const [c, ss] of by) pcs.push({l: by.size === 1 ? l : vxLineOf(ss), c});
+  }
+  const out = [], done = new Set(), cy = l => (l.y0 + l.y1) / 2;
+  const flush = y => { for (let c = 0; c <= G.length; c++) { const ls = pcs.filter(x => x.c === c && !done.has(x) && cy(x.l) < y); if (!ls.length) continue; ls.forEach(x => done.add(x)); out.push(box(vxRows(ls.map(x => x.l)))); } };
+  full.sort((a, b) => a.y0 - b.y0);
+  for (let i = 0; i < full.length;) {   // las líneas anchas seguidas (sin nada de las columnas entre medias) van juntas
+    const grp = [full[i++]]; while (i < full.length && !pcs.some(x => !done.has(x) && cy(x.l) > grp.at(-1).y1 && cy(x.l) < full[i].y0)) grp.push(full[i++]);
+    flush(cy(grp[0])); out.push(box(grp));
+  }
+  flush(1e9);
+  return out;
 }
 async function vxPageStr(i) {   // el texto de una página, tal cual (con mayúsculas), para las siglas y el texto adaptado
   vxReset(); if (VX.raw.has(i)) return VX.raw.get(i); const p = VW.pages[i]; if (!p) return '';

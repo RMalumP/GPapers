@@ -286,6 +286,7 @@ const VF = [
   ['fig', 'nv', '🖼 Pestaña Figuras', 0, 'Las figuras y tablas del PDF'],
   ['card', 'nv', '🪪 Tarjeta de la referencia al pasar el ratón por una cita', 0, 'Título, autores, resumen y ➕ Añadir a GPaper'],
   ['refs', 'nv', '📚 Pestaña Referencias', 0, 'La bibliografía del PDF, para añadirla a GPaper'],
+  ['cites', 'nv', '🔗 Citas del texto como enlaces', 0, 'Números volados, [n], (n) y (Autor, año): clic para ir a la referencia, clic derecho para verla'],
   ['relpdf', 'nv', '🔗 Relaciones «cita a» desde la bibliografía del PDF', 0, 'Propone enlazar los papers de tu biblioteca que cita el PDF'],
   ['tocgen', 'nv', '📑 Índice sacado del texto', 0, 'En los PDF que no traen índice'],
   ['left', 'nv', '⏱ Tiempo que falta', 0, 'A tu ritmo de lectura'],

@@ -114,7 +114,7 @@ function vwBuild() {
   sc.addEventListener('wheel', vwWheel, {passive: false});
   for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) sc.addEventListener(t, vwTouch, {passive: false});
   VW.ts = tsBind(d, sc, '.textLayer', {can: () => VW.mode === 'sel' && !VW.pinch, start: () => { VW.tap = null; clearTimeout(VW.lpT); }, done: vwSelShow});
-  sc.addEventListener('pointerdown', vwDown); sc.addEventListener('pointermove', vwMove); sc.addEventListener('pointermove', lnHover); sc.addEventListener('pointermove', lcHover); sc.addEventListener('pointerleave', e => { clearTimeout(LC.hT); if (e.pointerType === 'mouse') lcHideSoon(); }); sc.addEventListener('scroll', () => { clearTimeout(LC.hT); if (!$('#lcCard')?.hidden) lcHide(); }, {passive: true}); sc.addEventListener('pointerup', vwUp); sc.addEventListener('pointercancel', vwUp);
+  sc.addEventListener('pointerdown', vwDown); sc.addEventListener('pointermove', vwMove); sc.addEventListener('pointermove', lnHover); sc.addEventListener('pointermove', lcHover); sc.addEventListener('pointerleave', e => { clearTimeout(LC.hT); if (e.pointerType === 'mouse') lcHideSoon(); }); sc.addEventListener('scroll', () => { clearTimeout(LC.hT); if (!$('#lcCard')?.hidden) lcHide(); }, {passive: true}); sc.addEventListener('contextmenu', lcCtx); sc.addEventListener('pointerup', vwUp); sc.addEventListener('pointercancel', vwUp);
   document.addEventListener('selectionchange', () => { if (VW.open) { clearTimeout(VW.selT); VW.selT = setTimeout(vwSelShow, VW.mode === 'sel' ? 250 : 0); } });
   new ResizeObserver(() => { if (VW.open && VW.fit && VW.pages.length) vwFitW(true); }).observe(sc);
   window.addEventListener('popstate', e => {
@@ -153,7 +153,7 @@ async function vwOpen(src, file) {
     if (forced) toast(`Página ${start + 1}, la citada en Word.`, [], 3000); else if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
     if (!VW.szOk) vwSizes(gen); vwIdle(() => vwForeign(gen));   // las anotaciones de otros programas, cuando el visor está quieto
     vxOnOpen(gen);   // columna a columna, marcas, regla y texto reconocido (OCR)
-    rbAfterOpen(gen);   // v0.41: la bibliografía del PDF y las «cita a» que faltan (js/relaciones-auto.js)
+    rbAfterOpen(gen); lcCitesSoon();   // v0.41: la bibliografía del PDF y las «cita a» que faltan (js/relaciones-auto.js)
     if (VW.crop) vwCropCalc(gen);   // el recorte, también al volver a abrir (se había quedado dentro del comentario de arriba)
   } catch (e) {
     if (gen !== VW.gen) return; console.error(e);
@@ -399,6 +399,7 @@ async function vwRender(p, gen) {
       await p.tl.render().catch(() => {}); if (gen !== VW.gen) return;
       const end = document.createElement('div'); end.className = 'endOfContent'; div.append(end);
       if (VW.find.q) vwFindMark(p);
+      lcPaint(p);   // v0.42: las citas del texto
     }
     if (VX.ocr.has(p.i) && !p.el.querySelector('.vxocr')) vxOcrLayer(p);
   } catch (e) { if (e?.name !== 'RenderingCancelledException') console.debug('[visor]', e); }

@@ -2,6 +2,17 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.42.0: citas del texto como enlaces y bibliografías a varias columnas
+
+- **Bibliografías a tres columnas (o más).** El visor solo sabía partir una página en dos columnas; en una bibliografía a tres (como las del NEJM) mezclaba líneas de columnas vecinas y se perdían referencias (60 de 75 en un artículo de prueba; ahora 75 de 75, limpias). Las columnas se buscan por franjas (una página con el texto a dos columnas y la bibliografía a tres), y las líneas que juntaban trozos de dos columnas con un hueco estrecho se parten. Mejora también «Columna a columna», el texto adaptado y el índice sacado del texto.
+- La lectura de la bibliografía quita las **cabeceras y pies que se repiten** («Downloaded from…», el número de página), no corta una referencia que sigue en la columna siguiente, acepta «1)», «(1)» y «1 Autor…» y sigue el orden de los números. Las bibliografías guardadas con el lector anterior se vuelven a leer al abrir el PDF (`rv: 2`).
+- **Aviso de huecos:** si la lista está numerada y falta algún número, la pestaña Referencias lo dice («73 de 75 referencias · faltan 18 y 39»).
+- **Citas del texto como enlaces** (función nueva del visor Completo, «🔗 Citas del texto como enlaces»): números volados (¹, ¹⁰⁻¹⁴, ¹·²·¹⁷), «[12]», «(4)» y «(García, 2020)», «García y López (2020)», «Smith et al., 2020a» salen subrayados con puntos. **Clic:** a la referencia, con «↩ Volver». **Clic derecho** (o un toque con el dedo): la tarjeta de la referencia; en un rango, todas. Sin confundir exponentes (10²), afiliaciones de autores, «Fig. (2)», «f(1)», listas «(1) …» ni años; el estilo de cada documento se elige por lo que más aparece (ideas del lector de Zotero, sin su código).
+- **Búsqueda rápida** de una referencia: en la tarjeta y con 🔎 en cada fila de la pestaña Referencias (Google Académico, PubMed, Google, CrossRef, el DOI si lo trae, y copiar la referencia).
+- Pestaña Referencias: **caja para filtrar** (autor, año, palabra), **‹ ›** para saltar por los sitios donde se cita cada referencia y cuántas veces, y «citada en p.» cuenta también los volados y «(n)».
+- Arreglos: el panel de Referencias abierto mientras se abría otro PDF dejaba la bibliografía vacía; al girar una página se volvía a usar el texto medido sin girar.
+- Pruebas: nueva prueba_citas_pdf (25, con dos PDF que hace pruebas/hacer_pdf_citas.py); prueba_relaciones al día.
+
 ## Extensión: clave de firma nueva
 
 - La clave privada antigua de la extensión se perdió, así que hay una nueva (`navegador/clave-publica.txt`). **El identificador en Chrome cambia** a `nhbadmkaafllgfbjnkbabkkjflgpjoob` (antes `agabhccdhabdhmoeifaigcphlpcjmooi`), también en el .zip para «Cargar descomprimida». Quien la tenía instalada: quitarla y cargar la nueva (hay que volver a conectar con Google).

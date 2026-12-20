@@ -84,14 +84,15 @@ function relMatch(s, L = db.papers) {   // {p, cf: 'alta' | 'media', why} o null
 const RB_RANGE = () => IDBKeyRange.bound('lcbib:', 'lcbib:\uffff');
 const rbKeyOf = src => src?.kind === 'paper' ? pdfKey(src.id, src.n || 1) : null;
 const rbOk = e => !!e && e.v === 1 && typeof e.pid === 'string' && Array.isArray(e.refs);
+const RB_RV = 2;   // versión del lector de bibliografías (sube cuando lee mejor: las guardadas con una anterior se releen al abrir el PDF)
 async function rbCached(src, doc) {   // la bibliografía ya leída de ese PDF (misma huella), o null
   const k = rbKeyOf(src); if (!k) return null;
   const r = await idb('readonly', st => st.get('lcbib:' + k)).catch(() => null), fp = doc?.fingerprints?.[0] || '';
-  return rbOk(r) && (!fp || !r.fp || r.fp === fp) ? r : null;
+  return rbOk(r) && (r.rv || 1) >= RB_RV && (!fp || !r.fp || r.fp === fp) ? r : null;   // v0.42: leída con el lector de antes (sin columnas múltiples): se vuelve a leer
 }
 async function rbPut(src, name, fp, refs) {
   const k = rbKeyOf(src); if (!k) return;
-  const e = {v: 1, pid: src.id, n: src.n || 1, name: String(name || ''), fp: fp || '', at: new Date().toISOString(),
+  const e = {v: 1, rv: RB_RV, pid: src.id, n: src.n || 1, name: String(name || ''), fp: fp || '', at: new Date().toISOString(),
     refs: refs.slice(0, 600).map(r => ({...(r.n != null ? {n: r.n} : {}), s: String(r.s).slice(0, 900), i: r.i | 0, y: Math.round(r.y) || 0, ...(r.pg?.length ? {pg: r.pg.slice(0, 50)} : {})}))};
   await idb('readwrite', st => st.put(e, 'lcbib:' + k)).catch(() => {});
 }

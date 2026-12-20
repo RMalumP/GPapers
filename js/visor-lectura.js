@@ -21,7 +21,7 @@ function rdCfgHtml(b, ep) {   // lo de esta parte en ⚙ Ajustes del visor (PDF 
   const lp = lnPref(), wp = wlPref();
   return `${vfOn('lbl') || vfOn('left') ? '<hr>' : ''}${vfH('lbl', `<button data-keep data-onclick="annLblMenu(${ep ? 'true' : 'false'})">🏷 Significado de los colores <small class="vwsub">${Object.keys(annLbls()).length || 'sin nombres'} ›</small></button>`)}
     ${vfH('left', b(lnLeftOn(), `lnLeftSet(${lnLeftOn() ? 0 : 1})`, '⏱ Ver el tiempo que falta para terminar (≈, a tu ritmo)'))}
-    <hr><div class="ctxh">🔗 Al tocar un enlace o una cita</div>${b(lp === 'prev', "lnSet('prev')", '👁 Ver antes una vista previa', 'La referencia, la figura o la nota salen en una ventanita sin moverte de donde lees')}${b(lp === 'go', "lnSet('go')", '➜ Ir directamente (con ↩ Volver)')}
+    <hr><div class="ctxh">🔗 Al tocar un enlace del PDF</div>${b(lp === 'prev', "lnSet('prev')", '👁 Ver antes una vista previa', 'La referencia, la figura o la nota salen en una ventanita sin moverte de donde lees')}${b(lp === 'go', "lnSet('go')", '➜ Ir directamente (con ↩ Volver)')}
     ${'wakeLock' in navigator ? `<hr><div class="ctxh">🔆 Pantalla encendida</div>${[['read', 'Mientras lees (se apaga tras 5 min sin tocar)'], ['auto', 'Solo mientras la página baja sola (⏬)'], ['off', 'Como el sistema']].map(([v, t]) => b(wp === v, `wlSetPref('${v}')`, t)).join('')}` : ''}`;
 }
 
@@ -157,7 +157,7 @@ function lnBackShow() {
 }
 function lnHover(e) {   // con el ratón, la mano sobre los enlaces
   if (e.pointerType !== 'mouse' || e.buttons || VW.mode !== 'sel') return; const n = Date.now(); if (n - (LN.hv || 0) < 80) return; LN.hv = n;
-  $('#vwScroll').classList.toggle('lnk', !!lnAt(e.clientX, e.clientY));
+  $('#vwScroll').classList.toggle('lnk', !!(lnAt(e.clientX, e.clientY) || lcCiteAt(e.clientX, e.clientY)));
 }
 
 /* ---- Enlaces del EPUB: vista previa y «↩ Volver» ---- */
@@ -396,6 +396,7 @@ function lnRotPage(p) {
   if (p.task) try { p.task.cancel(); } catch (e) {}
   if (p.cv) { p.cv.width = p.cv.height = 0; p.cv.remove(); p.cv = null; } p.rs = 0; p.det?.remove(); p.det = null;
   if (p.tl) { p.tl.cancel?.(); p.el.querySelector('.textLayer:not(.vxocr)')?.remove(); p.tl = null; }
+  VX.lines.delete(p.i); VX.cols.delete(p.i); VX.raw?.delete(p.i); if (LC.cit) { lcCitReset(); lcCitesSoon(); }   // v0.42: el texto, medido otra vez con el giro
   vwAnnPage(p); if (VW.find.q) vwFindMark(p); if (p.vis) VW.queue.add(p.i); if (VX.ocr.has(p.i)) { VX.lines.delete(p.i); VX.cols.delete(p.i); vxOcrLayer(p); }
 }
 
