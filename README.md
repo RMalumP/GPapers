@@ -25,6 +25,11 @@ o usa ⋮ → Guardar y compartir → Crear acceso directo → «Abrir como vent
 2. Ajustes → Pages → Source: *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
 3. Abre la URL que te da GitHub y, en Chrome/Edge, pulsa «Instalar aplicación» en la barra de direcciones.
 
+### gpaper.es (v40.75)
+`gpaper.es` la publica **GitHub Pages** desde la rama `main`, con su dominio propio (Ajustes → Pages → *Custom domain*). Los DNS siguen en Cloudflare, pero **sin proxy** («Solo DNS», nube gris): registros A de `gpaper.es` a las IP de GitHub Pages (185.199.108.153, .109.153, .110.153 y .111.153) y `www` como CNAME a `rmalump.github.io`.
+Así la web no usa las IP de Cloudflare, que algunos operadores españoles bloquean durante los partidos de LaLiga (se comprueba en hayahora.futbol). El archivo `.nojekyll` hace que GitHub publique tal cual también `.well-known/assetlinks.json` (verificación de la app Android).
+El servidor de sesión (`sesion.gpaper.es`) sigue en Cloudflare: si está bloqueado, la app usa la ventana de Google de antes (acceso de una hora) y vuelve a probar a los 5 minutos.
+
 ## Datos y autoguardado
 Tus datos viven en archivos JSON locales que eliges tú (uno por proyecto); nada se envía a ningún servidor.
 El autoguardado usa la API de acceso a archivos (solo Chrome/Edge de escritorio); en otros navegadores el guardado es una descarga.
@@ -72,7 +77,7 @@ La carpeta `navegador/` es **GPaper para el navegador** (Chrome, Edge, Brave y F
 
 ## App Android (APK)
 La carpeta `android/` es una app Android (Trusted Web Activity) que abre `https://gpaper.es/` con Chrome a pantalla completa, con su icono y sin barra de dirección. No lleva copia de la web: cada versión nueva de la web llega sola a la app, así que el APK solo hay que volver a compilarlo si cambia el nombre, el icono o la dirección (subir `versionCode` y `versionName` en `android/app/build.gradle`).
-- **Verificación**: `https://gpaper.es/.well-known/assetlinks.json` (el archivo `.well-known/assetlinks.json` de este repositorio, que publica Cloudflare) lleva la huella SHA-256 de la clave de firma. La crea una sola vez el flujo «APK crear clave» (`apk-clave.yml`). Sin él, la app funciona igual pero muestra una barra con la dirección arriba.
+- **Verificación**: `https://gpaper.es/.well-known/assetlinks.json` (el archivo `.well-known/assetlinks.json` de este repositorio, que publica GitHub Pages) lleva la huella SHA-256 de la clave de firma. La crea una sola vez el flujo «APK crear clave» (`apk-clave.yml`). Sin él, la app funciona igual pero muestra una barra con la dirección arriba.
 - **Firma**: la clave (`gpapers.jks`) no está en el repositorio. Hay que usar siempre la misma, porque con otra el móvil no deja actualizar la app instalada.
 - **Compilar**: `cd android && GPAPERS_KEYSTORE=ruta/gpapers.jks GPAPERS_KEYSTORE_PASSWORD=… gradle assembleRelease` (Android SDK 36). El flujo `.github/workflows/apk.yml` hace lo mismo en GitHub y publica el APK en «Releases» si existen los secrets `GPAPERS_KEYSTORE_BASE64` y `GPAPERS_KEYSTORE_PASSWORD`; sin ellos no hace nada.
 - **Instalar**: abrir el `.apk` en el móvil y permitir «instalar apps de origen desconocido».
