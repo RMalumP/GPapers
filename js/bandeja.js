@@ -747,7 +747,8 @@ function vwExpFmt(v) { setCfg('annFmt', v); }
 function vwPickToggle() { VW.pick = VW.pick ? null : new Set(); vwSideDraw(); }
 function vwPick(id) { if (!VW.pick) return vwJump(id); VW.pick.has(id) ? VW.pick.delete(id) : VW.pick.add(id); vwSideDraw(); }
 /* en la ficha del paper, sin abrir el PDF */
-function annFromDraft(n) {
-  const pf = D && D[pdfF(n)]; if (!pf || !annN(pf)) return;
-  if (annNoteSet(D, n, pf.ann)) { drawD(); toast('Nota «Anotaciones del PDF» añadida (se guarda al guardar la ficha).', [], 3500); } else toast('La nota «Anotaciones del PDF» ya estaba al día.', [], 2500);
+async function annFromDraft(n) {   // v0.40.85: antes, vuelve a leer del PDF el texto de los subrayados (arregla palabras pegadas o cortadas)
+  const pf = D && D[pdfF(n)]; if (!pf || !annN(pf)) return; const id = D.id;
+  const fixed = await annRecollect(D, n).catch(() => 0); if (D?.id !== id) return;
+  if (annNoteSet(D, n, pf.ann) || fixed) { drawD(); toast(`Nota «Anotaciones del PDF» al día${fixed ? ` (${fixed === 1 ? '1 subrayado con el texto arreglado' : fixed + ' subrayados con el texto arreglado'})` : ''}; se guarda al guardar la ficha.`, [], 4000); } else toast('La nota «Anotaciones del PDF» ya estaba al día.', [], 2500);
 }

@@ -2,6 +2,40 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.86: notas (fase 5): «Tu biblioteca» lleva a las notas
+
+- Sin paper elegido, el panel tiene un bloque **Notas**: un buscador (Intro abre todas las notas con esa búsqueda y lo encontrado resaltado), «📝 Abrir todas las notas» y **«Verlas» por sección, por etiqueta, por etiqueta de nota, por lectura o por año** con un clic.
+- Debajo, **las secciones con cuántas notas tiene cada una**: un clic abre las notas de esa sección.
+- El texto de arriba, más corto.
+- Pruebas: prueba_principal pasa a 156.
+
+## v0.40.85: notas (fase 4): el texto de los subrayados del PDF, bien recogido
+
+- **Palabras enteras:** si la selección empieza o acaba a mitad de palabra, se amplía a la palabra entera (también lo que se subraya). Antes salían trozos como «isitada» o «ersal».
+- **Espacio entre líneas:** el texto ya no junta el final de una línea con el principio de la siguiente («enel», «Londresla»): se mira dónde está cada trozo en la página y se pone un espacio si cambia de línea o hay hueco. Igual al copiar texto del visor.
+- **Los subrayados que ya tenías:** «📄 Traer anotaciones del PDF» (pestaña «Notas» del paper) vuelve a leer del propio PDF el texto de cada subrayado y lo arregla. Solo se cambia si el texto nuevo tiene las mismas letras que el de antes (más el resto de las palabras cortadas), así nunca se estropea uno que estaba bien ni uno traído de Acrobat u otro programa.
+- Pruebas: prueba_visor pasa a 130.
+
+## v0.40.84: notas (fase 3): la pestaña «Notas» de cada paper
+
+- **Barra arriba** (fija al desplazarse): buscar en las notas del paper (sin distinguir mayúsculas ni tildes; las que coinciden se abren y se cuenta «n de m»), filtrar por sección y **▸ / ▾** para plegar o desplegar todas. Al redibujar el editor el filtro sigue puesto; lo escrito no se toca.
+- **«Anotaciones del PDF»** se ve como lista de citas, con su comentario y su **página, que abre el PDF en ella** (en el visor que ya está abierto, en el panel o como siempre). «✎ Editar» pasa a su texto y «👁 Ver» vuelve a la lista.
+- **Menos marcos:** «Aa» flota en la esquina de la nota y solo se ve al pasar el ratón o al escribir; ya no deja una línea vacía.
+- **«+ Añadir nota»** queda fijo abajo, siempre a mano.
+- **Ficha del panel:** el bloque «Notas» enseña las 3 primeras, «Ver todas (n)» y «📝 Editar las notas». Las citas del PDF salen también como lista en la ficha y en las notas desplegadas de la lista.
+- ✎ desde la vista de todas las notas abre también las «Anotaciones del PDF» en su texto.
+- Pruebas: prueba_principal pasa a 152.
+
+## v0.40.83: notas (fases 1 y 2): buscador compacto y notas más legibles
+
+- **Buscador en una sola fila:** buscar · **Filtros (n)** · **Ver ▾** · **Exportar ▾**. Los desplegables (sección, etiqueta del paper, etiqueta de la nota, lectura y «Solo la lista actual») solo salen al pulsar «Filtros»; los filtros puestos se ven como chips con ✕ («Quitar todos» si hay varios).
+- **Nada se sale del panel:** las columnas ya no se ensanchan con los nombres largos de secciones o etiquetas; la cabecera y el buscador quedan fijos y en el panel hay una sola barra de desplazamiento.
+- **Ver ▾** junta agrupar, orden, «Las notas enteras / Solo el principio de cada nota» y «Plegar / Desplegar todo». **Exportar ▾** junta copiar en Markdown, con formato y guardar .md. Filtros y vista se recuerdan.
+- **Notas más legibles:** cada paper o grupo se pliega con ▾ y muestra su número de notas; el título ya no es un enlace grande subrayado; los chips son más pequeños y los nombres largos se recortan.
+- **Citas del PDF:** las líneas «cita» (p. N) salen como lista, con su comentario debajo, y **p. N abre el PDF en esa página** (en el panel).
+- Al pasar el ratón por una nota: **✎** la abre en el editor del paper, justo en esa nota, y **📋** la copia con su referencia. Lo buscado se resalta.
+- Pruebas: prueba_principal pasa a 141.
+
 ## v0.40.82: soltar el paper de la ficha; todas las notas, agrupadas de más formas
 
 - **Panel derecho (ficha):** el paper elegido ya se puede soltar: botón **←** junto a «Ficha», **Esc** en la lista u **otro clic** en su tarjeta (un doble clic no cuenta). Vuelve el resumen de la biblioteca con «📝 Abrir todas las notas».

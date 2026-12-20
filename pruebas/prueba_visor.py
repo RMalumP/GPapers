@@ -45,6 +45,14 @@ with sync_playwright() as pw:
     eq('el rectángulo cae sobre la línea en el espacio del PDF', [round(v) for v in a[0]['q']], [60, 636, 454, 649])
     eq('se pinta encima del texto', A.evaluate("document.querySelectorAll('#vw .vwhl').length"), 1)
     eq('la selección y la barra desaparecen', A.evaluate("[getSelection().isCollapsed, $('#vwSel').hidden]"), [True, True])
+    # v0.40.85: el texto de un subrayado: palabras enteras en los extremos y un espacio entre líneas (antes «rayado … papers.Pagina 1, lin»)
+    PART = """(() => { const S = [...document.querySelectorAll('#vw .vwp[data-i="0"] .textLayer span')], a = S.find(s => s.textContent.includes('linea 3:')), b = S.find(s => s.textContent.includes('linea 4'));
+      const r = document.createRange(); r.setStart(a.firstChild, a.textContent.indexOf('subrayado') + 3); r.setEnd(b.firstChild, b.textContent.indexOf('linea 4') + 3); return r; })()"""
+    eq('selección a mitad de palabra y en dos líneas: el texto sale entero y con espacio', A.evaluate(f"(r => [r.toString(), vwRangeText(vwWordEdges(r))])({PART})"),
+       ['rayado con colores ayuda a leer mejor los papers.Pagina 1, lin', 'subrayado con colores ayuda a leer mejor los papers. Pagina 1, linea'])
+    eq('«Traer anotaciones del PDF» arregla el texto de los subrayados ya hechos, y no toca el que no cuadra con el PDF', A.evaluate(f"""(async () => {{ const r = {PART}, P = db.papers[0], keep = structuredClone(P.pdf.ann), q = vwRangeAnn(r)[0].q;
+      P.pdf.ann = [{{id: 'x1', k: 'hl', p: 0, q, c: '#ff0', t: 'rayado con colores ayuda a leer mejor los papers.Pagina 1, lin'}}, {{id: 'x2', k: 'hl', p: 0, q, c: '#ff0', t: 'Otro texto'}}];
+      const n = await annRecollect(P, 1), out = [n, P.pdf.ann.map(a => a.t)]; P.pdf.ann = keep; return out; }})()"""), [1, ['subrayado con colores ayuda a leer mejor los papers. Pagina 1, linea', 'Otro texto']])
     # ---- comentario
     hl = A.evaluate("document.querySelector('#vw .vwhl').getBoundingClientRect().toJSON()"); A.mouse.click(hl['x'] + 30, hl['y'] + hl['height'] / 2); A.wait_for_timeout(300)
     eq('tocar el subrayado abre su ventanita', A.evaluate("[!$('#vwPop').hidden, $('#vwPop .vwq').textContent.includes('linea 3')]"), [True, True])

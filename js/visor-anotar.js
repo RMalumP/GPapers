@@ -71,8 +71,69 @@ function vwRangeAnn(r) {   // los rectángulos de la selección, por página y j
   return out;
 }
 const vwClean = t => String(t || '').replace(/\s+/g, ' ').replace(/(\w)- (\w)/g, '$1$2').trim();
+/* v0.40.85: el texto de un subrayado. Antes salía de Range.toString(), que junta las líneas del PDF sin espacio («enel») y corta las palabras
+   de los extremos si la selección empieza o acaba a mitad («isitada»). Ahora: la selección se amplía a palabras enteras (también lo que se
+   subraya) y entre trozos de texto se pone un espacio si están en otra línea o separados (según su posición en la página). */
+const VW_WCH = /[\p{L}\p{N}]/u;
+function vwWordEdges(r) {
+  const a = r.startContainer, b = r.endContainer;
+  if (a.nodeType === 3) { let o = r.startOffset; while (o > 0 && o < a.data.length && VW_WCH.test(a.data[o - 1]) && VW_WCH.test(a.data[o])) o--; if (o !== r.startOffset) r.setStart(a, o); }
+  if (b.nodeType === 3) { let o = r.endOffset; while (o > 0 && o < b.data.length && VW_WCH.test(b.data[o - 1]) && VW_WCH.test(b.data[o])) o++; if (o !== r.endOffset) r.setEnd(b, o); }
+  return r;
+}
+function vwRangeText(r) {
+  const root = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer;
+  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: t => r.intersectsNode(t) ? 1 : 2});
+  let out = '', prev = null;
+  for (let t = W.currentNode.nodeType === 3 ? W.currentNode : W.nextNode(); t; t = W.nextNode()) {
+    const s = t.data.slice(t === r.startContainer ? r.startOffset : 0, t === r.endContainer ? r.endOffset : t.data.length); if (!s) continue;
+    const el = t.parentElement, c = el?.getBoundingClientRect?.();
+    if (prev && c && c.height) { const h = Math.min(c.height, prev.height) || 1, line = c.top > prev.top + h * .5 || c.bottom < prev.bottom - h * 1.5 || c.left < prev.left - h;
+      if (prev.el !== el && (line || c.left - prev.right > h * .2) && !/\s$/.test(out) && !/^\s/.test(s)) out += ' '; }
+    out += s; if (c && c.height) prev = {el, top: c.top, bottom: c.bottom, left: c.left, right: c.right, height: c.height};
+  }
+  return vwClean(out || r.toString());
+}
+/* Volver a recoger el texto de los subrayados que ya están hechos, desde el propio PDF (texto de cada página con PDF.js y los rectángulos
+   guardados de cada subrayado). Solo se cambia si el texto nuevo tiene las mismas letras que el de antes (más, quizá, el resto de las palabras
+   cortadas): así se arreglan «enel» o «isitada» sin cambiar nunca lo que ya estaba bien ni lo que trajo otro programa. */
+function annTextAt(items, q) {
+  const lines = [];
+  for (let k = 0; k + 3 < q.length; k += 4) {
+    const x1 = q[k], y1 = q[k + 1], x2 = q[k + 2], y2 = q[k + 3], parts = [];
+    for (const it of items) {
+      if (!it.str || !it.transform || Math.abs(it.transform[1]) > .01 || Math.abs(it.transform[2]) > .01) continue;   // solo texto horizontal
+      const h = it.height || Math.abs(it.transform[3]) || 1, e = it.transform[4], f = it.transform[5], w = it.width || 0, bot = f - h * .25, top = f + h * .85;
+      if (Math.min(top, y2) - Math.max(bot, y1) < Math.min(top - bot, y2 - y1) * .5 || e + w < x1 || e > x2 || !w) continue;
+      const n = it.str.length, cw = w / n; let a = Math.max(0, Math.min(n, Math.round((x1 - e) / cw))), b = Math.max(0, Math.min(n, Math.round((x2 - e) / cw)));
+      while (a > 0 && a < n && VW_WCH.test(it.str[a - 1]) && VW_WCH.test(it.str[a])) a--; while (b > 0 && b < n && VW_WCH.test(it.str[b - 1]) && VW_WCH.test(it.str[b])) b++;
+      if (b > a) parts.push({x: e + a * cw, r: e + b * cw, h, s: it.str.slice(a, b)});
+    }
+    parts.sort((u, v) => u.x - v.x); let t = '', pr = null;
+    for (const p of parts) { if (pr && p.x - pr.r > p.h * .2 && !/\s$/.test(t) && !/^\s/.test(p.s)) t += ' '; t += p.s; pr = p; }
+    if (t.trim()) lines.push(t.trim());
+  }
+  return vwClean(lines.join(' '));
+}
+const annLetters = s => norm(String(s || '')).replace(/[^\p{L}\p{N}]/gu, '');
+async function annRecollect(P, n) {   // → cuántos subrayados han cambiado. P: el paper o el borrador (D)
+  const pf = P?.[pdfF(n)], L = (pf?.ann || []).filter(a => a.k === 'hl' && a.t && Array.isArray(a.q) && a.q.length >= 4 && typeof a.p === 'number');
+  if (!L.length || isEpub(pf.name) || !vwCan()) return 0;
+  let file; try { file = await pdfFile(pdfKey(P.id, n), pf); } catch (e) { return 0; } if (!file) return 0;
+  let doc, k = 0; try {
+    const lib = await vwLib(); doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+    const T = new Map();
+    for (const a of L) {
+      if (a.p >= doc.numPages) continue;
+      if (!T.has(a.p)) T.set(a.p, (await (await doc.getPage(a.p + 1)).getTextContent()).items);
+      const t = annTextAt(T.get(a.p), a.q), o = annLetters(a.t);
+      if (t && t !== a.t && o && annLetters(t).includes(o)) { a.t = t; k++; }
+    }
+  } catch (e) { return k; } finally { try { doc?.destroy(); } catch (e) {} }
+  return k;
+}
 function vwFromSel(color, comment, style) {
-  const r = vwSelRange(); if (!r) return null; const parts = vwRangeAnn(r), t = vwClean(r.toString()).slice(0, 4000); if (!parts.length) return null;
+  const r = vwSelRange(); if (!r) return null; vwWordEdges(r); const parts = vwRangeAnn(r), t = vwRangeText(r).slice(0, 4000); if (!parts.length) return null;
   getSelection().removeAllRanges(); $('#vwSel').hidden = true; const now = vwNow(), ids = [];
   vwMut(l => { for (const x of parts) { const id = ids[parts.indexOf(x)] ||= uid(); l.push({id, k: 'hl', p: x.p, q: x.q, c: VW_COLORS[color][0], ...(style ? {s: style} : {}), ...(t ? {t} : {}), at: now, up: now}); } });
   if (comment) vwPopOpen(ids[0], true); else vwFlash(ids[0]);
@@ -89,7 +150,7 @@ function vwSelShow() {
 }
 function vwSelColor(i) { VW.color = i; vwColorShow(); vwFromSel(i); }
 function vwSelNote() { vwFromSel(VW.color, true); }
-async function vwSelCopy() { const r = vwSelRange(); if (!r) return; await clipText(vwClean(r.toString()), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; toast('Texto copiado.', [], 1500); }
+async function vwSelCopy() { const r = vwSelRange(); if (!r) return; await clipText(vwRangeText(r), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; toast('Texto copiado.', [], 1500); }
 
 /* ===== Selección propia en táctil (PDF y EPUB) =====
    En Android, la pulsación larga abría el menú de Chrome (Volver, Descargar, Imprimir, Compartir, QR…) y, sobre el texto, su barra
@@ -239,7 +300,7 @@ function vwHdMove(e) {
 }
 function vwHdUp(e) {
   const x = VW.ext; if (!x || x.pid !== e.pointerId) return; VW.ext = null; VW.drag = null; e.currentTarget.classList.remove('drag');
-  const r = e.type !== 'pointercancel' && vwSelRange(), parts = r ? vwRangeAnn(r) : [], t = r ? vwClean(r.toString()).slice(0, 4000) : '';
+  const r = e.type !== 'pointercancel' && vwSelRange(); if (r) vwWordEdges(r); const parts = r ? vwRangeAnn(r) : [], t = r ? vwRangeText(r).slice(0, 4000) : '';
   getSelection().removeAllRanges(); $('#vwSel').hidden = true;
   if (parts.length) { const now = vwNow(); vwMut(l => { const a = l.find(y => y.id === x.id); if (!a) return; const [p0, ...more] = parts; Object.assign(a, {p: p0.p, q: p0.q, up: now}); if (t) a.t = t;
     for (const pp of more) l.push({id: uid(), k: 'hl', p: pp.p, q: pp.q, c: a.c, ...(t ? {t} : {}), at: now, up: now}); }); }
