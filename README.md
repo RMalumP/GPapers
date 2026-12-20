@@ -23,7 +23,8 @@ o usa ⋮ → Guardar y compartir → Crear acceso directo → «Abrir como vent
 ## Publicar en GitHub Pages
 1. Sube todos los archivos de esta carpeta a la raíz de un repositorio (no subas tu `papers.json`).
 2. Ajustes → Pages → Source: *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
-3. Abre la URL que te da GitHub y, en Chrome/Edge, pulsa «Instalar aplicación» en la barra de direcciones.
+3. Al cambiar cualquier archivo de la app, pon al día sus huellas en `sw.js` con `node .github/scripts/sw-huellas.js` (así cada versión nueva solo descarga lo que ha cambiado; `pruebas/prueba_version.js` avisa si se te olvida).
+4. Abre la URL que te da GitHub y, en Chrome/Edge, pulsa «Instalar aplicación» en la barra de direcciones.
 
 ### gpaper.es (v40.75)
 `gpaper.es` la publica **GitHub Pages** desde la rama `main`, con su dominio propio (Ajustes → Pages → *Custom domain*). Los DNS siguen en Cloudflare, pero **sin proxy** («Solo DNS», nube gris): registros A de `gpaper.es` a las IP de GitHub Pages (185.199.108.153, .109.153, .110.153 y .111.153) y `www` como CNAME a `rmalump.github.io`.

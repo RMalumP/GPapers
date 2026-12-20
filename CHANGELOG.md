@@ -5,7 +5,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 ## v40.76: actualizaciones más ligeras y retoques de diseño
 - Cada versión nueva solo descarga los archivos que han cambiado: `sw.js` lleva la huella de cada uno (`H`) y copia de la caché anterior lo que no ha cambiado. Tras cambiar un archivo: `node .github/scripts/sw-huellas.js` (lo comprueba `prueba_version.js`).
 - Con la lista ancha (1100 px o más), las tarjetas van en dos columnas.
-- «Nuevo paper» sale siempre entero, aunque la barra esté apretada.
+- «Nuevo paper» ya no salta entre «+» y el texto completo al cambiar de vista, de modo (Sencillo o Completo) o de barra lateral: sale entero salvo que la columna de la lista sea estrecha (menos de 760 px).
 - Tarjetas que se levantan al pasar el ratón; números de ancho fijo en las cuentas; el mismo anillo de foco con el teclado en todo lo que se pulsa; estrellas con más contraste en modo claro.
 - Barra lateral: los títulos de cada bloque (Secciones, Etiquetas, Lectura…), más pequeños y en mayúsculas, con algo más de aire.
 - Móvil: en la cabecera solo el estado («Guardado»), sin el nombre del archivo; en la barra inferior, todos los nombres a la misma altura.

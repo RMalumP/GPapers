@@ -45,6 +45,7 @@ function fitBars() {
   r.classList.remove('cmp', 'wrapc'); if (C.some(over)) r.classList.add('wrapc');
   if (over(r) || r.querySelector('#q')?.clientWidth < 140) r.classList.add('cmp');
   if (over(r) && C.length) r.classList.add('wrapc');   // ni acortando los botones cabe: las secciones y etiquetas, debajo
+  r.classList.toggle('npc', r.clientWidth < 760);   // v40.76: «Nuevo paper» solo con «+» si la columna es estrecha (no depende de la vista ni del modo)
 }
 for (const c of ['#secF2', '#tagF2']) document.querySelector(c)?.addEventListener('wheel', e => {   // la rueda desplaza en horizontal las etiquetas de la fila
   const el = e.currentTarget; if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;

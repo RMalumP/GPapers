@@ -670,8 +670,9 @@ html.mv #list.zlv .gbox,html.mv #list.zlv>.tbl.zl{border:0}
    - Lista ancha (clase l2c, la pone listNarrow desde 1100 px): las tarjetas, en dos columnas; las cabeceras de sección, la tabla y «Mostrar más», a todo lo ancho */
 #list.l2c:not(.zlv),#list.l2c:not(.zlv) .gbox:not(.fold){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;align-items:start}
 #list.l2c:not(.zlv)>:not(article.card),#list.l2c:not(.zlv) .gbox>:not(article.card){grid-column:1/-1}
-/* - «Nuevo paper» sale siempre entero (antes, con la barra apretada, se quedaba en «+») */
-html:not(.mv) main>.row.cmp>button.pri:first-child .bl{display:inline}
+/* - «Nuevo paper»: entero o solo «+» según el ancho de la columna (clase npc, la pone fitBars), no según lo que quepa en la fila,
+     que cambia con la vista, el modo y la barra lateral: así no salta de una forma a otra al cambiar de estilo */
+html:not(.mv) main>.row.cmp>button.pri:first-child .bl{display:inline}html:not(.mv) main>.row.npc>button.pri:first-child .bl{display:none}
 /* - Tarjetas: se levantan un poco al pasar el ratón (no durante el arrastre, que usa la sombra para marcar dónde cae) */
 @media (hover:hover){#list article.card{transition:box-shadow .15s,border-color .15s}#list article.card:hover:not(.insA,.insB,.over,.drag){border-color:color-mix(in srgb,var(--pri) 30%,var(--bd));box-shadow:0 2px 10px #0000001f}}
 @media (prefers-reduced-motion:reduce){#list article.card{transition:none}}
