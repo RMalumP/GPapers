@@ -445,7 +445,7 @@ html.mv #vw #vwSide{order:0;height:auto;border-top:0;border-right:0;border-botto
 /* v0.42: citas del texto como enlaces, búsqueda rápida y filtro de la pestaña Referencias */
 /* El texto de la cita se ve en azul: «screen» con azul deja blanco el fondo blanco y vuelve azul lo negro (como los enlaces de una web); en modo noche, «multiply» con azul claro.
    Sin z-index en .lccites, para que se mezcle con la página pintada. Aparte (sin mezclar), un fondo suave y una raya debajo, para que se note también en el móvil. */
-.lccites{position:absolute;inset:0;pointer-events:none}
+.lccites{position:absolute;inset:0;pointer-events:none}#vw.lcoff .lccites{display:none}
 .lccite{position:absolute;background:#1659d6;mix-blend-mode:screen;border-radius:1px}
 .lcciteu{position:absolute;background:rgb(22 89 214 / .13);border-bottom:max(1.5px,calc(var(--scale-factor) * 1.2px)) solid rgb(22 89 214 / .85);border-radius:2px;box-sizing:content-box;margin:-1px;padding:1px}
 #vw.night .lccite{background:#8db4ff;mix-blend-mode:multiply}#vw.night .lcciteu{background:rgb(141 180 255 / .16);border-bottom-color:#8db4ff}

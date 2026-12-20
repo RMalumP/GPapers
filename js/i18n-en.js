@@ -4635,6 +4635,12 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "Copiar la referencia":"Copy the reference",
 "Referencia copiada.":"Reference copied.",
 "❝ # referencias #":"❝ # references #",
-"En el visor Completo, las citas del texto salen subrayadas con puntos y funcionan como enlaces: números volados, [12], (4) y (García, 2020). Un clic lleva a la referencia (con «↩ Volver»); el clic derecho, o un toque con el dedo, enseña la referencia con 🔎 Google Académico, PubMed, Google y CrossRef. En la pestaña Referencias, una caja filtra la lista, 🔎 busca cada referencia, ‹ › salta por los sitios donde se cita y, si la lista está numerada y falta algún número, lo dice.":"In the Full viewer, in-text citations are underlined with dots and work as links: superscript numbers, [12], (4) and (García, 2020). A click goes to the reference (with «↩ Back»); a right-click, or a tap with your finger, shows the reference with 🔎 Google Scholar, PubMed, Google and CrossRef. In the References tab, a box filters the list, 🔎 searches each reference, ‹ › jumps through the places where it is cited and, if the list is numbered and a number is missing, it says so."
+"En el visor Completo, las citas del texto salen subrayadas con puntos y funcionan como enlaces: números volados, [12], (4) y (García, 2020). Un clic lleva a la referencia (con «↩ Volver»); el clic derecho, o un toque con el dedo, enseña la referencia con 🔎 Google Académico, PubMed, Google y CrossRef. En la pestaña Referencias, una caja filtra la lista, 🔎 busca cada referencia, ‹ › salta por los sitios donde se cita y, si la lista está numerada y falta algún número, lo dice.":"In the Full viewer, in-text citations are underlined with dots and work as links: superscript numbers, [12], (4) and (García, 2020). A click goes to the reference (with «↩ Back»); a right-click, or a tap with your finger, shows the reference with 🔎 Google Scholar, PubMed, Google and CrossRef. In the References tab, a box filters the list, 🔎 searches each reference, ‹ › jumps through the places where it is cited and, if the list is numbered and a number is missing, it says so.",
+"🔵 Marcar en azul las citas del texto":"🔵 Mark in-text citations in blue",
+"Sin marcar siguen funcionando: clic para ir a la referencia, clic derecho para verla":"Unmarked, they still work: click to go to the reference, right-click to see it",
+"Citas marcadas en azul.":"Citations marked in blue.",
+"Citas sin marcar (siguen funcionando).":"Citations unmarked (they still work).",
+"🔵 Quitar el azul":"🔵 Remove the blue",
+"🔵 Marcarlas en azul":"🔵 Mark them in blue"
 });
 i18nStart();

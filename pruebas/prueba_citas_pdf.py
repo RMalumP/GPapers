@@ -45,6 +45,10 @@ with sync_playwright() as pw:
            [[0, '1', [1]], [0, '2', [2]], [0, '3', [3]], [0, '4-6', [4, 5, 6]], [0, '7', [7]], [0, '8', [8]], [0, '9', [9]], [0, '10', [10]], [0, '11', [11]], [0, '12', [12]]])
         eq('el estilo del documento: volados', A.evaluate("LC.cit.kinds"), {'sup': True})
         eq('subrayadas en la página', A.evaluate("document.querySelectorAll('#vw .vwp[data-i=\"0\"] .lccite').length"), 10)
+        A.evaluate("lcMarkSet(0)"); A.wait_for_timeout(200)
+        eq('quitar el azul: no se ven, pero siguen ahí', A.evaluate("[getComputedStyle(document.querySelector('#vw .lccites')).display, !!lcCiteAt(...(r => [r.left + r.width / 2, r.top + r.height / 2])(lcCiteR({p: VW.pages[0], c: LC.cit.pages.get(0)[0]})))]"), ['none', True])
+        A.evaluate("lcMarkSet(1)"); A.wait_for_timeout(200)
+        eq('volver a marcarlas', A.evaluate("getComputedStyle(document.querySelector('#vw .lccites')).display"), 'block')
         eq('«citada en p.» con los volados', A.evaluate("LC.bib[4].pg"), [1])
         # ---- clic derecho: la tarjeta; clic: a la referencia, con «↩ Volver»
         x, y = A.evaluate(CENTER + '(1)')
@@ -61,7 +65,7 @@ with sync_playwright() as pw:
         A.evaluate("lnBack()"); A.wait_for_timeout(300)
         # ---- pestaña Referencias
         A.evaluate("VW.tab = 'refs'; vwSide(true); vwSideDraw()"); A.wait_for_timeout(800)
-        eq('cuenta las citas del texto', A.evaluate("$('#vw .lcnote').textContent"), '12 referencias · 0 ya en tu biblioteca · 10 citas en el texto')
+        eq('cuenta las citas del texto', A.evaluate("$('#vw .lcnote').textContent"), '12 referencias · 0 ya en tu biblioteca · 10 citas en el texto · 🔵 Quitar el azul')
         A.fill('#vw .lcq input', 'practice'); A.wait_for_timeout(200)
         eq('filtrar por palabra', [A.evaluate("$('#vw .lcqn').textContent"), A.evaluate("[...document.querySelectorAll('#vw .lcref:not([hidden])')].map(r => +r.dataset.k + 1)")], ['6 de 12', [1, 3, 4, 5, 7, 11]])
         A.fill('#vw .lcq input', ''); A.wait_for_timeout(200)
