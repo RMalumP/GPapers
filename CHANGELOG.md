@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## Extensión: clave de firma nueva
+
+- La clave privada antigua de la extensión se perdió, así que hay una nueva (`navegador/clave-publica.txt`). **El identificador en Chrome cambia** a `nhbadmkaafllgfbjnkbabkkjflgpjoob` (antes `agabhccdhabdhmoeifaigcphlpcjmooi`), también en el .zip para «Cargar descomprimida». Quien la tenía instalada: quitarla y cargar la nueva (hay que volver a conectar con Google).
+- El servidor de sesión tiene que aceptar volver a `https://nhbadmkaafllgfbjnkbabkkjflgpjoob.chromiumapp.org/`; mientras no lo haga, «Conectar» no termina con el servidor.
+- `.crx` firmado con la clave nueva (1.7.0, logotipo nuevo) en `navegador/dist`. La clave va en el secret `GPAPERS_EXTENSION_PEM` para el flujo «Extensión .crx».
+
 ## Complemento de Word 1.5 y .crx firmado al día
 
 - **Word: el panel vuelve a abrirse en la barra lateral.** Con el dominio `gpaper.es` activo en GitHub Pages, `rmalump.github.io/GPapers` redirige allí; `gpaper.es` no estaba entre los `AppDomains` del manifiesto y Word abría el panel en el navegador. Los dos manifiestos (`manifest.xml` 1.5.0.0 y `manifest-basico.xml` 1.1.0.0) cargan ya todo desde `gpaper.es` y lo tienen entre sus dominios (sigue la dirección antigua). Quien lo tenía instalado: descargar el zip de nuevo y ejecutar otra vez `instalar.cmd`.

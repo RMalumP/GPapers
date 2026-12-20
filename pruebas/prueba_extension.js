@@ -105,7 +105,7 @@ async function rutas(ctx) {
   ctx.on('page', p => { p.on('pageerror', e => errs.push(p.url() + ': ' + e.message)); });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
-  eq('la extensión se carga con el identificador fijo', id, 'agabhccdhabdhmoeifaigcphlpcjmooi');
+  eq('la extensión se carga con el identificador fijo', id, 'nhbadmkaafllgfbjnkbabkkjflgpjoob');
   await sw.evaluate(() => chrome.storage.local.set({srv: ''}));   // casi todo, sin servidor de sesión (la ventanita conectar.html); el servidor, en su apartado al final
 
   // ---- 1. Página de un artículo: datos, DOI y PDF
@@ -488,7 +488,7 @@ async function rutas(ctx) {
       if (!o.interactive) throw Error('User interaction required.'); return chrome.identity.getRedirectURL() + '#gpsync=COD&estado=' + q.get('estado'); };
     const r = await ORDENES.conectar(); const q = new URL(__waf[0].url);
     return [r, q.origin + q.pathname, q.searchParams.get('app'), q.searchParams.get('volver'), (await chrome.storage.local.get('sid')).sid, !!(await tokGuardado())]; }, SRVU);
-  eq('con servidor, «Conectar» entra por el servidor y guarda la llave de sesión', fl, [{ok: true}, SRVU + '/entrar', 'gpapers', 'https://agabhccdhabdhmoeifaigcphlpcjmooi.chromiumapp.org/', 'SID1', true]);
+  eq('con servidor, «Conectar» entra por el servidor y guarda la llave de sesión', fl, [{ok: true}, SRVU + '/entrar', 'gpapers', 'https://nhbadmkaafllgfbjnkbabkkjflgpjoob.chromiumapp.org/', 'SID1', true]);
   const t0 = SR.token;
   eq('al caducar el acceso, se renueva con la llave, sin abrir Google', await sw.evaluate(async () => { const n = __waf.length; await chrome.storage.session.remove('tok'); return [await token(), __waf.length - n]; }), ['tok', 0]);
   eq('… pidiéndolo al servidor', SR.token - t0, 1);
