@@ -41,6 +41,7 @@ function vfStopPdf() {
     if (!vfOn('diff') && VX.diff) vxDiffClear();
     if (!vfOn('fwd')) { LN.fwd = []; lnBackShow(); }
     if (!vfOn('card')) lcHide();
+    if (!vfOn('cites')) document.querySelectorAll('#vw .lccites').forEach(e => e.remove()); else if (LC.cit) VW.pages.forEach(p => { if (p.tl) lcPaint(p); }); else lcCitesSoon();
     if (VW.side && (!vfOn('toc') && (VW.tab === 'toc' || VW.tab === 'th') || !vfOn('fig') && VW.tab === 'fig' || !vfOn('findL') && VW.tab === 'find' || !vfOn('refs') && VW.tab === 'refs')) vwTab('ann');
     else if (VW.side) vwSideDraw();   // las pestañas del panel (Figuras, Índice…) también siguen al modo
     vwRdClass(); vxMapDraw(); lnLeftShow(); vwNightApply();
