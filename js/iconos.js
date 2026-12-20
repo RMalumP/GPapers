@@ -104,6 +104,9 @@ const GI_E = {
   sparkle: giS('<path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z" fill="url(#gi_Star)" stroke="#d08a00" stroke-width=".8"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="url(#gi_Star)" stroke="#d08a00" stroke-width=".6"/>'),
   key: giS('<path d="M10.5 11.5l9-9M16.5 5.5l2.5 2.5M14 8l2 2" stroke="#b45309" stroke-width="2"/><circle cx="7.5" cy="14.5" r="4.5" fill="url(#gi_Gold)" stroke="#92400e" stroke-width=".9"/><circle cx="6.5" cy="15.5" r="1.3" fill="#fff7ed"/>'),
   eye: giS('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="#fff" stroke="#6b7280" stroke-width=".9"/><circle cx="12" cy="12" r="3.6" fill="url(#gi_N2)"/><circle cx="12" cy="12" r="1.6" fill="#111827"/>'),
+  dot: giS('<circle cx="12" cy="12" r="8" fill="url(#gi_N2)" stroke="#1e40af" stroke-width=".9"/><ellipse cx="9.6" cy="8.8" rx="2.6" ry="1.8" fill="#fff" fill-opacity=".45"/>'),
+  stetho: giS('<path d="M6 3.5v5a4.5 4.5 0 0 0 9 0v-5" stroke="#475569" stroke-width="1.9" fill="none"/><path d="M10.5 13v2.5a4.5 4.5 0 0 0 9 0V13.5" stroke="#0f766e" stroke-width="1.9" fill="none"/><circle cx="19.5" cy="11" r="2.5" fill="url(#gi_Silver)" stroke="#475569" stroke-width=".9"/><path d="M4.5 3.5h3M13.5 3.5h3" stroke="#475569" stroke-width="1.9"/>'),
+  idcard: giS('<rect x="2.5" y="5" width="19" height="14" rx="2.2" fill="url(#gi_Sky)" stroke="#0369a1" stroke-width=".9"/><circle cx="8.3" cy="10.6" r="2.2" fill="#0369a1"/><path d="M5 16.2c.7-1.8 1.9-2.6 3.3-2.6s2.6.8 3.3 2.6" fill="#0369a1"/><path d="M14 10h4.5M14 13h4.5" stroke="#0369a1" stroke-width="1.4"/>'),
   mail: giS('<rect x="3" y="5.5" width="18" height="13" rx="2" fill="url(#gi_Page)" stroke="#94a3b8" stroke-width=".9"/><path d="M3.5 7l8.5 6 8.5-6" stroke="#94a3b8" stroke-width=".9" fill="none"/>'),
 };
 /* ---- Estilos de trazo (rejilla de 24): [color propio (Color suave), formas]. Forma = [etiqueta, atributos, papel]:
@@ -182,6 +185,9 @@ const GI_L = {
   sparkle: ['#eab308', [['path', {d: 'M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z'}, 'b'], ['path', {d: 'M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'}, 'b']]],
   key: ['#eab308', [['circle', {cx: 7.5, cy: 14.5, r: 4}, 'b'], ['path', {d: 'M10.5 11.5l9-9M16.5 5.5l2.5 2.5M14 8l2 2'}, 'l']]],
   eye: ['#64748b', [['path', {d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'}, 'b'], ['circle', {cx: 12, cy: 12, r: 3}, 'l']]],
+  dot: ['#2563eb', [['circle', {cx: 12, cy: 12, r: 7.5}, 'b']]],
+  stetho: ['#0d9488', [['path', {d: 'M6 3.5v5a4.5 4.5 0 0 0 9 0v-5M10.5 13v2.5a4.5 4.5 0 0 0 9 0V13.5M4.5 3.5h3M13.5 3.5h3'}, 'l'], ['circle', {cx: 19.5, cy: 11, r: 2.2}, 'b']]],
+  idcard: ['#0ea5e9', [['rect', {x: 3, y: 5.5, width: 18, height: 13, rx: 2}, 'b'], ['circle', {cx: 8.5, cy: 10.8, r: 2}, 'l'], ['path', {d: 'M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h4'}, 'l']]],
   mail: ['#64748b', [['rect', {x: 3, y: 5.5, width: 18, height: 13, rx: 2}, 'b'], ['path', {d: 'M3.5 7l8.5 6 8.5-6'}, 'l']]],
 };
 /* ---- Qué emoji va con qué icono (sin el selector de variante FE0F, que se quita igual) ---- */
@@ -193,7 +199,7 @@ const GI_K = {'☰': 'menu', '🔍': 'search', '🔎': 'search', '⇅': 'sort', 
   '🖍': 'crayon', '💬': 'chat', '⚠': 'warn', '🖼': 'image', '🔒': 'lock', '🔓': 'unlock', '📘': 'bookc', '📕': 'bookc', '📎': 'clip', '🔤': 'abc', '🔠': 'ABC',
   '🌙': 'moon', '🧹': 'broom', '✂': 'scissors', '📏': 'ruler', '🔊': 'speaker', '☁': 'cloud', '⏸': 'pause', '⏹': 'stop', '⏮': 'prev', '⏭': 'next', '⏩': 'ffwd',
   '⌨': 'keyboard', '📲': 'phone', '📱': 'phone', '📦': 'box', '🚪': 'door', '🎨': 'palette', '🎓': 'cap', '📷': 'camera', '🚫': 'forbid', '☀': 'sun', '🔆': 'sun',
-  '✨': 'sparkle', '🔑': 'key', '👁': 'eye', '✉': 'mail', '©\uFE0F': 'copy'};   // «©» solo con FE0F (el botón Créditos): el © de un texto se queda
+  '✨': 'sparkle', '🔑': 'key', '👁': 'eye', '🔵': 'dot', '🩺': 'stetho', '🪪': 'idcard', '✉': 'mail', '©\uFE0F': 'copy'};   // «©» solo con FE0F (el botón Créditos): el © de un texto se queda
 const GI_RE = new RegExp('(' + Object.keys(GI_K).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\uFE0F?', 'gu');
 const GI_SKIP = 'script,style,textarea,option,select,input,title,svg,[contenteditable],.textLayer,#epDoc,[translate="no"],.nogi';
 const giAt = o => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');
