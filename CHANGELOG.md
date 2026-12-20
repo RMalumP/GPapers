@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.75: sin aviso de mudanza y gpaper.es fuera de las IP de Cloudflare
+- Ya no sale el aviso «GPaper se ha mudado a gpaper.es» al abrir la dirección antigua. Quien aún tenga ahí sus datos los puede llevar desde Configuración → Datos → «Llevar mis datos a gpaper.es» (solo aparece en la dirección antigua).
+- gpaper.es pasa a publicarse con GitHub Pages (DNS en Cloudflare sin proxy), para que no le afecten los bloqueos de IP de Cloudflare durante los partidos de LaLiga. Nuevo `.nojekyll` para que GitHub publique `.well-known/assetlinks.json` (app Android).
+
 ## v40.74: la carpeta «GPapers» ordenada y sin copias repetidas al compartir
 - Dentro de «GPapers» del Drive normal, cada cosa en su subcarpeta: **«Proyectos compartidos»** (los archivos de los proyectos que compartes) y **una carpeta por proyecto** (sus PDF y EPUB anotados, su .bib y sus capturas). El «Registro de consultas web.txt» sigue en «GPapers».
 - Lo que ya estaba suelto en «GPapers» se mueve a su subcarpeta la primera vez que la app lo toca (una vez por archivo). Si lo moviste tú a otra carpeta, se queda donde está.

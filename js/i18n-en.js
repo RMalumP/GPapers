@@ -4176,5 +4176,7 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "Sin compartir con nadie · #":"Not shared with anyone · #",
 "¿Borrar este archivo de tu Google Drive? Si alguien se había unido, se quedará con una copia personal de lo que tenga.":"Delete this file from your Google Drive? Anyone who had joined will keep a personal copy of what they have.",
 "Archivo borrado.":"File deleted.",
+"📦 Llevar mis datos a gpaper.es":"📦 Bring my data to gpaper.es",
+"Copia a gpaper.es lo que GPaper guarda en este navegador (proyectos, PDF guardados, copias y ajustes). Aquí no se borra nada.":"Copies to gpaper.es what GPaper keeps in this browser (projects, saved PDFs, backups and settings). Nothing is deleted here.",
 });
 i18nStart();

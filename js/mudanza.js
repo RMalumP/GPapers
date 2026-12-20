@@ -42,13 +42,7 @@ function mdRecibir() {   // true: esta página está recibiendo una mudanza (no 
   return true;
 }
 
-/* ---- En la dirección antigua: el aviso y el envío ---- */
-function mdAviso() {
-  if (!mdEnVieja() || VW_TAB) return;
-  let hecho = null; try { hecho = localStorage.getItem(MD_HECHO); } catch (e) {}
-  if (hecho) toast('Ya usas GPaper en gpaper.es: esta dirección antigua sigue funcionando, pero lo nuevo está allí.', [{t: 'Abrir gpaper.es', fn: () => location.href = MD.nueva + '/'}], 0, 'md');
-  else toast('GPaper se ha mudado a gpaper.es. Lleva allí tus datos de este navegador con un clic (también los PDF guardados).', [{t: 'Llevar mis datos', fn: mdLlevar}, {t: 'Ahora no', fn: () => {}}], 0, 'md');
-}
+/* ---- En la dirección antigua: el envío. v40.75: sin aviso al abrir; se lanza desde Configuración → Datos → «Llevar mis datos a gpaper.es» ---- */
 async function mdLlevar() {
   const w = window.open(MD.nueva + '/#mudanza', 'gp-mudanza');
   if (!w) return toast('El navegador ha bloqueado la ventana nueva: permite las ventanas emergentes de esta web y vuelve a pulsar «Llevar mis datos».', [], 8000);
