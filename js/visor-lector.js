@@ -373,7 +373,7 @@ function lcCitesSoon() {   // al abrir el PDF (visor completo): buscar las citas
 function lcPaint(p) {   // las citas de una página, subrayadas (no reciben el ratón: el clic se mira por coordenadas)
   p.el.querySelector('.lccites')?.remove(); const L = vfOn('cites') && LC.gen === VW.gen && LC.cit?.pages.get(p.i); if (!L?.length) return;
   const d = document.createElement('div'); d.className = 'lccites'; d.setAttribute('aria-hidden', 'true');
-  d.innerHTML = L.map(c => `<i class="lccite ${c.kd}" style="left:${vwPx(c.x0)};top:${vwPx(c.y0)};width:${vwPx(c.x1 - c.x0)};height:${vwPx(c.y1 - c.y0)}"></i>`).join('');
+  d.innerHTML = L.map(c => { const st = `left:${vwPx(c.x0)};top:${vwPx(c.y0)};width:${vwPx(c.x1 - c.x0)};height:${vwPx(c.y1 - c.y0)}`; return `<i class="lcciteu" style="${st}"></i><i class="lccite ${c.kd}" style="${st}"></i>`; }).join('');   // el fondo y la raya, y encima el azul del texto
   p.el.append(d);
 }
 function lcCiteAt(x, y) {   // la cita del texto bajo un punto de la pantalla: {p, c}
