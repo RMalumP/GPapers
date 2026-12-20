@@ -294,12 +294,13 @@ function lkSearch() {
   $('#lkR').innerHTML = L.map(p => `<button class="lkr" data-onclick="put(LK,'pid','${p.id}',lkDraw)">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
 }
 function lkInsert(code) { $('#lk').close(); edInsert(LK.key, code, true); }
-/* ===== Vista de notas (📄): por sección, etiqueta del paper, etiqueta de la nota, lectura o solo la lista actual; agrupadas por paper o por sección.
+/* ===== Vista de notas (📄): por sección, etiqueta del paper, etiqueta de la nota, lectura o solo la lista actual; agrupadas por paper, sección, etiqueta, lectura o año.
    v40.61: también se abre dentro del panel derecho (SV.dock: «Abrir todas las notas» de la ficha vacía) ===== */
 let SV = {sec: '', q: '', order: 'list', ptag: '', ntag: '', read: '', list: false, group: 'paper', dock: false};
 function orderBy(L, ord) {
   const key = p => sortKeyOf(p, ex().particles), cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
-  return ord === 'alpha' ? [...L].sort((a, b) => cmp(a, b) || yr(a) - yr(b)) : ord === 'year' ? [...L].sort((a, b) => yr(a) - yr(b) || cmp(a, b)) : sortList(L);
+  if (ord === 'new') return [...L].sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')) || cmp(a, b));   // v0.40.82: los añadidos hace poco, primero
+  return ord === 'alpha' ? [...L].sort((a, b) => cmp(a, b) || yr(a) - yr(b)) : ord === 'year' ? [...L].sort((a, b) => yr(a) - yr(b) || cmp(a, b)) : ord === 'yearD' ? [...L].sort((a, b) => yr(b) - yr(a) || cmp(a, b)) : sortList(L);
 }
 const svSS = () => SV.sec ? new Set(secSub() ? secDesc(SV.sec) : [SV.sec]) : null;   // v40.59: con sus subsecciones
 function svData() {   // papers con notas que cumplen los filtros (de la sección elegida, también las marcadas en ella como sección de arriba; o de todas más la general)
@@ -312,14 +313,25 @@ function svData() {   // papers con notas que cumplen los filtros (de la secció
   }
   return rows;
 }
-function svGroups() {   // por sección: cada sección (en árbol) con sus notas; una nota marcada en una sección de arriba sale también ahí
-  const rows = svData(), SS = svSS(), G = [], all = rows.flatMap(({p, ns}) => ns.map(n => ({p, n})));
-  for (const {s} of secTreeV(0)) { if (SS && !SS.has(s.id)) continue; const it = all.filter(x => !x.n.gen && noteSecs(x.n).includes(s.id)); if (it.length) G.push({s, it}); }
-  const gen = all.filter(x => x.n.gen); if (gen.length) G.push({s: GEN_N, it: gen});
-  const none = all.filter(x => !x.n.gen && !secById(x.n.sectionId)); if (none.length) G.push({s: {name: 'Sin sección', color: '#888888'}, it: none});
+/* v0.40.82: las notas se agrupan por paper, sección, etiqueta del paper, etiqueta de la nota, estado de lectura o año. Fuera de «por paper», una nota
+   sale en cada grupo al que pertenece (una sección de arriba, varias etiquetas…); dentro de cada grupo, en el orden de los papers elegido. */
+const SV_G = {paper: 'Por paper', sec: 'Por sección', ptag: 'Por etiqueta del paper', ntag: 'Por etiqueta de la nota', read: 'Por estado de lectura', year: 'Por año'};
+const SV_O = {list: 'Como en la lista', alpha: 'Alfabético', year: 'Por año (antiguos primero)', yearD: 'Por año (recientes primero)', new: 'Añadidos hace poco'};
+const SV_GT = {sec: 'por sección', ptag: 'por etiqueta del paper', ntag: 'por etiqueta de la nota', read: 'por estado de lectura', year: 'por año'};
+function svGroups() {
+  const all = svData().flatMap(({p, ns}) => ns.map(n => ({p, n}))), G = [], g = SV.group, add = (s, it) => { if (it.length) G.push({s, it}); }, none = name => ({name, color: '#888888'});
+  if (g === 'sec') { const SS = svSS();
+    for (const {s} of secTreeV(0)) { if (SS && !SS.has(s.id)) continue; add(s, all.filter(x => !x.n.gen && noteSecs(x.n).includes(s.id))); }
+    add(GEN_N, all.filter(x => x.n.gen)); add(none('Sin sección'), all.filter(x => !x.n.gen && !secById(x.n.sectionId))); }
+  else if (g === 'ptag') { for (const t of db.tags) add({name: t.name, color: t.color}, all.filter(x => x.p.tagIds.includes(t.id))); add(none('Sin etiqueta'), all.filter(x => !x.p.tagIds.some(id => tagById(id)))); }
+  else if (g === 'ntag') { for (const t of ntagsAll()) add({name: '#' + t, color: ntagColor(t)}, all.filter(x => ntagsOf(x.n).some(y => norm(y) === norm(t)))); add(none('Sin etiqueta de nota'), all.filter(x => !ntagsOf(x.n).length)); }
+  else if (g === 'read') for (const [k, v] of Object.entries(READ)) add({name: v, color: READ_C[k]}, all.filter(x => (x.p.reading in READ ? x.p.reading : 'por_leer') === k));
+  else if (g === 'year') { const yv = y => parseInt(y) || -1, Y = [...new Set(all.map(x => String(x.p.year || '').trim()))].sort((a, b) => yv(b) - yv(a) || b.localeCompare(a));
+    for (const y of Y) add(y ? {name: y, color: '#888888'} : none('Sin año'), all.filter(x => String(x.p.year || '').trim() === y)); }
   return G;
 }
-const svTitle = () => 'Notas' + (SV.sec ? ' – ' + (secPath(SV.sec) || secName(SV.sec)) : SV.group === 'sec' ? ' por sección' : '');
+const svGName = s => s.id ? secPath(s.id) : s.name;
+const svTitle = () => 'Notas' + (SV.sec ? ' – ' + (secPath(SV.sec) || secName(SV.sec)) : '') + (SV.group === 'paper' || SV.sec && SV.group === 'sec' ? '' : ' ' + SV_GT[SV.group]);
 const svAuth = p => p.authors.join('; ') + (p.year ? ' (' + p.year + ')' : '');
 const svHost = () => SV.dock ? $('#rpSv') : $('#sv');
 function svOpen(sec, e) {
@@ -329,16 +341,17 @@ function svOpen(sec, e) {
 }
 function svClose() { if (SV.dock) rpSvEnd(); else $('#sv').close(); }
 function svListSet(v) { SV.list = !!v; svDraw(); }
+function svSet() { uiSoon(); svDraw(); }   // la forma de agruparlas y el orden se recuerdan (app.js → uiState)
 function svDraw() {
-  const h = svHost(); if (!h) return; const opt = (k, v, cur) => `<option value="${esc(k)}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`, nts = ntagsAll();
+  const h = svHost(); if (!h) return; if (!SV_G[SV.group]) SV.group = 'paper'; if (!SV_O[SV.order]) SV.order = 'list'; const opt = (k, v, cur) => `<option value="${esc(k)}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`, nts = ntagsAll();
   if (SV.ntag && !nts.some(t => norm(t) === norm(SV.ntag))) SV.ntag = '';
   h.innerHTML = `<div class="svhd"><h2>${esc(svTitle())}</h2>${SV.dock ? `<button class="sm" data-onclick="svPop()" title="Abrir en una ventana grande">⤢</button><button class="sm" data-onclick="svClose()" title="Cerrar y volver a la ficha" aria-label="Cerrar">✕</button>` : ''}</div><div class="grid svf">
     <label>Sección<select data-onchange="put(SV,'sec',this.value,svDraw)">${opt('', 'Todas', SV.sec)}${secOpts(SV.sec)}</select></label>
-    <label>Agrupar<select data-onchange="put(SV,'group',this.value,svDraw)">${opt('paper', 'Por paper', SV.group)}${opt('sec', 'Por sección', SV.group)}</select></label>
+    <label>Agrupar<select data-onchange="put(SV,'group',this.value,svSet)">${Object.entries(SV_G).map(([k, v]) => opt(k, v, SV.group)).join('')}</select></label>
     <label>Etiqueta del paper<select data-onchange="put(SV,'ptag',this.value,svDraw)">${opt('', 'Cualquiera', SV.ptag)}${db.tags.map(t => opt(t.id, t.name, SV.ptag)).join('')}</select></label>
     <label>Etiqueta de la nota<select data-onchange="put(SV,'ntag',this.value,svDraw)" ${nts.length ? '' : 'disabled title="Aún no hay etiquetas de notas: se ponen con 🏷 en cada nota"'}>${opt('', 'Cualquiera', SV.ntag)}${nts.map(t => opt(t, '#' + t, SV.ntag)).join('')}</select></label>
     <label>Lectura<select data-onchange="put(SV,'read',this.value,svDraw)">${opt('', 'Cualquiera', SV.read)}${Object.entries(READ).map(([k, v]) => opt(k, v, SV.read)).join('')}</select></label>
-    <label>Orden de los papers<select data-onchange="put(SV,'order',this.value,svDraw)">${opt('list', 'Como en la lista', SV.order)}${opt('alpha', 'Alfabético', SV.order)}${opt('year', 'Por año', SV.order)}</select></label>
+    <label>Orden de los papers<select data-onchange="put(SV,'order',this.value,svSet)">${Object.entries(SV_O).map(([k, v]) => opt(k, v, SV.order)).join('')}</select></label>
     <label class="w">Filtrar<input id="svQ" value="${esc(SV.q)}" placeholder="Texto en las notas, título, autor o etiqueta" data-oninput="put(SV,'q',this.value,svBody)"></label>
     <label class="chk"><input type="checkbox" ${SV.list ? 'checked' : ''} data-onchange="svListSet(this.checked)"> <span>Solo los papers de la lista actual (con la búsqueda y los filtros de la barra)</span></label></div>
     <div id="svB"></div><div class="row svbt" style="margin-top:12px"><button class="pri" data-onclick="svCopy()">Copiar (Markdown)</button><button data-onclick="svCopyRich()">Copiar con formato</button><button data-onclick="svSave()">Guardar .md</button><small id="svMsg"></small>${SV.dock ? '' : `<button style="margin-left:auto" data-onclick="svClose()">Cerrar</button>`}</div>`;
@@ -348,18 +361,19 @@ const svNoteChips = n => n.gen ? '' : noteAlso(n).map(id => `<small class="nalso
 const svSecChip = n => chip(n.gen ? GEN_N : secById(n.sectionId) || {name: 'Sin sección', color: '#888888'}, 1);
 function svBody() {
   const b = svHost()?.querySelector('#svB'); if (!b) return; const rows = svData();
-  b.innerHTML = (SV.group === 'sec'
-    ? svGroups().map(({s, it}) => `<div class="svp svs"><h3><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(s.id ? secPath(s.id) : s.name)} <small>(${it.length})</small></h3>${it.map(({p, n}) => `<div class="nt"><small class="svpt"><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> · ${esc(svAuth(p))}</small>${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join('')
+  b.innerHTML = (SV.group !== 'paper'
+    ? svGroups().map(({s, it}) => `<div class="svp svs"><h3><span class="ndot" style="background:${esc(s.color || '#888')}"></span> ${esc(svGName(s))} <small>(${it.length})</small></h3>${it.map(({p, n}) => `<div class="nt"><small class="svpt"><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> · ${esc(svAuth(p))}</small>${SV.group === 'sec' ? '' : svSecChip(n)}${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join('')
     : rows.map(({p, ns}) => `<div class="svp"><h3><a class="nl" data-t="p" data-id="${p.id}">${esc(p.alias || p.title)}</a> <small>${esc(svAuth(p))}</small></h3>${ns.map(n => `<div class="nt">${SV.sec ? '' : svSecChip(n)}${svNoteChips(n)}<div class="ntx md" translate="no">${md(n.content)}</div></div>`).join('')}</div>`).join(''))
     || '<p class="empty">No hay notas que coincidan.</p>';
   const m = svHost().querySelector('#svMsg'); if (m) m.textContent = `${rows.length} papers · ${rows.reduce((a, r) => a + r.ns.length, 0)} notas`;
 }
 const svTagsTxt = n => ntagsOf(n).length ? ' ' + ntagsOf(n).map(t => '#' + t).join(' ') : '';
-const svMarkdown = () => `# ${svTitle()}\n\n` + (SV.group === 'sec'
-  ? svGroups().map(({s, it}) => `## ${s.id ? secPath(s.id) : s.name}\n\n` + it.map(({p, n}) => `**${p.alias || p.title}** (${svAuth(p)})${svTagsTxt(n)}\n\n${plainLinks(n.content.trim())}`).join('\n\n')).join('\n\n')
+const svLblG = n => SV.group === 'sec' ? '' : ` [${noteLabel(n)}]`;
+const svMarkdown = () => `# ${svTitle()}\n\n` + (SV.group !== 'paper'
+  ? svGroups().map(({s, it}) => `## ${svGName(s)}\n\n` + it.map(({p, n}) => `**${p.alias || p.title}** (${svAuth(p)})${svLblG(n)}${svTagsTxt(n)}\n\n${plainLinks(n.content.trim())}`).join('\n\n')).join('\n\n')
   : svData().map(({p, ns}) => `## ${p.alias || p.title}\n*${svAuth(p)}*\n\n` + ns.map(n => (SV.sec ? '' : `**[${noteLabel(n)}]** `) + (svTagsTxt(n) ? svTagsTxt(n).trim() + ' ' : '') + plainLinks(n.content.trim())).join('\n\n')).join('\n\n'));
-const svHtml = () => `<div style="font-family:'Times New Roman',serif;font-size:12pt"><h1 style="font-size:16pt">${esc(svTitle())}</h1>${SV.group === 'sec'
-  ? svGroups().map(({s, it}) => `<h2 style="font-size:13pt">${esc(s.id ? secPath(s.id) : s.name)}</h2>${it.map(({p, n}) => `<p style="margin-bottom:0"><b>${esc(p.alias || p.title)}</b> <i>(${esc(svAuth(p))})</i>${esc(svTagsTxt(n))}</p><div>${md(n.content)}</div>`).join('')}`).join('')
+const svHtml = () => `<div style="font-family:'Times New Roman',serif;font-size:12pt"><h1 style="font-size:16pt">${esc(svTitle())}</h1>${SV.group !== 'paper'
+  ? svGroups().map(({s, it}) => `<h2 style="font-size:13pt">${esc(svGName(s))}</h2>${it.map(({p, n}) => `<p style="margin-bottom:0"><b>${esc(p.alias || p.title)}</b> <i>(${esc(svAuth(p))})</i>${esc(svLblG(n) + svTagsTxt(n))}</p><div>${md(n.content)}</div>`).join('')}`).join('')
   : svData().map(({p, ns}) => `<h2 style="font-size:13pt;margin-bottom:0">${esc(p.alias || p.title)}</h2><p style="margin-top:0"><i>${esc(svAuth(p))}</i></p>${ns.map(n => `<div>${SV.sec ? '' : `<b>[${esc(noteLabel(n))}]</b>`}${esc(svTagsTxt(n))} ${md(n.content)}</div>`).join('')}`).join('')}</div>`;
 async function copyText(text, host) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}

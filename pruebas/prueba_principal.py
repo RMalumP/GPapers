@@ -184,6 +184,38 @@ with sync_playwright() as pw:
     pg.evaluate("ctxClose(); F.group = true; render()")
     eq('agrupada: las secciones como filas plegables', pg.evaluate("[...document.querySelectorAll('#list .gbox h2.grp')].length > 0 && document.querySelectorAll('#list .zhd').length"), 1)
     pg.evaluate("F.group = false; setView('cards')")
+    # v0.40.82: panel derecho: el paper elegido se suelta (←, Esc u otro clic en su tarjeta) y la vista de todas las notas se agrupa de más formas
+    pg.evaluate("""db.tags.push({id: 'tgA', name: 'Clave', color: '#c0392b'}); db.sections.push({id: 'sA', name: 'Marco', description: '', color: '#2457c5'});
+      Object.assign(db.papers.find(p => p.id === 'a1'), {tagIds: ['tgA'], sectionIds: ['sA'], reading: 'leido', general: 'Idea general'});
+      db.papers.find(p => p.id === 'a1').notes.push({id: 'nt2', content: 'Con etiqueta', sectionId: 'sA', tags: ['método']});
+      db.papers.find(p => p.id === 'j1').notes.push({id: 'nt3', content: 'Nota de la sentencia', sectionId: ''}); render(); rpToggle(true)""")
+    pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(100)
+    eq('un clic en la tarjeta la elige y la ficha tiene «←» para soltarla', pg.evaluate("[RP.id, !!$('#rpIn .rph .rpbk'), $('#rpIn .rpt').textContent]"), ['a1', True, 'Ficha'])
+    pg.click('#rpIn .rpbk'); pg.wait_for_timeout(100)
+    eq('«←» la suelta y vuelve el resumen con «Abrir todas las notas»', pg.evaluate("[RP.id, KCUR, $('#rpIn .rpt').textContent, !!$('#rpIn .rphb2 .pri'), !!$('#rpIn .rpbk')]"), ['', '', 'Tu biblioteca', True, False])
+    pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(400)
+    pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(100)
+    eq('otro clic en la tarjeta elegida también la suelta', pg.evaluate("[RP.id, $('#list .kcur')?.dataset.id || '']"), ['', ''])
+    pg.dblclick('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(200)
+    eq('pero un doble clic no la suelta (el segundo clic no cuenta)', pg.evaluate("RP.id"), 'a1')
+    pg.evaluate("document.activeElement?.blur()")
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
+    eq('Esc en la lista también la suelta', pg.evaluate("RP.id"), '')
+    pg.evaluate("rpMenu({clientX: 900, clientY: 100, preventDefault() {}, stopPropagation() {}})")
+    eq('⋯ del panel: «📝 Todas las notas» siempre', pg.evaluate("[...document.querySelectorAll('#ctx button')].some(b => b.textContent.includes('Todas las notas'))"), True)
+    pg.evaluate("ctxClose(); rpAllNotes()"); pg.wait_for_timeout(100)
+    eq('«Agrupar» ofrece seis formas', pg.evaluate("[...document.querySelectorAll('#rpSv select')].find(s => s.closest('label').textContent.startsWith('Agrupar')).options.length"), 6)
+    sv = "(g => { SV.group = g; svDraw(); return [svTitle(), [...document.querySelectorAll('#rpSv #svB .svs h3')].map(h => h.textContent.trim())]; })"
+    eq('por etiqueta del paper', pg.evaluate(sv + "('ptag')"), ['Notas por etiqueta del paper', ['Clave (3)', 'Sin etiqueta (1)']])
+    eq('por etiqueta de la nota', pg.evaluate(sv + "('ntag')"), ['Notas por etiqueta de la nota', ['#método (1)', 'Sin etiqueta de nota (3)']])
+    eq('por estado de lectura', pg.evaluate(sv + "('read')"), ['Notas por estado de lectura', ['Por leer (1)', 'Leído (3)']])
+    eq('por año (recientes primero)', pg.evaluate(sv + "('year')"), ['Notas por año', ['2017 (1)', '2015 (3)']])
+    eq('fuera de «por sección», cada nota lleva su sección', pg.evaluate("SV.group = 'ptag'; svDraw(); $('#rpSv #svB .svs .nt .chip')?.textContent.trim()"), 'Nota general')
+    eq('el Markdown sigue la agrupación', pg.evaluate("svMarkdown().split('\\n\\n').filter(l => /^## (Clave|Sin etiqueta)$/.test(l))"), ['## Clave', '## Sin etiqueta'])
+    pg.evaluate("put(SV, 'order', 'yearD', svSet)")
+    eq('el orden «recientes primero» y la agrupación se recuerdan', pg.evaluate("[svData().map(r => r.p.id), uiState().sv]"), [['j1', 'a1'], {'group': 'ptag', 'order': 'yearD'}])
+    if shots: pg.screenshot(path=os.path.join(shots, '10_notas_por_etiqueta.png'))
+    pg.evaluate("rpSvEnd(); rpToggle(false); SV.group = 'paper'; SV.order = 'list'; db.tags.length = 0; db.sections = db.sections.filter(s => s.id !== 'sA'); render()")
     # ---- iconos propios (js/iconos.js; antes prueba_iconos.py): los emojis de la interfaz pasan a dibujos propios en los cinco estilos;
     # no se tocan los cuadros de texto, las <option> ni los textos del usuario marcados; en inglés se traduce igual
     URL = 'file://' + str(folder / 'index.html')

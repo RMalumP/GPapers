@@ -964,6 +964,7 @@ document.addEventListener('keydown', e => {
   if (k === 'ArrowDown' || k === 'j') { e.preventDefault(); kMove(1); }
   else if (k === 'ArrowUp' || k === 'k') { e.preventDefault(); kMove(-1); }
   else if ((k === '+' || k === '-') && viewOf() === 'list') { e.preventDefault(); zlAll(k === '+'); }   // todas desplegadas o plegadas
+  else if (k === 'Escape' && RP.on && RP.id && ($('#ctx')?.hidden ?? true)) rpClear();   // v0.40.82: con el panel abierto, Esc suelta el paper de la ficha
   else if (!has) return;
   else if (k === 'Enter' || k === 'o') { e.preventDefault(); openPaper(KCUR); }
   else if (k === ' ' || k === 'x') { e.preventDefault(); toggleSel(KCUR); const c = $(`#list [data-id="${KCUR}"] input[type=checkbox]`); if (c) c.checked = SEL.has(KCUR); }

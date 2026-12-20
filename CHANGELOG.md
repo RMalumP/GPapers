@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.82: soltar el paper de la ficha; todas las notas, agrupadas de más formas
+
+- **Panel derecho (ficha):** el paper elegido ya se puede soltar: botón **←** junto a «Ficha», **Esc** en la lista u **otro clic** en su tarjeta (un doble clic no cuenta). Vuelve el resumen de la biblioteca con «📝 Abrir todas las notas».
+- El **⋯ del panel** tiene siempre «📝 Todas las notas», haya o no un paper elegido.
+- **Vista de todas las notas:** «Agrupar» ofrece *por paper*, *por sección*, *por etiqueta del paper*, *por etiqueta de la nota*, *por estado de lectura* y *por año*. Fuera de «por paper», cada nota lleva el chip de su sección y sale en cada grupo al que pertenece.
+- «Orden de los papers» añade *por año (recientes primero)* y *añadidos hace poco*. La agrupación y el orden se recuerdan. Copiar y «Guardar .md» siguen la agrupación elegida.
+- Pruebas: prueba_principal pasa a 127.
+
 ## v0.40.81: la versión empieza por 0; 🔄 gira al sincronizar; 15 pruebas
 - **Número de versión**: la aplicación pasa a llamarse **v0.40.x** (antes v40.x): la serie 0 indica que aún está en desarrollo. Las notas antiguas conservan su número de entonces; la memoria de la app (`papers-v0.40.81`) sustituye sola a la anterior.
 - **🔄 gira mientras sincroniza**, en los cinco estilos de iconos (y con el emoji de texto): gira el dibujo sobre su centro, esté donde esté (cabecera, menú ⋯ del móvil). Si la sincronización dura poco, termina la vuelta empezada para que se vea. Con «reducir movimiento» del sistema, en vez de girar parpadea suave.

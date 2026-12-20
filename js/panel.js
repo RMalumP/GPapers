@@ -96,9 +96,10 @@ document.addEventListener('click', e => {   // un clic en una tarjeta o fila (no
   const el = e.target.closest?.('#list .card[data-id], #list tr.rw[data-id]'); if (!el) return;
   if (e.target.closest('button,a,input,label,select,textarea,summary,.chip,[contenteditable],[data-onclick],[data-oncontextmenu],.ntx')) return;
   if (String(getSelection?.() || '').trim()) return;   // estaba seleccionando texto
+  if (el.dataset.id === RP.id && e.detail === 1 && rpAct() === 'info') return rpClear();   // v0.40.82: otro clic en la elegida la suelta (no el segundo de un doble clic)
   KCUR = el.dataset.id; kMark();
 });
-function rpClear() { RP.id = ''; KCUR = ''; kMark(); rpDraw(true); }
+function rpClear() { RP.id = ''; KCUR = ''; kMark(); rpDraw(true); uiSoon(); }   // ← de la ficha, Esc en la lista u otro clic en la tarjeta elegida: vuelve el resumen de la biblioteca
 /* ---- La ficha ---- */
 const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).labels?.[k] : null) || FLBL[k]?.[baseT(p.type)] || FNAME[k] || k;
   return lblSplit(raw).l.replace(/\s\*$/, ''); };
@@ -148,7 +149,7 @@ function rpDraw(force) {
   const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
   const home = p ? '' : rpHome(), sig = p ? JSON.stringify(p) + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : 'H' + home;
   if (!force && sig === RP.sig) return; RP.sig = sig;
-  const st = box.scrollTop, head = t => `<div class="rph"><b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="rpEdit('${p.id}')" title="Editar el paper aquí, en el panel (todas las pestañas: datos, cita, notas…)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
+  const st = box.scrollTop, head = t => `<div class="rph">${p ? `<button class="sm rpbk" data-onclick="rpClear()" title="Soltar este paper y volver al resumen de la biblioteca (también Esc o un segundo clic en su tarjeta)" aria-label="Soltar el paper elegido">←</button>` : ''}<b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="rpEdit('${p.id}')" title="Editar el paper aquí, en el panel (todas las pestañas: datos, cita, notas…)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
   if (!p) { box.innerHTML = head('Tu biblioteca') + home; return; }
   const ab = rpAbs(p), rows = rpRows(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
   box.innerHTML = head('Ficha') + (pos === 'top' ? pv : '')
@@ -197,7 +198,7 @@ async function rpPrevMake(p, c) {
 }
 function rpMenu(e) {
   const P = rpPrevPos(), o = (v, t) => `<button data-onclick="ctxClose();rpPrevSet('${v}')">${tick(P === v)}${t}</button>`;
-  ctxShow(e, `<div class="ctxh">Vista previa del PDF</div>${o('top', 'Arriba')}${o('bottom', 'Abajo')}${o('off', 'No mostrar')}<hr><button data-onclick="ctxClose();rpWidthReset()">↔ Ancho normal</button>${RP.id ? '<button data-onclick="ctxClose();rpClear()">Quitar el paper elegido</button>' : ''}`);
+  ctxShow(e, `<div class="ctxh">Vista previa del PDF</div>${o('top', 'Arriba')}${o('bottom', 'Abajo')}${o('off', 'No mostrar')}<hr><button data-onclick="ctxClose();rpWidthReset()">↔ Ancho normal</button><hr><button data-onclick="ctxClose();rpAllNotes()">📝 Todas las notas</button>${RP.id ? '<button data-onclick="ctxClose();rpClear()">← Soltar el paper elegido</button>' : ''}`);
 }
 function rpPrevSet(v) { setCfg('rpPrev', ['top', 'bottom', 'off'].includes(v) ? v : 'top'); rpDraw(true); if ($('#cfg')?.open) drawCfg(); }
 /* ---- El visor de PDF dentro del panel (js/visor.js: VW.dock) ---- */
