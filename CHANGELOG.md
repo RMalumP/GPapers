@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## Complemento de Word 1.5 y .crx firmado al día
+
+- **Word: el panel vuelve a abrirse en la barra lateral.** Con el dominio `gpaper.es` activo en GitHub Pages, `rmalump.github.io/GPapers` redirige allí; `gpaper.es` no estaba entre los `AppDomains` del manifiesto y Word abría el panel en el navegador. Los dos manifiestos (`manifest.xml` 1.5.0.0 y `manifest-basico.xml` 1.1.0.0) cargan ya todo desde `gpaper.es` y lo tienen entre sus dominios (sigue la dirección antigua). Quien lo tenía instalado: descargar el zip de nuevo y ejecutar otra vez `instalar.cmd`.
+- **Extensión: el .crx firmado se había quedado en la 1.3.0** (icono antiguo y sin la dirección gpaper.es, por eso no conectaba con Drive). Nuevo flujo **«Extensión .crx»**: con el secret `GPAPERS_EXTENSION_PEM`, rehace y firma el .crx en cada cambio de la extensión en main y lo guarda en `navegador/dist`.
+
 ## v0.41.0: relaciones entre papers desde la bibliografía del PDF, tipos y un gráfico nuevo
 
 - **«Cita a» desde el PDF.** En el visor completo, la pestaña **📚 Referencias** empareja cada referencia con tu biblioteca (DOI, arXiv, título con autor o año; verde si es segura, amarillo si es dudosa), dice **en qué páginas se cita** y añade un **🔗** por fila y «🔗 Enlazar N como «cita a»». **✓ Abrir** sigue igual. Quitar una la recuerda para no proponerla otra vez (`relNo`). Las referencias autor-año («Lopez y Ruiz (2018)») también se detectan al pasar el ratón.

@@ -1,0 +1,54 @@
+# Rehace y firma la extensión de Chrome (.crx) cada vez que cambia la extensión en main, y la deja en navegador/dist
+# (lo que descarga Instalar → «Chrome firmado»). Sin esto, el .crx se quedaba en una versión vieja: la clave privada no está
+# en el repositorio, así que empaquetar.py solo podía rehacer el .zip y el .xpi.
+# Una sola vez: pon el secret GPAPERS_EXTENSION_PEM (Settings → Secrets and variables → Actions) con el contenido entero
+# de gpapers-extension.pem, desde «-----BEGIN PRIVATE KEY-----» hasta el final. Después, Actions → «Extensión .crx» → Run workflow.
+# Si falta el secret, avisa y no hace nada. empaquetar.py comprueba que la clave es la de clave-publica.txt (el identificador no cambia).
+name: Extensión .crx
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'navegador/extension/**'
+      - 'navegador/empaquetar.py'
+      - 'navegador/clave-publica.txt'
+permissions:
+  contents: write
+concurrency:
+  group: extension-crx
+  cancel-in-progress: false
+jobs:
+  firmar:
+    runs-on: ubuntu-latest
+    env:
+      HAY_CLAVE: ${{ secrets.GPAPERS_EXTENSION_PEM != '' }}
+    steps:
+      - if: env.HAY_CLAVE != 'true'
+        run: |
+          echo "::warning::Falta el secret GPAPERS_EXTENSION_PEM, así que el .crx no se rehace (el .zip y el .xpi no dependen de él)."
+      - if: env.HAY_CLAVE == 'true'
+        uses: actions/checkout@v4
+      - if: env.HAY_CLAVE == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: env.HAY_CLAVE == 'true'
+        name: Empaquetar y firmar
+        env:
+          PEM: ${{ secrets.GPAPERS_EXTENSION_PEM }}
+        run: |
+          pip install --quiet cryptography
+          umask 077
+          printf '%s\n' "$PEM" > "$RUNNER_TEMP/clave.pem"
+          python3 navegador/empaquetar.py --clave "$RUNNER_TEMP/clave.pem"
+          rm -f "$RUNNER_TEMP/clave.pem"
+      - if: env.HAY_CLAVE == 'true'
+        name: Guardar en main
+        run: |
+          git add navegador/dist
+          if git diff --cached --quiet; then echo "Nada nuevo en navegador/dist."; exit 0; fi
+          v=$(grep -m1 "^VERSION" navegador/empaquetar.py | cut -d"'" -f2)
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Extensión $v: .crx firmado al día (flujo «Extensión .crx»)"
+          git push

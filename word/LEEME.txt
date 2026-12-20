@@ -13,4 +13,4 @@ Si tu Word no carga el complemento, cambia manifest.xml por manifest-basico.xml
 (renombralo a manifest.xml) y vuelve a ejecutar instalar.cmd: es el mismo complemento, sin boton ni atajos.
 
 Para quitarlo: doble clic en "desinstalar.cmd".
-Todo el complemento se carga desde https://rmalump.github.io/GPapers/word/ : se actualiza solo.
+Todo el complemento se carga desde https://gpaper.es/word/ : se actualiza solo.

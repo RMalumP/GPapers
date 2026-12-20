@@ -4,15 +4,16 @@
      Si tu Word no lo carga, usa manifest-basico.xml (el mismo complemento, sin botón ni atajos). -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10</Id>
-  <Version>1.4.0.0</Version>
+  <Version>1.5.0.0</Version>
   <ProviderName>GPaper</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   <DisplayName DefaultValue="GPaper"/>
   <Description DefaultValue="Cita desde tu biblioteca de GPaper: citas y bibliografía que se actualizan solas, en tus estilos."/>
-  <IconUrl DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
-  <HighResolutionIconUrl DefaultValue="https://rmalump.github.io/GPapers/icon-512.png"/>
+  <IconUrl DefaultValue="https://gpaper.es/icon-192.png"/>
+  <HighResolutionIconUrl DefaultValue="https://gpaper.es/icon-512.png"/>
   <SupportUrl DefaultValue="https://github.com/rmalump/gpapers"/>
   <AppDomains>
+    <AppDomain>https://gpaper.es</AppDomain>
     <AppDomain>https://rmalump.github.io</AppDomain>
     <AppDomain>https://accounts.google.com</AppDomain>
     <AppDomain>https://sesion.gpaper.es</AppDomain>
@@ -22,7 +23,7 @@
     <Host Name="Document"/>
   </Hosts>
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://rmalump.github.io/GPapers/word/panel.html"/>
+    <SourceLocation DefaultValue="https://gpaper.es/word/panel.html"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
@@ -265,82 +266,82 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16x16" DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
-        <bt:Image id="Icon.32x32" DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
-        <bt:Image id="Icon.80x80" DefaultValue="https://rmalump.github.io/GPapers/icon-192.png"/>
-        <bt:Image id="I.citar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/citar-16.png"/>
-        <bt:Image id="I.citar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/citar-32.png"/>
-        <bt:Image id="I.citar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/citar-80.png"/>
-        <bt:Image id="I.buscar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/buscar-16.png"/>
-        <bt:Image id="I.buscar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/buscar-32.png"/>
-        <bt:Image id="I.buscar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/buscar-80.png"/>
-        <bt:Image id="I.actualizar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/actualizar-16.png"/>
-        <bt:Image id="I.actualizar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/actualizar-32.png"/>
-        <bt:Image id="I.actualizar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/actualizar-80.png"/>
-        <bt:Image id="I.biblio.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/biblio-16.png"/>
-        <bt:Image id="I.biblio.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/biblio-32.png"/>
-        <bt:Image id="I.biblio.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/biblio-80.png"/>
-        <bt:Image id="I.claves.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/claves-16.png"/>
-        <bt:Image id="I.claves.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/claves-32.png"/>
-        <bt:Image id="I.claves.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/claves-80.png"/>
-        <bt:Image id="I.revisar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-16.png"/>
-        <bt:Image id="I.revisar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-32.png"/>
-        <bt:Image id="I.revisar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/revisar-80.png"/>
-        <bt:Image id="I.editar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editar-16.png"/>
-        <bt:Image id="I.editar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editar-32.png"/>
-        <bt:Image id="I.editar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editar-80.png"/>
-        <bt:Image id="I.anadir.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/anadir-16.png"/>
-        <bt:Image id="I.anadir.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/anadir-32.png"/>
-        <bt:Image id="I.anadir.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/anadir-80.png"/>
-        <bt:Image id="I.editbib.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editbib-16.png"/>
-        <bt:Image id="I.editbib.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editbib-32.png"/>
-        <bt:Image id="I.editbib.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/editbib-80.png"/>
-        <bt:Image id="I.pdf.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-16.png"/>
-        <bt:Image id="I.pdf.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-32.png"/>
-        <bt:Image id="I.pdf.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/pdf-80.png"/>
-        <bt:Image id="I.lecturas.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/lecturas-16.png"/>
-        <bt:Image id="I.lecturas.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/lecturas-32.png"/>
-        <bt:Image id="I.lecturas.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/lecturas-80.png"/>
-        <bt:Image id="I.exportar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/exportar-16.png"/>
-        <bt:Image id="I.exportar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/exportar-32.png"/>
-        <bt:Image id="I.exportar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/exportar-80.png"/>
-        <bt:Image id="I.estilo.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-16.png"/>
-        <bt:Image id="I.estilo.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-32.png"/>
-        <bt:Image id="I.estilo.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/estilo-80.png"/>
-        <bt:Image id="I.orden.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/orden-16.png"/>
-        <bt:Image id="I.orden.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/orden-32.png"/>
-        <bt:Image id="I.orden.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/orden-80.png"/>
-        <bt:Image id="I.numerar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/numerar-16.png"/>
-        <bt:Image id="I.numerar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/numerar-32.png"/>
-        <bt:Image id="I.numerar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/numerar-80.png"/>
-        <bt:Image id="I.aqui.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/aqui-16.png"/>
-        <bt:Image id="I.aqui.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/aqui-32.png"/>
-        <bt:Image id="I.aqui.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/aqui-80.png"/>
-        <bt:Image id="I.otrabib.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/otrabib-16.png"/>
-        <bt:Image id="I.otrabib.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/otrabib-32.png"/>
-        <bt:Image id="I.otrabib.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/otrabib-80.png"/>
-        <bt:Image id="I.apartado.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/apartado-16.png"/>
-        <bt:Image id="I.apartado.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/apartado-32.png"/>
-        <bt:Image id="I.apartado.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/apartado-80.png"/>
-        <bt:Image id="I.destino.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/destino-16.png"/>
-        <bt:Image id="I.destino.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/destino-32.png"/>
-        <bt:Image id="I.destino.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/destino-80.png"/>
-        <bt:Image id="I.tabla.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/tabla-16.png"/>
-        <bt:Image id="I.tabla.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/tabla-32.png"/>
-        <bt:Image id="I.tabla.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/tabla-80.png"/>
-        <bt:Image id="I.titulos.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/titulos-16.png"/>
-        <bt:Image id="I.titulos.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/titulos-32.png"/>
-        <bt:Image id="I.titulos.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/titulos-80.png"/>
-        <bt:Image id="I.ajustes.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/ajustes-16.png"/>
-        <bt:Image id="I.ajustes.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/ajustes-32.png"/>
-        <bt:Image id="I.ajustes.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/ajustes-80.png"/>
-        <bt:Image id="I.entregar.16" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/entregar-16.png"/>
-        <bt:Image id="I.entregar.32" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/entregar-32.png"/>
-        <bt:Image id="I.entregar.80" DefaultValue="https://rmalump.github.io/GPapers/word/iconos/entregar-80.png"/>
+        <bt:Image id="Icon.16x16" DefaultValue="https://gpaper.es/icon-192.png"/>
+        <bt:Image id="Icon.32x32" DefaultValue="https://gpaper.es/icon-192.png"/>
+        <bt:Image id="Icon.80x80" DefaultValue="https://gpaper.es/icon-192.png"/>
+        <bt:Image id="I.citar.16" DefaultValue="https://gpaper.es/word/iconos/citar-16.png"/>
+        <bt:Image id="I.citar.32" DefaultValue="https://gpaper.es/word/iconos/citar-32.png"/>
+        <bt:Image id="I.citar.80" DefaultValue="https://gpaper.es/word/iconos/citar-80.png"/>
+        <bt:Image id="I.buscar.16" DefaultValue="https://gpaper.es/word/iconos/buscar-16.png"/>
+        <bt:Image id="I.buscar.32" DefaultValue="https://gpaper.es/word/iconos/buscar-32.png"/>
+        <bt:Image id="I.buscar.80" DefaultValue="https://gpaper.es/word/iconos/buscar-80.png"/>
+        <bt:Image id="I.actualizar.16" DefaultValue="https://gpaper.es/word/iconos/actualizar-16.png"/>
+        <bt:Image id="I.actualizar.32" DefaultValue="https://gpaper.es/word/iconos/actualizar-32.png"/>
+        <bt:Image id="I.actualizar.80" DefaultValue="https://gpaper.es/word/iconos/actualizar-80.png"/>
+        <bt:Image id="I.biblio.16" DefaultValue="https://gpaper.es/word/iconos/biblio-16.png"/>
+        <bt:Image id="I.biblio.32" DefaultValue="https://gpaper.es/word/iconos/biblio-32.png"/>
+        <bt:Image id="I.biblio.80" DefaultValue="https://gpaper.es/word/iconos/biblio-80.png"/>
+        <bt:Image id="I.claves.16" DefaultValue="https://gpaper.es/word/iconos/claves-16.png"/>
+        <bt:Image id="I.claves.32" DefaultValue="https://gpaper.es/word/iconos/claves-32.png"/>
+        <bt:Image id="I.claves.80" DefaultValue="https://gpaper.es/word/iconos/claves-80.png"/>
+        <bt:Image id="I.revisar.16" DefaultValue="https://gpaper.es/word/iconos/revisar-16.png"/>
+        <bt:Image id="I.revisar.32" DefaultValue="https://gpaper.es/word/iconos/revisar-32.png"/>
+        <bt:Image id="I.revisar.80" DefaultValue="https://gpaper.es/word/iconos/revisar-80.png"/>
+        <bt:Image id="I.editar.16" DefaultValue="https://gpaper.es/word/iconos/editar-16.png"/>
+        <bt:Image id="I.editar.32" DefaultValue="https://gpaper.es/word/iconos/editar-32.png"/>
+        <bt:Image id="I.editar.80" DefaultValue="https://gpaper.es/word/iconos/editar-80.png"/>
+        <bt:Image id="I.anadir.16" DefaultValue="https://gpaper.es/word/iconos/anadir-16.png"/>
+        <bt:Image id="I.anadir.32" DefaultValue="https://gpaper.es/word/iconos/anadir-32.png"/>
+        <bt:Image id="I.anadir.80" DefaultValue="https://gpaper.es/word/iconos/anadir-80.png"/>
+        <bt:Image id="I.editbib.16" DefaultValue="https://gpaper.es/word/iconos/editbib-16.png"/>
+        <bt:Image id="I.editbib.32" DefaultValue="https://gpaper.es/word/iconos/editbib-32.png"/>
+        <bt:Image id="I.editbib.80" DefaultValue="https://gpaper.es/word/iconos/editbib-80.png"/>
+        <bt:Image id="I.pdf.16" DefaultValue="https://gpaper.es/word/iconos/pdf-16.png"/>
+        <bt:Image id="I.pdf.32" DefaultValue="https://gpaper.es/word/iconos/pdf-32.png"/>
+        <bt:Image id="I.pdf.80" DefaultValue="https://gpaper.es/word/iconos/pdf-80.png"/>
+        <bt:Image id="I.lecturas.16" DefaultValue="https://gpaper.es/word/iconos/lecturas-16.png"/>
+        <bt:Image id="I.lecturas.32" DefaultValue="https://gpaper.es/word/iconos/lecturas-32.png"/>
+        <bt:Image id="I.lecturas.80" DefaultValue="https://gpaper.es/word/iconos/lecturas-80.png"/>
+        <bt:Image id="I.exportar.16" DefaultValue="https://gpaper.es/word/iconos/exportar-16.png"/>
+        <bt:Image id="I.exportar.32" DefaultValue="https://gpaper.es/word/iconos/exportar-32.png"/>
+        <bt:Image id="I.exportar.80" DefaultValue="https://gpaper.es/word/iconos/exportar-80.png"/>
+        <bt:Image id="I.estilo.16" DefaultValue="https://gpaper.es/word/iconos/estilo-16.png"/>
+        <bt:Image id="I.estilo.32" DefaultValue="https://gpaper.es/word/iconos/estilo-32.png"/>
+        <bt:Image id="I.estilo.80" DefaultValue="https://gpaper.es/word/iconos/estilo-80.png"/>
+        <bt:Image id="I.orden.16" DefaultValue="https://gpaper.es/word/iconos/orden-16.png"/>
+        <bt:Image id="I.orden.32" DefaultValue="https://gpaper.es/word/iconos/orden-32.png"/>
+        <bt:Image id="I.orden.80" DefaultValue="https://gpaper.es/word/iconos/orden-80.png"/>
+        <bt:Image id="I.numerar.16" DefaultValue="https://gpaper.es/word/iconos/numerar-16.png"/>
+        <bt:Image id="I.numerar.32" DefaultValue="https://gpaper.es/word/iconos/numerar-32.png"/>
+        <bt:Image id="I.numerar.80" DefaultValue="https://gpaper.es/word/iconos/numerar-80.png"/>
+        <bt:Image id="I.aqui.16" DefaultValue="https://gpaper.es/word/iconos/aqui-16.png"/>
+        <bt:Image id="I.aqui.32" DefaultValue="https://gpaper.es/word/iconos/aqui-32.png"/>
+        <bt:Image id="I.aqui.80" DefaultValue="https://gpaper.es/word/iconos/aqui-80.png"/>
+        <bt:Image id="I.otrabib.16" DefaultValue="https://gpaper.es/word/iconos/otrabib-16.png"/>
+        <bt:Image id="I.otrabib.32" DefaultValue="https://gpaper.es/word/iconos/otrabib-32.png"/>
+        <bt:Image id="I.otrabib.80" DefaultValue="https://gpaper.es/word/iconos/otrabib-80.png"/>
+        <bt:Image id="I.apartado.16" DefaultValue="https://gpaper.es/word/iconos/apartado-16.png"/>
+        <bt:Image id="I.apartado.32" DefaultValue="https://gpaper.es/word/iconos/apartado-32.png"/>
+        <bt:Image id="I.apartado.80" DefaultValue="https://gpaper.es/word/iconos/apartado-80.png"/>
+        <bt:Image id="I.destino.16" DefaultValue="https://gpaper.es/word/iconos/destino-16.png"/>
+        <bt:Image id="I.destino.32" DefaultValue="https://gpaper.es/word/iconos/destino-32.png"/>
+        <bt:Image id="I.destino.80" DefaultValue="https://gpaper.es/word/iconos/destino-80.png"/>
+        <bt:Image id="I.tabla.16" DefaultValue="https://gpaper.es/word/iconos/tabla-16.png"/>
+        <bt:Image id="I.tabla.32" DefaultValue="https://gpaper.es/word/iconos/tabla-32.png"/>
+        <bt:Image id="I.tabla.80" DefaultValue="https://gpaper.es/word/iconos/tabla-80.png"/>
+        <bt:Image id="I.titulos.16" DefaultValue="https://gpaper.es/word/iconos/titulos-16.png"/>
+        <bt:Image id="I.titulos.32" DefaultValue="https://gpaper.es/word/iconos/titulos-32.png"/>
+        <bt:Image id="I.titulos.80" DefaultValue="https://gpaper.es/word/iconos/titulos-80.png"/>
+        <bt:Image id="I.ajustes.16" DefaultValue="https://gpaper.es/word/iconos/ajustes-16.png"/>
+        <bt:Image id="I.ajustes.32" DefaultValue="https://gpaper.es/word/iconos/ajustes-32.png"/>
+        <bt:Image id="I.ajustes.80" DefaultValue="https://gpaper.es/word/iconos/ajustes-80.png"/>
+        <bt:Image id="I.entregar.16" DefaultValue="https://gpaper.es/word/iconos/entregar-16.png"/>
+        <bt:Image id="I.entregar.32" DefaultValue="https://gpaper.es/word/iconos/entregar-32.png"/>
+        <bt:Image id="I.entregar.80" DefaultValue="https://gpaper.es/word/iconos/entregar-80.png"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://github.com/rmalump/gpapers/blob/main/word/LEEME.md"/>
-        <bt:Url id="Taskpane.Url" DefaultValue="https://rmalump.github.io/GPapers/word/panel.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://gpaper.es/word/panel.html"/>
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="GetStarted.Title" DefaultValue="GPaper está listo"/>
@@ -448,5 +449,5 @@
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>
-  <ExtendedOverrides Url="https://rmalump.github.io/GPapers/word/atajos.json"/>
+  <ExtendedOverrides Url="https://gpaper.es/word/atajos.json"/>
 </OfficeApp>
