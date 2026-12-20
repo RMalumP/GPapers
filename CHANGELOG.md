@@ -2,6 +2,16 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.84: notas (fase 3): la pestaña «Notas» de cada paper
+
+- **Barra arriba** (fija al desplazarse): buscar en las notas del paper (sin distinguir mayúsculas ni tildes; las que coinciden se abren y se cuenta «n de m»), filtrar por sección y **▸ / ▾** para plegar o desplegar todas. Al redibujar el editor el filtro sigue puesto; lo escrito no se toca.
+- **«Anotaciones del PDF»** se ve como lista de citas, con su comentario y su **página, que abre el PDF en ella** (en el visor que ya está abierto, en el panel o como siempre). «✎ Editar» pasa a su texto y «👁 Ver» vuelve a la lista.
+- **Menos marcos:** «Aa» flota en la esquina de la nota y solo se ve al pasar el ratón o al escribir; ya no deja una línea vacía.
+- **«+ Añadir nota»** queda fijo abajo, siempre a mano.
+- **Ficha del panel:** el bloque «Notas» enseña las 3 primeras, «Ver todas (n)» y «📝 Editar las notas». Las citas del PDF salen también como lista en la ficha y en las notas desplegadas de la lista.
+- ✎ desde la vista de todas las notas abre también las «Anotaciones del PDF» en su texto.
+- Pruebas: prueba_principal pasa a 152.
+
 ## v0.40.83: notas (fases 1 y 2): buscador compacto y notas más legibles
 
 - **Buscador en una sola fila:** buscar · **Filtros (n)** · **Ver ▾** · **Exportar ▾**. Los desplegables (sección, etiqueta del paper, etiqueta de la nota, lectura y «Solo la lista actual») solo salen al pulsar «Filtros»; los filtros puestos se ven como chips con ✕ («Quitar todos» si hay varios).

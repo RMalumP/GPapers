@@ -293,6 +293,41 @@ function lkSearch() {
   const q = norm($('#lkQ').value), L = db.papers.filter(p => p.id !== D.id && (!q || norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q))).slice(0, 10);
   $('#lkR').innerHTML = L.map(p => `<button class="lkr" data-onclick="put(LK,'pid','${p.id}',lkDraw)">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
 }
+/* ===== v0.40.84: la pestaña «Notas» del editor: una barra para buscar en las notas del paper, filtrar por sección y plegar o desplegar todo
+   (sin redibujar: lo escrito y el cursor se quedan como están). Las notas «Anotaciones del PDF» se ven como lista de citas con su página
+   (que abre el PDF en ella); «✎ Editar» pasa a su texto. «Aa» solo se ve al pasar el ratón o al escribir en la nota. ===== */
+const NT = {q: '', sec: '', id: ''}, NT_ED = new Set();
+const ntAnn = n => /^annpdf\d/.test(n.id || '') || /^Anotaciones del (PDF|EPUB)\b/.test(String(n.content || '').trim());
+function ntBar() {
+  if (D?.id !== NT.id) { NT.id = D?.id; NT.q = ''; NT.sec = ''; }   // otro paper: la búsqueda empieza de cero
+  if (!D || !D.notes.length && !String(D.general || '').trim()) return '';
+  const S = [...new Set(D.notes.map(n => n.sectionId || ''))]; if (NT.sec && !S.includes(NT.sec)) NT.sec = '';
+  return `<div class="ntbar"><input type="search" class="ntq" value="${esc(NT.q)}" placeholder="Buscar en las notas de este paper…" aria-label="Buscar en las notas de este paper" data-oninput="ntFilt(this.value)">`
+    + (S.length > 1 ? `<select class="ntsec" aria-label="Sección" data-onchange="ntSec(this.value)"><option value="">Todas las secciones</option>${S.map(id => `<option value="${esc(id)}" ${NT.sec === id ? 'selected' : ''}>${esc(id ? secPath(id) || secName(id) : 'Sin sección')}</option>`).join('')}</select>` : '')
+    + (D.notes.length > 1 ? `<button class="sm" data-onclick="ntFoldAll(true)" title="Plegar todas las notas" aria-label="Plegar todas las notas">▸</button><button class="sm" data-onclick="ntFoldAll(false)" title="Desplegar todas las notas" aria-label="Desplegar todas las notas">▾</button>` : '')
+    + `<small class="ntn" aria-live="polite"></small></div>`;
+}
+function ntFilt(v) { NT.q = v; ntApply(); }
+function ntSec(v) { NT.sec = v; ntApply(); }
+function ntApply() {   // muestra solo las notas que coinciden (texto y sección); las que coinciden y estaban plegadas se abren
+  const d = $('#dlg'); if (!d?.open && !d?.innerHTML || tab !== 'notes') return; const q = norm(NT.q).trim(); let k = 0, all = 0;
+  d.querySelectorAll('details.nfold[data-nid]').forEach(el => { const n = D.notes.find(x => x.id === el.dataset.nid); all++;
+    const ok = (!NT.sec || el.dataset.sec === NT.sec) && (!q || norm(String(n?.content || '') + ' ' + ntagsOf(n).join(' ')).includes(q)); el.hidden = !ok; if (ok) { k++; if (q && !el.open) el.open = true; } });
+  const g = d.querySelector('.nbox[data-key="gen"]'), gb = g?.previousElementSibling?.matches?.('h2.grp') ? g.previousElementSibling : null;
+  const gok = !NT.sec && (!q || norm(D.general || '').includes(q)); if (g && (q || NT.sec)) { g.hidden = !gok; if (gb) gb.hidden = !gok; } else if (g) { g.hidden = false; if (gb) gb.hidden = false; }
+  const m = d.querySelector('.ntbar .ntn'); if (m) m.textContent = q || NT.sec ? `${k} de ${all}` : '';
+}
+function ntFoldAll(on) { const d = $('#dlg'); d.querySelectorAll('details.nfold[data-nid]').forEach(el => { el.open = !on; setHas(NOTE_FOLD, el.dataset.nid, on); }); }
+function ntEdit(id) { setHas(NT_ED, id, !NT_ED.has(id)); const el = $(`#dlg details.nfold[data-nid="${CSS.escape(id)}"]`); if (!el) return;
+  const on = NT_ED.has(id), n = D.notes.find(x => x.id === id); el.classList.toggle('nedit', on); el.open = true;
+  const b = el.querySelector('.ntedb'); if (b) { b.textContent = on ? '👁 Ver' : '✎ Editar'; b.title = on ? 'Volver a ver las citas, con sus páginas' : 'Editar el texto de esta nota'; }
+  if (on) el.querySelector('.ned')?.focus(); else { const v = el.querySelector('.nview'); if (v && n) v.innerHTML = svMd(D, n); } }
+function ntPg(id, n, pg) {   // p. N de una cita en el editor: en el visor que ya está abierto (editor al lado del PDF), en el panel o como siempre
+  const d = $('#dlg');
+  if (VW.open && VW.src?.kind === 'paper' && VW.src.id === id && VW.src.n === n) { if (rpVwOn()) { rpGo('vw'); rpShow(); } else if (d.classList.contains('vwdock') && !d.classList.contains('rpdock') && typeof vwNotesHide === 'function') vwNotesHide(); return vwGo(pg - 1); }
+  if (d.open && !d.classList.contains('vwdock')) return pdfOpen(id, n, null, pg - 1);
+  svPg(id, n, pg);
+}
 function lkInsert(code) { $('#lk').close(); edInsert(LK.key, code, true); }
 /* ===== Vista de notas (📄): por sección, etiqueta del paper, etiqueta de la nota, lectura o solo la lista actual; agrupadas por paper, sección, etiqueta, lectura o año.
    v40.61: también se abre dentro del panel derecho (SV.dock: «Abrir todas las notas» de la ficha vacía) ===== */
@@ -397,7 +432,7 @@ function svMd(p, n) {   // el texto de la nota: las líneas «cita» (p. N) van 
   L.forEach((line, i) => {
     const h = i === 0 && /^Anotaciones del (PDF|EPUB)( «.*»)?$/.exec(line.trim()); if (h) { out.push(`<div class="svah">${esc(line.trim())}</div>`); return; }
     const m = SV_QL.exec(line);
-    if (m) { fb(); qs.push(`<li><span class="svqt">${mdInline(m[1])}</span> ${pn ? `<button class="svpg" data-onclick="svPg('${p.id}',${pn},${+m[2]})" title="Abrir el PDF en la página ${m[2]}">p. ${m[2]}</button>` : `<small>p. ${m[2]}</small>`}</li>`); return; }
+    if (m) { fb(); qs.push(`<li><span class="svqt">${mdInline(m[1])}</span> ${pn ? `<button class="svpg" data-onclick="${p === D ? 'ntPg' : 'svPg'}('${p.id}',${pn},${+m[2]})" title="Abrir el PDF en la página ${m[2]}">p. ${m[2]}</button>` : `<small>p. ${m[2]}</small>`}</li>`); return; }
     if (!line.trim()) { if (qs.length) return; buf.push(line); return; }
     if (qs.length && !/^\s*«/.test(line)) { qs[qs.length - 1] = qs[qs.length - 1].replace(/<\/li>$/, `<div class="svqm">${mdInline(line)}</div></li>`); return; }   // el comentario de esa cita
     fq(); buf.push(line);
@@ -412,7 +447,8 @@ function svPg(id, n, pg) {   // p. N de una cita: el PDF en esa página (en el p
 }
 function svEdit(pid, nid) {   // ✎ de una nota: el editor de ese paper, en esa nota
   if (!db.papers.some(p => p.id === pid)) return;
-  const go = () => { const b = $(`#dlg .nbox[data-key="${CSS.escape(nid)}"]`); if (!b) return; b.scrollIntoView({block: 'center'}); b.querySelector('.ned')?.focus(); };
+  const go = () => { const f = $(`#dlg details.nfold[data-nid="${CSS.escape(nid)}"]`); if (f) { NT.q = ''; NT.sec = ''; const q = $('#dlg .ntq'); if (q) q.value = ''; ntApply(); f.open = true; if (f.classList.contains('nann') && !f.classList.contains('nedit')) ntEdit(nid); }   // las «Anotaciones del PDF», en su texto
+    const b = $(`#dlg .nbox[data-key="${CSS.escape(nid)}"]`); if (!b) return; b.scrollIntoView({block: 'center'}); b.querySelector('.ned')?.focus(); };
   if (SV.dock || rpCan()) { if (!SV.dock) $('#sv').close(); rpNotes(pid); setTimeout(go, 60); return; }
   $('#sv').close(); openPaper(pid, false, 'notes'); setTimeout(go, 60);
 }

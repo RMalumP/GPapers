@@ -416,6 +416,13 @@ details.dg>.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}details.dg .t
 /* v40.6: ficha (cita, notas plegables, relacionados en una lista) */
 .cbar{gap:6px 14px}.cbopt>summary{cursor:pointer;font-size:calc(13px * var(--fz,1));font-weight:600;color:var(--pri)}.cbopt>summary .cbsum{font-size:calc(12px * var(--fz,1));font-weight:400;color:var(--fg);opacity:.7}.cbopt[open]>.cbg{margin-top:6px}
 .cbtns{flex-wrap:wrap;gap:6px}
+/* v0.40.84: la pestaña «Notas» del editor */
+.ntbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px;position:sticky;top:0;z-index:3;background:var(--bg);padding:4px 0}
+.ntbar .ntq{flex:1 1 160px;min-width:0;width:auto}.ntbar .ntsec{flex:0 1 190px;min-width:0;width:auto}.ntbar .ntn{opacity:.65;white-space:nowrap}
+details.nfold.nann:not(.nedit) .nbox{display:none}details.nfold.nann.nedit .nview{display:none}
+.nview{padding:6px 12px 10px}.nview .svqs{margin:2px 0}
+.nbox{position:relative}.nbox .fmth{transition:opacity .15s}.nbox .fmtw:not(.open){position:absolute;top:4px;right:4px;padding:0;z-index:1}.nbox:not(:focus-within):not(:hover) .fmtw:not(.open) .fmth{opacity:0}
+.naddb{display:flex;flex-wrap:wrap;gap:6px;position:sticky;bottom:0;z-index:2;background:var(--bg);padding:8px 0 4px;margin-top:4px;border-top:1px solid var(--bd)}
 details.nfold{padding:0}details.nfold>summary{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;list-style:none}details.nfold>summary::-webkit-details-marker{display:none}
 details.nfold>summary::before{content:"▸";transition:transform .15s;display:inline-block;opacity:.6}details.nfold[open]>summary::before{transform:rotate(90deg)}details.nfold[open]>summary{border-bottom:1px solid var(--bd)}
 details.nfold>summary .npv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.65}details.nfold[open]>summary .npv{visibility:hidden}details.nfold>summary .nmore{margin-left:auto;padding:1px 9px}details.nfold>:not(summary){margin:8px 10px 10px}
@@ -585,6 +592,7 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 .rphs b{font-size:calc(20px * var(--fz,1))}.rphs small{opacity:.75}
 .rphr{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(13px * var(--fz,1));margin-bottom:10px}
 .rphbar{flex:1 1 100%;display:flex;height:8px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--fg) 12%,transparent)}
+.rpnts.cut .nts>:nth-child(n+4){display:none}.rpntb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .rphb2{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .rphl{margin:0 0 10px;padding-left:18px;font-size:calc(13px * var(--fz,1));opacity:.85}
 .rph4{margin:10px 0 4px;font-size:calc(13px * var(--fz,1))}.rphrec{display:flex;flex-direction:column;gap:2px}.rphrec .rec{text-align:left}
