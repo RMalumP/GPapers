@@ -2,6 +2,21 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.88: las notas dicen de dónde salen y qué es cada cosa del PDF
+
+- Cada nota lleva una etiqueta: **✍ Tuya** (escrita en la pestaña «Notas») o **📄 Del PDF** (las «Anotaciones del PDF» traídas del PDF o EPUB). Sale en «Todas las notas», en la ficha, en la lista y en la pestaña «Notas» del editor; las tuyas llevan además una raya azul a la izquierda.
+- Dentro de las del PDF se distingue cada cosa: **🖍 subrayado** (el texto, sombreado en amarillo, y debajo **💬 su comentario** en un globo), **💬 nota puesta en el PDF** (la nota adhesiva, con su texto, en azul) y **▭ zona o trazo** sin texto. Antes una nota del PDF salía como un «(p. 4)» suelto con el texto debajo. También con el formato Markdown de las anotaciones.
+- **Filtros → Tipo de nota**: todas, solo las escritas por ti o solo las traídas del PDF (se recuerda, como los demás filtros).
+- En tus notas, un párrafo separado por una línea en blanco después de una cita «…» (p. N) ya no se pega a la cita como si fuera su comentario.
+- Pruebas: prueba_principal pasa a 163.
+
+## v0.40.87: si el servidor de sesión está bloqueado, ya no pide volver a conectar
+
+- Cuando `sesion.gpaper.es` no contesta (por ejemplo, bloqueado durante un partido de LaLiga) y ya tenías sesión, la app **ya no abre la ventana de Google ni pide «Volver a conectar»**: el botón de sincronizar se pone ámbar («El servidor de sesión no contesta»), los cambios se quedan guardados aquí y se envían solos cuando el servidor vuelve (se reintenta a los 5 minutos y al recuperar la red).
+- En ese botón: «↻ Volver a probar el servidor» y «🪟 Usar la ventana de Google mientras tanto» (la de siempre, una hora de acceso), por si hace falta sincronizar ya.
+- Las peticiones al servidor se cortan a los 12 s en vez de quedarse colgadas.
+- Pruebas: prueba_compartir pasa a 88.
+
 ## v0.40.86: notas (fase 5): «Tu biblioteca» lleva a las notas
 
 - Sin paper elegido, el panel tiene un bloque **Notas**: un buscador (Intro abre todas las notas con esa búsqueda y lo encontrado resaltado), «📝 Abrir todas las notas» y **«Verlas» por sección, por etiqueta, por etiqueta de nota, por lectura o por año** con un clic.

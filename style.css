@@ -193,7 +193,7 @@ aside.min #sg-search .sgh input{display:none}
 #syncBtn{position:relative}.syl{margin-left:6px}#syncBtn:not([data-st=off]) .syl{display:none}#syncBtn[hidden]{display:none}.syi{display:inline-block}
 .syb{position:absolute;right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--card);display:none}
 #syncBtn:not([data-st=off]) .syb{display:block}#syncBtn[data-st=ok] .syb{background:#27ae60}#syncBtn[data-st=busy] .syb{background:var(--pri)}
-#syncBtn[data-st=pend] .syb,#syncBtn[data-st=manual] .syb,#syncBtn[data-st=wait] .syb,#syncBtn[data-st=reconnect] .syb{background:#e0a100}#syncBtn[data-st=error] .syb{background:var(--red)}
+#syncBtn[data-st=pend] .syb,#syncBtn[data-st=manual] .syb,#syncBtn[data-st=wait] .syb,#syncBtn[data-st=reconnect] .syb,#syncBtn[data-st=srv] .syb{background:#e0a100}#syncBtn[data-st=error] .syb{background:var(--red)}
 html.sybusy #syncBtn .syi:not(:has(svg)){animation:sySpin .9s linear infinite}@keyframes sySpin{to{transform:rotate(360deg)}}   /* emoji de texto */
 html.sybusy svg.gi[data-e^="🔄"]{transform-origin:50% 50%;animation:sySpin .9s linear infinite}   /* v0.40.81: el dibujo propio gira sobre su centro, en cualquier sitio donde se vea */
 @media(prefers-reduced-motion:reduce){html.sybusy #syncBtn .syi,html.sybusy svg.gi[data-e^="🔄"]{animation:syPulse 1.2s ease-in-out infinite}@keyframes syPulse{50%{opacity:.35}}}
@@ -421,6 +421,17 @@ details.dg>.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}details.dg .t
 .ntbar .ntq{flex:1 1 160px;min-width:0;width:auto}.ntbar .ntsec{flex:0 1 190px;min-width:0;width:auto}.ntbar .ntn{opacity:.65;white-space:nowrap}
 details.nfold.nann:not(.nedit) .nbox{display:none}details.nfold.nann.nedit .nview{display:none}
 .nview{padding:6px 12px 10px}.nview .svqs{margin:2px 0}
+/* v0.40.88: de dónde sale cada nota (📄 Del PDF · ✍ Tuya) y, dentro de las del PDF, cada tipo: 🖍 subrayado, 💬 nota puesta en el PDF, ▭ zona o trazo */
+.nsrc{display:inline-block;font-size:calc(11px * var(--fz,1));line-height:1.5;padding:0 7px;border-radius:9px;border:1px solid color-mix(in srgb,var(--pri) 45%,transparent);color:var(--pri);white-space:nowrap}
+.nsrc.nsrc-pdf{border-color:#c9961a88;color:#9a6f00;background:#f1c40f1f}:root[data-theme=dark] .nsrc.nsrc-pdf{color:#e9c45a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .nsrc.nsrc-pdf{color:#e9c45a}}
+details.nfold>summary .nsrc{margin-left:4px}
+.svn:not(.svnpdf)>.svnx{border-left:3px solid color-mix(in srgb,var(--pri) 35%,transparent);padding-left:9px}
+.svqa>li.svk{position:relative;padding-left:28px;border-left-width:3px}.svqa .svk>.svki:first-child{position:absolute;left:6px;top:2px;font-size:.95em;line-height:1.4}
+.svqa>li.svk-hl{border-left-color:#f1c40f}.svqa>li.svk-nt{border-left-color:#3d8bd9;background:#3d8bd910;border-radius:0 6px 6px 0}.svqa>li.svk-zn,.svqa>li.svk-ink{border-left-color:#8888;opacity:.8}
+.svqa .svk-nt>.svqt{font-style:normal}.svqa .svk-hl>.svqt{background:#f1c40f30;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 2px;border-radius:2px}.svqe{font-style:italic;opacity:.7}
+.svqa .svqm{font-style:normal;opacity:1;margin:3px 0 1px;padding:2px 8px;background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:6px;width:fit-content;max-width:100%}.svqa .svqm>.svki{margin-right:5px;font-size:.9em}
+.svqa .svk-nt>.svqm{background:none;padding:0;margin:2px 0 0}
+
 .nbox{position:relative}.nbox .fmth{transition:opacity .15s}.nbox .fmtw:not(.open){position:absolute;top:4px;right:4px;padding:0;z-index:1}.nbox:not(:focus-within):not(:hover) .fmtw:not(.open) .fmth{opacity:0}
 .naddb{display:flex;flex-wrap:wrap;gap:6px;position:sticky;bottom:0;z-index:2;background:var(--bg);padding:8px 0 4px;margin-top:4px;border-top:1px solid var(--bd)}
 details.nfold{padding:0}details.nfold>summary{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;list-style:none}details.nfold>summary::-webkit-details-marker{display:none}

@@ -303,7 +303,7 @@ function syToken(inter) {   // inter = false: renueva el acceso sin ventana (sol
   const p = SY.tokP = syTokAsk(inter); p.finally(() => { if (SY.tokP === p) SY.tokP = null; }).catch(() => {}); return p;
 }
 function syTokAsk(inter) {
-  if (sySrv()) return sySrvTok().catch(e => { if (!e.caido) throw e; return syTokAsk(inter); });   // con servidor: sin ventana, con la llave; caído: la ventana de antes
+  if (sySrv()) return sySrvTok().catch(e => { if (!e.caido || syQuiet(inter)) throw e; return syTokAsk(inter); });   // con servidor: sin ventana, con la llave; caído: la ventana de antes (v0.40.87: solo si se pide)
   return syGis().then(() => new Promise((ok, ko) => {
     const lim = inter ? 0 : setTimeout(() => ko(Error('silencio')), 15000), fin = () => clearTimeout(lim), sc = syScopes();
     google.accounts.oauth2.initTokenClient({client_id: SY_CFG.clientId, scope: sc, include_granted_scopes: false, ...(syP().who ? {hint: syP().who} : {}),   // con varias cuentas de Google abiertas, sin la pista no sabe cuál usar y pide elegir
@@ -320,10 +320,18 @@ const SY_FILE = 'https://www.googleapis.com/auth/drive.file';
 const SY_CAIDA = 5 * 60000;
 const sySrv = () => !!SY_CFG.server && Date.now() > (SY.srvDown || 0), sySid = () => syP().sid || null;
 const sySrvDown = () => { SY.srvDown = Date.now() + SY_CAIDA; };
+/* v0.40.87: con la llave de sesión ya guardada, si el servidor no contesta (p. ej. bloqueado por LaLiga durante un partido: sigue en Cloudflare)
+   ya NO se abre la ventana de Google ni se pide reconectar: los cambios esperan en el dispositivo y se vuelve a probar el servidor cada 5 minutos
+   (y al volver a la pestaña o a la red). Quien quiera sincronizar ya puede elegir «Usar la ventana de Google mientras tanto» (SY.gisOk). */
+const syQuiet = inter => !inter && !!sySid() && !SY.gisOk;
+const syWaitSrv = () => { SY.st = 'srv'; syIcon(); sySoon(Math.max(5000, (SY.srvDown || 0) - Date.now() + 1000)); };
+function syGisNow() { SY.gisOk = true; syToastOff(); syRun(false, true); }   // desde un clic: la ventana de Google de antes, mientras el servidor no conteste
+function sySrvRetry() { SY.srvDown = 0; syRun(false, true); }
 async function sySrvPost(ruta, datos) {
   const caido = m => { sySrvDown(); const e = Error(m); e.caido = true; return e; };
-  let r; try { r = await fetch(SY_CFG.server.replace(/\/+$/, '') + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store'}); }
-  catch (e) { throw caido('Failed to fetch'); }
+  const ac = new AbortController(), lim = setTimeout(() => ac.abort(), 12000);   // un servidor bloqueado puede no contestar nunca: a los 12 s, caído
+  let r; try { r = await fetch(SY_CFG.server.replace(/\/+$/, '') + ruta, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos), cache: 'no-store', signal: ac.signal}); }
+  catch (e) { throw caido('Failed to fetch'); } finally { clearTimeout(lim); }
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (r.status >= 500) throw caido('servidor ' + (j.error || r.status));
   if (!r.ok) { const e = Error(j.error === 'sesion' ? 'login' : 'servidor ' + (j.error || r.status)); e.sesion = j.error === 'sesion'; throw e; }
@@ -336,7 +344,7 @@ async function syAlive() {   // ¿responde el servidor? (sin CORS: basta con que
 const syScopeSeen = sc => { sc = String(sc || ''); if (!sc) return; if (sc.includes('drive.file') && !syP().fileScope) sySet({fileScope: true}); if (sc.includes('drive.item') !== !!syP().itemScope) sySet({itemScope: sc.includes('drive.item')}); };
 async function sySrvTok() {
   const sid = sySid(); if (!sid) throw Error('login');
-  try { const j = await sySrvPost('/token', {sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); return j.access_token; }
+  try { const j = await sySrvPost('/token', {sid}); syTokPut(j.access_token, +j.expires_in); syScopeSeen(j.scope); SY.gisOk = false; return j.access_token; }
   catch (e) { if (e.sesion) sySet({sid: null}); throw e; }
 }
 function syGo(file) {   // a la página de permiso de Google (file: también la carpeta «GPapers» del Drive normal); antes se guarda la copia de trabajo, como en twaGo
@@ -576,6 +584,7 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
   if (TAB.passive) return null;   // el proyecto se usa en otra pestaña
   if (!inter && !syOn()) return null;
   if (SY.busy) { SY.again = true; return null; }
+  if (!inter && !syTokGet() && SY_CFG.server && !sySrv() && syQuiet(inter)) { syWaitSrv(); return null; }   // el servidor no contestó hace poco: se espera sin pedir nada
   if (!inter && !syTokGet() && sySrv()) {   // con servidor la llave renueva el acceso sin ventana; sin llave hay que volver a «Conectar»
     if (!sySid()) { SY.st = 'reconnect'; SY.consent = true; syIcon(); return null; }
   } else if (!inter && !syTokGet()) {   // sin acceso: se renueva con el siguiente clic o tecla (o con «Conectar»)
@@ -591,6 +600,7 @@ async function syRun(inter, gesture) {   // gesture: viene de un clic o una tecl
     SY.ms = Date.now() - t0; if (r && r.pdf) { const job = syPdfJob(r.pdf); if (typeof covAfterSync === 'function') covAfterSync(); if (inter || gesture) await job; }   // a mano se espera a los PDF; en automático, no. Las portadas de los PDF que solo están en Drive, después y sin hacer esperar (js/bandeja.js)
     return r;
   } catch (e) {
+    if (e.caido && syQuiet(inter)) { SY.err = e; syWaitSrv(); return null; }   // servidor sin respuesta: esperar, no pedir reconectar
     SY.st = /silencio|interaction|login|consent|popup|cerrada|denegado|access_denied|immediate/i.test(e.message) ? 'reconnect' : 'error'; SY.err = e;
     if (inter) throw e;
     if (SY.st === 'reconnect' && sySrv()) { SY.consent = true; toast('Hay que volver a conectar con Google (se retiró el permiso o caducó). Tus datos siguen aquí.', [{t: 'Conectar', fn: syConnect}], 0, 'sy'); }
@@ -623,10 +633,10 @@ function syLoaded() { syBaseSet(syNames(PJ.cur), null); if (syAuto()) sySoon(500
 
 /* ---- Icono, menú y ventanas ---- */
 const SY_TXT = {off: 'Conectar con Google Drive', busy: 'Sincronizando…', ok: 'Sincronizado', pend: 'Cambios pendientes de sincronizar', wait: 'Cierra la ventana abierta para terminar de sincronizar',
-  reconnect: 'Sincronización cortada: se reconecta con tu próximo clic', error: 'No se pudo sincronizar (se reintentará)', manual: 'Autoguardado desactivado: sincroniza a mano'};
+  reconnect: 'Sincronización cortada: se reconecta con tu próximo clic', srv: 'El servidor de sesión no contesta (¿bloqueo de LaLiga?): los cambios esperan aquí y se envían solos cuando vuelva', error: 'No se pudo sincronizar (se reintentará)', manual: 'Autoguardado desactivado: sincroniza a mano'};
 const syAgo = ts => { const m = Math.round((Date.now() - ts) / 6e4); if (m < 1) return 'ahora mismo'; if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60); if (h < 24) return `hace ${h} ${h === 1 ? 'hora' : 'horas'}`; const d = Math.round(h / 24); return `hace ${d} ${d === 1 ? 'día' : 'días'}`; };
-const syState = () => !syOn() ? 'off' : ['busy', 'wait', 'reconnect', 'error'].includes(SY.st) ? SY.st : dirty ? (syAuto() ? 'pend' : 'manual') : 'ok';
+const syState = () => !syOn() ? 'off' : ['busy', 'wait', 'reconnect', 'error', 'srv'].includes(SY.st) ? SY.st : dirty ? (syAuto() ? 'pend' : 'manual') : 'ok';
 let SY_SPIN = 0, SY_SPIN_T = 0;   // cuándo empezó a girar 🔄 · el aviso que lo para
 function sySpin(on) {   // v0.40.81: 🔄 gira mientras sincroniza, en todos los estilos de iconos (html.sybusy); termina la vuelta empezada, así se ve aunque dure poco
   const h = document.documentElement; clearTimeout(SY_SPIN_T); SY_SPIN_T = 0;
@@ -647,11 +657,14 @@ function syClick(e) {
   const at = mv ? {clientX: innerWidth, clientY: document.querySelector('header').getBoundingClientRect().bottom + 4} : {clientX: r.left, clientY: r.bottom + 4};
   ctxShow({preventDefault() {}, stopPropagation() {}, ...at}, `<div class="ctxh">Google Drive${p.who ? ' · ' + esc(p.who) : ''}<br>${esc(SY_TXT[st])}${p.last ? ' · ' + syAgo(p.last) : ''}${SY.ms ? `<br><small>Última vuelta: ${(SY.ms / 1000).toLocaleString('es', {maximumFractionDigits: 1})} s</small>` : ''}</div>`
     + (st === 'reconnect' ? '<button data-onclick="ctxClose();syConnect()">🔑 Volver a conectar</button>' : '')
+    + (st === 'srv' ? '<button data-onclick="ctxClose();sySrvRetry()">↻ Volver a probar el servidor</button><button data-onclick="ctxClose();syGisNow()" title="Abre la ventana de Google de siempre: da un acceso de una hora sin pasar por el servidor de sesión">🪟 Usar la ventana de Google mientras tanto</button>' : '')
     + `<button data-onclick="ctxClose();syNow()">🔄 Sincronizar ahora</button><button data-onclick="ctxClose();syAutoSet(!syAuto())">${tick(syAuto())}Autoguardado en Drive</button>`
     + '<button data-onclick="ctxClose();syIntro()">❔ ¿Cómo funciona?</button><button data-onclick="ctxClose();syLogout()">🚪 Cerrar sesión</button><button class="danger" data-onclick="ctxClose();syLeaveWipe()">🧹 Cerrar sesión y borrar este dispositivo</button><button class="danger" data-onclick="ctxClose();syWipe()">🗑 Borrar mis datos de Google Drive</button>');
 }
 async function syNow() {
+  if (SY.st === 'srv') SY.srvDown = 0;   // «Sincronizar ahora»: vuelve a probar el servidor ya
   const r = await syRun(false, true);
+  if (SY.st === 'srv') return toast('El servidor de sesión no contesta (puede estar bloqueado durante un partido de LaLiga). Tus cambios esperan aquí y se enviarán solos.', [{t: 'Usar la ventana de Google', fn: syGisNow}], 8000, 'sy');
   if (SY.st === 'reconnect') toast('Hay que volver a conectar con Google.', [{t: 'Conectar', fn: syConnect}], 8000, 'sy');
   else if (SY.st === 'error') toast(syErr(SY.err));
   else if (r && r.wait) toast('Cierra la ventana abierta para terminar de sincronizar.', [], 4000);
@@ -756,5 +769,6 @@ async function syWipe() {
 document.addEventListener('visibilitychange', () => { if (!syAuto()) return;
   if (document.hidden) { if (SY.tm || dirty) syRun(false); } else if (Date.now() - (syP().last || 0) > 6e4) syRun(false); });   // al salir se sube lo pendiente; al volver se traen los cambios
 setInterval(() => { if (syAuto() && !document.hidden && syTokGet()) syRun(false); }, 5 * 60 * 1000);
+addEventListener('online', () => { if (SY.st === 'srv') { SY.srvDown = 0; syRun(false); } });   // v0.40.87: vuelve la red: se prueba el servidor ya
 setInterval(() => { if (syOn() && !document.hidden && !SY.busy) syIcon(); }, 30000);   // «última vez hace X min» al día   // trae los cambios de los otros dispositivos
 document.addEventListener('close', e => { if (SY.wait && e.target.tagName === 'DIALOG') sySoon(300); }, true);

@@ -221,7 +221,7 @@ with sync_playwright() as pw:
     # v0.40.83: buscador compacto y notas más legibles
     pg.evaluate("SV.group = 'paper'; SV.order = 'list'; svSet(); rpWidth(300); db.sections.find(s => s.id === 'sA').name = 'Una sección con un nombre larguísimo que antes empujaba la columna fuera del panel'")
     pg.click('#rpSv .svfb'); pg.wait_for_timeout(100)
-    eq('«Filtros» despliega sección, etiquetas, lectura y «Solo la lista actual»', pg.evaluate("[document.querySelectorAll('#rpSv .svf select').length, !!$('#rpSv .svf .svsw input'), SV.fo]"), [4, True, True])
+    eq('«Filtros» despliega sección, etiquetas, lectura, tipo de nota y «Solo la lista actual»', pg.evaluate("[document.querySelectorAll('#rpSv .svf select').length, !!$('#rpSv .svf .svsw input'), SV.fo]"), [5, True, True])
     eq('con el panel estrecho y nombres largos, nada se sale por la derecha', pg.evaluate("[...document.querySelectorAll('#rpSv .svf select, #rpSv .svbar > *')].every(e => e.getBoundingClientRect().right <= $('#rpSv').getBoundingClientRect().right + 1) && $('#rpSv').scrollWidth <= $('#rpSv').clientWidth + 1"), True)
     pg.select_option('#rpSv .svf label:has-text("Sección") select', 'sA'); pg.wait_for_timeout(100)
     eq('un filtro puesto sale como chip y cuenta en «Filtros»', pg.evaluate("[$('#rpSv .svfb b')?.textContent, document.querySelectorAll('#rpSv .svact .svx').length, $('#rpSv #svMsg').textContent]"), ['1', 1, '1 paper · 1 nota'])
@@ -236,7 +236,24 @@ with sync_playwright() as pw:
     pg.evaluate("""Object.assign(db.papers.find(p => p.id === 'a1'), {pdf: {name: 'dl.pdf', size: 10}});
       db.papers.find(p => p.id === 'a1').notes.push({id: 'annpdf1a1', sectionId: 'sA', content: 'Anotaciones del PDF «dl.pdf»\\n\\n«las redes aprenden» (p. 3)\\nMi comentario\\n\\n«segunda cita» (LeCun, 2015, p. 7)'}); svDraw()""")
     eq('las citas del PDF salen como lista, con su comentario y su página como botón', pg.evaluate("[$('#rpSv .svah')?.textContent, [...document.querySelectorAll('#rpSv .svqs li .svqt')].map(e => e.textContent), $('#rpSv .svqs .svqm')?.textContent, [...document.querySelectorAll('#rpSv .svqs .svpg')].map(b => [b.textContent, b.dataset.onclick])]"),
-       ['Anotaciones del PDF «dl.pdf»', ['las redes aprenden', 'segunda cita'], 'Mi comentario', [['p. 3', "svPg('a1',1,3)"], ['p. 7', "svPg('a1',1,7)"]]])
+       ['Anotaciones del PDF «dl.pdf»', ['las redes aprenden', 'segunda cita'], '💬Mi comentario', [['p. 3', "svPg('a1',1,3)"], ['p. 7', "svPg('a1',1,7)"]]])
+    # v0.40.88: cada nota dice de dónde sale y, en las del PDF, qué es cada cosa
+    AN = "db.papers.find(p => p.id === 'a1').notes.find(n => n.id === 'annpdf1a1').content = "
+    eq('cada nota dice de dónde sale: 📄 Del PDF o ✍ Tuya', pg.evaluate("[...document.querySelectorAll('#rpSv .svp[data-k=\"p:a1\"] .svn')].map(e => [e.classList.contains('svnpdf'), e.querySelector('.nsrc').textContent]).slice(-2)"), [[False, '✍ Tuya'], [True, '📄 Del PDF']])
+    eq('en las del PDF, 🖍 subrayado con 💬 su comentario', pg.evaluate("[...document.querySelectorAll('#rpSv .svqa > li')].map(l => [l.className, l.querySelector('.svki').textContent, l.querySelector('.svqm')?.textContent || ''])"), [['svk svk-hl', '🖍', '💬Mi comentario'], ['svk svk-hl', '🖍', '']])
+    pg.evaluate(AN + "'Anotaciones del PDF «dl.pdf»\\n\\n«las redes aprenden» (p. 3)\\nMi comentario\\n\\n(p. 5)\\nRevisar esta tabla\\n\\n(p. 6)\\n\\nAMARILLO\\n\\n«otra» (p. 8)'; svDraw()")
+    eq('💬 una nota puesta en el PDF (sin subrayado) sale con su texto; ▭ una zona sin texto; un título de color no se pega a la anterior', pg.evaluate("[[...document.querySelectorAll('#rpSv .svqa > li')].map(l => [l.className.replace('svk ', ''), l.querySelector('.svki').textContent, l.querySelector('.svqt, .svqe').textContent, l.querySelector('.svpg')?.textContent]), [...document.querySelectorAll('#rpSv .svn.svnpdf .svnx > p')].map(e => e.textContent)]"),
+       [[['svk-hl', '🖍', 'las redes aprenden', 'p. 3'], ['svk-nt', '💬', 'Revisar esta tabla', 'p. 5'], ['svk-zn', '▭', 'Zona o trazo marcado en el PDF', 'p. 6'], ['svk-hl', '🖍', 'otra', 'p. 8']], ['AMARILLO']])
+    pg.evaluate(AN + "'Anotaciones del PDF «dl.pdf»\\n\\n- **p. 3** · Subrayado (Amarillo)\\n  > las redes aprenden\\n  Mi comentario\\n- **p. 5** · Nota (Azul)\\n  Revisar esta tabla\\n- **p. 6** · Trazo a mano (Rojo)'; svDraw()")
+    eq('lo mismo con el formato Markdown de las anotaciones', pg.evaluate("[...document.querySelectorAll('#rpSv .svqa > li')].map(l => [l.className.replace('svk ', ''), l.querySelector('.svqt, .svqe').textContent, l.querySelector('.svqm')?.textContent || '', l.querySelector('.svpg')?.textContent])"),
+       [['svk-hl', 'las redes aprenden', '💬Mi comentario', 'p. 3'], ['svk-nt', 'Revisar esta tabla', '', 'p. 5'], ['svk-ink', 'Trazo a mano en el PDF', '', 'p. 6']])
+    pg.evaluate("db.papers.find(p => p.id === 'a1').notes.find(n => n.id === 'nt2').content += '\\n\\n«cita mía» (p. 2)\\n\\nSigue mi texto'; svDraw()")
+    eq('en una nota tuya las citas salen como lista, sin iconos, y el párrafo de después no se pega a la cita', pg.evaluate("(n => [n.querySelectorAll('.svqs:not(.svqa) li').length, n.querySelectorAll('.svki').length, n.querySelector('.svqs li .svqm'), [...n.querySelectorAll('.svnx > p')].at(-1)?.textContent])($('#rpSv .svn:not(.svnpdf):has(.svqs)'))"), [1, 0, None, 'Sigue mi texto'])
+    pg.evaluate("put(SV, 'kind', 'pdf', svSet)")
+    eq('Filtros → Tipo de nota: solo las del PDF (con su chip) y se recuerda', pg.evaluate("[document.querySelectorAll('#rpSv .svn:not(.svnpdf)').length, document.querySelectorAll('#rpSv .svn.svnpdf').length, $('#rpSv .svx')?.textContent.trim(), uiState().sv.kind, $('#rpSv .svfb b')?.textContent]"), [0, 1, '📄 Traídas del PDF ✕', 'pdf', '1'])
+    pg.evaluate("put(SV, 'kind', 'mine', svSet)")
+    eq('o solo las escritas por ti', pg.evaluate("[document.querySelectorAll('#rpSv .svn.svnpdf').length > 0, document.querySelectorAll('#rpSv .svn').length > 0]"), [False, True])
+    pg.evaluate("db.papers.find(p => p.id === 'a1').notes.find(n => n.id === 'nt2').content = db.papers.find(p => p.id === 'a1').notes.find(n => n.id === 'nt2').content.replace('\\n\\n«cita mía» (p. 2)\\n\\nSigue mi texto', ''); svUnset('kind'); SV.fo = false; " + AN + "'Anotaciones del PDF «dl.pdf»\\n\\n«las redes aprenden» (p. 3)\\nMi comentario\\n\\n«segunda cita» (LeCun, 2015, p. 7)'; svSet()")
     pg.click('#rpSv .svp[data-k="p:a1"] .svtw'); pg.wait_for_timeout(50)
     eq('▾ pliega un paper (y se vuelve a abrir)', [pg.evaluate("$('#rpSv .svp[data-k=\"p:a1\"]').classList.contains('shut') && !$('#rpSv .svp[data-k=\"p:a1\"] .svpb').offsetParent"), pg.evaluate("svTw('p:a1'), $('#rpSv .svp[data-k=\"p:a1\"]').classList.contains('shut')")], [True, False])
     pg.evaluate("svFoldAll(true)")

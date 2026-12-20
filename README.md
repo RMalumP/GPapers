@@ -29,7 +29,7 @@ o usa ⋮ → Guardar y compartir → Crear acceso directo → «Abrir como vent
 ### gpaper.es (v40.75)
 `gpaper.es` la publica **GitHub Pages** desde la rama `main`, con su dominio propio (Ajustes → Pages → *Custom domain*). Los DNS siguen en Cloudflare, pero **sin proxy** («Solo DNS», nube gris): registros A de `gpaper.es` a las IP de GitHub Pages (185.199.108.153, .109.153, .110.153 y .111.153) y `www` como CNAME a `rmalump.github.io`.
 Así la web no usa las IP de Cloudflare, que algunos operadores españoles bloquean durante los partidos de LaLiga (se comprueba en hayahora.futbol). El archivo `.nojekyll` hace que GitHub publique tal cual también `.well-known/assetlinks.json` (verificación de la app Android).
-El servidor de sesión (`sesion.gpaper.es`) sigue en Cloudflare: si está bloqueado, la app usa la ventana de Google de antes (acceso de una hora) y vuelve a probar a los 5 minutos.
+El servidor de sesión (`sesion.gpaper.es`) sigue en Cloudflare: si está bloqueado y ya tenías sesión, la app **no pide volver a conectar**: el botón de sincronizar se pone ámbar, los cambios esperan y se envían solos cuando el servidor contesta (vuelve a probar a los 5 minutos o al recuperar la red). Desde ese botón se puede usar la ventana de Google de antes (acceso de una hora) mientras tanto.
 
 ## Datos y autoguardado
 Tus datos viven en archivos JSON locales que eliges tú (uno por proyecto); nada se envía a ningún servidor.

@@ -134,11 +134,12 @@ def pruebas_permiso_item(b, errs, URL):
     ENTRAR = []
     def server(route, req):   # servidor de sesión simulado: anota /entrar (los permisos pedidos) y contesta lo justo
         u = urllib.parse.urlparse(req.url); H = {'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST'}
+        if DOWN[0]: return route.abort('connectionrefused')   # servidor caído (p. ej. bloqueado por LaLiga)
         if req.method == 'OPTIONS': return route.fulfill(status=204, headers=H)
         if u.path == '/entrar': ENTRAR.append(urllib.parse.parse_qs(u.query)); return route.fulfill(status=200, body='<p>google</p>', content_type='text/html')
         if u.path == '/token': return route.fulfill(status=200, body=json.dumps({'access_token': 'T', 'expires_in': 3599, 'scope': SCOPE[0]}), content_type='application/json', headers=H)
         return route.fulfill(status=200, body='ok', headers=H)
-    SCOPE = ['']
+    SCOPE = ['']; DOWN = [False]
     def device(srv_url, prueba, extra=None, hash=''):
         c = b.new_context(locale='es-ES', viewport={'width': 1200, 'height': 800}, service_workers='block'); c.add_init_script(it_start(srv_url, prueba, extra))
         c.route('https://sesion.gpaper.es/**', server); c.route('https://www.googleapis.com/**', lambda r, q: r.fulfill(status=200, body='{"files": []}', content_type='application/json', headers={'access-control-allow-origin': '*'}))
@@ -253,6 +254,21 @@ def pruebas_permiso_item(b, errs, URL):
     eq('servidor: /token sin drive.item lo quita', st(p), {'fileScope': True, 'itemScope': False, 'itemNo': False})
     SCOPE[0] = ''; p.evaluate("localStorage.removeItem('gp-sync-token'); sySrvTok()"); p.wait_for_timeout(500)
     eq('servidor: un /token sin lista de permisos no cambia nada', st(p)['fileScope'], True)
+    c.close()
+
+    # v0.40.87: con la llave guardada y el servidor sin contestar, no se pide reconectar ni se abre la ventana de Google: se espera
+    c, p = device('https://sesion.gpaper.es', False, {'sid': 'S', 'fileScope': True}); SCOPE[0] = APPD
+    DOWN[0] = True; p.evaluate("localStorage.removeItem('gp-sync-token'); window.__req.length = 0; SY.srvDown = 0"); p.evaluate("syRun(false)"); p.wait_for_timeout(800)
+    eq('servidor caído: sin ventana de Google, esperando, y sin aviso de «Conectar»', p.evaluate("[__req.length, SY.st, $('#syncBtn').dataset.st, !!SY.consent, !$('#toast') || $('#toast').hidden || !$('#toast').textContent.includes('Conectar')]"), [0, 'srv', 'srv', False, True])
+    p.mouse.click(600, 400); p.keyboard.press('a'); p.wait_for_timeout(500)
+    eq('ni con un clic o una tecla se abre la ventana de Google', p.evaluate("[__req.length, SY.st]"), [0, 'srv'])
+    eq('y se volverá a probar solo (hay un reintento puesto)', p.evaluate("!!SY.tm"), True)
+    p.evaluate("syClick({stopPropagation() {}, currentTarget: $('#syncBtn')})"); p.wait_for_timeout(100)
+    eq('el menú de 🔄 lo explica y ofrece volver a probar o usar la ventana de Google', p.evaluate("[$('#ctx').textContent.includes('LaLiga'), [...document.querySelectorAll('#ctx button')].some(b => b.textContent.includes('Volver a probar el servidor')), [...document.querySelectorAll('#ctx button')].some(b => b.textContent.includes('ventana de Google'))]"), [True, True, True])
+    p.evaluate("ctxClose(); syGisNow()"); p.wait_for_timeout(800)
+    eq('«Usar la ventana de Google mientras tanto» sí la usa', p.evaluate("[__req.length, SY.st !== 'srv', !!syTokGet()]"), [1, True, True])
+    DOWN[0] = False; p.evaluate("localStorage.removeItem('gp-sync-token'); sySrvRetry()"); p.wait_for_timeout(800)
+    eq('cuando el servidor vuelve, se usa otra vez (y se deja la ventana de Google)', p.evaluate("[__req.length, !!syTokGet(), !!SY.gisOk, SY.st !== 'srv']"), [1, True, False, True])
     c.close()
 
 with sync_playwright() as pw:
