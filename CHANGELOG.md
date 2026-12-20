@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.42.1: las citas detectadas se ven en azul
+
+- Las citas del texto que el visor reconoce se pintaban con un fondo casi invisible (sobre todo en el móvil). Ahora el texto de la cita sale **en azul**, como un enlace, con un fondo suave y una raya debajo; en modo noche, en azul claro.
+- **Quitar el azul** sin perder las citas: «🔵 Quitar el azul» en la pestaña Referencias o «🔵 Marcar en azul las citas del texto» en ⚙ Ajustes del visor (se recuerda en el dispositivo). Sin marcar siguen funcionando: clic para ir, clic derecho para verlas.
+
 ## v0.42.0: citas del texto como enlaces y bibliografías a varias columnas
 
 - **Bibliografías a tres columnas (o más).** El visor solo sabía partir una página en dos columnas; en una bibliografía a tres (como las del NEJM) mezclaba líneas de columnas vecinas y se perdían referencias (60 de 75 en un artículo de prueba; ahora 75 de 75, limpias). Las columnas se buscan por franjas (una página con el texto a dos columnas y la bibliografía a tres), y las líneas que juntaban trozos de dos columnas con un hueco estrecho se parten. Mejora también «Columna a columna», el texto adaptado y el índice sacado del texto.

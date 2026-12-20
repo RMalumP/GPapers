@@ -21,6 +21,7 @@ function rdCfgHtml(b, ep) {   // lo de esta parte en ⚙ Ajustes del visor (PDF 
   const lp = lnPref(), wp = wlPref();
   return `${vfOn('lbl') || vfOn('left') ? '<hr>' : ''}${vfH('lbl', `<button data-keep data-onclick="annLblMenu(${ep ? 'true' : 'false'})">🏷 Significado de los colores <small class="vwsub">${Object.keys(annLbls()).length || 'sin nombres'} ›</small></button>`)}
     ${vfH('left', b(lnLeftOn(), `lnLeftSet(${lnLeftOn() ? 0 : 1})`, '⏱ Ver el tiempo que falta para terminar (≈, a tu ritmo)'))}
+    ${!ep && vfOn('cites') ? `<hr>${b(lcMarkOn(), `lcMarkSet(${lcMarkOn() ? 0 : 1})`, '🔵 Marcar en azul las citas del texto', 'Sin marcar siguen funcionando: clic para ir a la referencia, clic derecho para verla')}` : ''}
     <hr><div class="ctxh">🔗 Al tocar un enlace del PDF</div>${b(lp === 'prev', "lnSet('prev')", '👁 Ver antes una vista previa', 'La referencia, la figura o la nota salen en una ventanita sin moverte de donde lees')}${b(lp === 'go', "lnSet('go')", '➜ Ir directamente (con ↩ Volver)')}
     ${'wakeLock' in navigator ? `<hr><div class="ctxh">🔆 Pantalla encendida</div>${[['read', 'Mientras lees (se apaga tras 5 min sin tocar)'], ['auto', 'Solo mientras la página baja sola (⏬)'], ['off', 'Como el sistema']].map(([v, t]) => b(wp === v, `wlSetPref('${v}')`, t)).join('')}` : ''}`;
 }
