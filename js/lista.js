@@ -55,7 +55,8 @@ function fnameDraw() {   // un único indicador de guardado, junto al nombre del
   const T = !on ? (dirty ? ['pend', 'Sin guardar'] : path ? ['ok', 'Guardado'] : ['', '(sin archivo)'])
     : {busy: ['busy', 'Sincronizando…'], wait: ['pend', 'Cierra la ventana abierta para sincronizar'], reconnect: ['err', 'Sin conexión con Drive: se reconecta con tu próximo clic'], error: ['err', 'No se pudo sincronizar (se reintenta)'],
        pend: ['pend', 'Sin guardar…'], manual: ['pend', 'Sin guardar (autoguardado en Drive desactivado)'], ok: ['ok', 'Guardado en Google Drive']}[s] || ['', ''];
-  el.dataset.st = T[0]; el.textContent = T[1] + (db.settings.showFile && f && T[1] !== '(sin archivo)' ? ' · ' + f : '');
+  el.dataset.st = T[0]; el.textContent = T[1];
+  if (db.settings.showFile && f && T[1] !== '(sin archivo)') { const n = document.createElement('span'); n.className = 'fnf'; n.translate = false; n.textContent = ' · ' + f; el.append(n); }   // v40.76: el nombre del archivo, aparte (en el móvil no se ve)
 }
 const COLL = new Intl.Collator('es');   // igual que localeCompare(…, 'es'), pero sin crear el comparador en cada llamada
 function ordKey(id) {   // clave de un paper según una clasificación: el valor más bajo entre sus etiquetas o secciones (null si ninguna tiene)
@@ -497,7 +498,7 @@ function fitTags(only) {   // las etiquetas van en la barra superior de la tarje
 }
 let listW = 0; new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - listW) > 1) { listW = e.contentRect.width; listNarrow(); fitTags(); } }).observe($('#list'));
 function listNarrow() {   // lista estrecha (panel derecho ancho, ventana pequeña): si la barra de las tarjetas no cabe, se compactan (lnw) y, si aún no, pasa a dos líneas (lxs)
-  const l = $('#list'); l.classList.remove('lnw', 'lxs'); if (document.documentElement.classList.contains('mv')) return;
+  const l = $('#list'); l.classList.remove('lnw', 'lxs'); l.classList.toggle('l2c', !document.documentElement.classList.contains('mv') && l.clientWidth >= 1100); if (document.documentElement.classList.contains('mv')) return;   // v40.76: l2c = tarjetas en dos columnas
   const C = [...l.querySelectorAll('article.card > .ct')].slice(0, 30); if (!C.length) return;
   const need = ct => { const K = [...ct.children].filter(e => !e.matches('.tl') && e.offsetParent); return K.reduce((a, e) => a + e.getBoundingClientRect().width, 0) + (K.length - 1) * (parseFloat(getComputedStyle(ct).columnGap) || 0); };   // sin las etiquetas: esas ya bajan solas (fitTags)
   const over = () => C.some(ct => need(ct) > ct.clientWidth + 1);

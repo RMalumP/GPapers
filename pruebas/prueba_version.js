@@ -12,4 +12,7 @@ const used = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"#:]+)"/g)
 eq('sw.js guarda en caché todo lo que carga index.html', used.filter(f => !files.includes(f)), []);
 eq('sw.js lista los scripts en el orden de index.html', files.filter(f => used.includes(f) && f.endsWith('.js')), used.filter(f => f.endsWith('.js')));
 eq('los archivos de sw.js existen', files.filter(f => f !== './' && !fs.existsSync(path.join(dir, f))), []);
+const crypto = require('crypto'), H = JSON.parse(((sw.match(/^const H = (\{.*\});$/m) || [, '{}'])[1]).replace(/'/g, '"'));
+const hOf = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex').slice(0, 8);
+eq('sw.js lleva la huella al día de cada archivo (node .github/scripts/sw-huellas.js)', files.filter(f => f !== './' && fs.existsSync(path.join(dir, f)) && H[f] !== hOf(f)), []);
 console.log(`${n - fail}/${n} pruebas correctas`); process.exit(fail ? 1 : 0);

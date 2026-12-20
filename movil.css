@@ -244,3 +244,8 @@ html.mv #dlg .relad{flex-wrap:wrap!important}html.mv #dlg .relad>*{flex:1 1 100%
 html.mv #dlg .dprevh{flex-direction:column;align-items:flex-start}
 @media (max-width:360px){html.mv #dlg .tabs button{padding:10px 1px}html.mv #dlg .tabs .mvs[data-short]::after,html.mv #dlg .tabs button:not(.mvs){font-size:calc(13px * var(--fz,1))}}
 html.mv #mg .mgr .mgcb{width:16px;height:16px;margin:0 auto}
+/* v40.76: en la cabecera, solo el estado (Guardado, Sin guardar…), sin el nombre del archivo, que no cabía */
+html.mv #fname .fnf{display:none}
+/* v40.76: barra inferior: todos los iconos en una caja del alto del «＋», así los nombres quedan a la misma altura */
+html.mv #mvNav .ic{height:34px;display:flex;align-items:center;justify-content:center}
+@media (orientation:landscape) and (max-height:500px){html.mv #mvNav .ic{height:30px}}

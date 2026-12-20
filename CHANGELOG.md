@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.76: actualizaciones más ligeras y retoques de diseño
+- Cada versión nueva solo descarga los archivos que han cambiado: `sw.js` lleva la huella de cada uno (`H`) y copia de la caché anterior lo que no ha cambiado. Tras cambiar un archivo: `node .github/scripts/sw-huellas.js` (lo comprueba `prueba_version.js`).
+- Con la lista ancha (1100 px o más), las tarjetas van en dos columnas.
+- «Nuevo paper» sale siempre entero, aunque la barra esté apretada.
+- Tarjetas que se levantan al pasar el ratón; números de ancho fijo en las cuentas; el mismo anillo de foco con el teclado en todo lo que se pulsa; estrellas con más contraste en modo claro.
+- Barra lateral: los títulos de cada bloque (Secciones, Etiquetas, Lectura…), más pequeños y en mayúsculas, con algo más de aire.
+- Móvil: en la cabecera solo el estado («Guardado»), sin el nombre del archivo; en la barra inferior, todos los nombres a la misma altura.
+
 ## v40.75: sin aviso de mudanza y gpaper.es fuera de las IP de Cloudflare
 - Ya no sale el aviso «GPaper se ha mudado a gpaper.es» al abrir la dirección antigua. Quien aún tenga ahí sus datos los puede llevar desde Configuración → Datos → «Llevar mis datos a gpaper.es» (solo aparece en la dirección antigua).
 - gpaper.es pasa a publicarse con GitHub Pages (DNS en Cloudflare sin proxy), para que no le afecten los bloqueos de IP de Cloudflare durante los partidos de LaLiga. Nuevo `.nojekyll` para que GitHub publique `.well-known/assetlinks.json` (app Android).
