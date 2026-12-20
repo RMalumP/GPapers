@@ -9,7 +9,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-rem La caché de complementos de Office guarda el manifiesto viejo: si no se vacía, la pestaña GPaper puede no salir o desaparecer al reabrir Word.
+rem La cache de complementos de Office guarda el manifiesto viejo: si no se vacia, la pestana GPaper puede no salir o desaparecer al reabrir Word.
 tasklist /fi "imagename eq WINWORD.EXE" | find /i "WINWORD.EXE" >nul && (
   echo Cierra Word del todo y pulsa una tecla para seguir.
   pause >nul
