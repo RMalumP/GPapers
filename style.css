@@ -592,6 +592,10 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 .rphs b{font-size:calc(20px * var(--fz,1))}.rphs small{opacity:.75}
 .rphr{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(13px * var(--fz,1));margin-bottom:10px}
 .rphbar{flex:1 1 100%;display:flex;height:8px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--fg) 12%,transparent)}
+.rphn{margin:4px 0 10px}.rphq{display:flex;gap:6px;margin:4px 0 8px}.rphq input{flex:1;min-width:0;width:auto}
+.rphv{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin:0 0 8px}.rphv small{opacity:.65;margin-right:2px}
+.rphsl{list-style:none;margin:0;padding:0;display:grid;gap:2px}.rphsl button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;padding:4px 6px;border-radius:6px;cursor:pointer}
+.rphsl button:hover{background:var(--card)}.rphsn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rphsl small{opacity:.6}
 .rpnts.cut .nts>:nth-child(n+4){display:none}.rpntb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .rphb2{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .rphl{margin:0 0 10px;padding-left:18px;font-size:calc(13px * var(--fz,1));opacity:.85}

@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.86: notas (fase 5): «Tu biblioteca» lleva a las notas
+
+- Sin paper elegido, el panel tiene un bloque **Notas**: un buscador (Intro abre todas las notas con esa búsqueda y lo encontrado resaltado), «📝 Abrir todas las notas» y **«Verlas» por sección, por etiqueta, por etiqueta de nota, por lectura o por año** con un clic.
+- Debajo, **las secciones con cuántas notas tiene cada una**: un clic abre las notas de esa sección.
+- El texto de arriba, más corto.
+- Pruebas: prueba_principal pasa a 156.
+
 ## v0.40.85: notas (fase 4): el texto de los subrayados del PDF, bien recogido
 
 - **Palabras enteras:** si la selección empieza o acaba a mitad de palabra, se amplía a la palabra entera (también lo que se subraya). Antes salían trozos como «isitada» o «ersal».

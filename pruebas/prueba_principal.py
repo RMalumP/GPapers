@@ -274,6 +274,16 @@ with sync_playwright() as pw:
     eq('que las abre todas', pg.evaluate("[...document.querySelectorAll('#rpIn .rpnts .nts > .nt')].filter(e => e.offsetParent).length"), 5)
     eq('y la ficha también enseña las citas del PDF como lista', pg.evaluate("!!$('#rpIn .rpnts .svqs .svpg')"), True)
     pg.evaluate("rpClear(); RP.allN = ''; RP.fold.delete('notes')")
+    # v0.40.86: «Tu biblioteca» (sin paper elegido): buscar en las notas, verlas de otras formas y las secciones con sus notas
+    eq('sin paper elegido: buscador de notas, «Verlas por…» y las secciones con cuántas notas tienen', pg.evaluate("[!!$('#rpIn #rphQ'), [...document.querySelectorAll('#rpIn .rphv button')].map(b => b.textContent), [...document.querySelectorAll('#rpIn .rphsl li')].map(l => [l.querySelector('.rphsn').textContent, l.querySelector('small').textContent])]"),
+       [True, ['por sección', 'por etiqueta', 'por etiqueta de nota', 'por lectura', 'por año'], [['Una sección con un nombre larguísimo que antes empujaba la columna fuera del panel', '2']]])
+    pg.fill('#rpIn #rphQ', 'método'); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+    eq('Intro abre todas las notas con esa búsqueda', pg.evaluate("[rpSvOn(), SV.q, $('#rpSv #svQ').value, document.querySelectorAll('#rpSv #svB mark').length > 0]"), [True, 'método', 'método', True])
+    pg.evaluate("SV.q = ''; rpSvEnd(); rpAllNotesBy('year')"); pg.wait_for_timeout(100)
+    eq('«por año» las abre agrupadas así', pg.evaluate("[rpSvOn(), SV.group, svTitle()]"), [True, 'year', 'Notas por año'])
+    pg.click('#rpIn .rphsl button') if pg.evaluate("rpSvEnd(), !!$('#rpIn .rphsl button')") else None; pg.wait_for_timeout(100)
+    eq('una sección de la lista abre sus notas', pg.evaluate("[rpSvOn(), SV.sec]"), [True, 'sA'])
+    pg.evaluate("rpSvEnd(); SV.group = 'paper'; SV.sec = ''")
     pg.evaluate("rpSvEnd(); rpToggle(false); SV.group = 'paper'; SV.order = 'list'; db.tags.length = 0; db.sections = db.sections.filter(s => s.id !== 'sA'); render()")
     # ---- iconos propios (js/iconos.js; antes prueba_iconos.py): los emojis de la interfaz pasan a dibujos propios en los cinco estilos;
     # no se tocan los cuadros de texto, las <option> ni los textos del usuario marcados; en inglés se traduce igual
