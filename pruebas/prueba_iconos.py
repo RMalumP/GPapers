@@ -1,4 +1,4 @@
-# Iconos propios (js/iconos.js): los emojis de la interfaz pasan a dibujos propios, en los cuatro estilos; «Emojis del sistema» los devuelve;
+# Iconos propios (js/iconos.js): los emojis de la interfaz pasan a dibujos propios, en los cinco estilos (ya sin «Emojis del sistema»);
 # no se tocan los cuadros de texto, las <option> ni los textos del usuario marcados; en inglés se traduce igual. Uso: python3 pruebas/prueba_iconos.py [carpeta]
 import sys, json, os, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -43,19 +43,18 @@ with sync_playwright() as pw:
     # tamaño: como el emoji (1.2em)
     eq('del tamaño del texto', A.evaluate("Math.round($('#side .trb .ic svg.gi').getBoundingClientRect().width / parseFloat(getComputedStyle($('#side .trb .ic')).fontSize) * 10) / 10"), 1.2)
     # cambiar de estilo: solo cambia el sprite
-    for st in ['duo', 'line', 'soft', 'emoji']:
+    for st in ['color', 'duo', 'line', 'soft', 'emoji']:
         A.evaluate(f"giSet('{st}')"); A.wait_for_timeout(30)
         eq(f'estilo {st}', A.evaluate("[localStorage.getItem('gp-icons'), $('#giSprite').dataset.st, document.querySelectorAll('svg.gi').length > 20]"), [st, st, True])
     eq('Contorno y Color suave siguen al color del texto (currentColor)', A.evaluate("giSet('line'); $('#giSprite symbol#gi-folder').getAttribute('stroke')"), 'currentColor')
-    A.evaluate("giSet('sys')"); A.wait_for_timeout(50)
-    eq('«Emojis del sistema»: vuelven los emojis y se quita el sprite', A.evaluate("[document.querySelectorAll('svg.gi').length, !!$('#giSprite'), $('[data-onclick=\"save(false)\"]').textContent.trim(), $('#giT').textContent]"),
-       [0, False, '💾', 'a 📁 b ⚠️ c 📌'])
+    eq('«Color»: cuerpo relleno con su color y borde más oscuro', A.evaluate("giSet('color'); (s => [s.getAttribute('stroke-width'), /fill:#/.test(s.innerHTML), /color-mix/.test(s.getAttribute('style'))])($('#giSprite symbol#gi-folder'))"), ['1.5', True, True])
+    eq('un valor guardado que ya no existe («sys») vuelve a «Tipo emoji»', A.evaluate("localStorage.setItem('gp-icons', 'sys'); [giStyle(), GI_STYLES.sys]"), ['emoji', None])
     A.evaluate("giSet('emoji')"); A.wait_for_timeout(50)
     eq('y otra vez a «Tipo emoji»', A.evaluate("[$('#giSprite').dataset.st, $('[data-onclick=\"save(false)\"] svg.gi use').getAttribute('href')]"), ['emoji', '#gi-save'])
     # Configuración → Apariencia → Iconos
     A.evaluate("openCfg('ap')"); A.wait_for_timeout(300)
     eq('el ajuste en Apariencia, con los cinco estilos', A.evaluate("[...$('#cfg select[aria-label=\"Estilo de los iconos\"]').options].map(o => [o.value, o.selected])"),
-       [['emoji', True], ['duo', False], ['line', False], ['soft', False], ['sys', False]])
+       [['emoji', True], ['color', False], ['duo', False], ['line', False], ['soft', False]])
     A.select_option('#cfg select[aria-label="Estilo de los iconos"]', 'soft'); A.wait_for_timeout(200)
     eq('elegirlo lo cambia y se guarda en el dispositivo', A.evaluate("[localStorage.getItem('gp-icons'), $('#giSprite').dataset.st, $('#cfg select[aria-label=\"Estilo de los iconos\"]').value]"), ['soft', 'soft', 'soft'])
     c1.close()
@@ -68,7 +67,7 @@ with sync_playwright() as pw:
     eq('en inglés, traducido y con dibujos', E.evaluate("[$('main .pri').textContent.trim(), $('[data-onclick=\"openMenu(event)\"]').textContent.trim(), !!$('[data-onclick=\"openMenu(event)\"] svg.gi')]"), ['+ New paper', 'Import', True])
     eq('en inglés, sin emojis con dibujo en la página', E.evaluate(LEFT), [])
     E.evaluate("openCfg('ap')"); E.wait_for_timeout(300)
-    eq('el ajuste, en inglés', E.evaluate("[...$('#cfg select[aria-label=\"Icon style\"]').options].map(o => o.textContent)"), ['Emoji-like', 'Duotone', 'Outline', 'Soft color', 'System emoji'])
+    eq('el ajuste, en inglés', E.evaluate("[...$('#cfg select[aria-label=\"Icon style\"]').options].map(o => o.textContent)"), ["Emoji-like", "Color", "Duotone", "Outline", "Soft color"])
     c3.close()
     # ---- móvil
     c4 = b.new_context(locale='es-ES', viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, service_workers='block'); M = c4.new_page()

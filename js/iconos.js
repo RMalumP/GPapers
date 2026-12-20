@@ -1,8 +1,8 @@
 'use strict';
 /* ===== Iconos propios (v40.77) =====
-   Los emojis de la interfaz se cambian al vuelo por dibujos propios, iguales en todos los sistemas. Cuatro estilos (Configuración → Apariencia →
-   Iconos; localStorage «gp-icons», de cada dispositivo como el tema): «Tipo emoji» (el de serie: los mismos dibujos que los emojis, en color),
-   «Duotono», «Contorno» y «Color suave». «Emojis del sistema» deja los de siempre.
+   Los emojis de la interfaz se cambian al vuelo por dibujos propios, iguales en todos los sistemas. Cinco estilos (Configuración → Apariencia →
+   Iconos; localStorage «gp-icons», de cada dispositivo como el tema): «Tipo emoji» (el de serie: los mismos dibujos que los emojis, con
+   degradados), «Color» (planos, cada uno con su color), «Duotono», «Contorno» y «Color suave». Los emojis del sistema ya no se ofrecen.
    - El código sigue escribiendo emojis en sus textos (y el diccionario de inglés no cambia): un MutationObserver, creado después del de i18n
      (así se traduce primero), cambia en los nodos de texto cada emoji de GI_K por <svg class="gi" data-e="emoji"><use href="#gi-nombre"/></svg>.
    - Los dibujos viven en un único <svg id="giSprite"> (un <symbol> por icono); cambiar de estilo solo reescribe ese sprite.
@@ -10,7 +10,7 @@
      dibujos (<option>, cuadros de texto, title=…), ni las notas, el texto de los PDF y EPUB o lo que lleve translate="no" o la clase nogi.
    - Las pruebas automáticas (navigator.webdriver) ven los emojis de siempre salvo que pongan window.GP_GI_TEST. */
 const GI_KEY = 'gp-icons';
-const GI_STYLES = {emoji: 'Tipo emoji', duo: 'Duotono', line: 'Contorno', soft: 'Color suave', sys: 'Emojis del sistema'};
+const GI_STYLES = {emoji: 'Tipo emoji', color: 'Color', duo: 'Duotono', line: 'Contorno', soft: 'Color suave'};
 const giStyle = () => { let v = null; try { v = localStorage.getItem(GI_KEY); } catch (e) {} return GI_STYLES[v] ? v : navigator.webdriver && !window.GP_GI_TEST ? 'sys' : 'emoji'; };
 
 /* ---- Estilo «Tipo emoji» (rejilla de 32) ---- */
@@ -200,6 +200,12 @@ const giAt = o => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');
 function giSym(n, st) {
   if (st === 'emoji') return `<symbol id="gi-${n}" viewBox="0 0 32 32">${GI_E[n]}</symbol>`;
   const [col, sh] = GI_L[n], soft = `color-mix(in srgb,${col} 82%,var(--gi-ink))`;
+  if (st === 'color') {   // «Color»: cuerpo relleno de su color con borde más oscuro; los trazos sueltos, de su color (o del oscuro sobre un cuerpo)
+    const dk = `color-mix(in srgb,${col} 62%,#000)`, hasB = sh.some(x => x[2] === 'b');
+    const b = sh.map(([t, a, r, txt]) => r === 't' ? `<text ${giAt(a)} fill="currentColor" stroke="none">${txt}</text>` : r === 'f' ? `<${t} ${giAt(a)} fill="currentColor" stroke="none"/>`
+      : r === 'b' ? `<${t} ${giAt(a)} style="fill:${col};stroke:${dk}"/>` : `<${t} ${giAt(a)} style="stroke:${hasB ? dk : col}"/>`).join('');
+    return `<symbol id="gi-${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:${dk}">${b}</symbol>`;
+  }
   const body = sh.map(([t, a, r, txt]) => {
     if (r === 't') return `<text ${giAt(a)} fill="currentColor" stroke="none">${txt}</text>`;
     if (r === 'f') return `<${t} ${giAt(a)} fill="currentColor" stroke="none"/>`;
@@ -215,7 +221,7 @@ function giSprite() {   // el <svg> con todos los dibujos del estilo elegido (se
   if (s.dataset.st === st) return;
   s.dataset.st = st; s.innerHTML = `<defs>${GI_DEFS}</defs>` + Object.keys(GI_L).map(n => giSym(n, st)).join('');
 }
-function giNode(e) {   // el <svg> que sustituye a un emoji (guarda el emoji, para volver a él con «Emojis del sistema»)
+function giNode(e) {   // el <svg> que sustituye a un emoji (guarda el emoji en data-e)
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'gi'); s.setAttribute('aria-hidden', 'true'); s.dataset.e = e;
   const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#gi-' + (GI_K[e] || GI_K[e.replace(/\uFE0F/g, '')])); s.append(u); return s;
 }
@@ -241,9 +247,7 @@ const GI_MO = new MutationObserver(R => {
 function giOn() { giSprite(); GI_MO.observe(document.documentElement, {childList: true, subtree: true, characterData: true}); if (document.body) giScan(document.body); }
 function giSet(v) {   // Configuración → Apariencia → Iconos
   try { if (GI_STYLES[v]) localStorage.setItem(GI_KEY, v); } catch (e) {}
-  GI_MO.disconnect();
-  if (giStyle() === 'sys') { document.querySelectorAll('svg.gi').forEach(s => s.replaceWith(s.dataset.e || '')); document.getElementById('giSprite')?.remove(); }
-  else giOn();
+  GI_MO.disconnect(); if (giStyle() !== 'sys') giOn();
 }
 const giPreview = () => ['folder', 'tag', 'book', 'star', 'save', 'sync', 'trash', 'gear'].map(n => giStyle() === 'sys' ? Object.keys(GI_K).find(k => GI_K[k] === n) : `<svg class="gi" aria-hidden="true"><use href="#gi-${n}"/></svg>`).join(' ');
 if (giStyle() !== 'sys') { giOn(); document.addEventListener('DOMContentLoaded', () => { giSprite(); giScan(document.body); }); }
