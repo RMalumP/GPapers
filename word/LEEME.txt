@@ -12,5 +12,8 @@ Los atajos de teclado (Ctrl+Alt+Mayus+1...5, C, P y G) necesitan Word 2408 o pos
 Si tu Word no carga el complemento, cambia manifest.xml por manifest-basico.xml
 (renombralo a manifest.xml) y vuelve a ejecutar instalar.cmd: es el mismo complemento, sin boton ni atajos.
 
+Si la pestana GPaper desaparece al volver a abrir Word: cierra Word y ejecuta otra vez
+"instalar.cmd" (vacia la cache de complementos de Office, que guarda el manifiesto viejo).
+
 Para quitarlo: doble clic en "desinstalar.cmd".
 Todo el complemento se carga desde https://gpaper.es/word/ : se actualiza solo.
