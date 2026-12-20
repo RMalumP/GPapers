@@ -627,9 +627,15 @@ const SY_TXT = {off: 'Conectar con Google Drive', busy: 'Sincronizando…', ok: 
 const syAgo = ts => { const m = Math.round((Date.now() - ts) / 6e4); if (m < 1) return 'ahora mismo'; if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60); if (h < 24) return `hace ${h} ${h === 1 ? 'hora' : 'horas'}`; const d = Math.round(h / 24); return `hace ${d} ${d === 1 ? 'día' : 'días'}`; };
 const syState = () => !syOn() ? 'off' : ['busy', 'wait', 'reconnect', 'error'].includes(SY.st) ? SY.st : dirty ? (syAuto() ? 'pend' : 'manual') : 'ok';
+let SY_SPIN = 0, SY_SPIN_T = 0;   // cuándo empezó a girar 🔄 · el aviso que lo para
+function sySpin(on) {   // v0.40.81: 🔄 gira mientras sincroniza, en todos los estilos de iconos (html.sybusy); termina la vuelta empezada, así se ve aunque dure poco
+  const h = document.documentElement; clearTimeout(SY_SPIN_T); SY_SPIN_T = 0;
+  if (on) { if (!h.classList.contains('sybusy')) { SY_SPIN = Date.now(); h.classList.add('sybusy'); } return; }
+  if (h.classList.contains('sybusy')) SY_SPIN_T = setTimeout(() => { SY_SPIN_T = 0; h.classList.remove('sybusy'); }, 900 - (Date.now() - SY_SPIN) % 900);
+}
 function syIcon() {
   fnameDraw(); const b = $('#syncBtn'); if (!b) return; b.hidden = !syAvail();
-  const st = syState(), p = syP(); b.dataset.st = st;
+  const st = syState(), p = syP(); b.dataset.st = st; sySpin(st === 'busy');
   const l = b.querySelector('.syl'), lt = st === 'off' ? SY_TXT.off : 'Google Drive · ' + SY_TXT[st]; if (l && l.textContent !== lt) l.textContent = lt;   // en el móvil se ve en el menú ⋯: dice si ya hay sesión
   b.title = st === 'off' ? SY_TXT.off : `Google Drive: ${SY_TXT[st]}${p.last ? ' · última vez ' + syAgo(p.last) : ''} (clic: opciones)`; b.setAttribute('aria-label', b.title);
 }

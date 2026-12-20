@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.81: la versión empieza por 0; 🔄 gira al sincronizar; 15 pruebas
+- **Número de versión**: la aplicación pasa a llamarse **v0.40.x** (antes v40.x): la serie 0 indica que aún está en desarrollo. Las notas antiguas conservan su número de entonces; la memoria de la app (`papers-v0.40.81`) sustituye sola a la anterior.
+- **🔄 gira mientras sincroniza**, en los cinco estilos de iconos (y con el emoji de texto): gira el dibujo sobre su centro, esté donde esté (cabecera, menú ⋯ del móvil). Si la sincronización dura poco, termina la vuelta empezada para que se vea. Con «reducir movimiento» del sistema, en vez de girar parpadea suave.
+- **Pruebas, otra vez una por área (15)**: las de los iconos entran en `prueba_principal.py` (más la del 🔄 que gira) y las del permiso drive.item en `prueba_compartir.py`. La de la extensión acepta la descarga desde gpaper.es (con el CNAME) o desde la dirección de GitHub Pages: fallaba en GitHub Actions desde que la web pasó a gpaper.es.
+
 ## v40.80: menú ⋯ en cada tarjeta
 - Nuevo botón **⋯** en cada tarjeta (también en «Dos columnas»), entre las estrellas y la ✕. La ✕ y la fila «Seleccionar · Editar · 📋» siguen igual. El menú (`js/menu-tarjeta.js`) reúne lo que se puede hacer con ese paper:
   - Arriba: título, autores, año y tipo; cuatro accesos: Copiar cita, Editar, Nueva nota y Abrir PDF (o Adjuntar PDF si no tiene).
