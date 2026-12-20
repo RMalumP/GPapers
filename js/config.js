@@ -88,6 +88,7 @@ function uiFzStep(d) { const i = UI_FZ.indexOf(uiFz()), z = UI_FZ[Math.max(0, Ma
 function bibCfgSet(on) { setCfg('bibSecs', on); render(); if ($('#dlg').open && D) drawD(); }   // v40.40
 function infoOkSet(on) { const b = $('#infoHide'); if (b) b.disabled = !on; }   // «Ocultar» la línea de privacidad y condiciones: solo tras marcar que se ha leído
 function infoHide() { if (!$('#infoOk')?.checked) return; setCfg('hideInfo', true); drawCfg(); }
+function rlCfgShow(on) { setCfg('showStats', on); if (on && !db.settings.rlLog && !(db.readLog && Object.keys(db.readLog).length)) { setCfg('rlLog', true); drawCfg(); } rlDraw0(); }   // v0.40.92: al enseñar el botón por primera vez, también se empieza a guardar
 function setCfg(k, v) { db.settings[k] = v; applySettings(); markDirty(); }
 let CFG_TAB = 'ge';   // pestaña abierta de Configuración
 /* v40.63: seis apartados en un menú a la izquierda (en pantallas estrechas, una fila arriba). Las claves viejas siguen valiendo: 'vw' lleva a Lectura y PDF */
@@ -148,7 +149,8 @@ function cfgBodies() {
     + cChk(c.annAuto, "setCfg('annAuto', this.checked)", 'Nota «Anotaciones del PDF» al día en cada paper', 'Una nota con los subrayados y comentarios del PDF, que se pone al día sola.')
     + ci(`<div class="row cfgact"><button data-onclick="txBuild()">🔎 Preparar la búsqueda en el texto</button><small>Saca el texto de los PDF y EPUB que este navegador ya tiene copiados, para poder buscar dentro de ellos.</small></div>`))
     + cfgBlk('read', 'Repaso y estadísticas', cChk(c.showRev, "setCfg('showRev', this.checked);revDraw0()", '🧠 Repaso de subrayados en la barra lateral', 'Unos pocos subrayados al día, para no olvidarlos.')
-    + cChk(c.showStats, "setCfg('showStats', this.checked);rlDraw0()", '📊 Estadísticas de lectura', 'Apagadas, no se guarda nada mientras lees.')),
+    + cChk(c.showStats, "rlCfgShow(this.checked)", '📊 Botón de estadísticas de lectura', 'En la barra lateral (y en ⋯ de la barra en modo Carpetas). Solo enseña lo guardado.')
+    + cChk(c.rlLog, "setCfg('rlLog', this.checked)", '⏱ Guardar el tiempo y las páginas que lees', 'Se puede guardar aunque el botón esté oculto. Apagado, no se guarda nada mientras lees.')),
     no: cfgBlk('cite', 'Citas', sel('Estilo de cita principal', 'También es el de «Exportar» al elegirlo aquí, y decide qué campos salen en el modo Sencillo de «Datos».', 'setMainStyle(this.value)', [], '').replace('</select>', styOpts(mainSty()) + '</select>')
     + sel('Formato de «❝ Como cita»', 'Al copiar un subrayado del visor o una nota como cita: el texto entre comillas con la cita en el texto del estilo principal y la página. Para LaTeX, Typst y Markdown se usa la clave de cita (se fija al copiar).', "setCfg('citeFmt', this.value)", CITE_FMTS.map(([k, t]) => [k, esc(t)]), c.citeFmt)
     + cChk(c.citeOnlyMain, "setCfg('citeOnlyMain', this.checked)", 'En «Cita», solo el estilo principal', 'Si no, salen todos, con el principal primero.')

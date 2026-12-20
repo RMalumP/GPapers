@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.92: la barra lateral (modo Carpetas) se reparte a tu gusto; estadísticas de lectura
+
+- **La raya entre las secciones y lo de abajo** va ahora a la par del ratón y llega casi de arriba abajo. Antes la parte de cada una se medía sobre toda la barra (con el menú y el buscador) y el árbol solo crecía hasta lo que necesitaba: pasada la mitad ya no se movía.
+- **Lo de abajo (Filtros, Orden, Vistas…) se compacta antes de sacar la barra de desplazamiento**, en tres pasos: primero más apretado; luego chips más pequeños y sin el número; por último las etiquetas y la lectura en una fila que se desliza de lado (con un difuminado al final) y el orden en una línea («+» para añadir criterio).
+- **El menú ⋯ de la barra** se queda fijo a la derecha de la barra al marcar opciones (antes saltaba a donde hacías clic).
+- **Repaso de subrayados y Estadísticas de lectura**: la casilla de ⋯ y la de Configuración son la misma; al activarlas sale su botón en la barra (las estadísticas, aunque aún no haya lecturas).
+- **Configuración → Repaso y estadísticas**: dos casillas para las estadísticas: **📊 el botón** y **⏱ guardar el tiempo y las páginas que lees**. Se puede guardar con el botón oculto. Al enseñar el botón por primera vez también se empieza a guardar; en la ventana de estadísticas, si no se está guardando, lo dice y deja empezar. Los proyectos de antes siguen como estaban.
+- Pruebas: prueba_principal pasa a 174.
+
 ## v0.40.91: la cabecera del panel, sin el título encima de los botones
 
 - Con el panel derecho estrecho, «Ficha» (o «Tu biblioteca») se montaba sobre los botones de la cabecera. Ahora el título se recorta si no cabe, y con el panel en su ancho mínimo se oculta y los botones se juntan un poco.

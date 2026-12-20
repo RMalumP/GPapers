@@ -86,7 +86,7 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
 /* Ajustes sencillos de settings (y de settings.export) al leer un archivo: 'b' sí/no (de serie no), 't' sí/no (de serie sí),
    o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
-  ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
+  ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['rlLog', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
   ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'],
   ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['vanAll', 'b'], ['ppChap', 'b'], ['disamb', 'b'], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']]];
@@ -134,6 +134,7 @@ function validate(d) {
   d.settings = {...defSettings(), ...sIn, shortcuts: {...SC_DEF}};
   d.settings.export = {...defSettings().export, ...(sIn.export && typeof sIn.export === 'object' ? sIn.export : {})};
   setFix(d.settings.export, EX_SPEC);
+  if (typeof sIn.rlLog !== 'boolean') d.settings.rlLog = !!sIn.showStats;   // v0.40.92: guardar lo que se lee va aparte del botón; antes iban juntos
   setFix(d.settings, SET_SPEC); vfNorm(d.settings);
   d.settings.dgOrder = Array.isArray(d.settings.dgOrder) ? d.settings.dgOrder.filter(x => typeof x === 'string').slice(0, 10) : [];
   if (typeof d.settings.mainStyle !== 'string') d.settings.mainStyle = 'apa';

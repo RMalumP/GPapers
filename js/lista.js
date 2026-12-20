@@ -525,7 +525,7 @@ function render() {
   $('#sortUI').innerHTML = F.sorts.map((s, i) => `<div class="row"><select data-onchange="sortSet(${i},this.value)">${Object.entries(sortOpts()).map(([k, v]) => `<option value="${k}" ${s.k === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <button title="${s.d > 0 ? 'Ascendente (A→Z, antiguo→reciente)' : 'Descendente (Z→A, reciente→antiguo)'}" data-onclick="sortFlip(${i})">${s.d > 0 ? '▲' : '▼'}</button>
     ${F.sorts.length > 1 ? `<button data-onclick="sortDel(${i})">✕</button>` : ''}</div>`).join('')
-    + `<button data-onclick="sortAdd('${nextKey}')">+ Añadir criterio</button>`;
+    + `<button data-onclick="sortAdd('${nextKey}')" title="Ordenar también por otro campo">+ Añadir criterio</button>`;
   listDraw(); progDraw(); contDraw(); inboxDraw(); fitBars();   // con los chips y la cuenta ya puestos: ¿caben en la fila?
 }
 function listDraw() {   // solo la lista y su cuenta
