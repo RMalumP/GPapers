@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.40.91: la cabecera del panel, sin el título encima de los botones
+
+- Con el panel derecho estrecho, «Ficha» (o «Tu biblioteca») se montaba sobre los botones de la cabecera. Ahora el título se recorta si no cabe, y con el panel en su ancho mínimo se oculta y los botones se juntan un poco.
+
 ## v0.40.90: la ayuda, con una barra lateral de temas; mismo hueco entre la lista y el panel
 
 - La ayuda (❓ o F1) tiene ahora una **barra a la izquierda con los 17 temas**, con icono y agrupados (Empezar, Trabajar, Personalizar, Más). Se ve **un tema cada vez**, con «← anterior» y «siguiente →» al final; recuerda el último que abriste. Antes eran desplegables uno debajo de otro, con «Ver toda la ayuda» para ver el resto.

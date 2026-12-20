@@ -504,7 +504,9 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 #rpVw{display:none;flex:1 1 auto;min-height:0;min-width:0;position:relative}
 #rp.vw #rpIn{display:none}#rp.vw #rpVw{display:flex}
 .rph{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:10px 0 8px;background:var(--bg);border-bottom:1px solid var(--bd);margin-bottom:10px}
-.rpt{flex:1;min-width:0;font-size:calc(13px * var(--fz,1));text-transform:uppercase;letter-spacing:.04em;opacity:.65}
+.rpt{flex:1;min-width:0;font-size:calc(13px * var(--fz,1));text-transform:uppercase;letter-spacing:.04em;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* v0.40.91: con el panel estrecho, el título («Ficha») se recorta o desaparece en vez de montarse sobre los botones */
+@container rp (max-width:250px){.rph .rpt{visibility:hidden}.rph{gap:4px}.rphb{gap:2px}.rphb .sm,.rph .rpbk{padding:3px 6px}}
 .rphb{display:flex;gap:4px;flex:none}.rphb .sm{padding:3px 8px}
 .rph .rpbk{flex:none;padding:3px 9px;font-weight:600}
 @container rp (max-width:420px){.rph .bl{display:none}}
