@@ -1,8 +1,8 @@
 'use strict';
 /* ===== Iconos propios (v40.77) =====
    Los emojis de la interfaz se cambian al vuelo por dibujos propios, iguales en todos los sistemas. Cinco estilos (Configuración → Apariencia →
-   Iconos; localStorage «gp-icons», de cada dispositivo como el tema): «Tipo emoji» (el de serie: los mismos dibujos que los emojis, con
-   degradados), «Color» (planos, cada uno con su color), «Duotono», «Contorno» y «Color suave». Los emojis del sistema ya no se ofrecen.
+   Iconos; localStorage «gp-icons», de cada dispositivo como el tema): «Color» (el de serie: planos, cada uno con su color), «Tipo emoji»
+   (los mismos dibujos que los emojis, con degradados), «Duotono», «Contorno» y «Color suave». Los emojis del sistema ya no se ofrecen.
    - El código sigue escribiendo emojis en sus textos (y el diccionario de inglés no cambia): un MutationObserver, creado después del de i18n
      (así se traduce primero), cambia en los nodos de texto cada emoji de GI_K por <svg class="gi" data-e="emoji"><use href="#gi-nombre"/></svg>.
    - Los dibujos viven en un único <svg id="giSprite"> (un <symbol> por icono); cambiar de estilo solo reescribe ese sprite.
@@ -10,8 +10,8 @@
      dibujos (<option>, cuadros de texto, title=…), ni las notas, el texto de los PDF y EPUB o lo que lleve translate="no" o la clase nogi.
    - Las pruebas automáticas (navigator.webdriver) ven los emojis de siempre salvo que pongan window.GP_GI_TEST. */
 const GI_KEY = 'gp-icons';
-const GI_STYLES = {emoji: 'Tipo emoji', color: 'Color', duo: 'Duotono', line: 'Contorno', soft: 'Color suave'};
-const giStyle = () => { let v = null; try { v = localStorage.getItem(GI_KEY); } catch (e) {} return GI_STYLES[v] ? v : navigator.webdriver && !window.GP_GI_TEST ? 'sys' : 'emoji'; };
+const GI_STYLES = {color: 'Color', emoji: 'Tipo emoji', duo: 'Duotono', line: 'Contorno', soft: 'Color suave'};
+const giStyle = () => { let v = null; try { v = localStorage.getItem(GI_KEY); } catch (e) {} return GI_STYLES[v] ? v : navigator.webdriver && !window.GP_GI_TEST ? 'sys' : 'color'; };
 
 /* ---- Estilo «Tipo emoji» (rejilla de 32) ---- */
 const giG = (id, a, b) => `<linearGradient id="gi_${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;

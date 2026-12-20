@@ -2,9 +2,9 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v40.78: vuelve el estilo de iconos «Color»; fuera los emojis del sistema
-- Nuevo estilo **«Color»** (el «A» de la primera propuesta): cada icono plano, relleno de su color y con el borde más oscuro. Queda en Configuración → Apariencia → Iconos, después de «Tipo emoji», que sigue siendo el de serie.
-- Se quita la opción «Emojis del sistema»: la app usa siempre sus propios iconos. Quien la tuviera elegida pasa a «Tipo emoji».
+## v40.79: iconos «Color» de serie; fuera los emojis del sistema
+- Nuevo estilo **«Color»** (el «A» de la primera propuesta): cada icono plano, relleno de su color y con el borde más oscuro. Pasa a ser **el de serie**; los demás (Tipo emoji, Duotono, Contorno, Color suave) siguen en Configuración → Apariencia → Iconos.
+- Se quita la opción «Emojis del sistema»: la app usa siempre sus propios iconos. Quien la tuviera elegida pasa a «Color».
 
 ## v40.77: iconos propios y vista «Dos columnas»
 - **Iconos dibujados para la app**, con el mismo aire en todas partes. Por defecto, **«Tipo emoji»** (parecidos a los emojis de antes pero propios). En Configuración → Apariencia → **Iconos** se puede elegir otro estilo: Duotono, Contorno, Color suave o los emojis del sistema de siempre. La elección es de cada dispositivo. Todos los dibujos están en `js/iconos.js`. Para dar dibujo a un emoji nuevo de la interfaz: `GI_K` (emoji → nombre), `GI_E` (estilo emoji) y `GI_L` (los de línea).
