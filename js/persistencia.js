@@ -88,7 +88,7 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
   ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'],
-  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'table', 'list']]];
+  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['vanAll', 'b'], ['ppChap', 'b'], ['disamb', 'b'], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']]];
 function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
 function validate(d) {

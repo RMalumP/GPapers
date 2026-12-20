@@ -6,10 +6,11 @@
    · Clic: elige la fila (el panel derecho la sigue) · doble clic: editar · Ctrl/⌘ + clic o Mayús + clic: seleccionar varias (la selección de siempre).
    · Agrupada por sección, cada sección (y subsección, con sangría) es una fila de grupo plegable; arrastrar y el orden manual, como en las otras vistas.
    Las filas son tr.rw como las de la tabla: el teclado, arrastrar, soltar archivos, el panel derecho y «Mostrar más» las tratan igual. */
-const viewOf = () => ['table', 'list'].includes(db.settings.view) ? db.settings.view : 'cards';
-const VIEWS = [['cards', '▦', 'Tarjetas'], ['table', '☰', 'Tabla'], ['list', '≣', 'Lista']];
-function viewNext() { const i = VIEWS.findIndex(v => v[0] === viewOf()); return VIEWS[(i + 1) % VIEWS.length]; }
-function viewMenu(e) { ctxShow(e, '<div class="ctxh">Vista de la lista</div>' + VIEWS.map(([k, ic, t]) => `<button data-onclick="ctxClose();setView('${k}')">${tick(viewOf() === k)}${ic} ${t}</button>`).join('')); }
+const viewOf = () => { const v = db.settings.view; return v === 'table' || v === 'list' ? v : v === 'grid' && !document.documentElement.classList.contains('mv') ? 'grid' : 'cards'; };   // v40.77: «Dos columnas», solo en el ordenador (en el móvil, Tarjetas)
+const VIEWS = [['cards', '▦', 'Tarjetas'], ['grid', '⊞', 'Dos columnas'], ['table', '☰', 'Tabla'], ['list', '≣', 'Lista']];
+const viewsOn = () => document.documentElement.classList.contains('mv') ? VIEWS.filter(v => v[0] !== 'grid') : VIEWS;
+function viewNext() { const V = viewsOn(), i = V.findIndex(v => v[0] === viewOf()); return V[(i + 1) % V.length]; }
+function viewMenu(e) { ctxShow(e, '<div class="ctxh">Vista de la lista</div>' + viewsOn().map(([k, ic, t]) => `<button data-onclick="ctxClose();setView('${k}')">${tick(viewOf() === k)}${ic} ${t}</button>`).join('')); }
 const ZX = new Set();   // papers desplegados en la lista (sus notas y documentos debajo)
 const LST_HID0 = ['venue', 'reading', 'rating', 'sections', 'tags', 'notes', 'bib'];   // columnas ocultas de serie: título, autor, año y 📎
 const ZL_W = {author: '22%', year: '58px', att: '38px', venue: '16%', reading: '86px', rating: '92px', sections: '12%', tags: '12%', bib: '12%', notes: '62px'};

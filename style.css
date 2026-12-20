@@ -667,8 +667,9 @@ html.mv #list.zlv .gbox,html.mv #list.zlv>.tbl.zl{border:0}
 #sh h4{margin:16px 0 6px}.shpl{list-style:none;padding:0;margin:0}.shpl li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd)}.shpl li>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.shpl small{opacity:.7;margin-left:4px}.shr{opacity:.75;font-size:.9em}.shpl button{padding:2px 8px}
 .shadd{gap:6px;flex-wrap:nowrap}.shadd input{flex:1;min-width:0}#sh .sybt a{text-decoration:none;padding:6px 12px;border:1px solid var(--bd);border-radius:6px;color:inherit}
 /* v40.76: diseño
-   - Lista ancha (clase l2c, la pone listNarrow desde 1100 px): las tarjetas, en dos columnas; las cabeceras de sección, la tabla y «Mostrar más», a todo lo ancho */
-#list.l2c:not(.zlv),#list.l2c:not(.zlv) .gbox:not(.fold){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;align-items:start}
+   - Vista «Dos columnas» (v40.77; clase l2c, la pone listNarrow si la lista mide 860 px o más; si no, una por fila): dos tarjetas por fila, las dos
+     del mismo alto; las cabeceras de sección y «Mostrar más», a todo lo ancho */
+#list.l2c:not(.zlv),#list.l2c:not(.zlv) .gbox:not(.fold){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;align-items:stretch}
 #list.l2c:not(.zlv)>:not(article.card),#list.l2c:not(.zlv) .gbox>:not(article.card){grid-column:1/-1}
 /* - «Nuevo paper»: entero o solo «+» según el ancho de la columna (clase npc, la pone fitBars), no según lo que quepa en la fila,
      que cambia con la vista, el modo y la barra lateral: así no salta de una forma a otra al cambiar de estilo */
@@ -686,3 +687,7 @@ html:not(.mv) main>.row.cmp>button.pri:first-child .bl{display:inline}html:not(.
 /* - Barra lateral: los títulos de cada bloque (Secciones, Etiquetas, Lectura, Valoración, Años), más pequeños y en mayúsculas; y un poco más de aire entre bloques */
 #side .fh2 .fhb b,#side .fh2 .fht{font-size:calc(11.5px * var(--fz,1));font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:color-mix(in srgb,var(--fg) 72%,var(--bg))}
 #side .fs+.fs{margin-top:6px}#side #sbMain>.sg+.sg{margin-top:2px}
+/* v40.77: iconos propios (js/iconos.js): ocupan lo mismo que el emoji al que sustituyen */
+svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;overflow:visible;pointer-events:none}
+:root{--gi-ink:#000}:root[data-theme=dark]{--gi-ink:#fff}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--gi-ink:#fff}}
+.cgi{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cgi .gip{font-size:calc(20px * var(--fz,1));letter-spacing:2px}

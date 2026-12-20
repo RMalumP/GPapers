@@ -499,7 +499,7 @@ function fitTags(only) {   // las etiquetas van en la barra superior de la tarje
 }
 let listW = 0; new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - listW) > 1) { listW = e.contentRect.width; listNarrow(); fitTags(); } }).observe($('#list'));
 function listNarrow() {   // lista estrecha (panel derecho ancho, ventana pequeña): si la barra de las tarjetas no cabe, se compactan (lnw) y, si aún no, pasa a dos líneas (lxs)
-  const l = $('#list'); l.classList.remove('lnw', 'lxs'); l.classList.toggle('l2c', !document.documentElement.classList.contains('mv') && l.clientWidth >= 1100); if (document.documentElement.classList.contains('mv')) return;   // v40.76: l2c = tarjetas en dos columnas
+  const l = $('#list'); l.classList.remove('lnw', 'lxs'); if (typeof viewOf !== 'function') return; l.classList.toggle('l2c', viewOf() === 'grid' && l.clientWidth >= 860); if (document.documentElement.classList.contains('mv')) return;   // v40.77: vista «Dos columnas» (l2c); si la lista es estrecha, una por fila
   const C = [...l.querySelectorAll('article.card > .ct')].slice(0, 30); if (!C.length) return;
   const need = ct => { const K = [...ct.children].filter(e => !e.matches('.tl') && e.offsetParent); return K.reduce((a, e) => a + e.getBoundingClientRect().width, 0) + (K.length - 1) * (parseFloat(getComputedStyle(ct).columnGap) || 0); };   // sin las etiquetas: esas ya bajan solas (fitTags)
   const over = () => C.some(ct => need(ct) > ct.clientWidth + 1);
@@ -518,7 +518,7 @@ function render() {
   tg('#tbSec', F.tbSec, 'Sección', F.secs.size || F.noSec); tg('#tbTag', F.tbTag, 'Etiquetas', F.tags.size || F.exTags.size || F.noTag);
   $('#secF2').hidden = !F.tbSec; $('#tagF2').hidden = !F.tbTag; $('#grpChk').checked = F.group;
   selDraw(0);
-  $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf)); advDraw(); $('#d-tr').hidden = !db.trash.length; $('#trLbl').textContent = $('#side .trb').title = 'Papelera' + (db.trash.length ? ` (${db.trash.length})` : ''); { const [, ic, t] = viewNext(); $('#tbView').innerHTML = `${ic}<span class="bl"> ${t}</span>`; $('#tbView').title = `Clic: pasar a la vista «${t}» · Clic derecho: elegir la vista (tarjetas, tabla o lista)`; } $('#tbCols').hidden = viewOf() === 'cards';
+  $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf)); advDraw(); $('#d-tr').hidden = !db.trash.length; $('#trLbl').textContent = $('#side .trb').title = 'Papelera' + (db.trash.length ? ` (${db.trash.length})` : ''); { const [, ic, t] = viewNext(); $('#tbView').innerHTML = `${ic}<span class="bl"> ${t}</span>`; $('#tbView').title = `Clic: pasar a la vista «${t}» · Clic derecho: elegir la vista (tarjetas, tabla o lista)`; } $('#tbCols').hidden = viewOf() === 'cards' || viewOf() === 'grid';
   F.sorts = F.sorts.filter(s => Object.hasOwn(sortOpts(), s.k)); if (!F.sorts.length) F.sorts = [{k: 'title', d: 1}];   // una clasificación borrada deja de ordenar
   const nextKey = Object.keys(SORTS).find(k => !F.sorts.some(s => s.k === k)) || 'title';
   const so = sortOpts(); $('#sortSum').textContent = F.sorts.map(s => (so[s.k] || s.k).replace(/ \(.*\)$/, '') + (s.d > 0 ? ' ▲' : ' ▼')).join(' · ') + (F.group ? ' · por sección' : '');   // el orden actual, en la cabecera de Ordenar
@@ -976,7 +976,7 @@ const CMDS = () => [
   ['＋ Nuevo paper', () => openPaper()], ['📥 Importar: buscar por DOI, ISBN o título', () => openImport('doi')], ['📄 Importar desde archivo', () => openImport('file')], ['📋 Importar: pegar BibTeX, RIS o citas', () => openImport('text')], ['🗃️ PDF sin cita a la bandeja «PDF por citar»', () => inboxPick()],
   ['📤 Exportar citas', () => openEx()], ['💾 Guardar', () => save(false)], ['💾 Guardar como…', () => save(true)], ['📂 Abrir un archivo JSON', () => doOpen()],
   ['⚙️ Configuración', () => openCfg()], ['❓ Ayuda', () => openHelp()], ['🗑️ Papelera', () => trOpen()], ['🕸️ Relaciones', () => grOpen()], ['🧬 Buscar duplicados', () => dpOpen()], ['🛟 Copias de seguridad', () => bkOpen()],
-  ['▦ Ver como tarjetas', () => setView('cards')], ['☰ Ver como tabla', () => setView('table')], ['≣ Ver como lista', () => setView('list')], ['☰ Plegar o desplegar la barra lateral', () => sbToggle()], ['☑ Seleccionar los visibles', () => selVisible()],
+  ['▦ Ver como tarjetas', () => setView('cards')], ['⊞ Ver en dos columnas', () => setView('grid')], ['☰ Ver como tabla', () => setView('table')], ['≣ Ver como lista', () => setView('list')], ['☰ Plegar o desplegar la barra lateral', () => sbToggle()], ['☑ Seleccionar los visibles', () => selVisible()],
   ['✕ Quitar la selección', () => selNone()], ['🧹 Limpiar todos los filtros', () => fClrAll()], ['🔄 Sincronizar con Google Drive', () => syOn() ? syNow() : syConnect()], ['🔍 Buscar en la lista', () => SC_ACT.find()],
   ['📖 Seguir leyendo', () => contRead()], ...db.settings.showRev ? [['🧠 Repaso de subrayados', () => revOpen()]] : [], ...db.settings.showStats ? [['📊 Estadísticas de lectura', () => rlOpen()]] : [], ['🔗 Buscar relaciones con OpenAlex', () => relFind()], ['⚠ Comprobar si algún paper está retractado', () => retrCheck()],
   ['🗂 Exportar a Markdown para Obsidian (.zip)', () => obsSave()]];

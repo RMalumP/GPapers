@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v40.77: iconos propios y vista «Dos columnas»
+- **Iconos dibujados para la app**, con el mismo aire en todas partes. Por defecto, **«Tipo emoji»** (parecidos a los emojis de antes pero propios). En Configuración → Apariencia → **Iconos** se puede elegir otro estilo: Duotono, Contorno, Color suave o los emojis del sistema de siempre. La elección es de cada dispositivo. Todos los dibujos están en `js/iconos.js`. Para dar dibujo a un emoji nuevo de la interfaz: `GI_K` (emoji → nombre), `GI_E` (estilo emoji) y `GI_L` (los de línea).
+- **Cuarta vista: «Dos columnas»** (botón de vista, menú de vistas, paleta de órdenes y Configuración). Las dos tarjetas de cada fila ocupan lo mismo (la más corta se estira hasta la más alta). Si la lista se estrecha (barras laterales o ficha abierta; menos de 860 px), vuelve a una tarjeta por fila. En el móvil no existe esta vista: allí se ve como «Tarjetas».
+- Las dos columnas automáticas de la v40.76 desaparecen: «Tarjetas» vuelve a ser siempre una por fila.
+
 ## v40.76: actualizaciones más ligeras y retoques de diseño
 - Cada versión nueva solo descarga los archivos que han cambiado: `sw.js` lleva la huella de cada uno (`H`) y copia de la caché anterior lo que no ha cambiado. Tras cambiar un archivo: `node .github/scripts/sw-huellas.js` (lo comprueba `prueba_version.js`).
 - Con la lista ancha (1100 px o más), las tarjetas van en dos columnas.

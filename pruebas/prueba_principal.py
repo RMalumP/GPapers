@@ -142,7 +142,12 @@ with sync_playwright() as pw:
     pg.evaluate("$('#dlg').close(); syncTypes(db.settings.customTypes)")
     # ---- v40.65: vista «Lista» (compacta, con lo que cuelga de cada paper)
     pg.evaluate("setView('cards')")
-    eq('el botón de la vista pasa por tarjetas → tabla → lista → tarjetas', pg.evaluate("[1, 2, 3].map(() => (viewToggle(), viewOf()))"), ['table', 'list', 'cards'])
+    eq('el botón de la vista pasa por tarjetas → dos columnas → tabla → lista → tarjetas', pg.evaluate("[1, 2, 3, 4].map(() => (viewToggle(), viewOf()))"), ['grid', 'table', 'list', 'cards'])
+    # v40.77: «Dos columnas»: dos tarjetas por fila con la misma altura; una por fila si la lista se estrecha
+    pg.evaluate("setView('grid')"); pg.wait_for_timeout(200)
+    dc = "(() => { const l = $('#list'), C = [...l.querySelectorAll('article.card')].slice(0, 2).map(e => e.getBoundingClientRect()); return l.clientWidth < 860 ? ['estrecha', l.classList.contains('l2c')] : [l.classList.contains('l2c'), Math.round(C[0].top) === Math.round(C[1].top), Math.round(C[0].height) === Math.round(C[1].height)]; })()"
+    eq('«Dos columnas»: dos por fila y con la misma altura', pg.evaluate(dc) in (['estrecha', False], [True, True, True]), True)
+    eq('«Dos columnas» no cambia nada sin ser la vista elegida', pg.evaluate("setView('cards'), $('#list').classList.contains('l2c')"), False)
     pg.evaluate("setView('list'); F.group = false; db.papers.find(p => p.id === 'a1').notes.push({id: 'nz', content: '## Idea\\nTexto', sectionId: ''}); render()")
     if shots: pg.screenshot(path=os.path.join(shots, '9_lista.png'))
     eq('la lista: una cabecera (título, autor, año, 📎) y una fila por paper', pg.evaluate("[[...document.querySelectorAll('#list .zhd th')].map(t => t.textContent.replace(/ [▲▼]$/, '')), document.querySelectorAll('#list tr.zr').length]"), [['Título', 'Autores', 'Año', '📎'], 2])
