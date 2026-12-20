@@ -9,6 +9,17 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+rem La caché de complementos de Office guarda el manifiesto viejo: si no se vacía, la pestaña GPaper puede no salir o desaparecer al reabrir Word.
+tasklist /fi "imagename eq WINWORD.EXE" | find /i "WINWORD.EXE" >nul && (
+  echo Cierra Word del todo y pulsa una tecla para seguir.
+  pause >nul
+)
+rem Solo los manifiestos guardados: la carpeta webview2 (los datos y sesiones de los complementos) no se toca.
+set "W=%LOCALAPPDATA%\Microsoft\Office\16.0\Wef"
+if exist "%W%" (
+  for /d %%F in ("%W%\*") do if /i not "%%~nxF"=="webview2" rd /s /q "%%F" 2>nul
+  del /q "%W%\*" 2>nul
+)
 reg add "HKCU\Software\Microsoft\Office\16.0\WEF\Developer" /v "6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10" /t REG_SZ /d "%D%\manifest.xml" /f >nul
 if errorlevel 1 (
   echo No se pudo registrar el complemento en Word.
