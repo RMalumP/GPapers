@@ -368,7 +368,7 @@ const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos(
    La casilla, la miniatura y ✕ son fijas; el título siempre se ve. Se guardan en db.settings.tblCols, propio de cada dispositivo (no se sincroniza). */
 const COLS = {title: 'Título', author: 'Autores', year: 'Año', venue: 'Revista / editorial', reading: 'Lectura', rating: '★', sections: 'Secciones', tags: 'Etiquetas', bib: '📚 Bibliografía', notes: 'Notas', att: '📎'};
 const COL_SORT = {title: 1, author: 1, year: 1, venue: 1, reading: 1, rating: 1, sections: 1, tags: 1, bib: 1};
-const COL_PX = {author: 120, year: 50, venue: 100, reading: 86, rating: 100, sections: 80, tags: 90, bib: 100, notes: 132};   // lo que deja de ocupar la tabla al ocultarla
+const COL_PX = {author: 120, year: 50, venue: 100, reading: 86, rating: 100, sections: 80, tags: 90, bib: 100, notes: 158};   // lo que deja de ocupar la tabla al ocultarla
 const COL_NAME = {rating: 'Valoración (★)', att: 'Documentos (📎)'};
 const colKeys = () => Object.keys(COLS).filter(k => (k !== 'bib' || bibVis()) && (k !== 'att' || viewOf() === 'list'));   // la columna 📚 solo existe con el botón 📚 pulsado; 📎, solo en la vista Lista
 const colSet = () => viewOf() === 'list' ? 'lstCols' : 'tblCols';   // v40.65: la vista Lista tiene sus propias columnas
@@ -411,7 +411,7 @@ const rowHTML = (p, from, C = tblCols().vis) => viewOf() === 'list' ? zlRow(p, f
   <td class="c-img timg">${thumbHTML(p, 'xs')}</td>${C.map(k => CELL[k](p)).join('')}
   <td class="c-del"><button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></td></tr>${EXP.has(p.id) ? `<tr class="rn"><td></td><td colspan="${C.length + 2}">${notesHTML(p)}</td></tr>` : ''}`;
 const thHTML = k => `<th class="c-${k}${COL_SORT[k] ? ' sortable' : ''}" draggable="true" data-col="${k}"${COL_SORT[k] ? ` data-onclick="thSort('${k}')"` : ''} data-oncontextmenu="colMenu(event,'${k}')" title="${COL_SORT[k] ? 'Clic: ordenar (otro clic invierte el sentido) · ' : ''}Arrastrar: mover la columna · Clic derecho: ordenar, mover u ocultar columnas">${COLS[k]}${F.sorts[0]?.k === k ? (F.sorts[0].d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-const tableHTML = (L, from) => { const {vis, hidden} = tblCols(), w = 980 - [...hidden].reduce((s, k) => s + (COL_PX[k] || 0), 0);
+const tableHTML = (L, from) => { const {vis, hidden} = tblCols(), w = 1100 - [...hidden].reduce((s, k) => s + (COL_PX[k] || 0), 0);
   return `<div class="twrap"><table class="tbl${db.settings.showImg !== false && db.papers.some(p => p.image || pdfsOf(p).length) ? '' : ' noimg'}"${hidden.size ? ` style="min-width:${Math.max(420, w)}px"` : ''}><thead><tr><th class="c-sel" data-oncontextmenu="colMenu(event,'')"></th><th class="c-img" data-oncontextmenu="colMenu(event,'')"></th>${vis.map(thHTML).join('')}<th class="c-del" data-oncontextmenu="colMenu(event,'')"></th></tr></thead><tbody>${L.map(p => rowHTML(p, from, vis)).join('')}</tbody></table></div>`; };
 /* menú de columnas: clic derecho en la cabecera (ordenador) o el botón «Columnas» (también en el móvil, sin pulsaciones largas) */
 let COLM = null;   // dónde se abrió, para volver a pintarlo abierto tras cada cambio
@@ -494,9 +494,17 @@ function posSnap() { const L = visible(), o = {...(db.manual || {})}; groupsOf(L
 function posSaveAs(n) { db.posSaves ||= []; db.posSaves.push({id: uid(), name: n, manual: posSnap()}); markDirty(); favDraw(); toast(`Posiciones guardadas: «${n}».`, [], 2500); }   // desde «＋ Guardar» de Vistas
 function posLoad(id) { const x = (db.posSaves || []).find(y => y.id === id); ctxClose(); if (!x) return; db.manual = structuredClone(x.manual); F.sorts = [{k: 'manual', d: 1}, ...F.sorts.filter(y => y.k !== 'manual').slice(0, 2)]; markDirty(); render(); toast(`Orden «${x.name}».`, [], 2000); }
 async function posDelAsk(id) { const x = (db.posSaves || []).find(y => y.id === id); if (!x || !await askOk(`¿Borrar las posiciones «${x.name}»?`)) return; db.posSaves = db.posSaves.filter(y => y !== x); markDirty(); favDraw(); }
-function fitTags(only) {   // las etiquetas van en la barra superior de la tarjeta; si no caben, pasan a su propia línea entre esa barra y el título
+/* v0.43: solo se miden las tarjetas que se ven o están cerca; las demás, al acercarse. Medirlas todas obligaba a maquetar también las que
+   content-visibility se salta: con la lista agrupada y 1000 papers era lo que más tardaba de cada repintado. */
+const FIT_IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { const L = es.filter(e => e.isIntersecting).map(e => e.target); L.forEach(c => FIT_IO.unobserve(c)); fitCards(L.filter(c => c.isConnected)); }, {rootMargin: '500px'}) : null;
+function fitTags(only) {
+  if (only) return fitCards([only]); const L = [...document.querySelectorAll('#list article.card')].filter(c => c.querySelector('.tl')); if (!FIT_IO) return fitCards(L);
+  FIT_IO.disconnect(); const H = innerHeight + 300, R = L.map(c => c.getBoundingClientRect());
+  fitCards(L.filter((c, i) => R[i].bottom > -300 && R[i].top < H)); L.forEach((c, i) => { if (R[i].bottom <= -300 || R[i].top >= H) FIT_IO.observe(c); });
+}
+function fitCards(L) {   // las etiquetas van en la barra superior de la tarjeta; si no caben, pasan a su propia línea entre esa barra y el título
   // en tres pasadas (colocar, medir, mover): medir y mover tarjeta a tarjeta obligaba al navegador a recalcular la página en cada una
-  const C = []; (only ? [only] : document.querySelectorAll('#list article.card')).forEach(c => { const ct = c.querySelector('.ct'), tl = ct.querySelector('.tl') || c.querySelector(':scope > .tl'); if (!tl) return;
+  const C = []; L.forEach(c => { const ct = c.querySelector('.ct'), tl = ct.querySelector('.tl') || c.querySelector(':scope > .tl'); if (!tl) return;
     if (tl.parentElement !== ct) ct.insertBefore(tl, ct.querySelector('.rd')); C.push([ct, tl]); });
   C.filter(([ct]) => ct.scrollWidth > ct.clientWidth + 1).forEach(([ct, tl]) => ct.after(tl));
 }
@@ -625,7 +633,7 @@ function fmToggle(e) { e.stopPropagation(); const m = $('#fmenu'), open = m.hidd
 document.addEventListener('click', e => { if (!e.target.closest('.fm')) fmClose(); });
 document.addEventListener('contextmenu', e => { if (!e.target.closest('[data-oncontextmenu]')) ctxClose(); });   // clic derecho en otro sitio también cierra
 function setSecF(id) { if (!id) F.secs.clear(); else if (!F.secs.delete(id)) F.secs.add(id); F.noSec = false; render(); }   // '' = Todas; como las etiquetas, cada sección se añade o se quita (se ven los papers de cualquiera de ellas)
-function sbToggle() { $('#side').classList.toggle('min'); sbFootFit(); uiSoon(); }
+function sbToggle() { $('#side').classList.toggle('min'); RP.sbm = false; sbFootFit(); uiSoon(); }
 function sbAllMenu(e) { ctxShow(e, '<div class="ctxh">Grupos de la barra</div><button data-onclick="ctxClose();sbAll(0)">Desplegar todos</button><button data-onclick="ctxClose();sbAll(1)">Plegar todos</button>'); }
 function sbWidth(w) { const a = $('#side'); if (w) a.style.setProperty('--sbw', Math.max(200, Math.min(480, Math.round(w))) + 'px'); else a.style.removeProperty('--sbw'); }
 function sbWidthReset() { sbWidth(0); uiSoon(); }
@@ -869,7 +877,8 @@ function openEx() {   // ventana emergente de exportación; se cierra con un cli
   $('#ex').innerHTML = `<div class="dh"><h2>Exportar citas</h2><div class="dbtn"><button data-onclick="$('#ex').close()" aria-label="Cerrar">Cerrar ✕</button></div></div><div id="exOpts"></div><textarea id="exText" aria-label="Vista previa (se puede editar antes de copiar)"></textarea>
     <div class="row exbtn"><button class="pri" data-onclick="exCopy()">Copiar</button><button id="exRich" data-onclick="exCopyRich()" title="Con sangría francesa, para pegar en Word o Docs">Copiar con formato</button><button data-onclick="exSave()">Guardar archivo</button><small id="exMsg"></small></div>
     <div class="row exalt"><small>Otras formas de exportar:</small><button class="lnk" data-onclick="sumOpen()" title="Cita completa de cada paper y debajo sus subrayados, comentarios y notas del PDF (Word, PDF o Markdown), o un borrador en Word para empezar a escribir">🖍 Resumen de anotaciones y borrador…</button><button class="lnk" data-onclick="obsSave()" title="Un archivo .md por paper (datos en YAML, clave de cita, notas y subrayados) dentro de un ZIP: para Obsidian, Logseq o Notion">🗂 Markdown para Obsidian (.zip)</button></div>`;
-  exUI(); drawEx(); $('#ex').showModal();
+  const big = exList().length > 300; exUI(); if (!big) drawEx(); $('#ex').showModal();
+  if (big) { $('#exMsg').textContent = 'Preparando las citas…'; setTimeout(() => { if ($('#ex').open) drawEx(); }, 60); }   // v0.43: con muchos papers, la ventana sale ya y las citas, justo después
 }
 function exSet(k, v, quiet) {   // las opciones se recuerdan en el JSON (sin crear pasos de deshacer)
   ex()[k] = v; foldSnap(); dirty = true; touch(); if (!quiet) exUI(); drawEx();

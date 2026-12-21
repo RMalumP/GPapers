@@ -2,6 +2,29 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.43.0: más rápida con bibliotecas grandes y repaso visual
+
+**Velocidad** (medido con 1000 papers de prueba, en un ordenador y en un móvil simulado con el procesador 4 veces más lento):
+
+- **Notas:** abrir la vista pasa de 1,2 s a 0,07 s en el ordenador y de 5,5 s a 0,2 s en el móvil. Las notas se pintan por partes y las demás salen al bajar; el buscador espera a que pares de escribir (antes, cada letra lo repintaba todo).
+- **Lista agrupada por secciones:** de 0,9 a 0,3 s, y de 4 a 1,3 s en el móvil. Las etiquetas solo se miden en las tarjetas que se ven.
+- **Gráfico de relaciones:** abrir Opciones o tocar la leyenda ya no recalcula las posiciones (de 160 a 60 ms; en el móvil, de 750 a 310 ms).
+- **Pellizcar en el PDF:** durante el gesto se estira lo ya dibujado y la página se vuelve a dibujar al soltar. Antes se redibujaba en cada movimiento.
+- **Exportar** con más de 300 papers abre la ventana al momento y prepara las citas después. Notas y el gráfico vacían su contenido al cerrarse.
+
+**En el móvil:**
+
+- Las tarjetas del panel Anotaciones del PDF ya no se aplastan ni se montan unas sobre otras.
+- Notas, Relaciones, Secciones y Ayuda usan todo el ancho, con una sola ✕. El menú no aparece desplegado un instante al arrancar.
+- El menú de los seleccionados, la barra inferior, el buscador del PDF y las herramientas a pantalla completa caben en pantallas de 320 px.
+
+**En el ordenador y la tableta:**
+
+- En ventanas de menos de 1000 px, la barra lateral se pliega mientras el panel derecho está abierto, y vuelve al cerrarlo.
+- Relaciones: la ficha ya no tapa el nodo elegido; la Matriz sale a su tamaño, con los títulos en el color del texto y un punto del color de la sección.
+- Tabla: el título conserva un ancho legible. Las secciones y etiquetas blancas o negras se distinguen del fondo, en claro y en oscuro. Más contraste en los textos grises, las estrellas y los iconos.
+- Pruebas nuevas en prueba_principal (notas por partes, ventanas vacías al cerrar, exportar) y prueba_visor (pellizco y buscador a 320 px).
+
 ## v0.42.2: iconos de las citas en los cinco estilos
 
 - Los emojis nuevos de las citas (🔵 Quitar el azul, 🩺 PubMed) y el 🪪 de la tarjeta de la referencia no tenían dibujo propio y salían como emoji del sistema. Ahora tienen su icono en los cinco estilos (Color, Tipo emoji, Duotono, Contorno y Color suave).

@@ -255,3 +255,28 @@ html.mv #ctx.pm{left:0!important;right:0;top:auto!important;bottom:0;width:auto;
 html.mv #ctx.pm::before{content:'';display:block;flex:none;width:40px;height:4px;border-radius:2px;background:var(--bd);margin:0 auto 6px}
 html.mv #ctx.pm .pmg>button,html.mv #ctx.pm>button{min-height:44px}html.mv #ctx.pm .seg button{min-height:38px}html.mv #ctx.pm .pms button{min-height:40px;font-size:26px;padding:0 6px}
 html.mv #ctx.pm .pmq button{padding:8px 2px}
+/* ===== v0.43: repaso visual ===== */
+/* - Al arrancar, hasta que js/movil.js monta la cabecera y la barra de abajo no se enseña la de escritorio (salía el menú «Archivo» desplegado un instante) */
+html.mv:not(.mvb) header>.row{display:none}html.mv:not(.mvb) :is(header,main){visibility:hidden}html.mv header{min-height:52px;box-sizing:border-box}
+html.mv main>.row>.tg:empty,html.mv main>.row .bar>.tg:empty{visibility:hidden}
+/* - Las ventanas con ancho propio en el ordenador también ocupan toda la pantalla */
+html.mv :is(#sv,#gr,#help,#cr,#sh,#cfg,#mg){width:100vw;max-width:100vw;height:100dvh;max-height:100dvh}
+html.mv #cmdk{width:100vw;top:0}
+/* - Vista de notas: la lista llega hasta abajo; una sola ✕; los botones de cada nota van en su fila, no encima del texto; el título, en su propia línea */
+html.mv #sv[open]{display:flex;flex-direction:column;overflow:hidden}html.mv #sv #svB{flex:1;min-height:0;max-height:none}
+html.mv #sv .svtop{padding-top:max(8px,env(safe-area-inset-top))}
+html.mv .svhd>button,html.mv .grhd>.grb{min-width:44px;min-height:44px}
+html.mv .svna{position:static;margin-left:auto;box-shadow:none;gap:4px}html.mv .svna .sm{min-width:40px}
+html.mv .svph{flex-wrap:wrap;align-items:center}html.mv .svph a.nl{flex:1 1 60%;min-width:0;overflow-wrap:break-word}html.mv .svph .svau{order:3;flex:1 0 100%;padding-left:34px}html.mv .svph .svc{margin-left:0}
+/* - Ficha → Notas: el nombre de la sección ocupa su línea y debajo van las marcas y los botones */
+html.mv details.nfold>summary{flex-wrap:wrap;gap:4px 8px}html.mv details.nfold>summary>b{flex:1 1 calc(100% - 60px);min-width:0;overflow-wrap:break-word}html.mv details.nfold>summary .npv{flex:1 1 60px}
+/* - Gráfico: una sola ✕ y los grupos en una fila que se desplaza */
+html.mv #gr .grfoot>button:last-child{display:none}html.mv #gr .grhd h2{font-size:calc(18px * var(--fz,1))}
+html.mv #gr .grleg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none}html.mv #gr .grlg{flex:none;white-space:nowrap}
+html.mv #gr .grfoot{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none}html.mv #gr .grfoot>button{flex:none;white-space:nowrap}
+/* - Fila «Sección»: los nombres largos se cortan con «…» dentro de la pantalla */
+html.mv main>.row .chips .cw{max-width:100%;min-width:0;display:inline-flex}
+/* - Barra de abajo en móviles estrechos: los nombres no se tocan */
+@media(max-width:369px){html.mv #mvNav button>span:last-child{letter-spacing:-.02em;padding:0 1px}}
+/* - Relaciones en pantallas estrechas: el título, en dos líneas como mucho */
+@media(max-width:400px){html.mv #gr .grhd{gap:5px}html.mv #gr .grhd h2{font-size:calc(16px * var(--fz,1));line-height:1.2}html.mv #gr .grhd>.sm{font-size:calc(12px * var(--fz,1));padding:4px 6px}}

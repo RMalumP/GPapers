@@ -14,8 +14,8 @@ textarea{width:100%;min-height:90px}button{cursor:pointer}button.pri{background:
 button.danger{color:var(--red)}input[type=color]{padding:0;width:36px;height:32px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px;margin-top:10px}
 .card h3{margin:0 0 4px}.card a,dialog a{color:var(--pri);word-break:break-all}.card a.ctl{color:inherit;word-break:normal;overflow-wrap:anywhere;cursor:pointer}.card a.ctl:hover{color:var(--pri);text-decoration:underline}.empty{opacity:.7}
-.chip{display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:99px;border:2px solid color-mix(in srgb,var(--c) 55%,var(--bg));color:color-mix(in srgb,var(--fg) 80%,var(--bg));font-size:calc(13px * var(--fz,1));user-select:none}
-.chip.on{background:var(--c);border-color:var(--c);color:#fff;opacity:1;text-shadow:0 0 2px #0008}.chip[onclick]{cursor:pointer}
+.chip{display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:99px;border:2px solid color-mix(in srgb,color-mix(in srgb,var(--c) 55%,var(--bg)) 86%,var(--fg));color:color-mix(in srgb,var(--fg) 80%,var(--bg));font-size:calc(13px * var(--fz,1));user-select:none}
+.chip.on{background:var(--c);border-color:color-mix(in srgb,var(--c) 86%,var(--fg));color:#fff;opacity:1;text-shadow:0 0 2px #0008}.chip[onclick]{cursor:pointer}
 dialog{width:min(760px,96vw);max-height:92vh;overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:10px}
 dialog::backdrop{background:#0006}.tabs{display:flex;gap:6px;margin:10px 0}.tabs .on{background:var(--pri);color:var(--onpri)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid label{display:flex;flex-direction:column;font-size:calc(13px * var(--fz,1))}
@@ -58,7 +58,7 @@ aside.min .dot{position:absolute;top:6px;right:6px}.sb .chip{margin:2px 4px 2px 
 .seg,.stars{display:flex;gap:4px;margin-top:2px}.seg button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
 .stars button{border:0;background:none;font-size:calc(22px * var(--fz,1));line-height:1;padding:0 2px;opacity:.35}.stars button.on{opacity:1;color:#e0a100}
 .au{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}.rd{display:inline-flex;align-items:center;gap:8px}
-.rst{font-size:calc(12px * var(--fz,1));padding:0 9px;border:1px solid var(--c);color:var(--c);border-radius:99px;background:none}.stv{color:#e0a100;letter-spacing:1px;font-size:calc(14px * var(--fz,1))}
+.rst{font-size:calc(12px * var(--fz,1));padding:0 9px;border:1px solid var(--c);color:color-mix(in srgb,var(--c),#000 32%);border-radius:99px;background:none}.stv{color:#e0a100;letter-spacing:1px;font-size:calc(14px * var(--fz,1))}
 .ilist{max-height:45vh;overflow:auto;border:1px solid var(--bd);border-radius:8px}.irow{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-bottom:1px solid var(--bd);font-size:calc(14px * var(--fz,1))}
 .irow input{width:auto;margin-top:4px}.tag-dup{font-size:calc(11px * var(--fz,1));border:1px solid var(--red);color:var(--red);border-radius:99px;padding:0 6px}#imp textarea{width:100%}
 #ex textarea{width:100%;min-height:220px;margin-top:4px}.exchk{display:flex;flex-wrap:wrap;gap:4px 16px}.exchk label.row{flex-direction:row;align-items:center;gap:6px}
@@ -111,11 +111,11 @@ a.nl{color:var(--pri);cursor:pointer;text-decoration:underline dotted}a.nl:hover
 .tbl th,.tbl td{padding:5px 8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}.tbl th{white-space:nowrap}.tbl th.sortable{cursor:pointer}.tbl th.sortable:hover{color:var(--pri)}
 .tbl .tt{min-width:180px;font-weight:600}.tbl a.tl2{cursor:pointer}.tbl a.tl2:hover{color:var(--pri);text-decoration:underline}.tbl td input[type=checkbox]{width:auto}.tbl .nw{white-space:nowrap}
 /* filas de altura fija: al estrechar la ventana el texto se recorta con «…» (el texto entero sale al pasar el ratón) en vez de partirse en varias líneas; por debajo del ancho mínimo, la tabla se desplaza en horizontal */
-.tbl{table-layout:fixed;min-width:980px}.tbl tr.rw td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tbl .tt{min-width:0}
+.tbl{table-layout:fixed;min-width:1100px}.tbl tr.rw td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tbl .tt{min-width:0}
 .tbl thead th{overflow:hidden;text-overflow:ellipsis}
 .tbl thead th.c-sel{width:32px}.tbl thead th.c-img{width:48px}.tbl.noimg thead th.c-img{width:0;padding:0}.tbl.noimg td.timg{padding:0}
-.tbl thead th.c-author{width:13%}.tbl thead th.c-year{width:50px}.tbl thead th.c-venue{width:10%}.tbl thead th.c-reading{width:86px}.tbl thead th.c-rating{width:100px}
-.tbl thead th.c-sections{width:8%}.tbl thead th.c-tags{width:9%}.tbl thead th.c-notes{width:132px}.tbl thead th.c-del{width:48px}
+.tbl thead th.c-author{width:11%}.tbl thead th.c-year{width:50px}.tbl thead th.c-venue{width:8%}.tbl thead th.c-reading{width:86px}.tbl thead th.c-rating{width:100px}
+.tbl thead th.c-sections{width:8%}.tbl thead th.c-tags{width:8%}.tbl thead th.c-notes{width:158px}.tbl thead th.c-del{width:48px}
 .tbl thead th[draggable=true]{user-select:none}.tbl thead th.drag{opacity:.45}.tbl thead th.colL{box-shadow:inset 3px 0 0 var(--pri)}.tbl thead th.colR{box-shadow:inset -3px 0 0 var(--pri)}   /* mover columnas: dónde caerá */
 #tbCols[hidden],.mvbr{display:none}#ctx .colr{display:flex;align-items:center}#ctx .colr .colck{flex:1}#ctx .colr .colmv{flex:0 0 auto;padding:2px 8px;opacity:.75}#ctx.colm{max-height:calc(100vh - 16px);overflow-y:auto}#ctx.colm button:disabled{opacity:.45;cursor:default;background:none}
 .tbl tr.rn td{background:var(--bg)}.tbl .chip{font-size:calc(11px * var(--fz,1));padding:0 7px;margin:1px 3px 1px 0}.tbl .x{border:1px solid var(--red);color:var(--red);border-radius:6px;background:none;padding:0 7px}
@@ -432,7 +432,7 @@ details.dg>summary::-webkit-details-marker{display:none}details.dg>summary::befo
 details.dg[open]>summary{border-bottom:1px solid var(--bd)}details.dg>.grid{padding:10px 12px 12px}details.dg .dgn{font-weight:400;color:var(--fg);opacity:.6}
 .dg .dmore{display:block}.dg .dmore button.lnk{padding:2px 0;text-align:left;text-decoration:none;font-size:calc(13px * var(--fz,1))}.dg .dmore button.lnk:hover{text-decoration:underline}
 .lt{display:flex;align-items:center;gap:4px}
-button.hlp{border:0;background:none;padding:0 3px;line-height:1;font-size:calc(13px * var(--fz,1));opacity:.55;color:inherit;border-radius:50%}button.hlp:hover,button.hlp:focus-visible{opacity:1;color:var(--pri)}
+button.hlp{border:0;background:none;padding:0 3px;line-height:1;font-size:calc(13px * var(--fz,1));opacity:.75;color:inherit;border-radius:50%}button.hlp:hover,button.hlp:focus-visible{opacity:1;color:var(--pri)}
 small.hlpt{display:none;font-weight:400;opacity:.8;margin:2px 0 4px}small.hlpt.on{display:block}.pdfrow small.hlpt.on{flex-basis:100%}
 .drate{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-start}
 .dprev{border:1px dashed var(--bd);border-radius:10px;padding:8px 12px;margin:12px 0 4px}.dprevh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px}.dprevh small{opacity:.8}
@@ -777,13 +777,13 @@ html:not(.mv) main>.row.cmp>button.pri:first-child .bl{display:inline}html:not(.
 :where(button,a,summary,select,[role=button],[role=radio],[role=tab],[role=menuitem],.chip,[tabindex]):focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 /* - Estrellas con más contraste en modo claro (3,5:1 sobre blanco); las vacías, algo más visibles */
 :root{--star:#b47e00}:root[data-theme=dark]{--star:#e0a100}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--star:#e0a100}}
-.stv,.stars button.on,#ctx.selm .stars>button.on,.selp .stars>button.on{color:var(--star)}.stv.none{opacity:.5}.stars button,.selp .stars>button{opacity:.45}
+.stv,.stars button.on,#ctx.selm .stars>button.on,.selp .stars>button.on{color:var(--star)}.stv.none{opacity:.8}.stars button,.selp .stars>button{opacity:.45}
 /* - Barra lateral: los títulos de cada bloque (Secciones, Etiquetas, Lectura, Valoración, Años), más pequeños y en mayúsculas; y un poco más de aire entre bloques */
 #side .fh2 .fhb b,#side .fh2 .fht{font-size:calc(11.5px * var(--fz,1));font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:color-mix(in srgb,var(--fg) 72%,var(--bg))}
 #side .fs+.fs{margin-top:6px}#side #sbMain>.sg+.sg{margin-top:2px}
 /* v40.77: iconos propios (js/iconos.js): ocupan lo mismo que el emoji al que sustituyen */
 svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;overflow:visible;pointer-events:none}
-:root{--gi-ink:#000}:root[data-theme=dark]{--gi-ink:#fff}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--gi-ink:#fff}}
+:root{--gi-ink:#000;--gi-dk:#000;--gi-lp:100%}:root[data-theme=dark]{--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%}}   /* en oscuro, los contornos de los iconos van hacia el blanco (v0.43): antes el azul y el morado se perdían */
 .cgi{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cgi .gip{font-size:calc(20px * var(--fz,1));letter-spacing:2px}
 /* v40.80: menú ⋯ de cada tarjeta (js/menu-tarjeta.js) */
 .ct .mo{flex-shrink:0;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:0 7px;line-height:1.3;font-weight:700;letter-spacing:1px}
@@ -811,3 +811,29 @@ svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:
 #ctx.pm .pmb{font-weight:600;color:var(--pri)}
 #ctx.pm .ndot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
 #ctx.pm .tpkc{padding:4px 8px}
+/* ===== v0.43: repaso visual ===== */
+/* - Colores de sección o etiqueta muy claros (con el tema claro) o muy oscuros (con el oscuro): un borde fino para que el punto se vea */
+.ndot,.grlg i,.str .sdot{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 28%,transparent)}
+#gr .nd circle,#gr .mx circle{stroke:color-mix(in srgb,var(--fg) 30%,var(--card));stroke-width:1.2}
+#gr .mx circle{stroke-width:.8}
+/* - Gráfico: con la ficha abierta, los botones de zoom se apartan */
+.grwrap:has(.grside:not([hidden])) .grzm{right:calc(min(320px,80%) + 18px)}
+@media(max-width:700px){.grwrap:has(.grside:not([hidden])) .grzm{right:8px;bottom:auto;top:8px;flex-direction:row}}
+/* - Botones 🗃️ 🌐 📚 de la cabecera: sin número, sin su hueco */
+.ibbtn b:empty{display:none}
+/* - Títulos con icono: separados de él */
+dialog .dh h2>svg.gi:first-child{margin-right:.35em}
+/* - Gestor de secciones: más ancho, para que quepan los nombres */
+html:not(.mv) #mg{width:min(980px,96vw)}#mg .mgr .mgn{text-overflow:ellipsis}#mg .mgr .mgd{text-overflow:ellipsis}
+/* - Foco de los campos de texto, del mismo azul que el resto */
+:where(input,textarea):focus-visible{outline:2px solid var(--pri);outline-offset:0}
+/* - Contraste */
+:root[data-theme=dark] .citd{color:#b9a3ee}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .citd{color:#b9a3ee}}
+/* - Vista de notas por partes */
+.svmore{text-align:center;margin:10px 0}
+/* - Ventana estrecha o tableta: la cabecera enseña el proyecto y el estado de guardado antes que el nombre de la app */
+@media(max-width:900px){html:not(.mv) header>h1,html:not(.mv) .pjs,html:not(.mv) #pjProg small{display:none}html:not(.mv) .pj{margin-left:0}html:not(.mv) header{gap:8px;padding:10px 12px}html:not(.mv) #pjName{min-width:7ch}}
+/* - Paleta: en pantallas táctiles no hay teclas que explicar */
+@media(hover:none){.cmdh{display:none}}
+/* - Panel de selección: sus filas no se encogen; si no cabe, se desplaza */
+#ctx.selm>*{flex:none}

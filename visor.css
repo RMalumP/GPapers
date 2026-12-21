@@ -456,3 +456,13 @@ html.mv #vw #vwSide{order:0;height:auto;border-top:0;border-right:0;border-botto
 .lcref:has(.lcrb){flex-wrap:wrap}.lcref:has(.lcrb) .lcrt{flex-basis:100%}.lcref .lcrb{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px;flex:1 1 100%;margin-top:-2px}
 .lcref .lcsteps{display:inline-flex;align-items:center;gap:1px}.lcref .lcsteps .lcra{padding:3px 5px}.lcref .lcst{opacity:.7;min-width:2.4em;text-align:center;font-size:calc(11px * var(--fz,1))}
 .lcmiss{color:#c92a2a}#vw.night .lcmiss{color:#ff8787}
+/* ===== v0.43: repaso visual ===== */
+/* - Panel Anotaciones: en el móvil las tarjetas se aplastaban al no caber todas (el alto mínimo de los botones las dejaba encoger) y el texto de una salía encima de la siguiente */
+.vwsl>.vwi{flex-shrink:0}
+/* - Buscador del PDF en el móvil: cabe entre la flecha de volver y la lupa */
+html.mv :is(#vw,#ep).find .vwh :is(.vwf,.vwf input){min-width:0}html.mv #vw.find .vwpg{display:none}
+html.mv :is(#vw,#ep).find .vwh .vwf{flex:1 1 0}html.mv :is(#vw,#ep).find .vwh .vwf input{flex:1 1 0;width:auto}html.mv #vw.find .vwh>[data-vf=fs]{display:none}@media(max-width:380px){html.mv #vw.find #vwMoreB{display:none}html.mv #vw.find .vwf{gap:3px}html.mv #vw.find .vwf input{padding:4px 6px}}
+/* - Pantalla completa en el móvil: las herramientas, solo con su icono (con el botón de salir no caben los nombres) */
+html.mv #vw.fs .vwtb .vwm small{display:none}html.mv #vw.fs .vwtb .vwm{flex:1 1 0;justify-content:center}
+/* - «faltan 1, 2…» de Referencias, legible en oscuro */
+:root[data-theme=dark] .lcmiss{color:#ff8787}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lcmiss{color:#ff8787}}

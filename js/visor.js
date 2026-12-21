@@ -339,10 +339,10 @@ async function vwSizes(gen) {   // el tamaño real de cada página (casi siempre
 }
 const vwAnchor = () => { const p = VW.pages[VW.cur], sc = $('#vwScroll'); return p && {i: p.i, f: (sc.scrollTop - p.el.offsetTop) / Math.max(1, p.el.offsetHeight)}; };
 const vwAnchorSet = a => { if (!a) return; const p = VW.pages[a.i]; $('#vwScroll').scrollTop = p.el.offsetTop + a.f * p.el.offsetHeight; };
-function vwScaleSet(s, focus) {   // focus: punto (en la pantalla) que se queda quieto
+function vwScaleSet(s, focus, from = focus) {   // focus: punto (en la pantalla) que se queda quieto; from: dónde estaba antes (un pellizco que además arrastra)
   s = Math.min(6, Math.max(.25, s)); const sc = $('#vwScroll'), old = VW.scale; if (Math.abs(s - old) < .001) return;
   const r = sc.getBoundingClientRect(), fx = focus ? focus.x - r.left : sc.clientWidth / 2, fy = focus ? focus.y - r.top : 0;
-  const cx = (sc.scrollLeft + fx) / old, cy = (sc.scrollTop + fy - VW_GAP * vwRow(VW.cur)) / old;
+  const cx = (sc.scrollLeft + (from ? from.x - r.left : fx)) / old, cy = (sc.scrollTop + (from ? from.y - r.top : fy) - VW_GAP * vwRow(VW.cur)) / old;
   VW.scale = s; $('#vwPages').style.setProperty('--scale-factor', s); $('#vwZl').textContent = Math.round(s * 100) + ' %';
   sc.scrollLeft = cx * s - fx; sc.scrollTop = cy * s + VW_GAP * vwRow(VW.cur) - fy;
   for (const p of VW.pages) if (p.det) { try { p.dtask?.cancel(); } catch (e) {} p.det.remove(); p.det = null; }   // el trozo nítido era de la escala anterior
@@ -432,7 +432,20 @@ function vwGo(i, instant) {
   $('#vwPg').value = i + 1;
 }
 /* Dos dedos: pellizcar para acercar o alejar y arrastrar para moverse (también con «Subrayar» o «Zona», donde un dedo marca).
-   Mientras dura solo cambia --scale-factor; al soltar se vuelven a pintar las páginas a la nueva escala. */
+   v0.43: mientras dura solo se estira la imagen de las páginas (transform); al soltar se pone la escala nueva y se vuelven a pintar.
+   Antes cada paso cambiaba --scale-factor, que recoloca todo el texto de las páginas, y en el móvil iba a tirones. */
+function vwPinchTo(d, c) {
+  const P = VW.pinch, pg = $('#vwPages'), b = P.b ||= {c, r: pg.getBoundingClientRect(), v: $('#vwScroll').getBoundingClientRect()}, {r, v} = b;
+  P.to = Math.min(6, Math.max(.25, P.s * d / P.d)); P.c = c; const k = P.to / VW.scale;
+  const ax = (R0, V0, len, view, c0, c1) => len * k <= view ? V0 + (view - len * k) / 2 - R0 : Math.min(V0 - R0, Math.max(V0 + view - len * k - R0, c1 - R0 - (c0 - R0) * k));   // el punto entre los dedos los sigue, sin pasarse de los bordes
+  pg.style.transformOrigin = '0 0'; pg.style.willChange = 'transform';
+  pg.style.transform = `translate(${ax(r.left, v.left, r.width, v.width, b.c.x, c.x)}px,${r.height * k <= v.height ? 0 : ax(r.top, v.top, r.height, v.height, b.c.y, c.y)}px) scale(${k})`;
+  $('#vwZl').textContent = Math.round(P.to * 100) + ' %';
+}
+function vwPinchEnd() {
+  const P = VW.pinch, st = $('#vwPages')?.style; VW.pinch = null; if (!st || !P?.b) return;
+  st.transform = st.transformOrigin = st.willChange = ''; vwScaleSet(P.to, P.c, P.b.c);
+}
 function vwTouch(e) {
   const t = e.touches; if (VW.auto) VW.autoHold = t.length > 0;   // con el dedo en la pantalla, el desplazamiento automático espera
   if (e.type === 'touchstart' && t.length === 2 && VW.zPinch) {
@@ -443,8 +456,8 @@ function vwTouch(e) {
   if (!VW.pinch) return;
   if (e.type === 'touchmove' && t.length === 2) {
     e.preventDefault(); const d = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), c = {x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2};
-    const sc = $('#vwScroll'); if (!VW.zLock) { sc.scrollLeft -= c.x - VW.pinch.c.x; sc.scrollTop -= c.y - VW.pinch.c.y; } VW.pinch.c = c;   // candado: con dos dedos tampoco se mueve
+    const sc = $('#vwScroll'); if (!VW.zLock && !VW.pinch.b) { sc.scrollLeft -= c.x - VW.pinch.c.x; sc.scrollTop -= c.y - VW.pinch.c.y; VW.pinch.c = c; }   // candado: con dos dedos tampoco se mueve
     if (VW.zLock) { if (Math.abs(d / VW.pinch.d - 1) > .1 && !VW.pinch.w) { VW.pinch.w = true; vwLocked(); } }
-    else if (Math.abs(d / VW.pinch.d - 1) > .02 || VW.pinch.z) { VW.pinch.z = true; VW.fit = false; vwScaleSet(VW.pinch.s * d / VW.pinch.d, c); }
-  } else if (e.type !== 'touchmove' && t.length < 2) { VW.pinch = null; clearTimeout(VW.zt); VW.zt = setTimeout(vwRerender, 60); }
+    else if (Math.abs(d / VW.pinch.d - 1) > .02 || VW.pinch.z) { VW.pinch.z = true; VW.fit = false; vwPinchTo(d, c); }
+  } else if (e.type !== 'touchmove' && t.length < 2) { vwPinchEnd(); clearTimeout(VW.zt); VW.zt = setTimeout(vwRerender, 60); }
 }

@@ -207,9 +207,9 @@ function giSym(n, st) {
   if (st === 'emoji') return `<symbol id="gi-${n}" viewBox="0 0 32 32">${GI_E[n]}</symbol>`;
   const [col, sh] = GI_L[n], soft = `color-mix(in srgb,${col} 82%,var(--gi-ink))`;
   if (st === 'color') {   // «Color»: cuerpo relleno de su color con borde más oscuro; los trazos sueltos, de su color (o del oscuro sobre un cuerpo)
-    const dk = `color-mix(in srgb,${col} 62%,#000)`, hasB = sh.some(x => x[2] === 'b');
+    const dk = `color-mix(in srgb,${col} 62%,var(--gi-dk))`, ln = `color-mix(in srgb,${col} var(--gi-lp),#fff)`, hasB = sh.some(x => x[2] === 'b');
     const b = sh.map(([t, a, r, txt]) => r === 't' ? `<text ${giAt(a)} fill="currentColor" stroke="none">${txt}</text>` : r === 'f' ? `<${t} ${giAt(a)} fill="currentColor" stroke="none"/>`
-      : r === 'b' ? `<${t} ${giAt(a)} style="fill:${col};stroke:${dk}"/>` : `<${t} ${giAt(a)} style="stroke:${hasB ? dk : col}"/>`).join('');
+      : r === 'b' ? `<${t} ${giAt(a)} style="fill:${col};stroke:${dk}"/>` : `<${t} ${giAt(a)} style="stroke:${hasB ? dk : ln}"/>`).join('');
     return `<symbol id="gi-${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:${dk}">${b}</symbol>`;
   }
   const body = sh.map(([t, a, r, txt]) => {

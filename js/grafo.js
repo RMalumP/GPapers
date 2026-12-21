@@ -50,15 +50,21 @@ function grFR(n, edges, k = 90) {   // Fruchterman-Reingold, determinista; con m
     for (const q of P) { q.dx = 0; q.dy = 0; }
     const rep = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y, d2 = Math.max(dx * dx + dy * dy, .01), f = k2 / d2; a.dx += dx * f; a.dy += dy * f; b.dx -= dx * f; b.dy -= dy * f; };
     if (!big) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) rep(P[i], P[j]); }
-    else { const c = 2.5 * k, G = new Map(); P.forEach((q, i) => { const key = Math.floor(q.x / c) + ',' + Math.floor(q.y / c); (G.get(key) || G.set(key, []).get(key)).push(i); });
-      for (const [key, L] of G) { const [gx, gy] = key.split(',').map(Number);
-        for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { const M = G.get((gx + ox) + ',' + (gy + oy)); if (!M) continue;
-          for (const i of L) for (const j of M) if (i < j) rep(P[i], P[j]); } } }
+    else { const c = 2.5 * k, G = new Map(), W = 1e5; P.forEach((q, i) => { const key = Math.floor(q.x / c) * W + Math.floor(q.y / c), L = G.get(key); if (L) L.push(i); else G.set(key, [i]); });   // celda = un número (columna · W + fila)
+      for (const [key, L] of G) { for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) rep(P[L[a]], P[L[b]]);
+        for (const o of [W - 1, W, W + 1, 1]) { const M = G.get(key + o); if (M) for (const i of L) for (const j of M) rep(P[i], P[j]); } } }   // cada pareja de celdas vecinas, una sola vez
     for (const [a, b] of edges) { const A = P[a], B = P[b], dx = A.x - B.x, dy = A.y - B.y, d = Math.max(Math.hypot(dx, dy), .01), f = d / k; A.dx -= dx * f; A.dy -= dy * f; B.dx += dx * f; B.dy += dy * f; }
     for (const q of P) { q.dx -= q.x * .01; q.dy -= q.y * .01; const d = Math.hypot(q.dx, q.dy) || 1, m = Math.min(d, t); q.x += q.dx / d * m; q.y += q.dy / d * m; }
     t = Math.max(t * .985, k * .02);
   }
   return P;
+}
+/* v0.43: la colocación de cada grupo conectado se recuerda: abrir Opciones, cambiar el color o volver a mostrar un grupo de la leyenda
+   ya no la calcula otra vez (era casi todo lo que tardaba cada clic con muchos papers). La clave son sus papers y sus relaciones. */
+const GR_FR = new Map();
+function grFRc(C, ed) {
+  const key = C.join() + '|' + ed.map(e => e[0] + '-' + e[1]).join(); let Q = GR_FR.get(key);
+  if (!Q) { if (GR_FR.size > 400) GR_FR.clear(); GR_FR.set(key, Q = grFR(C.length, ed)); } return Q;
 }
 function grLayout(D) {   // posiciones en el mundo (unidades = píxeles con zoom 1)
   const P = new Map(), nodes = D.nodes, idx = new Map(nodes.map((p, i) => [p.id, i])), adj = new Map(nodes.map(p => [p.id, new Set()]));
@@ -76,11 +82,11 @@ function grLayout(D) {   // posiciones en el mundo (unidades = píxeles con zoom
       L.forEach((p, i) => P.set(p.id, {x, y: i * 34, r: rOf(p)})); x += cw;
     }
   } else {
-    const comp = [], seen = new Set();   // grupos conectados
-    for (const p of nodes) { if (seen.has(p.id) || lone.includes(p)) continue; const C = [], st = [p.id]; seen.add(p.id);
+    const comp = [], seen = new Set(lone.map(p => p.id));   // grupos conectados
+    for (const p of nodes) { if (seen.has(p.id)) continue; const C = [], st = [p.id]; seen.add(p.id);
       while (st.length) { const x = st.pop(); C.push(x); for (const y of adj.get(x)) if (!seen.has(y)) { seen.add(y); st.push(y); } } comp.push(C); }
     const boxes = comp.map(C => { const li = new Map(C.map((id, i) => [id, i])), ed = []; for (const id of C) for (const y of adj.get(id)) if (id < y) ed.push([li.get(id), li.get(y)]);
-      const Q = grFR(C.length, ed); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const Q = grFRc(C, ed); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       Q.forEach(q => { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); });
       return {C, Q, x0, y0, w: x1 - x0 + 170, h: y1 - y0 + 60}; }).sort((a, b) => b.C.length - a.C.length);
     const area = boxes.reduce((s, b) => s + b.w * b.h, 0), maxW = Math.max(boxes[0]?.w || 0, Math.sqrt(area) * 1.5, 700);
@@ -109,6 +115,7 @@ function grOpen(id) {
   let seen = false; try { seen = !!localStorage.getItem('gp-gr-seen'); localStorage.setItem('gp-gr-seen', '1'); } catch (e) {}
   GR.help = !seen; GR.focus = typeof id === 'string' ? id : null; GR.sel = GR.focus; GR.z = null; GR.hide.clear(); grDraw(); $('#gr').showModal();   // quien lo abre por primera vez ve la explicación (debajo del gráfico); después, solo el gráfico
 }
+$('#gr').addEventListener('close', () => { if (!$('#gr').open) $('#gr').innerHTML = ''; });   // v0.43: cerrado, no deja miles de elementos en la página
 function grEdgePath(a, b, dir, curve) {   // línea (o curva) del borde de un punto al del otro, para que la flecha no quede debajo
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   const x1 = a.x + ux * (a.r + 1), y1 = a.y + uy * (a.r + 1), x2 = b.x - ux * (b.r + (dir ? 3 : 1)), y2 = b.y - uy * (b.r + (dir ? 3 : 1));
@@ -124,11 +131,11 @@ function grDraw() {
   const deg = p => adj.get(p.id)?.size || 0, rank = [...D.nodes].filter(p => deg(p)).sort((a, b) => (deg(b) + 2 * (cited.get(b.id) || 0)) - (deg(a) + 2 * (cited.get(a.id) || 0)));
   const imp = new Set(D.nodes.length <= 30 ? D.nodes.map(p => p.id) : rank.slice(0, Math.max(12, Math.round(D.nodes.length * .1))).map(p => p.id));
   if (GR.focus) imp.add(GR.focus);
-  const pair = new Set(D.E.map(e => e.a + '>' + e.b)), lbl = p => esc(grCut(p.alias || p.title, mob ? 24 : 34)) + (p.year ? ' · ' + p.year : '');
+  const pair = new Set(D.E.map(e => e.a + '>' + e.b)), rel = new Set(D.E.filter(e => !e.dir).flatMap(e => [e.a + '>' + e.b, e.b + '>' + e.a])), T = new Map(D.nodes.map(p => [p.id, esc(shortTxt(p.alias || p.title))])), lbl = p => esc(grCut(p.alias || p.title, mob ? 24 : 34)) + (p.year ? ' · ' + p.year : '');
   const edge = e => { const a = P.get(e.a), b = P.get(e.b); if (!a || !b) return '';
-    const back = e.dir ? pair.has(e.b + '>' + e.a) || D.E.some(x => !x.dir && (x.a === e.a && x.b === e.b || x.a === e.b && x.b === e.a)) : pair.has(e.a + '>' + e.b) || pair.has(e.b + '>' + e.a);   // ida y vuelta, o relacionados y además «cita a»: en curva
+    const back = e.dir ? pair.has(e.b + '>' + e.a) || rel.has(e.a + '>' + e.b) : pair.has(e.a + '>' + e.b) || pair.has(e.b + '>' + e.a);   // ida y vuelta, o relacionados y además «cita a»: en curva
     const cls = 'ed' + (e.dir ? ' ref' : ' rel') + (e.m?.cf === 'media' ? ' dud' : '') + (e.m?.o === 'sug' ? ' sug' : '') + (e.m?.o && e.m.o !== 'manual' ? ' auto' : '');
-    const t = (q => esc(shortTxt(q?.alias || q?.title)))(db.papers.find(x => x.id === e.a)) + (e.dir ? ' cita a ' : ' y ') + (q => esc(shortTxt(q?.alias || q?.title)))(db.papers.find(x => x.id === e.b)) + (e.dir ? '' : ': relacionados')
+    const t = T.get(e.a) + (e.dir ? ' cita a ' : ' y ') + T.get(e.b) + (e.dir ? '' : ': relacionados')
       + (e.m?.t ? ' · ' + esc((e.dir ? REL_TC : REL_TR)[e.m.t] || '') : '') + (e.m?.o ? ' · ' + REL_O[e.m.o]?.[1] : '') + (e.m?.cf === 'media' ? ' (dudosa)' : '');
     return `<path class="${cls}" data-a="${e.a}" data-b="${e.b}" d="${grEdgePath(a, b, e.dir, back || GR.view !== 'force' ? (e.dir ? 1 : -1) : 0)}" ${e.dir ? 'marker-end="url(#grAr)"' : ''}><title>${t}</title></path>`; };
   const node = p => { const q = P.get(p.id), g = grGroup(p), n = deg(p), c = cited.get(p.id) || 0;
@@ -189,7 +196,7 @@ function grZoom(f, cx, cy) {
   const s = $('#grSvg'); if (!s || !GR.z) return; const R = s.getBoundingClientRect(); cx ??= R.width / 2; cy ??= R.height / 2;
   const k = Math.min(6, Math.max(.03, GR.z.k * f)), r = k / GR.z.k; GR.z = {k, x: cx - (cx - GR.z.x) * r, y: cy - (cy - GR.z.y) * r}; grApply();
 }
-function grCenter(id) { const s = $('#grSvg'), q = GRD?.P.get(id); if (!s || !q || !GR.z) return; const R = s.getBoundingClientRect(), k = Math.max(GR.z.k, 1); GR.z = {k, x: R.width / 2 - q.x * k, y: R.height / 2 - q.y * k}; grApply(); }
+function grCenter(id) { const s = $('#grSvg'), q = GRD?.P.get(id); if (!s || !q || !GR.z) return; const R = s.getBoundingClientRect(), k = Math.max(GR.z.k, 1); GR.z = {k, x: R.width / 2 - q.x * k, y: R.height / 2 - q.y * k}; grApply(); grSideFree(id); }
 function grWire() {   // ratón, dedo y teclado sobre el gráfico (no son data-on: necesitan arrastrar)
   const s = $('#grSvg'), ptr = new Map(); let drag = null, pinch = null;
   const world = (cx, cy) => { const R = s.getBoundingClientRect(); return {x: (cx - R.left - GR.z.x) / GR.z.k, y: (cy - R.top - GR.z.y) / GR.z.k}; };
@@ -255,7 +262,14 @@ function grSide(id) {
     <small>${esc(svAuth(p))}${p.venue ? ' · ' + esc(p.venue) : ''}</small>${g.name ? `<div><span class="grlg" style="--c:${g.c}"><i></i>${esc(g.name)}</span> <small>${esc(READ[p.reading] || '')}</small></div>` : ''}
     <div class="row grsb"><button class="grb pri" data-onclick="grGo('${id}')">📝 Ficha</button><button class="grb" data-onclick="viewRel('${id}')">🔗 Relaciones…</button>${GR.focus === id ? '' : `<button class="grb" data-onclick="grFocus('${id}')">🕸 Vecindario</button>`}<button class="grb" data-onclick="relSugOpen('${id}')">💡</button></div>
     ${lst('Relacionados', ids(p.related))}${lst('Cita a', ids(p.refTo || []))}${lst('Citado por', by)}${!p.related.length && !(p.refTo || []).length && !by.length ? '<p class="empty">Sin relaciones. Arrastra el punto sobre otro paper para relacionarlos.</p>' : ''}`;
-  s.hidden = false;
+  s.hidden = false; grSideFree(id);
+}
+function grSideFree(id) {   // v0.43: si la ficha tapa el paper elegido, el gráfico se aparta lo justo
+  const s = $('#grSide'), v = $('#grSvg'), q = GRD?.P.get(id); if (!s || s.hidden || !v || !q || !GR.z || GR.view === 'matrix') return;
+  const S = s.getBoundingClientRect(), V = v.getBoundingClientRect(), x = V.left + GR.z.x + q.x * GR.z.k, y = V.top + GR.z.y + q.y * GR.z.k, m = 24;
+  if (x < S.left - m || x > S.right + m || y < S.top - m || y > S.bottom + m) return;
+  if (S.width > V.width * .8) GR.z.y -= y - (S.top - 40); else GR.z.x -= x - (S.left - 60);
+  grApply();
 }
 function grPick(id) { if (!GRD?.P.has(id)) { GR.focus = id; GR.sel = id; GR.z = null; return grDraw(); } grSide(id); grCenter(id); }
 /* ---- Buscar ---- */
@@ -274,7 +288,8 @@ function grMatrix(D) {
   const ix = new Map(N.map((p, i) => [p.id, i])), c = 14, m = 190, Z = m + N.length * c;
   const cells = D.E.filter(e => ix.has(e.a) && ix.has(e.b)).flatMap(e => { const a = ix.get(e.a), b = ix.get(e.b), t = `${esc(shortTxt(N[a].alias || N[a].title))} ${e.dir ? 'cita a' : 'y'} ${esc(shortTxt(N[b].alias || N[b].title))}`;
     const r = (i, j) => `<rect class="mc ${e.dir ? 'ref' : 'rel'}${e.m?.cf === 'media' ? ' dud' : ''}" x="${m + j * c}" y="${m + i * c}" width="${c - 1}" height="${c - 1}"><title>${t}</title></rect>`; return e.dir ? [r(a, b)] : [r(a, b), r(b, a)]; });
-  return `<div class="grwrap grmx"><svg id="grSvg" class="mx" viewBox="0 0 ${Z} ${Z}" role="img" aria-label="Matriz de relaciones">${N.map((p, i) => `<text x="${m - 4}" y="${m + i * c + 10}" text-anchor="end" style="fill:${grGroup(p).c}">${esc(grCut(p.alias || p.title, 30))}</text><text transform="translate(${m + i * c + 10},${m - 4}) rotate(-60)" style="fill:${grGroup(p).c}">${esc(grCut(p.alias || p.title, 30))}</text>`).join('')}
+  const fit = Z <= (innerWidth - 60) * 1.25;   // v0.43: a su tamaño (antes se estiraba hasta llenar el ancho: con pocos papers, letras enormes y una sola fila a la vista); si casi cabe, se ajusta
+  return `<div class="grwrap grmx"><svg id="grSvg" class="mx" style="width:${Z + 80}px${fit ? ';max-width:100%' : ''}" viewBox="0 0 ${Z + 80} ${Z}" role="img" aria-label="Matriz de relaciones">${N.map((p, i) => `<circle cx="${m - 8}" cy="${m + i * c + 6.5}" r="4" style="fill:${grGroup(p).c}"/><text x="${m - 16}" y="${m + i * c + 10}" text-anchor="end">${esc(grCut(p.alias || p.title, 28))}</text><circle cx="${m + i * c + 6.5}" cy="${m - 8}" r="4" style="fill:${grGroup(p).c}"/><text transform="translate(${m + i * c + 9},${m - 15}) rotate(-60)">${esc(grCut(p.alias || p.title, 28))}</text>`).join('')}
     <rect x="${m}" y="${m}" width="${N.length * c}" height="${N.length * c}" class="mxbg"/>${cells.join('')}</svg>${D.nodes.length > N.length ? `<small>Se ven los ${N.length} papers con más relaciones.</small>` : ''}</div>`;
 }
 /* ---- Exportar la imagen ---- */
