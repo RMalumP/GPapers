@@ -64,6 +64,10 @@ function rpShow() {
   const t = rpAct(); a.hidden = !on; a.classList.toggle('vw', on && t === 'vw'); a.classList.toggle('nt', on && t === 'ed'); a.classList.toggle('sv', on && t === 'sv'); document.body.classList.toggle('rpon', on);
   rpTabsDraw();
   if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  const sd = $('#side');   // v0.43: en pantallas estrechas (tableta), la barra lateral se pliega en iconos mientras el panel está abierto: si no, la lista quedaba en 214 px
+  if (on && !RP.was && innerWidth < 1000 && !sd.classList.contains('min')) { sd.classList.add('min'); RP.sbm = true; sbFootFit(); }
+  else if (!on && RP.sbm) { sd.classList.remove('min'); RP.sbm = false; sbFootFit(); }
+  RP.was = on;
   rpWidth(RP.w, true); sbFit();
 }
 const rpMax = () => Math.max(300, Math.min(1400, innerWidth - ($('#side')?.getBoundingClientRect().width || 0) - 460));   // siempre quedan unos 400 px para la lista

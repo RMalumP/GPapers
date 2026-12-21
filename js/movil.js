@@ -114,7 +114,7 @@ function mvBuild() {
     <div class="mvns"><button data-mv="exp"><span class="ic">📤</span><span>Exportar</span></button>
     <button data-mv="imp" aria-label="Importar"><span class="ic">📥</span><span>Importar</span></button>
     <button data-mv="more"><span class="ic">⋯</span><span>Más</span></button></div></nav>`);
-  mvSearchDock();
+  mvSearchDock(); document.documentElement.classList.add('mvb');   // ya montada: se puede enseñar (ver movil.css)
 
   const act = {dx: () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d && d.dispatchEvent(new Event('cancel', {cancelable: true}))) d.close(); }, close: mvClose, filt: mvFilters, cfg: () => { mvClose(); openCfg(); }, more: () => mvMore(), new: () => { mvClose(); openPaper(); }, exp: () => { mvClose(); openEx(); }, imp: mvImport, ib: mvInbox, top: () => { mvClose(); scrollTo({top: 0, behavior: 'smooth'}); }};
   document.addEventListener('click', e => {
@@ -145,7 +145,7 @@ function mvBuild() {
   new MutationObserver(mvDots).observe(side, {subtree: true, attributes: true, attributeFilter: ['hidden']});
   mvDots();
   // ventanas sin cabecera propia (Exportar, Importar…): un ✕ arriba, porque a pantalla completa no hay «fuera» donde pulsar
-  const dx = d => { if (!mvOn() || !d.open || d.querySelector(':scope > .dh, :scope > .mvdx')) return;
+  const dx = d => { if (!mvOn() || !d.open || d.querySelector(':scope > .dh, :scope > .mvdx, :scope > .svtop, :scope > .grhd')) return;   // (Notas y Relaciones ya traen su ✕)
     d.insertAdjacentHTML('afterbegin', '<button class="mvdx" data-mv="dx" aria-label="Cerrar">✕</button>'); };
   document.querySelectorAll('dialog').forEach(d => new MutationObserver(() => dx(d)).observe(d, {childList: true, attributes: true, attributeFilter: ['open']}));
   // pulsación larga = clic derecho (en iPhone no existe; en Android ya lo hace el navegador y no se repite)

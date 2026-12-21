@@ -4641,6 +4641,8 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "Citas marcadas en azul.":"Citations marked in blue.",
 "Citas sin marcar (siguen funcionando).":"Citations unmarked (they still work).",
 "🔵 Quitar el azul":"🔵 Remove the blue",
-"🔵 Marcarlas en azul":"🔵 Mark them in blue"
+"🔵 Marcarlas en azul":"🔵 Mark them in blue",
+"Preparando las citas…":"Preparing the citations…",
+"Mostrar más notas":"Show more notes"
 });
 i18nStart();
