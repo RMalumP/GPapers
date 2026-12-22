@@ -147,3 +147,7 @@ button.danger{color:#b3261e}
 #cDet summary{cursor:pointer}#cDet label{display:block;margin:6px 0}
 .cols button.nom{width:auto;height:auto;border-radius:12px;padding:2px 8px 2px 6px;background:var(--card);color:var(--fg);font-size:11px;border:1px solid var(--bd);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cols button.nom::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:-1px}
 .hlt .chk{flex:1;min-width:0;margin:0}.hlt button{flex:none}.hlt .grow{display:none}
+/* Iconos propios (js/iconos.js, los mismos que la app); en los botones azules, del color del texto */
+svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;overflow:visible;pointer-events:none}
+:root{--gi-ink:#000;--gi-dk:#000;--gi-lp:100%;--pri:var(--b)}body.dark{--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%;--pri:var(--b)}
+.pri svg.gi{--gi-c:currentColor;--gi-f:transparent}

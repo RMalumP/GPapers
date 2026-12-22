@@ -476,7 +476,7 @@ with sync_playwright() as pw:
         A.evaluate(f"giSet('{st}')"); A.wait_for_timeout(30)
         eq(f'estilo {st}', A.evaluate("[localStorage.getItem('gp-icons'), $('#giSprite').dataset.st, document.querySelectorAll('svg.gi').length > 20]"), [st, st, True])
     eq('Contorno y Color suave siguen al color del texto (currentColor)', A.evaluate("giSet('line'); $('#giSprite symbol#gi-folder').getAttribute('stroke')"), 'currentColor')
-    eq('«Color»: cuerpo relleno con su color y borde más oscuro', A.evaluate("giSet('color'); (s => [s.getAttribute('stroke-width'), /fill:#/.test(s.innerHTML), /color-mix/.test(s.getAttribute('style'))])($('#giSprite symbol#gi-folder'))"), ['1.5', True, True])
+    eq('«Color»: cuerpo relleno con su color y borde más oscuro', A.evaluate("giSet('color'); (s => [s.getAttribute('stroke-width'), /fill:var\(--gi-f,#/.test(s.innerHTML), /color-mix/.test(s.getAttribute('style'))])($('#giSprite symbol#gi-folder'))"), ['1.5', True, True])
     eq('un valor guardado que ya no existe («sys») vuelve a «Color»', A.evaluate("localStorage.setItem('gp-icons', 'sys'); [giStyle(), GI_STYLES.sys]"), ['color', None])
     A.evaluate("giSet('emoji')"); A.wait_for_timeout(50)
     eq('y otra vez a «Tipo emoji»', A.evaluate("[$('#giSprite').dataset.st, $('[data-onclick=\"save(false)\"] svg.gi use').getAttribute('href')]"), ['emoji', '#gi-save'])

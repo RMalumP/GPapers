@@ -37,6 +37,9 @@ with sync_playwright() as pw:
     eq('patrones con números', I.evaluate("[...document.querySelectorAll('#toast, .toast')].map(t => t.textContent).join(' ')").count('3 papers were added.') > 0, True)
     eq('tr() traduce textos sueltos (con «#», adornos y « · »)', I.evaluate("[tr('¿Borrar la vista «Mi tesis 2»?'), tr('Título ▲'), tr('✓ 🤏 Pellizcar con dos dedos'), tr('Automático · Español · fecha de consulta larga'), tr('algo que no está')]"),
        ['Delete the view «Mi tesis 2»?', 'Title ▲', '✓ 🤏 Pinch with two fingers', 'Automatic · Spanish · access date long', 'algo que no está'])
+    I.evaluate("() => { window.ASK_AUTO = null; askDlg('¿Cerrar la sesión de Google Drive en este dispositivo?\\nTus datos se quedan aquí y en tu Drive; los demás dispositivos siguen sincronizando.', [{t: 'Aceptar', v: 1}]); }"); I.wait_for_timeout(200)
+    eq('un aviso de varias líneas sale traducido y con su salto', I.evaluate("$('dialog.ask p').innerHTML"), 'Sign out of Google Drive on this device?<br>Your data stays here and in your Drive; the other devices keep syncing.')
+    I.click('dialog.ask button'); I.evaluate("() => { window.ASK_AUTO = 'accept'; }")
     # el contenido del usuario no se traduce (aunque coincida con un texto de la app)
     I.evaluate("db.papers[0].title = 'Configuración'; db.papers[0].authors = ['Ayuda, Ana']; db.papers[0].notes[0].content = 'Guardar'; EXP.add(db.papers[0].id); render()"); I.wait_for_timeout(200)
     eq('títulos, autores y notas del usuario se quedan como están', I.evaluate("[$('#list .card h3 a.ctl').textContent, $('#list .card .au span').textContent.trim().split(' (')[0], [...document.querySelectorAll('#list .card .ntx')].map(e => e.textContent.trim()).includes('Guardar')]"), ['Configuración', 'Ayuda, Ana', True])

@@ -63,8 +63,14 @@
       "url": "./index.html?accion=nuevo",
       "icons": [
         {
-          "src": "icon-192.png",
-          "sizes": "192x192"
+          "src": "icon-atajo-nuevo-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "icon-atajo-nuevo-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -75,8 +81,14 @@
       "url": "./index.html?accion=doi",
       "icons": [
         {
-          "src": "icon-192.png",
-          "sizes": "192x192"
+          "src": "icon-atajo-doi-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "icon-atajo-doi-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -87,8 +99,14 @@
       "url": "./index.html?accion=leer",
       "icons": [
         {
-          "src": "icon-192.png",
-          "sizes": "192x192"
+          "src": "icon-atajo-leer-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "icon-atajo-leer-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }

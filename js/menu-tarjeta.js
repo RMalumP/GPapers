@@ -8,7 +8,7 @@
    - Lectura y estrellas cambian el paper sin cerrar el menú. */
 let PM = '';   // id del paper del menú abierto
 const pmP = () => db.papers.find(p => p.id === PM);
-const pmWho = p => { const a = (p.authors || []).map(x => String(x).split(',')[0].trim()).filter(Boolean); return !a.length ? '' : a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} y ${a[1]}` : `${a[0]} et al.`; };
+const pmWho = p => { const a = (p.authors || []).map(x => String(x).split(',')[0].trim()).filter(Boolean); return !a.length ? '' : a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} ${isEn() ? 'and' : 'y'} ${a[1]}` : `${a[0]} et al.`; };
 function pmOpen(e, id) {
   const b = e.target.closest?.('button'); PM = id; ctxShow(e, pmHTML()); const m = $('#ctx'); m.classList.add('pm'); m.setAttribute('role', 'menu'); pmPlace(b);
   m.querySelector('button')?.focus({preventScroll: true});

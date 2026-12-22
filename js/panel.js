@@ -109,7 +109,7 @@ function rpClear() { RP.id = ''; KCUR = ''; kMark(); rpDraw(true); uiSoon(); }  
 const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).labels?.[k] : null) || FLBL[k]?.[baseT(p.type)] || FNAME[k] || k;
   return lblSplit(raw).l.replace(/\s\*$/, ''); };
 const rpType = p => CTYPES.has(p.type) ? CTYPES.get(p.type).name : TYPES[p.type] || p.type || '';
-const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(isEn() ? 'en-GB' : 'es-ES', {dateStyle: 'short', timeStyle: 'short'}) : ''; };
+const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(uiLoc(), {dateStyle: 'short', timeStyle: 'short'}) : ''; };
 const RP_F = ['origYear', 'subtype', 'authorRole', 'userHandle', 'abbr', 'volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
 function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el orden de la ficha; con campo, se edita ahí mismo (rpEd)
   const R = [], add = (l, h, k) => { if (h) R.push([l, h, k]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;

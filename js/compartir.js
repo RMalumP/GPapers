@@ -225,7 +225,7 @@ async function shOrphans() {
   const who = f => { const o = (f.permissions || []).filter(x => x.role !== 'owner').map(x => x.emailAddress || (x.type === 'anyone' ? 'cualquiera con el enlace' : x.type)); return o.length ? 'Compartido con ' + o.join(', ') : 'Sin compartir con nadie'; };
   d.innerHTML = head + (L.length
     ? `<p class="sytx">Estos archivos de tu carpeta «GPapers» son de proyectos compartidos que ya no están en tu lista. Si nadie los usa, puedes borrarlos. Quien se hubiera unido se queda con una copia personal.</p>
-       <ul class="shpl">${L.map(f => `<li><span>${esc(f.name)}</span><small>${esc(who(f))} · ${esc(new Date(f.modifiedTime).toLocaleDateString('es-ES'))}</small><button class="danger" data-onclick="shOrphanDel('${f.id}')">Borrar</button></li>`).join('')}</ul>`
+       <ul class="shpl">${L.map(f => `<li><span>${esc(f.name)}</span><small>${esc(who(f))} · ${esc(new Date(f.modifiedTime).toLocaleDateString(uiLoc()))}</small><button class="danger" data-onclick="shOrphanDel('${f.id}')">Borrar</button></li>`).join('')}</ul>`
     : '<p class="empty">No hay archivos compartidos sin usar.</p>');
 }
 async function shOrphanDel(fid) {

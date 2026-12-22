@@ -658,7 +658,7 @@ function syClick(e) {
   // en el móvil el botón vive en el menú ⋯: se cierra ese menú y el de Drive sale bajo la cabecera, a la derecha (donde estaba el ⋯)
   const mv = typeof mvOn === 'function' && mvOn(); if (mv) mvMore(false);
   const at = mv ? {clientX: innerWidth, clientY: document.querySelector('header').getBoundingClientRect().bottom + 4} : {clientX: r.left, clientY: r.bottom + 4};
-  ctxShow({preventDefault() {}, stopPropagation() {}, ...at}, `<div class="ctxh">Google Drive${p.who ? ' · ' + esc(p.who) : ''}<br>${esc(SY_TXT[st])}${p.last ? ' · ' + syAgo(p.last) : ''}${SY.ms ? `<br><small>Última vuelta: ${(SY.ms / 1000).toLocaleString('es', {maximumFractionDigits: 1})} s</small>` : ''}</div>`
+  ctxShow({preventDefault() {}, stopPropagation() {}, ...at}, `<div class="ctxh">Google Drive${p.who ? ' · ' + esc(p.who) : ''}<br>${esc(SY_TXT[st])}${p.last ? ' · ' + syAgo(p.last) : ''}${SY.ms ? `<br><small>Última vuelta: ${(SY.ms / 1000).toLocaleString(uiLoc(), {maximumFractionDigits: 1})} s</small>` : ''}</div>`
     + (st === 'reconnect' ? '<button data-onclick="ctxClose();syConnect()">🔑 Volver a conectar</button>' : '')
     + (st === 'srv' ? '<button data-onclick="ctxClose();sySrvRetry()">↻ Volver a probar el servidor</button>' : '')
     + `<button data-onclick="ctxClose();syNow()">🔄 Sincronizar ahora</button><button data-onclick="ctxClose();syAutoSet(!syAuto())">${tick(syAuto())}Autoguardado en Drive</button>`

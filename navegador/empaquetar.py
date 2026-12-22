@@ -70,6 +70,7 @@ def zipea(destino, clave_publica):
     with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json', json.dumps(manifiesto(destino, clave_publica), ensure_ascii=False, indent=2))
         z.writestr('motor.js', motor())
+        z.write(AQUI.parent / 'js' / 'iconos.js', 'iconos.js')   # los iconos propios, los mismos que la app
         for f in sorted(EXT.rglob('*')):
             if f.is_file() and f.name != 'manifest.json' and not f.name.startswith('.'):
                 z.write(f, f.relative_to(EXT).as_posix())

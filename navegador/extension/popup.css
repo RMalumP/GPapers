@@ -186,3 +186,7 @@ button.peq{padding:2px 8px;font-size:12px}
 .edG input,.edG select,.edG textarea{color:var(--fg);font:inherit;font-size:13px;width:100%;box-sizing:border-box}
 .gsDonde{margin:6px 0}.desh{margin-left:6px}
 .ya:not([hidden]){display:flex;align-items:center;gap:8px}.ya #bVer{margin-left:auto;white-space:nowrap}
+/* Iconos propios (iconos.js, los mismos que la app); en los botones azules, del color del texto */
+svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;overflow:visible;pointer-events:none}
+:root{--gi-ink:#000;--gi-dk:#000;--gi-lp:100%;--pri:var(--ac)}@media (prefers-color-scheme:dark){:root{--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%}}
+.pri svg.gi{--gi-c:currentColor;--gi-f:transparent}

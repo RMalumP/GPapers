@@ -742,7 +742,7 @@ async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
     + (TY.note ? `<p class="cfgnote2"><small>${esc(TY.note)}</small></p>` : '');
 }
 function wcHTML(id) {
-  return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString('es-ES'))})</small>` : ''}</p>`
+  return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString(uiLoc()))})</small>` : ''}</p>`
     + (x.at?.length || x.locs?.length ? `<ul class="wcl">${(Array.isArray(x.at) ? x.at : []).map(h => `<li>${esc(h)}</li>`).join('')}${x.locs?.length ? `<li><small>Páginas citadas: ${esc([...new Set(x.locs)].join(', '))}</small></li>` : ''}</ul>` : '')).join('')
     + '<p><small>Lo cuenta el complemento GPaper para Word al actualizar el documento.</small></p>';
 }

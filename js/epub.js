@@ -572,7 +572,7 @@ function epBmClear() { rdBmClear(epBms().length, epBmSet); }
 function epBmMenu() {
   const L = epBms();
   epMenu(EP.menuR, `<button data-keep data-onclick="epMoreBack()">‹ Volver</button><hr><button data-onclick="epBmToggle()">${epBmHere().length ? '🔖 Quitar el marcador de aquí' : '🔖 Marcar este punto'} <small class="vwsub">B</small></button>
-    <button data-onclick="epBmStep(-1)" ${L.length ? '' : 'disabled'}>⬆ Marcador anterior <small class="vwsub">[</small></button><button data-onclick="epBmStep(1)" ${L.length ? '' : 'disabled'}>⬇ Marcador siguiente <small class="vwsub">]</small></button>
+    <button data-onclick="epBmStep(-1)" ${L.length ? '' : 'disabled'}>⤒ Marcador anterior <small class="vwsub">[</small></button><button data-onclick="epBmStep(1)" ${L.length ? '' : 'disabled'}>⤓ Marcador siguiente <small class="vwsub">]</small></button>
     ${L.length ? `<hr><div class="ctxh">${L.length} ${L.length === 1 ? 'marcador' : 'marcadores'}</div><div class="vwbml">${L.map(v => { const l = epBmLoc(v); return `<button data-onclick="epBmGo(${v})">🔖 Cap. ${l.i + 1}${epChTitle(l.i) ? ' · ' + esc(shortTxt(epChTitle(l.i)).slice(0, 50)) : ''} <small class="vwsub">${Math.round(l.f * 100)} %</small></button>`; }).join('')}</div><hr><button class="danger" data-onclick="epBmClear()">Quitar todos</button>` : '<div class="vwhint">Aún no hay marcadores.</div>'}`);
 }
 
@@ -634,7 +634,7 @@ function epCfgMenu() { epMenu(EP.menuR, vwCfgHtml(true)); }
 function epReadMenu() {
   const s = epSet(), o = (on, fn, t, k) => `<button data-onclick="${fn}">${tick(on)}${t}${k ? ` <small class="vwsub">${k}</small>` : ''}</button>`;
   epMenu(EP.menuR, `<button data-keep data-onclick="epMoreBack()">‹ Volver</button><hr>
-    ${o(!EP.auto && s.mode === 'scroll', "epMode('scroll')", '↕ Seguido (desplazar)', '')}${vfOn('flip') ? o(!EP.auto && s.mode === 'page' && !s.two, "epMode('page')", '📄 Página a página, con toques', 'P') : ''}${vfOn('two') ? o(!EP.auto && s.mode === 'page' && s.two, "epMode('two')", '📖 Doble página', 'D') : ''}
+    ${o(!EP.auto && s.mode === 'scroll', "epMode('scroll')", '↕ Seguido (desplazar)', '')}${vfOn('flip') ? o(!EP.auto && s.mode === 'page' && !s.two, "epMode('page')", '👆 Página a página, con toques', 'P') : ''}${vfOn('two') ? o(!EP.auto && s.mode === 'page' && s.two, "epMode('two')", '📖 Doble página', 'D') : ''}
     ${!EP.auto && s.mode === 'page' && s.two ? `${o(!s.one, "epSetPut('one',false)", '⏩ Pasar de dos en dos', '')}${o(s.one, "epSetPut('one',true)", '↪ Pasar de una en una (la derecha pasa a la izquierda)', '')}` : ''}
     ${!EP.auto && s.mode === 'page' ? pzBtn(true) : ''}
     ${vfOn('flip') || vfOn('two') ? `<div class="vwhint">Página a página: toca la página${vfOn('zonas') ? ' (👆 Zonas para pasar)' : ''}, desliza o usa ← → para pasar.${vfOn('two') ? ' La doble página necesita una pantalla ancha.' : ''}</div>` : ''}

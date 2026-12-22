@@ -72,7 +72,7 @@ const MAN_ALL = '*';
 function manIdx(key) { const m = new Map((db.manual?.[key] || []).map((id, i) => [id, i])); return p => m.has(p.id) ? m.get(p.id) : null; }
 function manSort(l, key) { const f = manIdx(key), d = F.sorts[0]?.d || 1; return l.map((p, i) => ({p, i, k: f(p)})).sort((a, b) => (a.k == null) - (b.k == null) || (a.k == null ? a.i - b.i : (a.k - b.k) * d)).map(e => e.p); }
 function sortOpts() {   // criterios de Ordenar: los de siempre y las clasificaciones del proyecto
-  return {...SORTS, ...bibOn() ? {bib: '📚 Bibliografía'} : {}, ...Object.fromEntries((db.orders || []).map(o => ['o:' + o.id, `${o.of === 'tags' ? '🏷️' : '📁'} ${o.name}`]))};
+  return {...SORTS, ...bibOn() ? {bib: 'Bibliografía'} : {}, ...Object.fromEntries((db.orders || []).map(o => ['o:' + o.id, `${o.name} (${o.of === 'tags' ? 'etiquetas' : 'secciones'})`]))};
 }
 function sortList(L) {   // ordena por todos los criterios, en cascada; d = 1 ascendente, -1 descendente
   // «Etiquetas» o «Secciones»: primero sus clasificaciones (la de más arriba manda; las de debajo desempatan) y al final el orden de su lista
@@ -927,7 +927,7 @@ function exSet(k, v, quiet) {   // las opciones se recuerdan en el JSON (sin cre
 /* Exportar en dos niveles. A la vista: qué papers, formato y estilo (lo que casi siempre se toca), la vista previa y los botones.
    «Más opciones» (plegado; se recuerda en el dispositivo): orden, idioma, fecha, numeración, título y casillas. Las casillas de un solo estilo salen solo con ese estilo, y las explicaciones van en ⓘ. */
 const dfOpts = () => { const t = new Date(), d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;   // formatos de la fecha de consulta, con la fecha de hoy de ejemplo (antes, una fija que parecía la de verdad)
-  return {long: `Larga (${fdate(d, {dateFmt: 'long', lang: 'es'})})`, dmy: `Corta (${fdate(d, {dateFmt: 'dmy'})})`, iso: `ISO (${d})`}; };
+  return {long: `Larga (${fdate(d, {dateFmt: 'long', lang: isEn() ? 'en' : 'es'})})`, dmy: `Corta (${fdate(d, {dateFmt: 'dmy'})})`, iso: `ISO (${d})`}; };
 const DF_NAME = {long: 'larga', dmy: 'corta', iso: 'ISO'};
 function exUI() {
   const o = ex(), tl = isTl(o.fmt), St = STYLES[o.style] || {};

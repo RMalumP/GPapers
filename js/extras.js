@@ -315,7 +315,7 @@ async function pdfFile(key, pf, ask = true) {   // el archivo de un PDF enlazado
 /* ---- v40.2: la ventana de descarga ----
    Un PDF que solo está en Google Drive tardaba en abrirse sin que se viera nada (salvo un aviso de 3 segundos). Ahora, en cuanto se va a Drive,
    sale una ventana con el nombre, la barra de progreso (porcentaje y MB) y Cancelar; se cierra al abrirse el visor. */
-const szStr = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toLocaleString('es', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' MB';
+const szStr = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toLocaleString(uiLoc(), {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' MB';
 function dlwNew() {
   const ac = new AbortController(); let d = null;
   const ui = {signal: ac.signal,

@@ -203,7 +203,7 @@ function cfgQSet(v) { CFG_Q = v; $('#cfgB').innerHTML = cfgBody(); $('#cfg .ctab
 function drawCfg() {
   const q = !!norm(CFG_Q).trim();
   $('#cfg').innerHTML = `<div class="dh"><h2>Configuración</h2><div class="dbtn"><button data-onclick="$('#cfg').close()">Cerrar ✕</button></div></div>
-    <input id="cfgQ" type="search" placeholder="🔍 Buscar un ajuste (p. ej. PDF, color, Drive)" aria-label="Buscar un ajuste" value="${esc(CFG_Q)}" data-oninput="cfgQSet(this.value)">
+    <input id="cfgQ" type="search" placeholder="Buscar un ajuste (p. ej. PDF, color, Drive)" aria-label="Buscar un ajuste" value="${esc(CFG_Q)}" data-oninput="cfgQSet(this.value)">
     <div class="cfgw"><nav class="ctabs cnav" role="tablist" aria-label="Apartados de la configuración" ${q && mvOn() ? 'hidden' : ''}>${CFG_TABS.map(([k], i) => `<button role="tab" aria-selected="${CFG_TAB === k}" class="${CFG_TAB === k ? 'on' : ''}" data-onclick="cfgTab('${k}')">${cfgTabHtml(i)}</button>`).join('')}</nav>
     <div id="cfgB">${cfgBody()}</div></div>`;
   cfgFilter();

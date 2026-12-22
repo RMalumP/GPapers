@@ -11,7 +11,7 @@ let GR = {all: false, vis: false, help: false, view: 'force', color: 'sec', kind
 const GR_PAL = ['#2457c5', '#c0392b', '#27ae60', '#8e44ad', '#d35400', '#16a085', '#b7950b', '#c2185b', '#5d6d7e', '#00838f', '#6d4c41', '#7cb342'];
 const GR_V = {force: 'Fuerzas', time: 'Línea temporal', cols: 'Columnas por grupo', matrix: 'Matriz'};
 const GR_C = {sec: 'Sección', tag: 'Etiqueta', read: 'Lectura', none: 'Sin color'};
-const GR_O = {all: 'Todos los orígenes', manual: '✍ Puestas a mano', pdf: '📄 Desde el PDF', oa: '🌐 OpenAlex', word: '📝 Word', sug: '💡 Sugerencias'};
+const GR_O = {all: 'Todos los orígenes', manual: 'Puestas a mano', pdf: 'Desde el PDF', oa: 'OpenAlex', word: 'Word', sug: 'Sugerencias'};
 let GRD = null;   // lo dibujado: {nodes, E, P: Map id → {x, y, r}, adj, bb, n}
 function grGroup(p) {   // grupo de color de un paper
   const pal = (L, i) => L[i]?.color && HEX_RX.test(L[i].color) ? L[i].color : GR_PAL[i % GR_PAL.length];
