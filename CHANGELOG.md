@@ -146,6 +146,14 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **CSV**: autores, año, título, revista, DOI y una columna por sección o etiqueta, para Excel, Hojas de cálculo de Google o LibreOffice.
 - ✎ en cada nota de la tabla abre el editor en esa nota.
 
+### La cita, los relacionados y las etiquetas, en la ficha
+
+- **Cita**: el panel «▥ Ficha» enseña la cita en tu estilo principal, con botones para copiarla (con cursiva) y para copiar el DOI y la clave. Si el paper aún no tiene clave, se crea y queda fija.
+- **Relaciones**: «Cita a», «Citado por» y «Relacionados», con un clic para pasar a la ficha de cada uno. Desde ahí se abren también su tipo, nota y páginas, y el editor para añadir o quitar.
+- **Etiquetas**: «✎ Etiquetas» las enseña todas; un clic en cada una la pone o la quita, también en el editor si está abierto. Con más de ocho sale un buscador.
+- **Buscar PDF en abierto**: en los papers sin documento, pregunta a OpenAlex si hay una versión gratuita y da el enlace, que se puede guardar como URL. El PDF se descarga en esa web y se sube a mano.
+- **Seguir**: cada documento dice por dónde vas («p. 12 de 30») y se abre ahí, no solo el último que abriste.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

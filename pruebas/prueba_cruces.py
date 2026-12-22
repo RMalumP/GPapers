@@ -59,5 +59,14 @@ with sync_playwright() as pw:
     eq('«<» en el CSV de la lista', ev("t => csvText(exRows(db.papers, {...ex(), notes: true})).includes(t)", T), True)
     ev("rvtOpen('all')"); eq('«<» en la ventana de la tabla', ev("t => $('#rvt td').textContent.includes(t)", T), True); ev("$('#rvt').close()")
     eq('«<» en la ficha', ev("t => $('#rpIn').textContent.includes(t)", T), True)
+    # ---- etiquetas, cita y clave de la ficha
+    seed(); ev("db.tags.push({id: 'tz', name: 'Zeta', color: '#3366cc'}); rpPick('a1')"); edit(); ev("put(D, 'general', 'Mías'); rpGo('info'); rpShow(); rpTagEd(true); rpTagT('tz')"); ev("commit()")
+    eq('etiqueta puesta en la ficha con el editor abierto: quedan las dos cosas', ev(f"[{P}.tagIds.includes('tz'), {P}.general, {P}.modified > '2021']"), [True, 'Mías', True])
+    seed(); ev("rpPick('a1'); window.CT0 = clipText; window.CH0 = clipHtml; clipText = async () => false; clipHtml = async () => false")
+    for k in ('cite', 'key'):
+        ev(f"rpCopy('{k}')"); eq(f'ficha, copiar {k}: si falla, no dice «copiada»', ev("[document.body.textContent.includes('No se pudo copiar.'), /copiada[.:]/.test($('#toast')?.textContent || '')]"), [True, False])
+    ev("clipText = CT0; clipHtml = CH0; localStorage.setItem('gp-vw-sz', JSON.stringify({[pdfKey('a1', 3)]: {n: 30}}))"); ev(f"{P}.pdf3.page = 12; rpDraw(true)")
+    eq('tercer PDF en la ficha: por dónde vas y «Seguir»', ev("(t => [t.includes('p. 12 de 30'), t.includes('Seguir')])($('#rpIn .rpdcs').textContent)"), [True, True])
+    eq('cita de la tarjeta en otro estilo: la función compartida sigue bien', ev("(async () => { let r; const o = clipHtml; clipHtml = async (h, t) => (r = t, true); await copyCardCite('a1', null, 'ieee'); clipHtml = o; return r === citeTxt(cite(db.papers.find(p => p.id === 'a1'), {...ex(), style: 'ieee'})); })()"), True)
     eq('sin errores de JavaScript', errs, []); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

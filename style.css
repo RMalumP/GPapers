@@ -564,6 +564,14 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 .rpgb{display:flex;gap:6px;margin-top:6px}.rpsec .secrow{margin-bottom:4px}.rpgen:not(.rped) .rpab{cursor:text}.rpgen>.rpeb{margin-top:6px}
 .rpdl [aria-invalid]{border-color:var(--red);outline-color:var(--red)}.rpeo{display:flex;gap:2px;flex:none}.rpeo .sm{padding:3px 7px}
 .rptg{margin-top:4px}.rpab{font-size:calc(14px * var(--fz,1));line-height:1.5}
+/* v0.62: la cita, las etiquetas, los relacionados y por dónde vas en cada documento */
+.rpct{font-size:calc(14px * var(--fz,1));line-height:1.45;overflow-wrap:anywhere}.rpcs{display:block;margin-top:4px;opacity:.7}.rpbb>.rpgb,.rpdcs>.rpgb{flex-wrap:wrap}
+.rptge input{width:100%;margin-bottom:6px}
+.rprh{margin:8px 0 2px;font-size:calc(13px * var(--fz,1));font-weight:600}.rprh:first-child{margin-top:0}.rprh small{opacity:.7;font-weight:400}
+.rprl{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:4px 6px;border:0;border-radius:5px;background:none;color:inherit;text-align:left}.rprl:hover,.rprl:focus-visible{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.rprl span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rprl small{opacity:.7}
+.rpoa{flex-basis:100%;overflow-wrap:anywhere}.rpoa a{color:var(--pri)}.rpoa small{display:block;margin-top:4px;opacity:.75}
+.rpdw{flex:1;min-width:0;display:flex;flex-direction:column}.rpdw .rpdn{flex:none}.rpdp{opacity:.7}
 .rpdoc{display:flex;align-items:center;gap:6px;padding:4px 0}.rpdn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpda{opacity:.7}.rpdb{display:flex;gap:4px;flex:none}
 .rpe{padding:16px 4px}
 /* tarjetas en una lista estrecha (js/lista.js → listNarrow): «Seleccionar» solo con su casilla, botones más juntos; muy estrecha, la barra pasa a dos líneas */
