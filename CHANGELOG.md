@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.50.0: secciones y notas generales, también en la ficha
+
+- **Secciones**: «✎ Secciones» en el panel «▥ Ficha» enseña todas; un clic en cada una la pone o la quita.
+- **Notas generales**: tienen su propio bloque en la ficha (antes solo salían si no había resumen) y se editan ahí con la misma barra de formato, plantillas y enlaces que en el editor. Esc, Ctrl+Intro o un clic fuera guarda; «Cancelar» las deja como estaban.
+- Los dos cambios pasan también al editor si está abierto con ese paper. Si el editor tiene cambios sin guardar en las notas generales, se sigue en él para no perderlos.
+
 ## v0.48.0: chincheta en la vista previa del PDF
 
 **📌 Fijar la vista previa** en el panel «▥ Ficha»: la chincheta de su esquina la deja quieta mientras se desplaza el resto de la ficha; otro clic la suelta. Funciona con la vista previa arriba (se fija debajo de la cabecera) o abajo (se fija al pie). Fijada, ocupa como mucho el 40 % del alto de la ventana, para dejar sitio a los datos. Se recuerda en cada navegador, como el ancho del panel.

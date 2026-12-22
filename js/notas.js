@@ -98,7 +98,9 @@ function serEd(root) {   // DOM del editor → texto con marcas
   walk(root); while (out.length && !out[out.length - 1].trim()) out.pop();
   return out.join('\n');
 }
-const setNoteVal = (key, v) => { if (key === 'gen') D.general = v; else { const n = D.notes.find(x => x.id === key); if (n) n.content = v; } };
+const setNoteVal = (key, v) => { if (key === 'rpgen') return; if (key === 'gen') D.general = v; else { const n = D.notes.find(x => x.id === key); if (n) n.content = v; } };
+// 'rpgen': las notas generales editadas en la ficha del panel (js/panel.js), que se guardan al terminar, sin borrador
+const edP = key => key === 'rpgen' ? db.papers.find(p => p.id === RP.id) : D;   // el paper de la nota que se escribe
 const edEl = key => document.getElementById('ed_' + key);
 const ED_RANGE = {};   // última selección de cada editor (para insertar plantillas y enlaces tras abrir un menú o ventana)
 document.addEventListener('selectionchange', () => { const s = getSelection(); if (!s.rangeCount) return;
@@ -129,26 +131,28 @@ function edAuto(ch) {   // como en WhatsApp: al cerrar una marca el texto toma e
     const c = document.createRange(); c.setStart(z, 1); c.collapse(true); s.removeAllRanges(); s.addRange(c); return;
   }
 }
-$('#dlg').addEventListener('input', e => { const el = e.target.closest?.('.ned'); if (!el) return;
+for (const box of [$('#dlg'), $('#rpIn')]) {   // el editor y la ficha del panel derecho
+box.addEventListener('input', e => { const el = e.target.closest?.('.ned'); if (!el) return;
   if (e.inputType === 'insertText' && e.data && '*_~ '.includes(e.data)) edAuto(e.data); edSync(el); });
-$('#dlg').addEventListener('paste', e => { const el = e.target.closest?.('.ned'); if (!el) return; e.preventDefault();
+box.addEventListener('paste', e => { const el = e.target.closest?.('.ned'); if (!el) return; e.preventDefault();
   const t = e.clipboardData.getData('text/plain'); document.execCommand('insertHTML', false, /\n/.test(t) ? mdEdit(t) : mdInline(t, 1)); edSync(el); });
-['copy', 'cut'].forEach(ev => $('#dlg').addEventListener(ev, e => {   // al copiar, el texto lleva las marcas; el HTML, el formato
+['copy', 'cut'].forEach(ev => box.addEventListener(ev, e => {   // al copiar, el texto lleva las marcas; el HTML, el formato
   const el = e.target.closest?.('.ned'), s = getSelection(); if (!el || !s.rangeCount || s.isCollapsed) return;
   const w = document.createElement('div'); w.appendChild(s.getRangeAt(0).cloneContents());
   e.clipboardData.setData('text/plain', serEd(w)); e.clipboardData.setData('text/html', w.innerHTML); e.preventDefault();
   if (ev === 'cut') { document.execCommand('delete'); edSync(el); } }));
+}
 const edBox = (key, text) => `<div class="nbox" data-key="${key}">
   <div class="fmtw ${fmtPinned || FMT_OPEN.has(key) ? 'open' : ''}" data-id="${key}" data-onmousedown="event.preventDefault()"><button class="fmth" title="Mostrar u ocultar la barra de formato" data-onclick="toggleFmt('${key}')">Aa</button><div class="fmtc"><div class="fmt">
     <button title="Negrita (${db.settings.shortcuts.bold})" data-onclick="edCmd('${key}','bold')"><b>N</b></button><button title="Cursiva (${db.settings.shortcuts.italic})" data-onclick="edCmd('${key}','italic')"><i>K</i></button><button title="Tachado" data-onclick="edCmd('${key}','strikeThrough')"><s>T</s></button><button title="Subrayado" data-onclick="edCmd('${key}','underline')"><u>S</u></button>
     <button title="Lista con viñetas" data-onclick="edCmd('${key}','insertUnorderedList')">•</button><button title="Lista numerada" data-onclick="edCmd('${key}','insertOrderedList')">1.</button><button data-onclick="tplMenu(event,'${key}')">Plantilla ▾</button><button title="Insertar enlace a un paper o a una nota" data-onclick="lkOpen('${key}')">🔗</button>
-    <button class="pin ${fmtPinned ? 'on' : ''}" title="Chincheta: mantiene la barra desplegada en todas las notas" data-onclick="togglePin()">📌</button></div></div></div><div class="ned md" id="ed_${key}" data-key="${key}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${key === 'gen' ? 'Notas generales' : 'Texto de la nota'}">${mdEdit(text)}</div></div>`;
+    <button class="pin ${fmtPinned ? 'on' : ''}" title="Chincheta: mantiene la barra desplegada en todas las notas" data-onclick="togglePin()">📌</button></div></div></div><div class="ned md" id="ed_${key}" data-key="${key}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${key === 'gen' || key === 'rpgen' ? 'Notas generales' : 'Texto de la nota'}">${mdEdit(text)}</div></div>`;
 
 let fmtPinned = false;   // chincheta: barras desplegadas en TODAS las notas (valor inicial: Configuración)
 const FMT_OPEN = new Set();   // notas cuya barra se desplegó una a una, sin chincheta
 function paintFmt() {   // cambia solo las clases, sin redibujar la ventana, para que la animación se vea
-  document.querySelectorAll('#dlg .fmtw').forEach(el => el.classList.toggle('open', fmtPinned || FMT_OPEN.has(el.dataset.id)));
-  document.querySelectorAll('#dlg .pin').forEach(b => b.classList.toggle('on', fmtPinned));
+  document.querySelectorAll('#dlg .fmtw, #rpIn .fmtw').forEach(el => el.classList.toggle('open', fmtPinned || FMT_OPEN.has(el.dataset.id)));
+  document.querySelectorAll('#dlg .pin, #rpIn .fmt .pin').forEach(b => b.classList.toggle('on', fmtPinned));
 }
 function toggleFmt(id) { if (fmtPinned) return; FMT_OPEN.has(id) ? FMT_OPEN.delete(id) : FMT_OPEN.add(id); paintFmt(); }
 function togglePin() { fmtPinned = !fmtPinned; paintFmt(); }
@@ -214,11 +218,11 @@ function detReset(st, w) { const o = ex(); for (const x of styOptsOf(st, o)) o[x
 const DET_OPEN = new Set();   // estilos con los detalles abiertos en la pestaña Cita
 function detTog(k) { setHas(DET_OPEN, k, !DET_OPEN.has(k)); drawD(); }
 function citeOpt(k, v) { CFG_OPEN.add('citeopt'); ex()[k] = v; foldSnap(); dirty = true; touch(); drawD(); }   // mismo ajuste que en Exportar (sin pasos de deshacer)
-const tplText = t => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString('es-ES')).replace(/\{paper\}/g, D?.title || '');
+const tplText = (t, p = D) => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString('es-ES')).replace(/\{paper\}/g, p?.title || '');
 function tplMenu(e, key) {
   ctxShow(e, '<div class="ctxh">Insertar plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="tplInsert('${key}','${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
 }
-function tplInsert(key, id) { const t = db.settings.templates.find(x => x.id === id); ctxClose(); if (t) edInsert(key, tplText(t)); }
+function tplInsert(key, id) { const t = db.settings.templates.find(x => x.id === id); ctxClose(); if (t) edInsert(key, tplText(t, edP(key))); }
 /* v40.61: la sección de una nota nueva es la del paper (si está en varias, la elegida en la barra; si no, la primera). Si es una subsección,
    la nota puede marcar también sus secciones superiores (n.also) y sale en ellas. Y cada nota puede llevar etiquetas propias (n.tags, textos) */
 const noteSecDef = p => { const S = (p?.sectionIds || []).filter(secById); return S.find(id => F.secs.has(id)) || S[0] || ''; };
@@ -308,7 +312,7 @@ function lkDraw() {
   $('#lk').innerHTML = `<h2>${esc(shortTxt(p.alias || p.title))}</h2><button class="pri lkr" data-onclick="lkInsert('[[p:${p.id}]]')">🔗 Enlazar al paper</button><div class="ctxh">…o a una de sus notas:</div>${p.notes.filter(n => n.content.trim()).map(n => `<button class="lkr" data-onclick="lkInsert('[[n:${n.id}]]')"><b>${esc(secName(n.sectionId))}</b> · ${esc(shortTxt(n.content.replace(LINK_RX, '')).slice(0, 60))}</button>`).join('') || '<small>Este paper no tiene notas.</small>'}<div class="row" style="margin-top:12px"><button data-onclick="put(LK,'pid','',lkDraw)">← Volver</button><button data-onclick="$('#lk').close()">Cancelar</button></div>`;
 }
 function lkSearch() {
-  const q = norm($('#lkQ').value), L = db.papers.filter(p => p.id !== D.id && (!q || norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q))).slice(0, 10);
+  const q = norm($('#lkQ').value), L = db.papers.filter(p => p.id !== edP(LK.key)?.id && (!q || norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q))).slice(0, 10);
   $('#lkR').innerHTML = L.map(p => `<button class="lkr" data-onclick="put(LK,'pid','${p.id}',lkDraw)">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
 }
 /* ===== v0.40.84: la pestaña «Notas» del editor: una barra para buscar en las notas del paper, filtrar por sección y plegar o desplegar todo
