@@ -546,6 +546,12 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 .rpdl{display:grid;grid-template-columns:minmax(70px,max-content) minmax(0,1fr);gap:5px 10px;margin:4px 0 6px;font-size:calc(13.5px * var(--fz,1))}
 .rpdl dt{text-align:right;opacity:.65}.rpdl dd{margin:0;overflow-wrap:anywhere;min-width:0}.rpdl a{color:var(--pri);word-break:break-all}
 @container rp (max-width:300px){.rpdl{grid-template-columns:1fr;gap:0 0}.rpdl dt{text-align:left;margin-top:6px}}
+/* v0.47: cada dato se edita en su sitio (js/panel.js → rpEd) */
+.rpdl .rpe1{position:relative;padding-right:24px;border-radius:5px;cursor:text}.rpdl .rpe1:not(.rped):hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.rpdl .rpeb{position:absolute;top:0;right:0;border:0;background:none;padding:0 4px;opacity:0}.rpdl .rpe1:hover .rpeb,.rpdl .rpeb:focus-visible{opacity:.75}
+@media (hover:none){.rpdl .rpeb{opacity:.6}}
+.rpdl .rped{display:flex;gap:4px;align-items:flex-start;padding-right:0;cursor:auto}.rpdl .rped>:first-child{flex:1;min-width:0;width:100%;padding:3px 6px}.rpdl .rped textarea{min-height:0}
+.rpdl [aria-invalid]{border-color:var(--red);outline-color:var(--red)}.rpeo{display:flex;gap:2px;flex:none}.rpeo .sm{padding:3px 7px}
 .rptg{margin-top:4px}.rpab{font-size:calc(14px * var(--fz,1));line-height:1.5}
 .rpdoc{display:flex;align-items:center;gap:6px;padding:4px 0}.rpdn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpda{opacity:.7}.rpdb{display:flex;gap:4px;flex:none}
 .rpe{padding:16px 4px}

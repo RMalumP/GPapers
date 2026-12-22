@@ -3,7 +3,7 @@
    · Se abre y se cierra con «▥ Ficha» (fila de «Nuevo paper»). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones y enlaces)
      la elige, como ↑/↓ con el teclado (KCUR, js/lista.js): el panel sigue al paper elegido.
    · La ficha: la vista previa de la primera página del PDF (arriba, abajo o sin ella: Configuración → Apariencia → Qué se ve, o ⋯ del panel),
-     la información del paper (tipo, autores, revista, DOI…), lectura, valoración, secciones y etiquetas, el resumen o las notas generales y los adjuntos.
+     la información del paper (tipo, autores, revista, DOI…; un clic en un dato lo edita ahí mismo), lectura, valoración, secciones y etiquetas, el resumen o las notas generales y los adjuntos.
    · «📄 Ver aquí» (o un clic en la vista previa) abre el visor de PDF de siempre dentro del panel, con todas sus herramientas, sin tapar la lista
      (VW.dock, js/visor.js). «← Ficha» vuelve a la ficha; «⤢» lo pasa a toda la pantalla y «⇥», desde la pantalla completa, de vuelta al panel.
    · El ancho se cambia arrastrando el borde izquierdo (doble clic: el de siempre). Abierto o cerrado, el ancho y los bloques plegados se recuerdan
@@ -111,23 +111,88 @@ const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).l
 const rpType = p => CTYPES.has(p.type) ? CTYPES.get(p.type).name : TYPES[p.type] || p.type || '';
 const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(isEn() ? 'en-GB' : 'es-ES', {dateStyle: 'short', timeStyle: 'short'}) : ''; };
 const RP_F = ['volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
-function rpRows(p) {   // [etiqueta, html] de lo que tiene datos, en el orden de la ficha
-  const R = [], add = (l, h) => { if (h) R.push([l, h]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;
-  add('Tipo', esc(rpType(p)));
-  add('Título', tx(p.title)); if (p.alias) add('Título personalizado', tx(p.alias));
-  add(p.authors.length > 1 ? 'Autores' : 'Autor', p.authors.length ? `<span translate="no">${p.authors.map(a => esc(a)).join('<br>')}</span>` : '');
-  if (p.editors?.length) add('Editores', `<span translate="no">${(Array.isArray(p.editors) ? p.editors : [p.editors]).map(a => esc(a)).join('<br>')}</span>`);
-  if (p.translators?.length) add('Traductores', `<span translate="no">${p.translators.map(a => esc(a)).join('<br>')}</span>`);
-  add('Año', tx(p.year)); if (p.status) add('Estado', esc(STATUS[p.status] || '')); if (p.pubDate) add(rpLbl(p, 'pubDate'), tx(p.pubDate));
-  add(rpLbl(p, 'venue'), tx(p.venue));
-  for (const k of RP_F) add(rpLbl(p, k), tx(p[k]));
-  if (p.doi) add('DOI', `<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.doi)}</a>`);
-  if (/^https?:/i.test(p.url || '')) add('URL', `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>`);
-  add('Consultado', tx(p.accessed));
-  if (p.key) add('Clave de cita', tx(p.key));
+function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el orden de la ficha; con campo, se edita ahí mismo (rpEd)
+  const R = [], add = (l, h, k) => { if (h) R.push([l, h, k]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;
+  const ls = v => v?.length ? `<span translate="no">${(Array.isArray(v) ? v : [v]).map(a => esc(a)).join('<br>')}</span>` : '';
+  add('Tipo', esc(rpType(p)), 'type');
+  add('Título', tx(p.title), 'title'); add('Título personalizado', tx(p.alias), 'alias');
+  add(p.authors.length > 1 ? 'Autores' : 'Autor', ls(p.authors), 'authors');
+  add('Editores', ls(p.editors), 'editors'); add('Traductores', ls(p.translators), 'translators');
+  add('Año', tx(p.year), 'year'); if (p.status) add('Estado', esc(STATUS[p.status] || ''), 'status'); if (p.pubDate) add(rpLbl(p, 'pubDate'), tx(p.pubDate), 'pubDate');
+  add(rpLbl(p, 'venue'), tx(p.venue), 'venue');
+  for (const k of RP_F) add(rpLbl(p, k), tx(p[k]), k);
+  if (p.doi) add('DOI', `<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.doi)}</a>`, 'doi');
+  if (/^https?:/i.test(p.url || '')) add('URL', `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>`, 'url');
+  add('Consultado', tx(p.accessed), 'accessed');
+  if (p.key) add('Clave de cita', tx(p.key), 'key');
   add('Añadido', esc(rpDate(p.created))); add('Modificado', esc(rpDate(p.modified)));
   return R;
 }
+/* v0.47: editar un dato en la propia ficha. Un clic en el dato (o en su ✎) lo cambia por un cuadro; Intro o salir del cuadro guarda y Esc cancela.
+   Guarda en el mismo paper que el editor y con sus mismas comprobaciones (paperFix, js/relaciones.js); si el editor está abierto con ese paper, su borrador recibe el cambio (dSync). */
+RP.ed = null;    // el dato que se edita: {id, k, v0: lo que ponía al abrirlo}
+RP.job = null;   // lo escrito, a la espera de que acabe el clic que sacó el foco del cuadro (guardar repinta la lista y ese clic se perdería)
+RP.pd = false;   // hay un botón del ratón (o un dedo) apretado
+const RP_LS = new Set(['authors', 'editors', 'translators']), RP_DT = new Set(['pubDate', 'accessed', 'dateEnd']);
+const RP_LB = {type: 'Tipo', title: 'Título', alias: 'Título personalizado', authors: 'Autores', editors: 'Editores', translators: 'Traductores', year: 'Año', status: 'Estado', doi: 'DOI', url: 'URL', accessed: 'Consultado', key: 'Clave de cita'};
+const rpELbl = (p, k) => RP_LB[k] || rpLbl(p, k);
+const rpHas = (p, k) => Array.isArray(p[k]) ? p[k].length > 0 : p[k] != null && p[k] !== '';
+const rpAddL = p => ['authors', 'year', 'alias', 'editors', 'translators', 'status', 'pubDate', 'venue', ...RP_F, 'doi', 'url', 'accessed', 'key'].filter(k => !rpHas(p, k) && (['authors', 'year', 'alias', 'key', ...ALWAYS_F].includes(k) || shows(k, p.type)));   // lo que le falta, según su tipo
+const rpDl = p => `<dl class="rpdl">${rpRows(p).map(([l, h, k]) => `<dt>${esc(l)}</dt>` + (k ? `<dd class="rpe1" data-rpk="${k}" data-onclick="rpEdClick(event,'${k}')">${h}<button class="rpeb" title="Cambiar este dato" aria-label="${esc(tr('Cambiar') + ': ' + tr(l))}" data-onclick="rpEd('${k}')">✎</button></dd>` : `<dd>${h}</dd>`)).join('')}</dl>`
+  + (rpAddL(p).length ? `<button class="sm" data-rpk="+" data-onclick="rpAddMenu(event)" title="Rellenar un dato que este paper no tiene">+ Añadir un dato</button>` : '');
+function rpAddMenu(e) {
+  rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p) return;
+  ctxShow(e, `<div class="ctxh">Añadir un dato</div>${rpAddL(p).map(k => `<button data-onclick="ctxClose();rpEd('${k}')">${esc(rpELbl(p, k))}</button>`).join('')}`);
+}
+function rpEdClick(e, k) {   // clic en el dato: ni en su enlace ni al seleccionar texto para copiarlo
+  if (RP.ed?.k === k || e.target.closest('a,button') || String(getSelection?.() || '').trim()) return; rpEd(k);
+}
+function rpEdHTML(p, k) {
+  const v = p[k], lb = `id="rpEdI" aria-label="${esc(tr(rpELbl(p, k)))}"`, opt = (x, t) => `<option value="${esc(x)}" ${String(v ?? '') === x ? 'selected' : ''}>${esc(t)}</option>`;
+  const sel = o => `<select ${lb} data-onchange="rpEdOk()">${o}</select>`;
+  if (k === 'type') return sel(Object.entries(TYPES).filter(([x]) => !CTYPES.has(x)).map(([x, t]) => opt(x, t)).join('') + (CTYPES.size ? `<optgroup label="Tipos propios">${[...CTYPES].map(([x, t]) => opt(x, t.name)).join('')}</optgroup>` : ''));
+  if (k === 'status') return sel(Object.entries(STATUS).map(([x, t]) => opt(x, t)).join(''));
+  if (k === 'thesisType') return sel(opt('', '(sin especificar)') + [...new Set([...THESIS, ...v ? [v] : []])].map(x => opt(x, x)).join(''));
+  return (RP_LS.has(k) ? `<textarea ${lb} rows="${Math.min(8, Math.max(2, (v?.length || 0) + 1))}" placeholder="Uno por línea: Apellidos, Nombre">${esc((v || []).join('\n'))}</textarea>`
+    : `<input ${lb} type="${k === 'year' ? 'number' : RP_DT.has(k) ? 'date' : 'text'}" value="${esc(v ?? '')}" ${k === 'url' ? 'placeholder="https://…"' : k === 'doi' ? 'placeholder="p. ej. 10.1038/nature14539"' : ''} autocomplete="off">`)
+    + `<span class="rpeo"><button class="sm" data-onclick="rpEdOk()" title="${RP_LS.has(k) ? 'Guardar (Ctrl+Intro)' : 'Guardar (Intro)'}" aria-label="Guardar">✓</button><button class="sm" data-onclick="rpEdOff(true)" title="Cancelar (Esc)" aria-label="Cancelar">✕</button></span>`;
+}
+function rpEd(k) {   // abre el cuadro de un dato
+  rpEdFlush(); if (RP.ed) { if (RP.ed.k !== k) rpEdOk(); if (RP.ed) return $('#rpEdI')?.focus(); }   // el que estaba abierto se guarda antes; si no vale, sigue abierto
+  const p = db.papers.find(x => x.id === RP.id); if (!p) return;
+  let dd = $(`#rpIn .rpdl dd[data-rpk="${k}"]`);
+  if (!dd) { const dl = $('#rpIn .rpdl'); if (!dl) return; dl.insertAdjacentHTML('beforeend', `<dt>${esc(rpELbl(p, k))}</dt><dd class="rpe1" data-rpk="${k}"></dd>`); dd = dl.lastElementChild; }
+  dd.classList.add('rped'); dd.innerHTML = rpEdHTML(p, k); const i = $('#rpEdI');
+  RP.ed = {id: p.id, k, v0: i.value}; i.focus(); if (i.tagName === 'INPUT') i.select(); dd.scrollIntoView({block: 'nearest'});
+}
+function rpEdOff(back, k = RP.ed?.k) {   // cierra el cuadro y vuelve a pintar la ficha; back: el foco, al ✎ del dato
+  RP.ed = RP.job = null; rpDraw(true); if (back && k) $(`#rpIn dd[data-rpk="${k}"] .rpeb, #rpIn button[data-rpk="${k}"]`)?.focus({preventScroll: true});
+}
+function rpEdFlush() { const j = RP.job; RP.job = null; if (j) rpEdSave(j); }
+function rpEdOk() { const i = $('#rpEdI'); RP.job = null; if (RP.ed && i) rpEdSave({...RP.ed, v: i.value}, RP.ed.k); }
+function rpEdSave(j, focusK) {   // j: {id, k, v0, v}
+  const {id, k} = j, here = RP.ed && RP.ed.id === id && RP.ed.k === k, end = () => { if (here) rpEdOff(!!focusK, focusK); else rpDraw(true); };
+  const i = db.papers.findIndex(x => x.id === id); if (i < 0 || j.v === j.v0) return end();
+  const old = db.papers[i], p = structuredClone(old), ks = [k];
+  if (k === 'type') { typeMove(baseT(p.type), baseT(j.v), p); p.type = j.v; ks.push('venue', 'publisher'); }
+  else p[k] = RP_LS.has(k) ? lines(j.v) : j.v.trim();
+  if (k === 'authors') ks.push('auKind');
+  if (k === 'pubDate' && okDate(p.pubDate) && !p.year) { p.year = +p.pubDate.slice(0, 4); ks.push('year'); }   // como en el editor (pubSync)
+  const bad = paperFix(p);
+  if (bad) { toast(bad.msg, [], 6000); const el = here && $('#rpEdI'); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } return; }
+  p.modified = new Date().toISOString(); logChange(p, ...diffPaper(old, p));
+  db.papers[i] = p; if (here) RP.ed = null; markDirty(); dSync(id, ks); render(); end();
+}
+for (const [t, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(t, () => { RP.pd = on; if (!on && RP.job) setTimeout(rpEdFlush, 0); }, true);
+$('#rpIn').addEventListener('focusout', e => {   // salir del cuadro guarda (cambiar de ventana, no)
+  const dd = e.target.closest?.('dd.rped'), i = $('#rpEdI'); if (!dd || !i || !RP.ed || dd.contains(e.relatedTarget) || !document.hasFocus()) return;
+  const j = {...RP.ed, v: i.value}; if (RP.pd) RP.job = j; else rpEdSave(j, e.relatedTarget?.closest?.('#rpIn [data-rpk]')?.dataset.rpk);
+});
+$('#rpIn').addEventListener('keydown', e => {
+  if (e.target.id !== 'rpEdI' || e.isComposing) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); rpEdOff(true); }
+  else if (e.key === 'Enter' && e.target.tagName !== 'SELECT' && (e.target.tagName !== 'TEXTAREA' || e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); rpEdOk(); }
+});
 function rpAbs(p) {   // el resumen («**Resumen:** …», en la nota de la plantilla «Resumen y palabras clave» o como lo trae OpenAlex a las notas generales) o, si no hay, las notas generales
   const rx = /(?:^|\n)\s*\**(?:Resumen|Abstract)\s*:?\**\s*:?\s*([\s\S]*?)(?=\n\s*\n|\n\s*\*\*[^*\n]+:\*\*|$)/i;
   const n = (p.notes || []).find(x => x.tpl === 't_abs'), a = n && rx.exec(String(n.content || ''));   // v40.59
@@ -153,15 +218,16 @@ function rpDraw(force) {
   const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
   { const t = rpAct(); a.classList.toggle('vw', t === 'vw'); a.classList.toggle('nt', t === 'ed'); a.classList.toggle('sv', t === 'sv'); }   // v40.62: la pestaña elegida (antes, lo abierto tapaba la ficha)
   const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
+  if (RP.ed) { if (p && RP.ed.id === p.id && $('#rpEdI')) return; RP.ed = null; }   // se está editando un dato: la ficha se repinta al terminar
   const home = p ? '' : rpHome(), sig = p ? JSON.stringify(p) + RP.allN + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : 'H' + home;
   if (!force && sig === RP.sig) return; RP.sig = sig;
   const st = box.scrollTop, head = t => `<div class="rph">${p ? `<button class="sm rpbk" data-onclick="rpClear()" title="Soltar este paper y volver al resumen de la biblioteca (también Esc o un segundo clic en su tarjeta)" aria-label="Soltar el paper elegido">←</button>` : ''}<b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="rpEdit('${p.id}')" title="Editar el paper aquí, en el panel (todas las pestañas: datos, cita, notas…)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
   if (!p) { box.innerHTML = head('Tu biblioteca') + home; return; }
-  const ab = rpAbs(p), rows = rpRows(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
+  const ab = rpAbs(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
   box.innerHTML = head('Ficha') + (pos === 'top' ? pv : '')
     + `<h3 class="rptt" translate="no">${retrB(p)}${esc(p.alias || p.title) || '—'}</h3>`
     + `<div class="rprd">${rdHTML(p)}${bibTag(p)}</div>`
-    + rpBlk('info', 'Información', `<dl class="rpdl">${rows.map(([l, h]) => `<dt>${esc(l)}</dt><dd>${h}</dd>`).join('')}</dl>`)
+    + rpBlk('info', 'Información', rpDl(p))
     + rpBlk('cls', 'Secciones y etiquetas', (p.sectionIds.map(secById).filter(s => s && !secHid(s.id)).map(s => chip(s, 1)).join('') || '<small class="empty">Sin secciones.</small>') + '<div class="rptg">' + (tagsOf(p) || '<small class="empty">Sin etiquetas.</small>') + '</div>')
     + (ab ? rpBlk('abs', ab.abs ? 'Resumen' : 'Notas generales', `<div class="ntx md rpab" translate="no">${md(ab.t)}</div>`) : '')
     + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p) || '<small class="empty">Sin PDF ni EPUB. Suelta uno sobre su tarjeta o enlázalo desde «Editar».</small>')

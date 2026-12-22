@@ -218,18 +218,27 @@ async function keyCopy(kind) {   // copia \cite{clave} o [@clave] y fija la clav
   const p = db.papers.find(x => x.id === D.id); if (p && p.key !== k) { p.key = k; markDirty(); }
   const t = kind === 'tex' ? `\\cite{${k}}` : `[@${k}]`; await copyText(t, $('#dlg')); toast(`Copiado: ${t}`, [], 2500);
 }
-function commit() {
-  if (!D.title.trim()) { tab = 'data'; drawD(); return say('El título es obligatorio.'); }
-  if (D.key) { D.key = String(D.key).trim(); if (!KEY_RX.test(D.key)) { tab = 'data'; drawD(); return say('La clave de cita solo admite letras sin tilde, números y _ : . + - (sin espacios).'); }
-    if (keysUsed(D.id).has(D.key.toLowerCase())) { tab = 'data'; drawD(); return say(`Otro paper ya usa la clave «${D.key}».`); } } else delete D.key;
-  if (D.url && !/^https?:\/\//i.test(D.url)) return say('La URL debe empezar por http:// o https://');
-  D.year = D.year ? +D.year : '';
-  if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // sin secciones de bibliografía borradas mientras estaba abierta
-  const nameFix = x => { x = x.trim(); if (x.includes(',') || isEnt(x, D.authorType, D.auKind)) return x; const y = nameInv(x); if (D.auKind?.[x]) { D.auKind[y] = D.auKind[x]; delete D.auKind[x]; } return y; };   // «Nombre Apellidos» → «Apellidos, Nombre»
-  if (!['entidad', 'sin_autor'].includes(D.authorType || 'auto')) D.authors = D.authors.map(nameFix);
+function paperFix(p) {   // comprueba y arregla los datos de un paper antes de guardarlo; lo usan el editor (commit) y la ficha del panel (js/panel.js). Devuelve null o {k: campo, msg}
+  if (!p.title.trim()) return {k: 'title', msg: 'El título es obligatorio.'};
+  if (p.key) { p.key = String(p.key).trim(); if (!KEY_RX.test(p.key)) return {k: 'key', msg: 'La clave de cita solo admite letras sin tilde, números y _ : . + - (sin espacios).'};
+    if (keysUsed(p.id).has(p.key.toLowerCase())) return {k: 'key', msg: `Otro paper ya usa la clave «${p.key}».`}; } else delete p.key;
+  if (p.url && !/^https?:\/\//i.test(p.url)) return {k: 'url', msg: 'La URL debe empezar por http:// o https://'};
+  p.year = p.year ? +p.year : '';
+  const nameFix = x => { x = x.trim(); if (x.includes(',') || isEnt(x, p.authorType, p.auKind)) return x; const y = nameInv(x); if (p.auKind?.[x]) { p.auKind[y] = p.auKind[x]; delete p.auKind[x]; } return y; };   // «Nombre Apellidos» → «Apellidos, Nombre»
+  if (!['entidad', 'sin_autor'].includes(p.authorType || 'auto')) p.authors = p.authors.map(nameFix);
   const edFix = x => x.includes(',') || isOrg(x) ? x : nameInv(x);
-  D.editors = (D.editors || []).map(edFix); D.translators = (D.translators || []).map(edFix);
-  if (D.auKind) { for (const k of Object.keys(D.auKind)) if (!D.authors.includes(k)) delete D.auKind[k]; if (!Object.keys(D.auKind).length) delete D.auKind; }
+  p.editors = (p.editors || []).map(edFix); p.translators = (p.translators || []).map(edFix);
+  if (p.auKind) { for (const k of Object.keys(p.auKind)) if (!p.authors.includes(k)) delete p.auKind[k]; if (!Object.keys(p.auKind).length) delete p.auKind; }
+  return null;
+}
+function dSync(id, ks) {   // un dato cambiado fuera del editor (la ficha, las estrellas, la lectura) pasa también al borrador si ese paper está abierto: si no, al guardar volvería el de antes
+  const p = db.papers.find(x => x.id === id); if (!p || !$('#dlg').open || D?.id !== id || D === p) return;
+  for (const k of ks) if (p[k] === undefined) delete D[k]; else D[k] = structuredClone(p[k]);
+  D.history = structuredClone(p.history || []); drawD();
+}
+function commit() {
+  const bad = paperFix(D); if (bad) { if (bad.k !== 'url') { tab = 'data'; drawD(); } return say(bad.msg); }
+  if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // sin secciones de bibliografía borradas mientras estaba abierta
   D.modified = new Date().toISOString();
   const i = db.papers.findIndex(p => p.id === D.id), old = i < 0 ? null : db.papers[i];
   logChange(D, ...(old ? diffPaper(old, D) : ['Creado']));
