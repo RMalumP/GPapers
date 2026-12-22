@@ -24,7 +24,7 @@ const vscode = {
   CompletionItem: class { constructor(l, k) { this.label = l; this.kind = k; } },
   Diagnostic: class { constructor(r, m, s) { Object.assign(this, {range: r, message: m, severity: s}); } }, DiagnosticSeverity: {Warning: 1},
   workspace: {
-    findFiles: async glob => { const ext = glob.split('.').pop(); return fs.readdirSync(tmp).filter(f => f.endsWith('.' + ext)).map(f => Uri.file(path.join(tmp, f))); },
+    findFiles: async glob => { const ext = glob.split('/').pop().replace(/^\*/, ''); return fs.readdirSync(tmp).filter(f => f.endsWith(ext)).map(f => Uri.file(path.join(tmp, f))); },
     fs: {readFile: async u => fs.readFileSync(u.fsPath), writeFile: async (u, b) => { fs.writeFileSync(u.fsPath, b); OUT.files[path.basename(u.fsPath)] = String(b); }, stat: async u => fs.statSync(u.fsPath)},
     getConfiguration: () => ({get: k => k === 'archivosBib' ? [] : true}), asRelativePath: u => path.basename(u.fsPath),
     createFileSystemWatcher: () => ({onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {}}), onDidChangeConfiguration: () => ({dispose() {}}),
@@ -115,6 +115,39 @@ const doc = line => ({lineAt: () => ({text: line}), getWordRangeAtPosition: (p, 
   await REG.cmd['gpapers.apartado']();
   eq('añadir apartado: su título y una lista vacía para llenar', E2.document.getText().split('\n').slice(5, 7), ['#heading(level: 2, numbering: none, outlined: false)[Fuentes \\[primarias\\]]', '#referencias(read("refs.bib"), claves: (), title: none)']);
   eq('apartado: su título sale en la lista de listas', T.listas(E2.document.getText()).map(l => l.titulo), ['Bibliografía', '', 'Fuentes [primarias]']);
+  // ---- v0.4.0: LaTeX, Markdown, acentos, lecturas, PDF, cambiar una cita y revisar
+  eq('acentos de LaTeX en los .bib', [`Garc{\\'\\i}a`, `Mu{\\~n}oz`, `Fran\\c{c}ois`, `G\\"odel`, `\\'{A}lvarez`, `Stra\\ss e`, 'Ruiz~Gil 10--20'].map(T.limpiar), ['García', 'Muñoz', 'François', 'Gödel', 'Álvarez', 'Straße', 'Ruiz Gil 10–20']);
+  fs.writeFileSync(path.join(tmp, 'otro.bib'), '@article{date1, author = {Ruiz, Eva}, title = {Memoria de trabajo y aprendizaje}, date = {2019-03-04}, doi = {10.1/X}}');
+  fs.writeFileSync(path.join(tmp, 'cap2.typ'), '= Dos <cap-dos>');
+  fs.writeFileSync(path.join(tmp, 'gpapers-lecturas.json'), JSON.stringify({app: 'gpapers', v: 1, web: 'https://gpaper.es/', pj: 'main', estilo: 'APA 7', papers: {garcia2021memoria: {id: 'p1', pdf: 1, falta: ['volume'], ann: [{t: 'La memoria [de trabajo] se agota', pg: '45', fp: 5, n: 1, l: 'Clave'}], notas: [{s: 'Capítulo 1', t: 'Mi nota'}]}, wolf2018lectura: {id: 'p2', ret: true, falta: [], ann: [], notas: []}}}));
+  await T.cargar();
+  eq('biblatex: el año sale de «date»', T.refs().get('date1').year, '2019');
+  eq('avisos: no mira el código ni los comentarios, y conoce las etiquetas de otros .typ', T.faltan('Ver @cap-dos y `@codigo1` // @coment\n/* @bloque\n@bloque2 */ https://x.es/@web1\n```\n@crudo\n```\n@nadie9').map(f => [f.k, f.linea, f.ini]), [['nadie9', 6, 1]]);
+  eq('avisos en LaTeX: varias claves, comentarios y \\nocite{*}', T.faltan('\\cite[45]{wolf2018lectura, nadie1} % \\cite{nadie2}\n\\nocite{*} \\autocite{nadie3}', 'tex').map(f => [f.k, f.linea, f.ini]), [['nadie1', 0, 27], ['nadie3', 1, 21]]);
+  eq('avisos en Markdown: solo entre corchetes, sin código ni @fig-', T.faltan('Hola @usuario [@nadie1, p. 4; @fig-uno] `[@x1]`\n```\n[@x2]\n```', 'md').map(f => f.k), ['nadie1']);
+  const dl = (t, id) => ({languageId: id, ...doc(t), getText: r => r ? t.slice(r.b, r.d) : t});
+  L = await REG.comp.provideCompletionItems(dl('Dice \\autocite[45]{oms2020, wol', 'latex'), {line: 0, character: 32}); eq('LaTeX: sugiere dentro de \\autocite{…}', L.map(i => i.insertText), ['wolf2018lectura']);
+  L = await REG.comp.provideCompletionItems(dl('Un correo a@wolf y {wol', 'latex'), {line: 0, character: 23}); eq('LaTeX: fuera de \\cite, nada', L, undefined);
+  L = await REG.comp.provideCompletionItems(dl('Dice [@wol', 'markdown'), {line: 0, character: 10}); eq('Markdown: sugiere tras @', L.map(i => i.insertText), ['wolf2018lectura']);
+  eq('la cita en cada lenguaje', [T.textoCita(['a1', 'b2'], '45', 'tex'), T.textoCita(['a1'], '45-47', 'tex', {getText: () => '\\usepackage[style=apa]{biblatex}'}), T.textoCita(['a1', 'b2'], '45', 'md'), T.textoSegunda({w: 'A & B', y: '2010'}, 'tex')], ['\\cite[p.~45]{a1,b2}', '\\cite[45--47]{a1}', '[@a1; @b2, p. 45]', 'A \\& B (2010), citado en ']);
+  const hv = (await REG.hover.provideHover(dl('ver \\cite[p.~47]{garcia2021memoria}.', 'latex'), {line: 0, character: 20})).c.value;
+  eq('ratón: subrayados y enlaces al PDF y al paper', [hv.includes('se agota» (p. 45)'), hv.includes('📄 PDF, p. 47'), hv.includes('Abrir en GPaper')], [true, true, true]);
+  eq('PDF por la página citada (la impresa 47 es la 7 del archivo)', JSON.parse(new URL(T.urlPdf('garcia2021memoria', '47')).searchParams.get('vw')), {pj: 'main', kind: 'paper', id: 'p1', n: 1, pg: 7});
+  const AB = []; vscode.env = {openExternal: async u => AB.push(u)}; vscode.Uri.parse = u => u;
+  const en = (t, id, col, line = 0) => { const e = ED(t); e.document.languageId = id; e.document.fileName = 'x.' + id; e.selection = {s: {line, character: col}, e: {line, character: col}, active: {line, character: col}, isEmpty: true}; return vscode.window.activeTextEditor = e; };
+  let E3 = en('Texto ', 'typst', 6); Q.pick.push(items => items.slice(0, 2)); await REG.cmd['gpapers.subrayado']();
+  eq('insertar subrayado y nota, con su cita y página', E3.document.t, 'Texto «La memoria \\[de trabajo\\] se agota» @garcia2021memoria[p. 45]\n\nMi nota @garcia2021memoria');
+  E3 = en('Ver @garcia2021memoria[p. 45].', 'typst', 8); await REG.cmd['gpapers.abrirPdf'](); eq('abrir el PDF de la cita del cursor', JSON.parse(new URL(AB[0]).searchParams.get('vw')).pg, 5);
+  Q.pick.push(items => items.find(i => i.v === 'pag')); Q.input.push('50'); await REG.cmd['gpapers.editarCita'](); eq('cambiar la página: Typst', E3.document.t, 'Ver @garcia2021memoria[p. 50].');
+  E3 = en('Ver \\cite[45]{oms2020,garcia2021memoria}.', 'latex', 25); Q.pick.push(items => items.find(i => i.v === 'obra'), items => items.find(i => i.description === 'wolf2018lectura')); await REG.cmd['gpapers.editarCita'](); eq('cambiar de obra: LaTeX, solo la del cursor', E3.document.t, 'Ver \\cite{oms2020, wolf2018lectura}.');
+  E3 = en('Ver [véase @oms2020, p. 3; @garcia2021memoria].', 'markdown', 30); Q.pick.push(items => items.find(i => i.v === 'no')); await REG.cmd['gpapers.editarCita'](); eq('quitar una cita de un grupo: Markdown', E3.document.t, 'Ver [véase @oms2020, p. 3].');
+  const RV = T.repasa('«La memoria siempre se agota pronto» @garcia2021memoria y «memoria» @oms2020.\nVer @wolf2018lectura y @date1.').map(x => x.m);
+  eq('revisar: literal sin página, retractado, datos que faltan y repetida', [RV.length, RV.some(m => /literal/.test(m)), RV.includes('Wolf (2018) está retractado.'), RV.includes('García y López (2021): para APA 7 falta volumen.'), RV.some(m => /dos veces/.test(m) && /date1/.test(m))], [4, true, true, true, true]);
+  eq('revisar en LaTeX y Markdown: con página no avisa', [T.repasa("``uno dos tres cuatro'' \\\\cite{oms2020} ``uno dos tres cuatro'' \\\\cite[4]{oms2020}".replace(/\\\\/g, '\\'), 'tex').length, T.repasa('«uno dos tres cuatro» [@oms2020] «uno dos tres cuatro» [@oms2020, p. 4]', 'md').length], [1, 1]);
+  await REG.cmd['gpapers.revisarDoc'](); eq('GPaper: revisar el documento, sin fallos', /no he encontrado/.test(OUT.info.at(-1)), true);
+  const VJ = JSON.parse(fs.readFileSync(path.join(root, 'versiones.json'))), PV = JSON.parse(fs.readFileSync(path.join(root, 'typst/vscode/package.json'))).version;
+  eq('versiones.json, package.json, el manifiesto y empaquetar.py dicen lo mismo', [VJ.vscode, fs.readFileSync(path.join(root, 'typst/vscode/extension.vsixmanifest'), 'utf8').includes(`Version="${PV}"`), VJ.extension], [PV, true, /VERSION = '([\d.]+)'/.exec(fs.readFileSync(path.join(root, 'navegador/empaquetar.py'), 'utf8'))[1]]);
+  eq('masNueva', [T.masNueva('0.10.0', '0.9.9'), T.masNueva('0.4.0', '0.4.0')], [true, false]);
   fs.rmSync(tmp, {recursive: true});
   console.log(`${n - fail}/${n} pruebas bien`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('ERROR', e); process.exit(1); });

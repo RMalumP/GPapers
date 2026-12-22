@@ -72,6 +72,12 @@ with sync_playwright() as pw:
         G.evaluate("openPaper('zz1')"); G.evaluate("wordEdApply({pid: 'zz1', set: {volume: '13'}, was: {volume: '12'}})"); eq('… y con el editor de cita abierto, también pasa a él', G.evaluate("D.volume"), '13')
         pid = G.evaluate("db.papers[0].id"); G.goto('about:blank'); G.goto(f'http://localhost:{PORT}/index.html?abre=' + json.dumps({'pj': 'main', 'id': pid})); G.wait_for_timeout(2500)
         eq('index.html?abre=… abre ese paper y limpia la dirección', G.evaluate("[RP.on ? RP.id : D?.id, location.search]"), [pid, ''])
+        # VS Code: toda la biblioteca y las lecturas en la carpeta elegida (una carpeta falsa), sin Word ni Drive
+        r = G.evaluate('''(async () => { const F = {}, dir = {name: 'Tesis', queryPermission: async () => 'granted', getFileHandle: async (n, o) => { if (!o?.create && !(n in F)) throw Error('no'); return {createWritable: async () => ({write: async t => { F[n] = t; }, close: async () => {}})}; }, getDirectoryHandle: async () => dir};
+          tyDirH = async () => dir; const p = db.papers[0]; p.retracted = true; p.pdf = {name: 'a.pdf', ann: [{id: 'x1', k: 'hl', p: 4, pg: '45', q: [1, 700, 2, 710], c: '#ffd400', t: 'Uno  dos'}]}; p.notes = [{id: 'annpdf1' + p.id, sectionId: '', content: 'Anotaciones del PDF'}, {id: 'n9', sectionId: '', content: '**Mi** nota'}];
+          await tyAllSet(true); const j = JSON.parse(F['gpapers-lecturas.json']), k = Object.keys(j.papers).find(k => j.papers[k].id === p.id), x = j.papers[k];
+          return [Object.keys(F).sort(), F['gpapers-biblioteca.bib'].includes('{' + k + ','), x.pdf, x.ret, x.ann, x.notas, j.web.endsWith('/index.html')]; })()''')
+        eq('carpeta para VS Code: la biblioteca y las lecturas, con las mismas claves', r, [['gpapers-biblioteca.bib', 'gpapers-lecturas.json'], True, 1, True, [{'t': 'Uno dos', 'pg': '45', 'fp': 5, 'n': 1}], [{'s': '', 't': 'Mi nota'}], True])
         eq('sin errores en GPaper', errs, [])
     finally: srv.terminate(); b.close()
 print(f'{n - fail}/{n} pruebas bien'); sys.exit(1 if fail else 0)

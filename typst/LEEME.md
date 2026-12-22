@@ -3,7 +3,7 @@
 ## Qué hay aquí
 - `conversor/`: el lector de `.docx` en Rust. Lee el documento de Word con las citas del complemento y escribe Typst. Se compila a WebAssembly y se copia a `gpapers/conversor.wasm`, que usan el complemento de Word y el paquete.
 - `gpapers/`: el **paquete de Typst** (`lib.typ`, `plantilla.typ` con `tesis(...)` y `articulo(...)`, `conversor.wasm`, `typst.toml`).
-- `vscode/`: la **extensión de VS Code** (sin compilación). GPaper monta el `.vsix` al descargarla. Avisa de las citas `@clave` que no están en ningún `.bib`.
+- `vscode/`: la **extensión de VS Code** (sin compilación). GPaper monta el `.vsix` al descargarla. Avisa de las citas que no están en ningún `.bib`, y desde la 0.4.0 vale también para LaTeX y Markdown, inserta tus subrayados, abre el PDF por la página citada y revisa el documento (ver `vscode/README.md`).
 - `instalar.cmd`, `desinstalar.cmd`, `LEEME.txt`: lo que va en «Instalar → Descargar para Typst (.zip)».
 
 ## En vivo: el paquete gpapers

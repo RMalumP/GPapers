@@ -1,19 +1,24 @@
 {
   "name": "gpapers",
-  "displayName": "GPaper para Typst",
-  "description": "Cita desde tu biblioteca de GPaper mientras escribes en Typst: sugerencias al escribir @, buscador, página, referencia al pasar el ratón y varias bibliografías y apartados como en Word.",
-  "version": "0.3.0",
+  "displayName": "GPaper para Typst, LaTeX y Markdown",
+  "description": "Cita desde tu biblioteca de GPaper en Typst, LaTeX y Markdown: sugerencias, buscador, tus subrayados con su cita y página, abrir el PDF por la página citada, revisar el documento y varias bibliografías como en Word.",
+  "version": "0.4.0",
   "publisher": "gpapers",
   "license": "MIT",
   "engines": {"vscode": "^1.80.0"},
   "categories": ["Other"],
-  "keywords": ["typst", "citas", "bibliografía", "gpapers"],
+  "keywords": ["typst", "latex", "markdown", "citas", "bibliografía", "gpapers"],
   "main": "./extension.js",
-  "activationEvents": ["onLanguage:typst", "workspaceContains:**/*.typ", "workspaceContains:**/*.bib"],
+  "activationEvents": ["onLanguage:typst", "onLanguage:latex", "workspaceContains:**/*.typ", "workspaceContains:**/*.bib"],
   "contributes": {
     "commands": [
       {"command": "gpapers.citar", "title": "GPaper: citar"},
       {"command": "gpapers.citarSegunda", "title": "GPaper: citar de segunda mano (citado en)"},
+      {"command": "gpapers.subrayado", "title": "GPaper: insertar un subrayado o una nota"},
+      {"command": "gpapers.editarCita", "title": "GPaper: cambiar la cita del cursor"},
+      {"command": "gpapers.abrirPdf", "title": "GPaper: abrir el PDF de la cita"},
+      {"command": "gpapers.abrirPaper", "title": "GPaper: abrir el paper en GPaper"},
+      {"command": "gpapers.revisarDoc", "title": "GPaper: revisar el documento"},
       {"command": "gpapers.alDestino", "title": "GPaper: llevar la cita a su lista"},
       {"command": "gpapers.nuevo", "title": "GPaper: nuevo main.typ desde un documento de Word"},
       {"command": "gpapers.bibliografia", "title": "GPaper: nueva bibliografía"},
@@ -25,19 +30,26 @@
     "menus": {
       "commandPalette": [{"command": "gpapers.alDestino", "when": "false"}],
       "editor/context": [
-        {"command": "gpapers.citar", "when": "resourceExtname == .typ", "group": "gpapers@1"},
-        {"command": "gpapers.citarSegunda", "when": "resourceExtname == .typ", "group": "gpapers@2"},
+        {"command": "gpapers.citar", "when": "resourceExtname =~ /^\\.(typ|tex|md|qmd|Rmd)$/", "group": "gpapers@1"},
+        {"command": "gpapers.citarSegunda", "when": "resourceExtname =~ /^\\.(typ|tex|md|qmd|Rmd)$/", "group": "gpapers@2"},
+        {"command": "gpapers.subrayado", "when": "resourceExtname =~ /^\\.(typ|tex|md|qmd|Rmd)$/", "group": "gpapers@4"},
+        {"command": "gpapers.editarCita", "when": "resourceExtname =~ /^\\.(typ|tex|md|qmd|Rmd)$/", "group": "gpapers@5"},
+        {"command": "gpapers.abrirPdf", "when": "resourceExtname =~ /^\\.(typ|tex|md|qmd|Rmd)$/", "group": "gpapers@6"},
         {"command": "gpapers.mover", "when": "resourceExtname == .typ", "group": "gpapers@3"}
       ]
     },
     "keybindings": [
-      {"command": "gpapers.citar", "key": "ctrl+alt+shift+c", "mac": "cmd+alt+shift+c", "when": "editorTextFocus"}
+      {"command": "gpapers.citar", "key": "ctrl+alt+shift+c", "mac": "cmd+alt+shift+c", "when": "editorTextFocus"},
+      {"command": "gpapers.subrayado", "key": "ctrl+alt+shift+h", "mac": "cmd+alt+shift+h", "when": "editorTextFocus"},
+      {"command": "gpapers.abrirPdf", "key": "ctrl+alt+shift+p", "mac": "cmd+alt+shift+p", "when": "editorTextFocus"}
     ],
     "configuration": {
       "title": "GPaper",
       "properties": {
         "gpapers.archivosBib": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Más archivos .bib (rutas completas), por ejemplo el de tu Drive: «G:\\Mi unidad\\GPaper\\Tesis.bib». Los .bib de la carpeta abierta se leen siempre."},
         "gpapers.pagina": {"type": "boolean", "default": true, "description": "Al citar con el buscador, preguntar la página."},
+        "gpapers.citaLatex": {"type": "string", "default": "cite", "description": "Orden de LaTeX con la que se cita: cite, autocite, parencite, textcite, citep…"},
+        "gpapers.avisarVersion": {"type": "boolean", "default": true, "description": "Avisar cuando haya una versión nueva (lo mira en gpaper.es una vez al día)."},
         "gpapers.citadoEn": {"type": "string", "default": "citado en", "description": "Lo que se pone en una cita de segunda mano: «citado en», «como se citó en», «citado por» o, en inglés, «as cited in»."}
       }
     }

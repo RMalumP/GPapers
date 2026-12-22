@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 	<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
 		<Metadata>
-			<Identity Language="en-US" Id="gpapers" Version="0.3.0" Publisher="gpapers" />
-			<DisplayName>GPaper para Typst</DisplayName>
-			<Description xml:space="preserve">Cita desde tu biblioteca de GPaper mientras escribes en Typst: sugerencias al escribir @, buscador, página, referencia al pasar el ratón y varias bibliografías y apartados como en Word.</Description>
-			<Tags>typst,citas,bibliografía,gpapers,keybindings</Tags>
+			<Identity Language="en-US" Id="gpapers" Version="0.4.0" Publisher="gpapers" />
+			<DisplayName>GPaper para Typst, LaTeX y Markdown</DisplayName>
+			<Description xml:space="preserve">Cita desde tu biblioteca de GPaper en Typst, LaTeX y Markdown: sugerencias, buscador, tus subrayados con su cita y página, abrir el PDF por la página citada, revisar el documento y varias bibliografías como en Word.</Description>
+			<Tags>typst,latex,markdown,citas,bibliografía,gpapers,keybindings</Tags>
 			<Categories>Other</Categories>
 			<GalleryFlags>Public</GalleryFlags>
 			<Properties>
