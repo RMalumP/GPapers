@@ -5,7 +5,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 ## v0.52.0: el buscador de «Todas las notas» ocupa menos
 
 - **Filtros desplegados, a la mitad o menos:** cada desplegable lleva su nombre dentro, sin una etiqueta encima, y caben dos o tres por fila. En un panel de 420 px la zona fija de arriba pasa de 332 a unos 160 px; en uno de 300 px, de 448 a menos de 190.
-- **Empiezan plegados:** «Filtros» ya no se queda abierto de una vez para otra. Los filtros elegidos sí se recuerdan y, plegados, se ven como chips con ✕; desplegados se ven en su propio desplegable, en azul.
+- **Empiezan plegados:** el botón «Filtros ▾» muestra u oculta el cuadro (▴ cuando está abierto) y ya no se queda abierto de una vez para otra. Los filtros elegidos sí se recuerdan y, plegados, se ven como chips con ✕; desplegados se ven en su propio desplegable, en azul.
 - **Cabecera más baja:** el recuento («5 papers · 10 notas») va junto al título y el buscador es tan alto como sus botones (de 110 a 71 px sin filtros). En un panel estrecho, «Exportar» se queda en un icono para dejar sitio a la búsqueda.
 
 ## v0.50.0: secciones, notas generales y adjuntos, también en la ficha

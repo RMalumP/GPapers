@@ -424,7 +424,7 @@ function svDraw() {
   const nf = svNF(), q = h.querySelector('#svQ'), foc = q && document.activeElement === q;
   h.innerHTML = `<div class="svtop"><div class="svhd"><h2 title="${esc(svTitle())}">${esc(svTitle())}</h2><small id="svMsg" aria-live="polite"></small>${SV.dock ? `<button class="sm" data-onclick="svPop()" title="Abrir en una ventana grande" aria-label="Abrir en una ventana grande">⤢</button>` : ''}<button class="sm" data-onclick="svClose()" title="${SV.dock ? 'Cerrar y volver a la ficha' : 'Cerrar'}" aria-label="Cerrar">✕</button></div>
     <div class="svbar"><input type="search" id="svQ" class="svq" value="${esc(SV.q)}" placeholder="Buscar en las notas…" aria-label="Buscar en las notas, el título, el autor o las etiquetas" data-oninput="svQSet(this.value)">
-      <button class="sm svfb${SV.fo ? ' on' : ''}${nf ? ' act' : ''}" aria-expanded="${!!SV.fo}" data-onclick="svFo()" title="Sección, etiquetas, lectura, tipo de nota o solo la lista actual">Filtros${nf ? ` <b>${nf}</b>` : ''}</button>
+      <button class="sm svfb${SV.fo ? ' on' : ''}${nf ? ' act' : ''}" aria-expanded="${!!SV.fo}" data-onclick="svFo()" title="${SV.fo ? 'Ocultar los filtros' : 'Mostrar los filtros: sección, etiquetas, lectura, tipo de nota o solo la lista actual'}">Filtros${nf ? ` <b>${nf}</b>` : ''} <span aria-hidden="true">${SV.fo ? '▴' : '▾'}</span></button>
       <button class="sm" data-onclick="svViewMenu(event)" title="Cómo se agrupan, ordenan y muestran las notas">Ver ▾</button>
       <button class="sm" data-onclick="svExpMenu(event)" title="Copiar o guardar estas notas" aria-label="Exportar"><span class="svxl">Exportar</span> ▾</button></div>
     ${SV.fo ? `<div class="svf">
