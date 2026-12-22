@@ -197,9 +197,12 @@ with sync_playwright() as pw:
       p.general = Array(80).fill('Párrafo de relleno').join('\\n\\n'); RP_PV.set(covOf(p).key + '|prueba.pdf', img); rpDraw(true); }""", PNG); pg.wait_for_timeout(200)
     PV = """y => { const b = $('#rpIn'), r = () => { const q = $('#rpIn .rppv').getBoundingClientRect(), c = b.getBoundingClientRect(); return [Math.round(q.top - c.top), q.bottom > c.top && q.top < c.bottom, Math.round(q.bottom - c.bottom)]; };
       b.scrollTop = 0; const a = r(); b.scrollTop = y; return {moved: r()[0] !== a[0], seen: r()[1], h: $('#rpIn .rppv').offsetHeight <= innerHeight * .4 + 1, over: r()[2] <= 0}; }"""
+    eq('sin fijar, la línea divisoria también está', pg.evaluate("getComputedStyle($('#rpIn .rppw')).borderBottomWidth"), '2px')
     eq('vista previa sin fijar: se va con el desplazamiento', pg.evaluate(PV, 1500)['seen'], False)
     pg.evaluate("$('#rpIn').scrollTop = 0"); pg.click('#rpIn .rppin'); pg.wait_for_timeout(100)
     eq('📌 la fija arriba, sin abrir el PDF y dejando sitio a los datos', [pg.evaluate("[RP.pin, $('#rpIn .rppin').getAttribute('aria-pressed'), rpVwOn()]"), pg.evaluate(PV, 1500)], [[True, 'true', False], {'moved': False, 'seen': True, 'h': True, 'over': True}])
+    LIN = "(p => { const f = $('#rpIn .rpfx').getBoundingClientRect(), w = $('#rpIn .rppw'), r = w.getBoundingClientRect(), b = $('#rpIn'), c = getComputedStyle(w); return [p === 'top' ? c.borderBottomWidth : c.borderTopWidth, Math.round(p === 'top' ? f.bottom - r.bottom : r.top - f.top), Math.round(r.width) === b.clientWidth]; })"
+    eq('v0.49: una línea de lado a lado, y el texto desaparece justo en ella', pg.evaluate(f"{LIN}('top')"), ['2px', 0, True])
     if shots: pg.screenshot(path=os.path.join(shots, 'chincheta_arriba.png'))
     eq('la cabecera de la ficha sigue encima, a la vista', pg.evaluate("Math.round($('#rpIn .rph').getBoundingClientRect().top - $('#rpIn').getBoundingClientRect().top)"), 0)
     eq('la chincheta se guarda con el estado del panel', pg.evaluate("uiState().rp.pin"), True)
@@ -207,6 +210,7 @@ with sync_playwright() as pw:
     eq('con la vista previa abajo, se fija al pie', pg.evaluate(PV, 300), {'moved': False, 'seen': True, 'h': True, 'over': True})
     eq('… sin que asome texto por debajo, ni a medias ni al final', pg.evaluate("[300, 1e6].map(y => { const b = $('#rpIn'); b.scrollTop = y; return Math.round($('#rpIn .rpfx').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom); })"), [0, 0])
     pg.evaluate("$('#rpIn').scrollTop = 300")
+    eq('… también con la vista previa abajo', pg.evaluate(f"{LIN}('bottom')"), ['2px', 0, True])
     if shots: pg.screenshot(path=os.path.join(shots, 'chincheta_abajo.png'))
     pg.evaluate("rpPrevSet('top')"); pg.wait_for_timeout(100); pg.click('#rpIn .rppin'); pg.wait_for_timeout(100)
     eq('otro clic en 📌 la suelta', [pg.evaluate("[RP.pin, uiState().rp.pin]"), pg.evaluate(PV, 1500)['seen']], [[False, False], False])
