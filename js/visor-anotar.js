@@ -134,14 +134,15 @@ async function annRecollect(P, n) {   // → cuántos subrayados han cambiado. P
 }
 function vwFromSel(color, comment, style) {
   const r = vwSelRange(); if (!r) return null; vwWordEdges(r); const parts = vwRangeAnn(r), t = vwRangeText(r).slice(0, 4000); if (!parts.length) return null;
-  getSelection().removeAllRanges(); $('#vwSel').hidden = true; const now = vwNow(), ids = [];
-  vwMut(l => { for (const x of parts) { const id = ids[parts.indexOf(x)] ||= uid(); l.push({id, k: 'hl', p: x.p, q: x.q, c: VW_COLORS[color][0], ...(style ? {s: style} : {}), ...(t ? {t} : {}), at: now, up: now}); } });
+  const X = lcFill(parts); getSelection().removeAllRanges(); $('#vwSel').hidden = true; const now = vwNow(), ids = [];
+  vwMut(l => { for (const x of parts) { const id = ids[parts.indexOf(x)] ||= uid(); l.push({id, k: 'hl', p: x.p, q: x.q, c: VW_COLORS[color][0], ...(style ? {s: style} : {}), ...(t ? {t} : {}), ...X(x), at: now, up: now}); } });
   if (comment) vwPopOpen(ids[0], true); else vwFlash(ids[0]);
   return ids[0];
 }
 function vwSelShow() {
   const bar = $('#vwSel'), r = VW.mode === 'sel' && !VW.drag && vwSelRange();
   if (!r) { bar.hidden = true; return; }
+  if ($('#citCard')) citarClose();
   const rs = [...r.getClientRects()].filter(c => c.width > 1), last = rs[rs.length - 1] || r.getBoundingClientRect(), first = rs[0] || last, d = $('#vw').getBoundingClientRect();
   vxAcrBtn(r); bar.hidden = false; const bw = bar.offsetWidth, bh = bar.offsetHeight, mv = document.documentElement.classList.contains('mv');
   let x = Math.min(Math.max(8, (mv ? first.left : last.right) - bw / 2), d.width - bw - 8), y = mv ? first.top - bh - 44 : last.bottom + 10;   // en el móvil, encima: debajo salen los tiradores y el menú del sistema
@@ -373,7 +374,7 @@ function vwPopOpen(id, focus) {
   pp.innerHTML = `<div class="vwpoph"><span class="vwk">${a.k === 'note' ? '🗒 Nota' : a.k === 'area' ? '▭ Zona' : a.k === 'ink' ? '✏ Trazo a mano' : '🖍 Subrayado'} · p. ${a.p + 1}${annLbl(a.c) ? ' · ' + esc(annLbl(a.c)) : ''}</span><span class="vwcs">${VW_COLORS.map(([c, t], i) => `<button class="vwc${a.c === c ? ' on' : ''}" style="--c:${c}" title="${t}" aria-label="Color ${t}" data-onclick="vwPopColor(${i})"></button>`).join('')}</span><button class="vwib" data-onclick="vwPopClose()" aria-label="Cerrar">✕</button></div>
     ${a.t ? `<blockquote class="vwq">${esc(a.t.length > 400 ? a.t.slice(0, 400) + '…' : a.t)}</blockquote>` : ''}
     <textarea id="vwCm" rows="3" placeholder="${a.k === 'note' ? 'Escribe la nota…' : 'Comentario (opcional)…'}" data-oninput="vwCmIn()">${esc(a.m || '')}</textarea>
-    <div class="row vwpopb">${a.k === 'hl' ? lnStyRow(a, 'vwPopStyle') : ''}${vxAreaBtns(a)}${a.t ? '<button data-onclick="vwPopCopy()" title="Copiar el texto subrayado">📋 Copiar</button>' : ''}${a.t && P ? '<button data-onclick="copyAsCite(\'vw\')" title="Copiar el texto entre comillas con su cita y página, en el formato de Configuración → Citas">❝ Como cita</button>' : ''}${P ? '<button data-onclick="vwToNote()" title="Añadir a las notas del paper, con la página, para citarlo">📝 A las notas</button>' : ''}<button class="danger" data-onclick="vwPopDel()">🗑 Borrar</button></div>`;
+    <div class="row vwpopb">${a.k === 'hl' ? lnStyRow(a, 'vwPopStyle') : ''}${vxAreaBtns(a)}${a.t ? '<button data-onclick="vwPopCopy()" title="Copiar el texto subrayado">📋 Copiar</button>' : ''}${a.t && P ? '<button class="pri" data-onclick="copyAsCite(\'vw\')" title="Copiar el texto entre comillas con su cita y página, en el formato de Configuración → Notas y citas (tecla Q)">❝ Con su cita</button>' : ''}${P ? '<button data-onclick="vwToNote()" title="Añadir a las notas del paper, con la página, para citarlo">📝 A las notas</button>' : ''}<button class="danger" data-onclick="vwPopDel()">🗑 Borrar</button></div>`;
   pp.hidden = false; vwPopPlace(); document.querySelectorAll('#vw .on[data-a]').forEach(e => e.classList.remove('on')); document.querySelectorAll(`#vw [data-a="${id}"]`).forEach(e => e.classList.add('on'));
   if (focus) setTimeout(() => $('#vwCm')?.focus(), 30);
   vwHandles();

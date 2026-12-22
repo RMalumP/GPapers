@@ -49,7 +49,7 @@ const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustitu
   {id: 't_ide', name: 'Idea propia', text: '**Idea:** \n**Relación con mi tema:** \n**Siguiente paso:** '}, TPL_ABS()];
 function TPL_ABS() { const en = typeof isEn === 'function' && isEn(); return en ? {id: 't_abs', name: 'Abstract and keywords', text: '**Abstract:** \n**Keywords:** '} : {id: 't_abs', name: 'Resumen y palabras clave', text: '**Resumen:** \n**Palabras clave:** '}; }   // v40.59: la rellenan Importar y la extensión
 const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // formato de «Copiar como cita» (js/citar.js)
-const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
+const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', citePg: true, bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
 let db = {version: 1, sections: [], tags: [], papers: [], trash: [], inbox: [], settings: defSettings()}, path = null, dirty = false, auto = false, D, tab = 'data', MG, timer;
 const F = {norel: false, cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), ntags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
 const SEL = new Set();   // ids de papers seleccionados
@@ -221,7 +221,7 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
    Cada PDF (de un paper, o de la bandeja «PDF por citar») lleva sus anotaciones en «ann»: van con la biblioteca, así se sincronizan con Drive,
    se deshacen y se copian como todo lo demás. Coordenadas en el espacio del PDF (puntos, origen abajo a la izquierda), como las anotaciones del propio PDF:
    {id, k: 'hl' (subrayado de texto) | 'area' (zona, para escaneados) | 'note' (nota en un punto) | 'ink' (trazos a mano, v39.53: g = [[x, y, x, y…], …] en el espacio del PDF; q, el rectángulo que los encierra), p: página desde 0, q: [x1, y1, x2, y2, …] (un rectángulo por línea),
-    c: color, t: texto subrayado, m: comentario, src: id de la anotación del PDF de la que viene (al importarla), at: creada, up: cambiada}. */
+    c: color, t: texto subrayado, m: comentario, src: id de la anotación del PDF de la que viene (al importarla), pg: página impresa si no es la del archivo, sc: el autor al que cita el texto (w: '' = ninguno, elegido a mano; y: año; r: referencia), at: creada, up: cambiada}. */
 const ANN_K = new Set(['hl', 'area', 'note', 'ink']), HEX_RX = /^#[0-9a-f]{6}$/i;
 const annStr = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 function annClean(l) {   // el mismo orden de campos siempre: normalizar dos veces da lo mismo (la sincronización compara el JSON)
@@ -234,7 +234,7 @@ function annClean(l) {   // el mismo orden de campos siempre: normalizar dos vec
     const g = a.k === 'ink' && Array.isArray(a.g) ? a.g.filter(s => Array.isArray(s) && s.length >= 2).slice(0, 60).map(s => s.filter(Number.isFinite).slice(0, 2000)).filter(s => s.length >= 2 && !(s.length % 2)).map(s => s.map(x => Math.round(x * 10) / 10)) : null;
     if (a.k === 'ink' && !g?.length) continue;
     seen.add(a.id); const t = annStr(a.t, 4000), m = annStr(a.m, 20000), src = annStr(a.src, 60);
-    out.push({id: a.id, k: a.k, p: a.p, q: q.map(x => Math.round(x * 100) / 100), c: HEX_RX.test(a.c) ? a.c.toLowerCase() : '#ffd400', ...(a.k === 'hl' && (a.s === 'u' || a.s === 'x') ? {s: a.s} : {}), ...(g ? {g} : {}), ...(t ? {t} : {}), ...(m ? {m} : {}), ...(src ? {src} : {}), at: annStr(a.at, 40), up: annStr(a.up, 40)});
+    out.push({id: a.id, k: a.k, p: a.p, q: q.map(x => Math.round(x * 100) / 100), c: HEX_RX.test(a.c) ? a.c.toLowerCase() : '#ffd400', ...(a.k === 'hl' && (a.s === 'u' || a.s === 'x') ? {s: a.s} : {}), ...(g ? {g} : {}), ...(t ? {t} : {}), ...(m ? {m} : {}), ...(src ? {src} : {}), ...(a.pg && /^[\w-]{1,12}$/.test(a.pg) ? {pg: String(a.pg)} : {}), ...(a.sc && typeof a.sc === 'object' ? {sc: {w: annStr(a.sc.w, 200), y: annStr(a.sc.y, 20), ...(a.sc.r ? {r: annStr(a.sc.r, 800)} : {})}} : {}), at: annStr(a.at, 40), up: annStr(a.up, 40)});
     if (out.length >= 5000) break;
   }
   return out;
@@ -245,6 +245,11 @@ const isEpub = n => /\.epub$/i.test(String(n || ''));
 const isDoc = f => !!f && (/\.(pdf|epub)$/i.test(f.name || '') || f.type === 'application/pdf' || f.type === 'application/epub+zip');   // un archivo que se puede enlazar (PDF o EPUB)
 const docMime = n => isEpub(n) ? 'application/epub+zip' : 'application/pdf';
 const docKind = n => isEpub(n) ? 'EPUB' : 'PDF';
+const annPp = a => a.pg || String(a.p + 1);   // la página que se cita: la impresa, si se sabe
+function annFilePg(A, pg, q = '') {   // al revés: la página del archivo de una página citada (45 → 1), por el subrayado con ese texto, por uno de esa página o por lo que se llevan
+  const t = norm(q || '').trim(), P = A.filter(x => x.pg), a = t && A.find(x => norm(x.t || '').trim() === t) || P.find(x => x.pg === String(pg)); if (a) return a.p + 1;
+  const o = P.map(x => +x.pg - x.p - 1).find(Number.isFinite), f = o == null ? 0 : +pg - o; return f >= 1 ? f : +pg;
+}
 const annPg = (a, ep) => (ep ? 'cap. ' : 'p. ') + (a.p + 1);   // dónde está una anotación: página del PDF o capítulo del EPUB
 /* Marcadores rápidos del visor: «bm», las páginas marcadas (desde 0), ordenadas y sin repetir */
 const bmClean = l => Array.isArray(l) ? [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x <= 99999))].sort((a, b) => a - b).slice(0, 500) : [];
@@ -300,7 +305,7 @@ const VF = [
   ['tocgen', 'nv', '📑 Índice sacado del texto', 0, 'En los PDF que no traen índice'],
   ['left', 'nv', '⏱ Tiempo que falta', 0, 'A tu ritmo de lectura'],
   ['cmdk', 'nv', '🔎 Buscar una orden (Ctrl+K)', 0, 'Dentro del visor'],
-  ['cite', 'sl', '❝ Copiar con la cita', 0, '⋯ de la barra de la selección'],
+  ['cite', 'sl', '❝ Copiar con su cita', 1, 'Botón ❝ de la barra de la selección (tecla Q): «texto» (autor, año, página), o citado en otro'],
   ['web', 'sl', '📖 Definición, traducir y Google Académico', 0, '⋯ de la barra de la selección'],
   ['acr', 'sl', '🔤 Siglas', 0, 'Qué significa una sigla seleccionada'],
   ['refadd', 'sl', '➕ Añadir a GPaper desde una cita', 0, 'En la vista previa de una referencia'],

@@ -39,6 +39,7 @@ const STY_OPT = [
   {k: 'uneBold', f: ['une'], l: 'Volumen de las revistas en negrita', t: 'b'},
   {k: 'uneEtal', f: ['une'], l: 'Con más de 3 autores', t: {etal: 'GARCÍA, Ana, et al.', otros: 'GARCÍA, Ana y otros'}},
   {k: 'uneDir', f: ['une'], l: 'Director y facultad de la tesis', t: 't'},
+  {k: 'secPhr', f: ['*'], es: 1, l: 'Cita de un autor citado por otro', h: 'Lo que se pone al copiar un subrayado que cita a otro autor: (Smith, 2010, citado en García, 2020).', t: {en: 'citado en', como: 'como se citó en'}},
   {k: 'optLink', f: ['*'], l: 'Enlace (DOI o URL)', t: 't'},
   {k: 'optAcc', f: ['*'], l: 'Fecha de consulta', h: 'Sale en los estilos y tipos que la usan, si está rellena.', t: 't'},
   {k: 'optOrig', f: ['*'], l: 'Año de la publicación original', h: 'Entre corchetes, tras el año: (2018) [1995].', t: 't'},
@@ -47,7 +48,7 @@ const STY_OK = new Map(STY_OPT.map(x => [x.k, x]));
 const so = (o, k) => { const d = STY_OK.get(k), v = o?.[k]; return d.t === 'b' ? !!v : d.t === 't' ? v !== false : Object.hasOwn(d.t, v) ? String(v) : Object.keys(d.t)[0]; };   // valor de una opción (o el de serie)
 const styFam = st => st === 'derecho' ? 'apa' : String(st).replace(/2$/, '').replace(/^(chicago|une)_.*/, '$1');
 const nameInv = x => { const a = parse([x])[0]; return a.g ? `${a.l}, ${a.g}${a.s ? ', ' + a.s : ''}` : x; };   // «Nombre Apellidos» → «Apellidos, Nombre»
-const styOptsOf = (st, o) => STYLES[st]?.custom ? ['vanAll', 'optLink', 'optAcc', 'optOrig'].map(k => STY_OK.get(k)) : STY_OPT.filter(x => (x.f.includes(styFam(st)) || x.f.includes('*') || (x.f.includes('dis') && STYLES[st]?.dis)) && !(x.es && o?.lang === 'en') && !(['chiPlace', 'chiPp'].includes(x.k) && so(o, 'chiEd') === 'v17'));
+const styOptsOf = (st, o) => STYLES[st]?.custom ? ['vanAll', 'secPhr', 'optLink', 'optAcc', 'optOrig'].filter(k => k !== 'secPhr' || o?.lang !== 'en').map(k => STY_OK.get(k)) : STY_OPT.filter(x => (x.f.includes(styFam(st)) || x.f.includes('*') || (x.f.includes('dis') && STYLES[st]?.dis)) && !(x.es && o?.lang === 'en') && !(['chiPlace', 'chiPp'].includes(x.k) && so(o, 'chiEd') === 'v17'));
 // Autor entidad: lo marcado a mano en cada autor (p.auKind), el tipo de autor del paper o, en automático, una palabra típica de organización o unas siglas en mayúsculas
 const ORG_RX = /(?<!\p{L})(organi[sz]aci[oó]n|organi[sz]ation|asociaci[oó]n|association|academia|academy|instituto|institute|instituci[oó]n|universidad|university|ministerio|ministry|sociedad|society|agencia|agency|fundaci[oó]n|foundation|comisi[oó]n|commission|comit[eé]|committee|consejo|council|departamento|department|centro|center|centre|servicio|ayuntamiento|federaci[oó]n|federation|corporaci[oó]n|corporation|laboratorio|laboratory|hospital|naciones|nations|gobierno|government|banco|world|national|nacional|inc|ltd|llc|gmbh|team|equipo|group|grupo|consorcio|consortium|collaboration|colaboraci[oó]n|network|project|proyecto)(?!\p{L})/iu;
 const isOrg = s => { const i = s.indexOf(','); if (i < 0) return ORG_RX.test(s) || /^[\p{Lu}0-9&.\-]{2,}$/u.test(s) || /^(canal|channel)\s/i.test(s);
@@ -611,6 +612,23 @@ const chiNote = (p, o, loc, short) => {   // notas de Chicago (notas y bibliogra
   return endDot(r.replace(/ \(\)/g, '').replace(/ ,/g, ','));
 };
 for (const k of Object.keys(STYLES)) STYLES[k].inText = (p, o = ex(), loc = '') => inTextFn(p, o, k, loc);
+/* ---- Cita de segunda mano (v0.45): lo que dice Smith (2010), leído en García (2020). t: la cita en el texto de lo leído, ya hecha (con su página); S = {w: 'Smith y Jones', y: '2010', r: la referencia entera de Smith}
+   APA 7 (8.6): (Smith, 2010, citado en García, 2020, p. 47) · MLA: (Smith citado en García 47) · Chicago: (Smith 2010, citado en García 2020, 47), y en nota, la referencia entera de Smith, citado en la de García
+   UNE: (Smith 2010, citado por García 2020, p. 47) · Numéricos (convención, las guías no lo tratan): Smith (2010), citado en [3, p. 47]. En la bibliografía solo va lo leído. ---- */
+const secEn = (o, st) => (STYLES[st]?.fixedLang || o?.lang) === 'en', secFam = st => STYLES[st]?.custom ? 'cu' : st === 'derecho' ? 'apa' : String(st).replace(/2$/, '');
+const secPhr = (o, st) => { const f = secFam(st); if (secEn(o, st)) return f === 'mla' ? 'qtd. in' : /^chicago/.test(f) ? 'quoted in' : 'as cited in'; return so(o, 'secPhr') === 'como' ? 'como se citó en' : /^une/.test(f) ? 'citado por' : 'citado en'; };
+const secNom = (w, o, st) => { const en = secEn(o, st), f = secFam(st), p = String(w || '').trim().replace(/\s+et\s+al\b\.?|\s+y\s+(otros|cols?\.?|colaboradores)$|\s+and\s+(others|colleagues)$/i, '\u0001');   // los nombres, con la conjunción y el «et al.» del estilo
+  const E = f === 'chicago_af' && !en ? ' y otros' : ' et al.'; if (p.endsWith('\u0001')) return ea(p.slice(0, -1).split(/,\s+(?=\p{Lu})/u)[0]) + E;
+  const L = p.split(/\s*,\s+(?:y|e|and|&)\s+|\s+(?:y|e|and|&)\s+|,\s+(?=\p{Lu}[\p{L}'’-]+(?:$|,|\s+(?:y|e|and|&)))/u).filter(Boolean);
+  if (L.length > 2) return ea(L[0]) + E; if (L.length < 2) return ea(p); return `${ea(L[0])}${en ? (f === 'apa' ? ' &' : ' and') : f === 'apa' && so(o, 'apaAnd') === 'amp' ? ' &' : yE(L[1])} ${ea(L[1])}`; };
+const secLead = (S, o, st) => { const y = S.y || (secEn(o, st) ? 'n.d.' : 's. f.'), f = secFam(st), w = secNom(S.w, o, st); return f === 'mla' ? w : /^(chicago_af|une_nf)$/.test(f) ? `${w} ${y}` : `${w}, ${y}`; };   // dentro del paréntesis
+function secCite(t, S, o, st) {
+  if (!S || !S.w && !S.r || !t) return t; const ph = secPhr(o, st), f = secFam(st), y = S.y || (secEn(o, st) ? 'n.d.' : 's. f.'), m = /^\(([\s\S]*)\)$/.exec(t);
+  if (f === 'chicago_nb') { const r = S.r ? ea(S.r).replace(/^\s*(\[\d+\]|\(\d+\)|\d+[.)]?)\s+/, '').replace(/[.\s]+$/, '') : `${secNom(S.w, o, st)}, ${y}`; return `${r}, ${ph} ${t}`; }
+  if (m && !/^(n|nº|\d+)(?=[\s,]|$)/.test(m[1])) return f === 'mla' || f === 'cu' && !/\d{4}|s\. f\.|n\.d\./.test(m[1]) ? `(${secNom(S.w, o, st)} ${ph} ${m[1]})` : `(${secLead(S, o, st)}, ${ph} ${m[1]})`;
+  return `${secNom(S.w, o, st)} (${y}), ${ph} ${t}`;   // numéricos: el número es el de lo leído
+}
+const secParse = (w, y) => ({w: String(w || '').trim().slice(0, 200), y: String(y || '').trim().slice(0, 20)});
 // avisos por estilo y tipo (F3b): la guía no trae plantilla propia → se usa una adaptada y se marca «verificar»
 const TYPE_WARN = {
   prensa: {vancouver: 'Vancouver no tiene plantilla de prensa en la guía: se usa la de artículo con la fecha completa. Verificar.', vancouver2: 'Vancouver no tiene plantilla de prensa en la guía: se usa la de artículo con la fecha completa. Verificar.',

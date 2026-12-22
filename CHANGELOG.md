@@ -2,6 +2,27 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.45.0: copiar con su cita, «citado en» y citas del texto mejor leídas
+
+**❝ Copiar con su cita**: selecciona texto en el PDF o en el EPUB y pulsa ❝ (o la tecla Q). Se copia «texto» (García et al., 2024, p. 45), con el estilo principal y listo para Word, LaTeX, Typst o Markdown. También desde un subrayado ya hecho y desde una nota.
+
+- **Citas de segunda mano**: si el texto copiado cita a otro autor, sale (Smith y Jones, 2010, citado en García et al., 2024, p. 45), sin la marca original («[12]», el número volado o «(Smith, 2010)»). Cada estilo a su manera: MLA «(Smith citado en García 45)», Chicago en nota con la referencia entera, UNE «citado por», y en inglés «as cited in», «quoted in» o «qtd. in». En los numéricos (Vancouver, IEEE) las guías no lo tratan: se usa la convención «Smith (2010), citado en [3, p. 45]».
+- **La tarjeta** que sale al copiar enseña lo copiado y deja cambiarlo: quitar o poner «Cita a otro autor», elegir otra referencia de su bibliografía, escribir el autor y el año a mano, y cambiar o quitar la página. Cada cambio vuelve a copiar.
+- **Página impresa**: la de la revista (p. 45), no la del archivo (p. 1), cuando se puede leer en la cabecera, en el pie o en el campo «Páginas».
+- Los subrayados nuevos guardan la página impresa y a quién citan; lo usan las notas, el resumen de anotaciones, Anki y el complemento de Word.
+- 🎛 Detalles: «citado en» o «como se citó en».
+
+**Citas y bibliografía**, medido con 95 artículos de PubMed Central (50 para ajustar y 45 aparte, solo para comprobar):
+
+- **PDF**: en todos se detectan al menos el 80 % de las citas del texto (antes, en 18 de los 50 primeros); mirando además que cada cita lleve a su referencia, en 90 de 94. Se usan los enlaces internos del PDF; se leen bibliografías sin números, con sangría, con los números en su columna o seguidas de un apéndice; «2020a» y «2020b»; citas partidas entre dos líneas, y tildes sueltas.
+- **EPUB**: lo mismo que en el PDF. Las citas del texto, enlazadas o no, salen en azul; al tocarlas sale su referencia; hay pestaña 📚 Referencias, y las obras que ya tienes se pueden enlazar como «cita a». Vale con una bibliografía por capítulo.
+
+**Complemento de Word**: los subrayados que citan a otro autor entran con «citado en», con una casilla para quitarlo. También al citar («＋ prefijo, citado en…»), al editar una cita puesta y con `[Smith, 2010, citado en @clave, p. 45]`. Cambia con el estilo, funciona en notas al pie y se conserva al exportar a Typst y LaTeX.
+
+**VS Code** (0.3.0): «GPaper: citar de segunda mano» pide el autor, el año y dónde lo has leído, y escribe `Smith (2010), citado en @garcia2020[p. 45]`.
+
+- Arreglado: en el móvil no se veía el panel del EPUB (anotaciones, índice y, ahora, referencias), y los enlaces de un EPUB ya no parten las palabras al final de la línea.
+
 ## v0.44.0: repaso completo de los estilos de cita y submenú «Detalles»
 
 **🎛 Detalles**: un desplegable con lo que se puede poner, quitar o cambiar en cada estilo. Está en la pestaña Cita (debajo de cada cita), en Exportar y en Configuración, y vale también para Word. «Volver a lo de serie» lo deja como estaba. Las variantes de un estilo (APA, Vancouver, Chicago, UNE) salen aquí: en los selectores, cada estilo sale una sola vez.

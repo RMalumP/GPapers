@@ -66,3 +66,33 @@ for k, t in enumerate(['1. Adams J. Practice and learning. J Test 2001;1:1-2.', 
                        '4. Davis M. Earlier work. J Test 2004;4:7-8.', '5. Evans N. More earlier work. J Test 2005;5:9-10.']):
     c.setFont('Helvetica', 9); c.drawString(50, H - 220 - k * 13, t)
 c.showPage(); c.save()
+
+#  · prueba_citas_ay.pdf (v0.45): autor y año, con lo que antes fallaba: bibliografía sin números y con sangría francesa, «2020a» y «2020b», una cita partida
+#    entre dos líneas, un apéndice con citas detrás de la bibliografía, enlaces internos en algunas citas y la página impresa (45 a 47) arriba.
+c = canvas.Canvas(os.path.join(out, 'prueba_citas_ay.pdf'), pagesize=A4)
+def cab(n): c.setFont('Helvetica', 8); c.drawString(50, H - 30, 'Revista de Ejemplo 12(3)'); c.drawRightString(W - 50, H - 30, str(n))
+def linea(y, t, enlaces=(), size=10):
+    c.setFont('Helvetica', size); c.drawString(50, y, t)
+    for s, dest in enlaces:
+        a = 50 + c.stringWidth(t[:t.index(s)], 'Helvetica', size); c.linkAbsolute('', dest, (a, y - 2, a + c.stringWidth(s, 'Helvetica', size), y + 8), Border='[0 0 0]')
+cab(45)
+c.setFont('Helvetica-Bold', 15); c.drawString(50, H - 70, 'Practice and memory in the classroom')
+for k, (t, e) in enumerate([
+    ('Spaced practice improves long term memory (Smith & Jones, 2010). It also', ()),
+    ('helps in larger groups, as shown before (Brown et al., 2020a; Brown et al.,', ()),
+    ('2020b) and in schools of several countries. Older work had found nothing', ()),
+    ('similar, although Miller (1999) already suspected it. The effect is large', [('Miller (1999)', 'r4')]),
+    ('and holds after one year (World Health Organization, 2015).', [('World Health Organization, 2015', 'r6')]),
+    ('This last sentence of the page has no citation in it at all.', ())]): linea(H - 100 - k * 15, t, e)
+c.showPage(); cab(46)
+c.setFont('Helvetica-Bold', 11); c.drawString(50, H - 70, 'References')
+R = [('Brown, A. B., Green, C., & White, D. (2020a). Large groups and spaced practice in the', 'classroom. Journal of Tests, 12(1), 1-20.'), ('Brown, A. B., Green, C., & White, D. (2020b). Schools and memory across many countries.', 'Journal of Tests, 12(2), 21-40.'),
+     ('García López, M. (2018). Memoria y aula en la escuela primaria. Revista de Pruebas, 3(1),', '5-19.'), ('Miller, T. (1999). An early suspicion about practice. Old Journal of Memory, 1(1), 1-9.', 'https://doi.org/10.1000/miller'),
+     ('Smith, J., & Jones, K. L. (2010). Spaced practice and memory. Memory Review, 7(2), 100-120.', 'https://doi.org/10.1000/smith'), ('World Health Organization. (2015). Learning report for schools and teachers. WHO Press.', 'https://example.org/who')]
+y = H - 92
+for k, (a, b) in enumerate(R):
+    c.bookmarkHorizontalAbsolute(f'r{k + 1}', y + 10); c.setFont('Helvetica', 9); c.drawString(50, y, a); c.drawString(72, y - 12, b); y -= 26
+c.showPage(); cab(47)
+c.setFont('Helvetica-Bold', 11); c.drawString(50, H - 70, 'Appendix A. Materials')
+linea(H - 92, 'The word lists come from an earlier study in Spanish (García López, 2018) and'); linea(H - 107, 'were checked by two teachers before the first session of the course.')
+c.showPage(); c.save()

@@ -17,7 +17,7 @@ const vfH = (id, h) => vfOn(id) ? h : '';   // un trozo de menú, solo si la fun
 function vfApply() {   // esconde los botones de lo apagado y para lo que estaba en marcha
   let st = $('#vfCss'); if (!st) { st = document.createElement('style'); st.id = 'vfCss'; document.head.append(st); }
   const off = VF.filter(f => !vfOn(f[0])).map(f => f[0]);
-  if (['cite', 'ustyle', 'web', 'say'].every(id => off.includes(id))) off.push('selm');   // el ⋯ de la barra de la selección se quedaría vacío
+  if (['ustyle', 'web', 'say'].every(id => off.includes(id))) off.push('selm');   // el ⋯ de la barra de la selección se quedaría vacío
   st.textContent = off.length ? off.map(id => id === 'selm' ? '.vwselm' : `[data-vf~="${id}"]`).join(',') + '{display:none!important}' : '';
   document.documentElement.dataset.vwmode = vfMode();
   if (typeof VW !== 'undefined' && VW.open) vfStopPdf();

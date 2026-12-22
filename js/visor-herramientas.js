@@ -32,12 +32,13 @@ async function vxLines(p) {
   else { p.proxy ||= await VW.doc.getPage(p.i + 1); out = vxLinesTc(await p.proxy.getTextContent(), vwVp(p)); }
   VX.lines.set(p.i, out); return out;
 }
+const vxPua = s => /[\uf639-\uf641\uf6dc\uf730-\uf739]/.test(s) ? s.replace(/[\uf639-\uf641\uf6dc\uf730-\uf739]/g, c => { const n = c.charCodeAt(0); return n === 0xf6dc ? '1' : n === 0xf639 ? '0' : n >= 0xf730 ? String(n - 0xf730) : String(n - 0xf638); }) : s;   // cifras de estilo antiguo que algunas letras guardan en la zona privada de Unicode
 function vxLinesTc(tc, v) {   // el texto de PDF.js (getTextContent) y la geometría de la página → líneas (también sin el visor: js/relaciones-auto.js)
   const boxes = [];
   for (const it of tc.items) {
     if (typeof it.str !== 'string' || !it.str.trim() || !it.transform) continue; const t = it.transform, h = Math.hypot(t[2], t[3]) || it.height || 10;
     const [a, b, c, d] = v.convertToViewportRectangle([t[4], t[5] - h * .2, t[4] + (it.width || 0), t[5] + h * .85]);
-    boxes.push({x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d), h: Math.abs(d - b) / 1.05, s: it.str});
+    boxes.push({x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d), h: Math.abs(d - b) / 1.05, s: vxPua(it.str)});
   }
   return vxLinesOf(boxes);
 }
@@ -149,7 +150,7 @@ async function vxRefText(p, t) {   // la referencia a la que lleva un enlace: de
   }
   return out.map(l => l.s).join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700);
 }
-const vxIsRef = s => s.length > 25 && /\b(1[89]|20)\d{2}\b/.test(s);
+const vxIsRef = s => s.length > 25 && /\b(1[89]|20)\d{2}[a-z]?\b/.test(s);
 const vxDoiIn = s => { const m = /\b10\.\d{4,9}\/[^\s"<>]+/.exec(String(s).replace(/doi\.org\/\s+/gi, 'doi.org/')); return m ? normDoi(m[0].replace(/[.,;)\]]+$/, '')) : ''; };
 function vxRefHave(s) { return relMatch(s)?.p || null; }   // ¿ya está en la biblioteca? Mismo DOI o arXiv, o su título (con el autor y el año para estar seguros): js/relaciones-auto.js
 async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la referencia, con «Abrir» o «➕ Añadir a GPaper»
@@ -163,10 +164,10 @@ async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la re
 }
 function vxRefOpen() { const id = VX.ref?.have; lnClose(); if (id && db.papers.some(p => p.id === id)) openPaper(id); }
 async function vxRefAdd() {
-  const r = VX.ref; if (!r?.s) return; lnClose(); const from = VW.src?.kind === 'paper' ? VW.src.id : null, d = vxDoiIn(r.s);
+  const r = VX.ref; if (!r?.s) return; lnClose(); const X = lcX(), from = X.src?.kind === 'paper' ? X.src.id : null, d = vxDoiIn(r.s);
   toast('Buscando la referencia en CrossRef…', [], 8000);
   try {
-    const intro = `Desde una cita del PDF: «${r.s.length > 220 ? r.s.slice(0, 220) + '…' : r.s}»`; let one = null;
+    const intro = `Desde una cita del ${X.ep ? 'EPUB' : 'PDF'}: «${r.s.length > 220 ? r.s.slice(0, 220) + '…' : r.s}»`; let one = null;
     if (d) { try { one = await fetchDoi(d); } catch (e) {} }
     IMP = one ? {mode: 'prev', refs: impPrepare([one]), from, intro} : {mode: 'pick', q: r.s.length > 120 ? r.s.slice(0, 120) + '…' : r.s, refs: impPrepare(await searchTitle(r.s.slice(0, 400))), from, intro};
     toast('Elige la referencia y pulsa «Importar».', [], 1500); impDraw(); if (!$('#imp').open) $('#imp').showModal();
@@ -559,7 +560,7 @@ function vxAnkiTxt(P, L, ep) {
   const one = s => esc(String(s || '').replace(/\t/g, ' ').trim()).replace(/\r?\n/g, '<br>'), tag = s => noAcc(s || '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
   const ttl = P ? shortTxt(P.alias || P.title || '') : vwTitle(), key = tag(P?.key || (P?.authors?.[0] ? String(P.authors[0]).split(',')[0] + (P.year || '') : ''));
   const rows = annSorted(L).filter(a => a.t || a.m).map(a => {
-    const ref = P ? annCite(P, a.p + 1, ep) : `(${ep ? 'cap.' : 'p.'} ${a.p + 1})`, front = a.t ? one(a.t) : one(a.m);
+    const ref = P ? annCite(P, a, ep) : `(${ep ? 'cap.' : 'p.'} ${a.p + 1})`, front = a.t ? one(a.t) : one(a.m);
     const back = [a.t && a.m ? one(a.m) : '', `<small>${esc(ttl)} ${esc(ref)}</small>`].filter(Boolean).join('<br><br>');
     return [front, back, ['gpapers', key, tag(annColName(a.c))].filter(Boolean).join(' ')].join('\t');
   });

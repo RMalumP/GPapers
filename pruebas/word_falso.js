@@ -44,8 +44,8 @@
       insertTable: (r, c, where, V) => { const tb = {kind: 'table', V, headerRowCount: 0, getCell: () => ({body: {getRange: () => ({insertContentControl: () => mkCC()})}})}; DOC.push(tb); return tb; },
       get parentContentControlOrNullObject() { return {tag: window.CURCC?.tag || '', isNullObject: !window.CURCC, load() {}}; }}),
     get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },
-    body: {insertParagraph: t => mkPara(t, null, !t), search(pat) {   // solo los dos patrones del complemento: [@…] y @clave, en los trozos de texto
-      const re = pat.startsWith('\\[-') ? /\[-@[^\]]*\]/g : pat.startsWith('\\[') ? /\[@[^\]]*\]/g : /@[-A-Za-z0-9_:]{2,}/g, M = [];
+    body: {insertParagraph: t => mkPara(t, null, !t), search(pat) {   // solo los patrones del complemento: [Smith, 2010, citado en @…], [@…] y @clave, en los trozos de texto
+      const re = pat.startsWith('\\[[!') ? /\[[^\[\]@]+ @[^\]]*\]/g : pat.startsWith('\\[-') ? /\[-@[^\]]*\]/g : pat.startsWith('\\[') ? /\[@[^\]]*\]/g : /@[-A-Za-z0-9_:]{2,}/g, M = [];
       for (const node of DOC.filter(x => x.kind === 'text')) { const mine = []; for (const m of node.text.matchAll(re)) { const r = {node, start: m.index, end: m.index + m[0].length, text: m[0], mine,
         insertContentControl() { const n = r.node, t = n.text, i = DOC.indexOf(n), after = {kind: 'text', text: t.slice(r.end)}; n.text = t.slice(0, r.start); DOC.splice(i + 1, 0, after); const cc = mkCC(i + 1);
           for (const k of mine) if (k.node === n && k.start >= r.end) { k.node = after; k.start -= r.end; k.end -= r.end; } return cc; }}; mine.push(r); M.push(r); } }
