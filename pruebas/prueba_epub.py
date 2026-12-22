@@ -37,7 +37,7 @@ PDF = "(async () => new File([await (await fetch('pruebas/prueba.pdf')).blob()],
 PAPER = "(id, t, o = {}) => NEWF({id, title: t, authors: ['Pérez, Juan'], year: 2024, venue: '', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], reading: 'por_leer', rating: 0, sectionIds: [], created: '2026-01-01T00:00:00.000Z', ...o})"
 DROP = """async ([sel, mk]) => { const f = mk === 'pdf' ? await %s : %s, dt = new DataTransfer(); dt.items.add(f); const el = document.querySelector(sel);
   el.dispatchEvent(new DragEvent('dragover', {dataTransfer: dt, bubbles: true, cancelable: true, clientX: 5, clientY: 5})); el.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true})); }""" % (PDF, EPF)
-PORT = 8811
+PORT = 8831
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []

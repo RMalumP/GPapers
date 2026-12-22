@@ -459,7 +459,7 @@ html.mv #vw #vwSide{order:0;height:auto;border-top:0;border-right:0;border-botto
 .lcmiss{color:#c92a2a}#vw.night .lcmiss{color:#ff8787}
 /* ===== v0.43: repaso visual ===== */
 /* - Panel Anotaciones: en el móvil las tarjetas se aplastaban al no caber todas (el alto mínimo de los botones las dejaba encoger) y el texto de una salía encima de la siguiente */
-.vwsl>.vwi{flex-shrink:0}
+.vwsl>:is(.vwi,.vwiw){flex-shrink:0}
 /* - Buscador del PDF en el móvil: cabe entre la flecha de volver y la lupa */
 html.mv :is(#vw,#ep).find .vwh :is(.vwf,.vwf input){min-width:0}html.mv #vw.find .vwpg{display:none}
 html.mv :is(#vw,#ep).find .vwh .vwf{flex:1 1 0}html.mv :is(#vw,#ep).find .vwh .vwf input{flex:1 1 0;width:auto}html.mv #vw.find .vwh>[data-vf=fs]{display:none}@media(max-width:380px){html.mv #vw.find #vwMoreB{display:none}html.mv #vw.find .vwf{gap:3px}html.mv #vw.find .vwf input{padding:4px 6px}}
@@ -473,10 +473,25 @@ html.mv #vw.fs .vwtb .vwm small{display:none}html.mv #vw.fs .vwtb .vwm{flex:1 1 
 #epDoc .epcitf{animation:epcitf 1.6s ease-out}@keyframes epcitf{0%,40%{background:#ffd40066}}
 .vwselc{font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}.vwselc small{font-size:calc(13px * var(--fz,1));font-weight:600}@media(max-width:440px){html.mv .vwselc small{display:none}}
 .citcard{display:flex;flex-direction:column;gap:7px;font-size:calc(13px * var(--fz,1));z-index:9}.citcard .vwpoph{margin:0}.citcard .vwk{opacity:1;font-weight:600}
-.citcard .citpv{line-height:1.4;padding:6px 8px;border-left:3px solid var(--pri);background:var(--bg);border-radius:0 6px 6px 0;max-height:9.8em;overflow:auto;overflow-wrap:anywhere}.citcard .citpv small{opacity:.65}
-.citcard .citck{display:flex;align-items:center;gap:6px;margin:0;font-size:inherit;cursor:pointer}.citcard .citck input{width:auto;margin:0}
-.citcard .citsec{display:flex;flex-direction:column;gap:6px;padding-left:22px}.citcard .citsec select{width:100%;margin:0}.citcard .citman{display:flex;gap:6px}.citcard .citman #citW{flex:1;min-width:0}.citcard .citman #citY{width:76px}
-.citcard .citpg{display:flex;align-items:center;gap:8px}.citcard .citpg input[type=text]{width:92px}.citcard .citpg small{margin-left:auto;opacity:.6;text-align:right}
+:is(.citcard,.cited) .citpv{line-height:1.4;padding:6px 8px;border-left:3px solid var(--pri);background:var(--bg);border-radius:0 6px 6px 0;max-height:9.8em;overflow:auto;overflow-wrap:anywhere}:is(.citcard,.cited) .citpv small{opacity:.65}
+:is(.citcard,.cited) .citck{display:flex;align-items:center;gap:6px;margin:0;font-size:inherit;cursor:pointer}:is(.citcard,.cited) .citck input{width:auto;margin:0}
+:is(.citcard,.cited) .citsec{display:flex;flex-direction:column;gap:6px;padding-left:22px}:is(.citcard,.cited) .citsec select{width:100%;margin:0}:is(.citcard,.cited) .citman{display:flex;gap:6px}:is(.citcard,.cited) .citman input:first-child{flex:1;min-width:0}:is(.citcard,.cited) .citman input:last-child{width:76px}
+:is(.citcard,.cited) .citpg{display:flex;align-items:center;gap:8px}:is(.citcard,.cited) .citpg input[type=text]{width:92px}:is(.citcard,.cited) .citpg small{margin-left:auto;opacity:.6;text-align:right}
 .citcard.cfix{position:fixed;left:50%;bottom:24px;transform:translateX(-50%)}
-html.mv .citcard{font-size:calc(15px * var(--fz,1))}html.mv .citcard .citck{min-height:36px}html.mv .citcard.cfix{transform:none;bottom:0}
+html.mv .citcard{font-size:calc(15px * var(--fz,1))}html.mv :is(.citcard,.cited) .citck{min-height:36px}html.mv .citcard.cfix{transform:none;bottom:0}
+/* El menú de un subrayado, en la ventanita y desplegado en su fila del panel de Anotaciones: la parte de la cita es la misma que la de la tarjeta */
+.vwpop:not(.citcard){max-height:calc(100dvh - 64px);overflow:auto;overscroll-behavior:contain}
+.cited{display:flex;flex-direction:column;gap:7px;margin-top:8px;font-size:calc(13px * var(--fz,1))}.cited:empty{min-height:32px}
+.cited button.citpv{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;color:inherit;border:0;border-left:3px solid var(--pri);cursor:pointer}.cited button.citpv span{flex:1}
+.cited button.citpv i,.vwix::before{content:"";flex:none;width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);opacity:.6}
+.vwiw{position:relative;display:flex;flex-direction:column;min-width:0}.vwiw>.vwi{padding-right:36px}.vwic{opacity:.65;font-size:calc(12px * var(--fz,1));line-height:1.35;overflow-wrap:anywhere}
+.vwix{position:absolute;top:0;right:0;width:36px;height:34px;min-height:0;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:8px}.vwix:hover::before{opacity:1}
+.vwiw.open{border-radius:8px;outline:2px solid var(--pri);background:var(--card)}.vwiw.open>.vwi{border-radius:8px 8px 0 0;border-bottom:0}.vwiw.open>.vwix::before{transform:translateY(2px) rotate(-135deg)}
+.vwed{border:1px solid var(--bd);border-top:0;border-left:5px solid var(--c);border-radius:0 0 8px 8px;padding:8px 8px 10px}
+.vwedh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}.vwedh .vwcs{margin:0;gap:4px}.vwedh .vwc{width:20px;height:20px;min-width:20px;min-height:20px}.vwedh .lnsty{margin:0}.vwedh .danger{margin-left:auto;padding:4px 8px;font-size:calc(13px * var(--fz,1))}
+.vwed textarea{display:block;margin:0;width:100%;box-sizing:border-box;min-height:38px;resize:vertical;field-sizing:content;max-height:12em;font-size:calc(13px * var(--fz,1))}.vwed textarea[rows="3"]{min-height:76px}
+.vwed .edc button:not(.pri) span,.vwedh .danger span{display:none}.vwed .vwit{max-height:9em;overflow:auto}
+html.mv .vwed .edc button:not(.pri) span{display:inline}html.mv .vwed textarea,html.mv .cited{font-size:calc(15px * var(--fz,1))}html.mv .vwix{width:46px;height:44px}html.mv .vwiw>.vwi{padding-right:46px}html.mv .vwedh .vwc{width:30px;height:30px;min-width:30px;min-height:30px}
+html.mv :is(#vwSide,#epSide):has(.vwiw.open){max-height:88dvh}html.mv :is(#vwSide,#epSide):has(.vwiw.open) :is(.vwsxw,.vwsf,.vwexp){display:none}   /* con uno desplegado en el móvil, el sitio es para él */
+@media(max-height:820px){html:not(.mv) :is(#vwSide,#epSide):has(.vwiw.open) :is(.vwsxw,.vwexp){display:none}}
 .lnsayb .lnsayv{width:auto;max-width:130px;font-size:calc(12px * var(--fz,1));padding:3px 2px}

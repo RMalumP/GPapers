@@ -752,7 +752,7 @@ function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }
 
 /* ---- Del visor a las notas del paper ---- */
 function vwToNote() {
-  vwSaveComment(); const a = vwAnns().find(x => x.id === VW.pop), p = vwPaper(); if (!a || !p) return;
+  vwSaveComment(); const a0 = vwAnns().find(x => x.id === VW.pop), a = a0 && rdFull(VW, a0), p = vwPaper(); if (!a || !p) return; rdPgSave(VW, [a]);
   const content = [a.t ? `«${a.t}» (p. ${annPp(a)})` : `(p. ${annPp(a)})`, a.m].filter(Boolean).join('\n\n');
   const note = {id: uid(), sectionId: p.sectionIds?.[0] || '', content};
   if (TAB.sat) { p.notes.push(note); vwBc({t: 'note', pj: PJ.cur, pid: p.id, note, what: 'Nota desde el PDF (p. ' + (a.p + 1) + ')'}); return toast('Añadido a las notas del paper.', [], 3000); }   // pestaña aparte: lo guarda la principal
@@ -768,8 +768,8 @@ const ANN_FMTS = [['txt', 'Texto'], ['md', 'Markdown'], ['cite', 'Con cita (auto
 const annY = a => Math.max(...a.q.filter((_, i) => i % 2));
 const annSorted = L => [...L].sort((a, b) => a.p - b.p || annY(b) - annY(a));   // por página y de arriba abajo
 const annNoteId = (p, n) => `annpdf${n > 1 ? n : 1}${p.id}`;
-function annCite(p, a, ep) {   // la cita de un subrayado, en el estilo principal; en los numéricos y de notas (aquí no hay lista ni pie de página), autor y año
-  const m = mainSty(), o = ex(), loc = ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), t0 = STYLES[m].inText(p, o, loc)[0]?.t || '', st = m === 'chicago_nb' ? 'chicago_af' : /^\(.*\)$/s.test(t0) && !/^\(n(?=[\s,)])/.test(t0) ? m : 'apa';
+function annCite(p, a, ep, nopg) {   // la cita de un subrayado, en el estilo principal; en los numéricos y de notas (aquí no hay lista ni pie de página), autor y año
+  const m = mainSty(), o = ex(), loc = nopg ? '' : ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), t0 = STYLES[m].inText(p, o, loc)[0]?.t || '', st = m === 'chicago_nb' ? 'chicago_af' : /^\(.*\)$/s.test(t0) && !/^\(n(?=[\s,)])/.test(t0) ? m : 'apa';
   return citeTxt(secCite(st === m ? t0 : STYLES[st].inText(p, o, loc)[0]?.t || '', a.sc?.w ? a.sc : null, o, st));
 }
 function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotaciones de un EPUB (capítulos, no páginas)
@@ -803,13 +803,13 @@ function annNoteSet(P, n, L, fmt) {   // la nota «Anotaciones del PDF» de ese 
 function annAutoSync(src) {   // «Mantener al día»: tras cada cambio de las anotaciones de un paper
   if (!db.settings.annAuto || !src || src.kind !== 'paper' || TAB.sat) return false;
   const P = db.papers.find(p => p.id === src.id), pf = P && P[pdfF(src.n)]; if (!pf) return false;
-  return annNoteSet(P, src.n || 1, pf.ann || []);
+  return annNoteSet(P, src.n || 1, rdFullOf(src, pf.ann || []));
 }
 /* en el visor */
-function vwExpList() { const all = vwAnns(); if (VW.pick?.size) return {L: all.filter(a => VW.pick.has(a.id)), part: true}; const f = VW.filt; return {L: f ? all.filter(a => f === 'cm' ? a.m : a.c === f) : all, part: !!f}; }
+function vwExpList() { vwSaveComment(); const all = vwAnns().map(a => rdFull(VW, a)); if (VW.pick?.size) return {L: all.filter(a => VW.pick.has(a.id)), part: true}; const f = VW.filt; return {L: f ? all.filter(a => f === 'cm' ? a.m : a.c === f) : all, part: !!f}; }
 async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; copyOk(await annCopy(annText(vwPaper(), L)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, 2500); }
 function vwExpNotes() {
-  const {L, part} = vwExpList(), P = vwPaper(); if (!L.length) return;
+  const {L, part} = vwExpList(), P = vwPaper(); if (!L.length) return; if (P) rdPgSave(VW, L);
   if (!P || VW.src.kind !== 'paper') return toast('Este PDF aún no tiene cita: créala primero (⋯ → Crear la cita) para tener sus notas.', [], 4500);
   if (part) {   // una parte: nota nueva
     const note = {id: uid(), sectionId: P.sectionIds?.[0] || db.sections[0]?.id || '', content: annText(P, L)};
@@ -825,8 +825,8 @@ function vwExpNotes() {
 function vwExpMd() { const {L} = vwExpList(); if (!L.length) return; const P = vwPaper(), head = `# ${vwTitle()}\n\n${P?.authors?.length ? P.authors.join('; ') + (P.year ? ` (${P.year})` : '') + '\n\n' : ''}`;
   download(head + annText(P, L, 'md') + '\n', (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown'); }
 function vwExpFmt(v) { setCfg('annFmt', v); }
-function vwPickToggle() { VW.pick = VW.pick ? null : new Set(); vwSideDraw(); }
-function vwPick(id) { if (!VW.pick) return vwJump(id); VW.pick.has(id) ? VW.pick.delete(id) : VW.pick.add(id); vwSideDraw(); }
+function vwPickToggle() { if (VW.popS) vwPopClose(); VW.pick = VW.pick ? null : new Set(); vwSideDraw(); }
+function vwPick(id) { if (!VW.pick) return vwJump(id, true); VW.pick.has(id) ? VW.pick.delete(id) : VW.pick.add(id); vwSideDraw(); }
 /* en la ficha del paper, sin abrir el PDF */
 async function annFromDraft(n) {   // v0.40.85: antes, vuelve a leer del PDF el texto de los subrayados (arregla palabras pegadas o cortadas)
   const pf = D && D[pdfF(n)]; if (!pf || !annN(pf)) return; const id = D.id;

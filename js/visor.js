@@ -247,7 +247,7 @@ let RENDER_VW = false;   // la lista no se repinta debajo del visor: se hace al 
 function vwDbChanged() {   // la biblioteca cambió (deshacer, Google Drive): se vuelven a pintar las anotaciones
   if (!VW.open) return; RENDER_VW = true; vw$('.vwt').textContent = vwTitle();
   if (!vwHolders().length) { toast('Este PDF ya no está enlazado.', [], 4000); return vwClose(); }
-  vwDrawAnn(); vwBmDraw(); if (VW.pop && !vwAnns().some(a => a.id === VW.pop)) vwPopClose(); vwSatPush();
+  vwDrawAnn(); vwBmDraw(); if (VW.pop && !vwAnns().some(a => a.id === VW.pop)) vwPopClose(); else if (rdFloat(VW) && !VW.cmD && !VW.ext) { const t = $('#vwCm'); if (t) t.value = vwAnns().find(a => a.id === VW.pop).m || ''; if (!$('#vwPop').contains(document.activeElement)) vwPopOpen(VW.pop); } vwSatPush();
 }
 async function vwNative() { const f = VW.file; if (f) pdfNative(f, VW.cur + 1); }
 const vwCanShare = () => { try { return !!navigator.canShare && navigator.canShare({files: [new File([''], 'a.pdf', {type: 'application/pdf'})]}); } catch (e) { return false; } };
@@ -273,7 +273,7 @@ function vwEsc() {
   if (!$('#vwCol').hidden) return vwColClose();
   if (VW.fs) return vwFs(false);
   if (vwDocked()) return vwNotesClose();
-  if (!$('#vwPop').hidden) return vwPopClose();
+  if (!$('#vwPop').hidden || VW.popS) return vwPopClose();
   if (!$('#vwSel').hidden) { getSelection().removeAllRanges(); $('#vwSel').hidden = true; return; }
   if (VW.findOpen) return vwFindToggle(false);
   vwClose();
@@ -300,7 +300,7 @@ function vwKey(e) {
   else if (k === 'ArrowRight' && sc.scrollWidth <= sc.clientWidth) { e.preventDefault(); vwStep(1); }
   else if (k === 'ArrowLeft' && sc.scrollWidth <= sc.clientWidth) { e.preventDefault(); vwStep(-1); }
   else if (k === 'Home') { e.preventDefault(); vxGoH(0); } else if (k === 'End') { e.preventDefault(); vxGoH(VW.pages.length - 1); }
-  else if (k === 'Delete' && VW.pop) { e.preventDefault(); vwPopDel(); }
+  else if (k === 'Delete' && VW.pop && (!VW.popS || e.target.closest?.('#vwSide'))) { e.preventDefault(); vwPopDel(); }
   else if ((k === 'b' || k === 'B') && vfOn('bm')) { e.preventDefault(); vwBmToggle(); }   // marcador en esta página
   else if ((k === ']' || k === '[') && vfOn('bm')) { e.preventDefault(); vwBmStep(k === ']' ? 1 : -1); }
   else if ((k === 'ArrowUp' || k === 'ArrowDown') && VW.auto) { e.preventDefault(); vwAutoSpeed(k === 'ArrowUp' ? 1 : -1); }   // desplazamiento automático: ↑ ↓ cambian la velocidad
@@ -432,7 +432,7 @@ function vwGoN(v) { vxGoH(+v - 1); }   // con «atrás»
 function vwGo(i, instant) {
   if (!VW.pages.length || !Number.isFinite(i)) return; i = Math.max(0, Math.min(VW.pages.length - 1, i | 0));
   if (VW.two) i = vwSpread(i);
-  if (VW.flip) { const ch = VW.cur !== i; VW.cur = i; vwFlipShow(); if (!VW.zLock) $('#vwScroll').scrollTo({top: 0, behavior: 'instant'}); if (ch) { vwThCur(); if (VW.fs) vwPgTip(); if (VW.pop) vwPopClose(); } }
+  if (VW.flip) { const ch = VW.cur !== i; VW.cur = i; vwFlipShow(); if (!VW.zLock) $('#vwScroll').scrollTo({top: 0, behavior: 'instant'}); if (ch) { vwThCur(); if (VW.fs) vwPgTip(); if (rdFloat(VW)) vwPopClose(); } }
   else { VW.cur = i; $('#vwScroll').scrollTo({top: VW.pages[i].el.offsetTop + (vwCropOn()?.t || 0) * VW.scale - VW_GAP / 2, behavior: instant ? 'instant' : 'auto'}); }
   $('#vwPg').value = i + 1;
 }

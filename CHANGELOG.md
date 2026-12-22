@@ -172,6 +172,16 @@ Los tres siguen el idioma de tu Word, tu navegador o tu VS Code (español, catal
 - **VS Code 0.5.0**: avisos, menús, comandos y ajustes. Se elige en Ajustes → GPaper → Idioma; los nombres de los comandos van siempre en el idioma de VS Code.
 - **Arreglado en Word**: con las citas en inglés, una obra sin año salía «García (3.d.)» en vez de «García (n.d.)».
 
+### La cita de cada subrayado, también en el panel de Anotaciones
+
+- **El menú del subrayado, en el panel 💬 Anotaciones** (PDF y EPUB): al pulsar una fila, el texto va a su sitio y el menú se despliega ahí mismo, con el color, el comentario, «Cita a otro autor», la página y «❝ Copiar con su cita». En el móvil lo despliega la flecha, sin cerrar el panel.
+- **Se ve cómo se citará cada uno**: la lista enseña debajo del texto su cita (Smith y Jones, 2010, citado en García et al., 2024, p. 45) y la página impresa.
+- **La ventanita sobre el texto lleva las mismas opciones.** Lo que cambias en un sitio se ve en el otro.
+- Los cambios se guardan en el subrayado sin copiar nada; solo copia el botón ❝. Los usan también «Copiar» varias a la vez, las notas, el resumen, Anki y Word.
+- En los subrayados antiguos, la cita y la página se calculan al enseñarlos y solo se guardan si cambias algo o los llevas a las notas.
+- Al alargar o acortar un subrayado, su página y el autor citado se ponen al día, si no los habías cambiado a mano.
+- Arreglado: en un EPUB, si el número de página coincidía con el del capítulo, no se guardaba.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**
