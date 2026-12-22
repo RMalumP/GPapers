@@ -44,6 +44,7 @@
 .vwq{margin:0 0 8px;padding:4px 8px;border-left:3px solid var(--bd);font-size:calc(13px * var(--fz,1));opacity:.85;max-height:7em;overflow:auto}
 .vwpop textarea{min-height:64px;resize:vertical}.vwpopb{margin-top:8px;gap:6px}.vwpopb button{font-size:calc(13px * var(--fz,1));padding:4px 8px}.vwpopb .danger{margin-left:auto}
 .vwmenu{display:flex;flex-direction:column;padding:4px;min-width:240px;position:fixed}.vwmenu[hidden]{display:none}
+.vwmenu>*{flex:none}   /* un menú largo se desplaza: sus filas no se encogen (y los textos no se montan) */
 .vwmenu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px}.vwmenu button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}.vwmenu hr{border:0;border-top:1px solid var(--bd);margin:4px 0}
 #vwSide{width:320px;flex:none;border-left:1px solid var(--bd);background:var(--card);display:flex;flex-direction:column;min-height:0}#vwSide[hidden]{display:none}
 .vwsh{display:flex;align-items:center;padding:8px 10px 4px}.vwsh b{flex:1}
@@ -164,7 +165,7 @@ html.mv #vw.fs.tbx .vwtb{top:auto;bottom:0;box-shadow:0 -2px 10px #0003}
 #vw.fs.flip #vwLock{display:block;left:12px;bottom:12px;z-index:7;width:40px;height:40px;padding:0;font-size:calc(18px * var(--fz,1));line-height:38px;text-align:center;border-radius:99px;opacity:.3;cursor:pointer}
 #vw.fs.flip.tabl #vwLock{left:auto;right:12px}
 #vw.fs.flip #vwLock:hover,#vw.fs.flip #vwLock:focus-visible{opacity:.9}
-#vwPgTip{top:10px;left:50%;transform:translateX(-50%);padding:4px 12px;font-size:calc(13px * var(--fz,1));border-radius:99px;pointer-events:none;z-index:8}
+#vwPgTip{top:52px;left:50%;transform:translateX(-50%);padding:4px 12px;font-size:calc(13px * var(--fz,1));border-radius:99px;pointer-events:none;z-index:8}
 #vwPgTip[hidden],#vwCol[hidden]{display:none}
 #vwCol{display:flex;gap:6px;padding:8px;z-index:8}
 /* ---- Modo de lectura (v39.39): doble página, página a página y desplazamiento automático ---- */

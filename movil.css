@@ -68,7 +68,7 @@ html.mv main>.row .chips{flex:1 0 100%;flex-wrap:wrap;gap:6px;min-width:0;overfl
 html.mv main>.row .chips[hidden]{display:none}
 html.mv main>.row .chip{white-space:nowrap;padding:4px 12px;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 html.mv main>.row button{border-radius:18px;padding:4px 10px;min-height:34px;font-size:calc(14px * var(--fz,1))}
-@media (max-width:349px){html.mv main>.row button{padding:4px 7px;font-size:calc(13px * var(--fz,1))}html.mv main>.row{gap:4px}}
+@media (max-width:389px){html.mv main>.row button{padding:4px 7px;font-size:calc(13px * var(--fz,1))}html.mv main>.row{gap:4px}}
 html.mv #count{font-size:calc(12px * var(--fz,1));opacity:.75;white-space:nowrap}html.mv #actF>#count{margin-left:auto;flex:0 0 auto;padding-left:8px;font-size:calc(11px * var(--fz,1))}
 html.mv #actF{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;margin:0 0 2px;font-size:calc(11.5px * var(--fz,1));line-height:1}html.mv #actF .af,html.mv #actF .afx{white-space:nowrap;flex-shrink:0;min-height:20px;height:20px;padding:0 7px;line-height:1;font-size:calc(11.5px * var(--fz,1));display:inline-flex;align-items:center}html.mv #actF .afx{padding:0 4px}html.mv #actF small{font-size:calc(11px * var(--fz,1))}
 
@@ -177,6 +177,9 @@ html.mv #mg .mgr{grid-template-columns:44px minmax(0,1fr);grid-template-areas:"c
 html.mv #mg .mgk{grid-area:k}html.mv #mg .mgc{grid-area:c}html.mv #mg .mgn{grid-area:n;width:100%}html.mv #mg .mgd{grid-area:s;width:100%}html.mv #mg .mgn2{grid-area:q}html.mv #mg .mgb{grid-area:b;justify-self:end}
 html.mv #mg .mgk{grid-area:k;text-align:center}
 html.mv #mg .mgr.mgs{padding-left:calc(min(var(--d,0),4) * 10px)}html.mv #mg .mgr.mgs .mgb{flex-wrap:wrap;justify-content:flex-end;gap:4px}html.mv #mg .mgr.mgs .mgb button{min-width:36px;padding:4px 6px}   /* v40.59: subsecciones: menos sangría y los botones pueden pasar a otra línea */
+/* v0.59: en las secciones, los ocho botones se reparten lo que queda junto a la cuenta (en dos renglones): 🗑 ya no cae sola a otra línea */
+html.mv #mg .mgr.mgs .mgn2{white-space:normal;min-width:0;text-align:center;font-size:calc(12px * var(--fz,1));line-height:1.15}
+html.mv #mg .mgr.mgs .mgb{justify-self:stretch;flex-wrap:nowrap;gap:2px}html.mv #mg .mgr.mgs .mgb button{flex:1 1 0;min-width:0;padding:4px 0}
 html.mv #mg .mgo select{width:100%}
 html.mv #ctx.colm{max-height:min(75dvh,600px);overflow-y:auto;overscroll-behavior:contain}html.mv #ctx .colr .colmv{min-width:44px;padding:8px 0;text-align:center}   /* columnas de la tabla: casillas grandes, sin pulsaciones largas */
 /* arrastrar un paper con el dedo a otra sección */

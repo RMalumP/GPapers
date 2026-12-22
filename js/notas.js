@@ -326,7 +326,7 @@ function ntBar() {
   if (D?.id !== NT.id) { NT.id = D?.id; NT.q = ''; NT.sec = ''; }   // otro paper: la búsqueda empieza de cero
   if (!D || !D.notes.length && !String(D.general || '').trim()) return '';
   const S = [...new Set(D.notes.map(n => n.sectionId || ''))]; if (NT.sec && !S.includes(NT.sec)) NT.sec = '';
-  return `<div class="ntbar"><input type="search" class="ntq" value="${esc(NT.q)}" placeholder="Buscar en las notas de este paper…" aria-label="Buscar en las notas de este paper" data-oninput="ntFilt(this.value)">`
+  return `<div class="ntbar"><input type="search" class="ntq" value="${esc(NT.q)}" placeholder="Buscar en las notas…" aria-label="Buscar en las notas de este paper" data-oninput="ntFilt(this.value)">`
     + (S.length > 1 ? `<select class="ntsec" aria-label="Sección" data-onchange="ntSec(this.value)"><option value="">Todas las secciones</option>${S.map(id => `<option value="${esc(id)}" ${NT.sec === id ? 'selected' : ''}>${esc(id ? secPath(id) || secName(id) : 'Sin sección')}</option>`).join('')}</select>` : '')
     + (D.notes.length > 1 ? `<button class="sm" data-onclick="ntFoldAll(true)" title="Plegar todas las notas" aria-label="Plegar todas las notas">▸</button><button class="sm" data-onclick="ntFoldAll(false)" title="Desplegar todas las notas" aria-label="Desplegar todas las notas">▾</button>` : '')
     + `<small class="ntn" aria-live="polite"></small></div>`;

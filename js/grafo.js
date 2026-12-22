@@ -320,7 +320,7 @@ function grHelp(on) {   // sin relaciones: qué es esta función y cómo empezar
     <h3>Cómo añadir la primera relación</h3>
     <ol><li>Cierra esta ventana y pulsa <b>Editar</b> en un paper.</li>
     <li>Ve a la pestaña <b>«Secciones, etiquetas y relacionados»</b> y abre el bloque <b>«Relacionados»</b>.</li>
-    <li>En el desplegable elige <b>«Relacionar con»</b> o <b>«Cita a»</b>, escribe parte del título del otro paper en «Buscar un paper…» y pulsa sobre él.</li>
+    <li>En el desplegable elige <b>«Relacionar con»</b> o <b>«Cita a»</b>, escribe parte del título del otro paper en «Buscar paper…» y pulsa sobre él.</li>
     <li>Pulsa <b>«Guardar paper»</b> y vuelve a <b>🕸️ Relaciones</b>: verás los dos papers unidos por una línea.</li></ol>
     <p>O deja que GPaper las busque: <b>📄 Buscar en tus PDF</b> lee la bibliografía de tus PDF, <b>🔗 OpenAlex</b> compara las referencias por el DOI y <b>💡 Sugerencias</b> propone papers que parecen ir juntos.</p>
     <h3>En el gráfico</h3>

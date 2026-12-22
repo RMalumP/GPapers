@@ -498,6 +498,18 @@ with sync_playwright() as pw:
     E.evaluate("openCfg('ap')"); E.wait_for_timeout(300)
     eq('el ajuste, en inglés', E.evaluate("[...$('#cfg select[aria-label=\"Icon style\"]').options].map(o => o.textContent)"), ["Color", "Emoji-like", "Duotone", "Outline", "Soft color"])
     c3.close()
+    # ---- v0.59: la ficha enseña y deja añadir todos los datos, también una URL sin «http»; el editor del panel cabe aunque sea estrecho
+    cF, F9 = page(); F9.set_viewport_size({'width': 1024, 'height': 760})
+    F9.evaluate("""() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); db.papers = [NEWF({id: 'f1', title: 'Ley', authors: ['A, B'], year: 2018, type: 'legislacion', venue: 'BOE', doi: '', url: 'www.boe.es/x', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], history: [], sectionIds: [], subtype: 'Ley Orgánica', abbr: 'LOPD', origYear: '1999'})];
+      render(); rpToggle(true); KCUR = 'f1'; kMark(); }"""); F9.wait_for_timeout(300)
+    eq('ficha: año original, rango, abreviatura y URL sin «http» (como texto)', F9.evaluate("[['origYear', 'subtype', 'abbr', 'url'].map(k => $(`#rpIn dd[data-rpk=${k}]`)?.textContent.replace('✎', '')), !!$('#rpIn dd[data-rpk=url] a')]"), [['1999', 'Ley Orgánica', 'LOPD', 'www.boe.es/x'], False])
+    eq('ficha: «+ Añadir un dato» ofrece usuario y función del autor según el tipo', F9.evaluate("[rpAddL({type: 'redsocial', authors: []}).includes('userHandle'), rpAddL({type: 'audio', authors: []}).includes('authorRole')]"), [True, True])
+    F9.evaluate("rpEdit('f1')"); F9.wait_for_timeout(500)
+    F9.evaluate("tabSet('data'); rpGo('info'); rpShow(); rpDraw(true); rpEd('url'); $('#rpEdI').value = 'https://www.boe.es/x'; rpEdOk(); rpEd('abbr'); $('#rpEdI').value = 'LOPDGDD'; rpEdOk()"); F9.wait_for_timeout(200)
+    eq('lo cambiado en la ficha queda igual en el editor abierto', F9.evaluate("[db.papers[0].abbr, D.abbr, $('#dlg [data-k=abbr]')?.value]"), ['LOPDGDD', 'LOPDGDD', 'LOPDGDD'])
+    F9.evaluate("rpGo('ed'); rpShow(); db.papers[0].pdf = D.pdf = {name: 'un nombre de archivo bastante largo para un panel estrecho.pdf'}; drawD()"); F9.wait_for_timeout(300)
+    eq('editor en un panel estrecho: nada se sale por la derecha y el DOI se ve entero', F9.evaluate("(r => [[...$('#dlg').querySelectorAll('input, select, textarea, button')].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > r + 1).map(e => e.outerHTML.slice(0, 80)), $('.dauto input').offsetWidth > 200])($('#dlg').getBoundingClientRect().right)"), [[], True])
+    cF.close()
     # ---- móvil
     c4 = b.new_context(locale='es-ES', viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, service_workers='block'); M = c4.new_page()
     M.on('pageerror', lambda e: errs.append(str(e))); M.add_init_script("window.GP_GI_TEST = 1"); M.goto(URL); M.wait_for_timeout(1500)
