@@ -83,36 +83,35 @@ html.mv .card[draggable],html.mv .tbl tr[draggable]{-webkit-user-drag:none}
 html.mv .card .ct{flex-wrap:wrap;gap:6px}
 html.mv .card .ct .sel{font-size:0;gap:0}html.mv .card .ct .sel input{width:22px;height:22px;margin:0 4px 0 0}
 html.mv .card .sm{min-height:36px;padding:4px 12px;font-size:calc(14px * var(--fz,1))}
-html.mv .card{position:relative}html.mv .card .ct{padding-right:44px}html.mv .card .ct .x{position:absolute;top:8px;right:6px;min-height:32px;min-width:32px;border-color:transparent;opacity:.7}
+html.mv .card{position:relative}html.mv .card .ct .x{position:absolute;top:8px;right:6px;min-height:32px;min-width:32px;border-color:transparent;opacity:.7}
 html.mv .card .rd{margin-left:0}html.mv .rst{min-height:30px;padding:2px 10px;font-size:calc(13px * var(--fz,1))}
 html.mv .card h3{font-size:calc(16px * var(--fz,1));line-height:1.3}
-html.mv .card a:not(.ctl){word-break:break-word;overflow-wrap:anywhere;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(13px * var(--fz,1))}
+html.mv .card a:not(.ctl){word-break:break-word;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(13px * var(--fz,1))}
 html.mv .stv{font-size:calc(18px * var(--fz,1))}
 
 /* --- Vista tabla: cada fila, una ficha compacta --- */
-html.mv .twrap{overflow:visible;border:0;background:none}
 html.mv .tbl,html.mv .tbl tbody{display:block;background:none}html.mv .tbl thead{display:none}
 /* ficha compacta: 1.ª línea casilla + título + ✕ · 2.ª autores · año · revista (recortados) · 3.ª lectura, estrellas, secciones, etiquetas y botones */
 html.mv .twrap{margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
 /* cada fila, una ficha en rejilla (no depende del orden de las columnas): 1.ª línea casilla + título + ✕ · 2.ª autores · año · revista (las que se vean, en su orden) · 3.ª el resto de columnas que se vean, en su orden */
-html.mv .tbl tr.rw{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-rows:auto;column-gap:8px;row-gap:3px;align-items:center;border-bottom:1px solid var(--bd);padding:6px 4px 6px 10px;font-size:calc(13px * var(--fz,1))}html.mv .tbl tr.rw:last-child{border-bottom:0}
+html.mv .tbl tr.rw{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;border-bottom:1px solid var(--bd)}html.mv .tbl tr.rw:last-child{border-bottom:0}
 html.mv .tbl tr.rw>td{display:block;border:0;padding:0;min-width:0}
 html.mv .tbl tr.rw>td.c-sel{grid-area:1/1}html.mv .tbl tr.rw>td.c-img{grid-area:1/2/3/3;align-self:start}html.mv .tbl tr.rw>td.c-title{grid-area:1/3}html.mv .tbl tr.rw>td.c-del{grid-area:1/4}
 html.mv .tbl tr.rw>td.timg:not(:has(.pimg)){display:none}
-html.mv .tbl tr.rw>td.tt{overflow:hidden;font-size:calc(14px * var(--fz,1));line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.mv .tbl tr.rw>td.c-del .x{min-height:26px;min-width:28px;padding:0;border-color:transparent;opacity:.7}
+html.mv .tbl tr.rw>td.tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.mv .tbl tr.rw>td.c-del .x{padding:0;border-color:transparent;opacity:.7}
 html.mv .tbl tr.rw>td.mvm{grid-area:2/3/3/5;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.mv .tbl tr.rw>td.mvm i{font-style:normal;opacity:.6;margin:0 5px}
-html.mv .tbl tr.rw>td.mvx{grid-area:3/3/4/5;display:flex;flex-wrap:nowrap;align-items:center;gap:4px 6px;min-width:0;overflow:hidden;white-space:nowrap}
-html.mv .tbl tr.rw:has(td.timg .pimg)>td.mvx{grid-area:3/2/4/5}   /* con foto, la 3.ª línea empieza debajo de ella */
-html.mv .tbl tr.rw>td.mvx>div{flex:none;min-width:0;max-width:100%}html.mv .tbl tr.rw>td.mvx>:is(.c-tags,.c-sections){flex:0 1 auto;min-width:0;overflow:hidden}   /* etiquetas y secciones se recortan para que lo demás (lectura, estrellas, notas) quepa siempre en la línea */html.mv .tbl tr.rw>td.mvx>:is(.c-tags,.c-sections):empty{display:none}
-html.mv .tbl tr.rw>td.mvx>.c-notes{margin-left:auto;display:flex;gap:0}html.mv .tbl tr.rw .sm{min-height:28px;padding:0 7px;border:0;background:none;font-size:calc(13px * var(--fz,1))}
-html.mv .tbl tr.rw .rst{min-height:22px;padding:0 8px;font-size:calc(11px * var(--fz,1))}html.mv .tbl .stv{font-size:calc(13px * var(--fz,1));letter-spacing:0}
+html.mv .tbl tr.rw>td.mvx{display:flex;flex-wrap:nowrap;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
+/* con foto, la 3.ª línea empieza debajo de ella */
+html.mv .tbl tr.rw>td.mvx>div{flex:none;min-width:0;max-width:100%}html.mv .tbl tr.rw>td.mvx>:is(.c-tags,.c-sections){min-width:0;overflow:hidden}   /* etiquetas y secciones se recortan para que lo demás (lectura, estrellas, notas) quepa siempre en la línea */html.mv .tbl tr.rw>td.mvx>:is(.c-tags,.c-sections):empty{display:none}
+html.mv .tbl tr.rw>td.mvx>.c-notes{display:flex;gap:0}html.mv .tbl tr.rw .sm{border:0;background:none}
+html.mv .tbl .stv{letter-spacing:0}
 html.mv .tbl{table-layout:auto;min-width:0!important}   /* aunque se oculten columnas (el ancho mínimo de escritorio va en línea) */
-html.mv .tbl tr.rw .chip{font-size:calc(11px * var(--fz,1));padding:0 7px;margin:0 3px 0 0;border-width:1px}
-html.mv .tbl tr.rw td input[type=checkbox]{width:18px;height:18px;margin:0}
+html.mv .tbl tr.rw .chip{margin:0 3px 0 0;border-width:1px}
+html.mv .tbl tr.rw td input[type=checkbox]{margin:0}
 /* miniatura del paper (a la izquierda, sin cambiar el alto de la ficha): en la tabla ocupa las dos primeras líneas; en las tarjetas va junto al título y los autores */
-html.mv .tbl tr.rw>td.timg{line-height:0;width:46px}
-html.mv .tbl tr.rw>td.timg .pimg.xs{display:flex;width:46px;height:46px;margin:0;font-size:calc(20px * var(--fz,1))}
+html.mv .tbl tr.rw>td.timg{line-height:0}
+html.mv .tbl tr.rw>td.timg .pimg.xs{display:flex;margin:0}
 html.mv .card:has(.th .pimg.sm) .th{display:contents}   /* la foto flota a la izquierda y el título, los autores y el resto de líneas la rodean: ningún botón de la fila de arriba puede quedar debajo de ella */
 html.mv .card .th .pimg.sm{float:left;width:56px;height:56px;margin:2px 10px 0 0;font-size:calc(22px * var(--fz,1))}
 html.mv .card:has(.th .pimg.sm)::after{content:"";display:block;clear:both}
@@ -175,9 +174,9 @@ html.tb #ctx button.ex{text-decoration:line-through;opacity:.75}
 html.mv #mg .mgr{display:grid;gap:6px;align-items:center;margin:0 0 8px!important;padding-bottom:8px;border-bottom:1px solid var(--bd)}
 html.mv #mg .mgr>*{margin:0;min-width:0}html.mv #mg .mgr input[type=color]{width:44px;height:40px;padding:2px}html.mv #mg .mgr button{min-height:40px;min-width:40px}
 html.mv #mg .mgr{grid-template-columns:44px minmax(0,1fr);grid-template-areas:"c n" "s s" "q b"}html.mv #mg .mgr.mgkon{grid-template-columns:52px 44px minmax(0,1fr);grid-template-areas:"k c n" "s s s" "q q b"}
-html.mv #mg .mgk{grid-area:k}html.mv #mg .mgc{grid-area:c}html.mv #mg .mgn{grid-area:n;width:100%}html.mv #mg .mgd{grid-area:s;width:100%}html.mv #mg .mgn2{grid-area:q}html.mv #mg .mgb{grid-area:b;justify-self:end}
+html.mv #mg .mgc{grid-area:c}html.mv #mg .mgn{grid-area:n;width:100%}html.mv #mg .mgd{grid-area:s;width:100%}html.mv #mg .mgn2{grid-area:q}html.mv #mg .mgb{grid-area:b;justify-self:end}
 html.mv #mg .mgk{grid-area:k;text-align:center}
-html.mv #mg .mgr.mgs{padding-left:calc(min(var(--d,0),4) * 10px)}html.mv #mg .mgr.mgs .mgb{flex-wrap:wrap;justify-content:flex-end;gap:4px}html.mv #mg .mgr.mgs .mgb button{min-width:36px;padding:4px 6px}   /* v40.59: subsecciones: menos sangría y los botones pueden pasar a otra línea */
+html.mv #mg .mgr.mgs{padding-left:calc(min(var(--d,0),4) * 10px)}html.mv #mg .mgr.mgs .mgb{justify-content:flex-end}   /* v40.59: subsecciones: menos sangría y los botones pueden pasar a otra línea */
 /* v0.59: en las secciones, los ocho botones se reparten lo que queda junto a la cuenta (en dos renglones): 🗑 ya no cae sola a otra línea */
 html.mv #mg .mgr.mgs .mgn2{white-space:normal;min-width:0;text-align:center;font-size:calc(12px * var(--fz,1));line-height:1.15}
 html.mv #mg .mgr.mgs .mgb{justify-self:stretch;flex-wrap:nowrap;gap:2px}html.mv #mg .mgr.mgs .mgb button{flex:1 1 0;min-width:0;padding:4px 0}
@@ -192,13 +191,12 @@ html.mv #list .gbox.over{outline:2px dashed var(--pri);outline-offset:2px;border
 html.mv .tbl tr.rw{padding:4px 2px 4px 8px;row-gap:1px;column-gap:7px;font-size:calc(12px * var(--fz,1))}
 html.mv .tbl tr.rw>td.tt{font-size:calc(13.5px * var(--fz,1));line-height:1.25}
 html.mv .tbl tr.rw>td.mvm{font-size:calc(12px * var(--fz,1));line-height:1.3}
-html.mv .tbl tr.rw>td.mvx{gap:2px 5px;min-height:24px}
+html.mv .tbl tr.rw>td.mvx{gap:2px 5px}
 html.mv .tbl tr.rw .sm{min-height:24px;padding:0 6px;font-size:calc(12px * var(--fz,1))}
 html.mv .tbl tr.rw .rst{min-height:18px;padding:0 6px;font-size:calc(10.5px * var(--fz,1));line-height:16px}
 html.mv .tbl .stv{font-size:calc(11.5px * var(--fz,1))}html.mv .tbl tr.rw .chip{font-size:calc(10.5px * var(--fz,1));padding:0 6px;line-height:16px}
 html.mv .tbl tr.rw>td.c-del .x{min-height:22px;min-width:26px}
 html.mv .tbl tr.rw td input[type=checkbox]{width:16px;height:16px}
-html.mv .tbl tr.rw>td.timg{width:38px}html.mv .tbl tr.rw>td.timg .pimg.xs{width:38px;height:38px;font-size:calc(17px * var(--fz,1))}
 html.mv #ctx.selm{max-height:min(80dvh,640px);overflow-y:auto;overscroll-behavior:contain}
 /* aún más apretada: dos líneas por paper (título · y debajo autores/año/revista seguidos del resto de columnas) */
 html.mv .tbl tr.rw>td.mvx,html.mv .tbl tr.rw:has(td.timg .pimg)>td.mvx{grid-area:2/3/3/5}

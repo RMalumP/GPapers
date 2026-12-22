@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.66.2: estilos sin repeticiones
+
+- **La página de cada subrayado, en la lista, se lee en el tema oscuro**: usaba un color que no existía y salía un gris pensado para el claro. La ✕ de las pestañas del panel derecho usa el rojo del tema.
+- **Por dentro**: fuera 102 declaraciones que otra posterior pisaba siempre y tres selectores sin uso; los colores del tema, juntos al principio de `style.css`.
+
 ## v0.66.1: código repetido y sin uso, fuera
 
 Solo por dentro: la app hace lo mismo que antes.
