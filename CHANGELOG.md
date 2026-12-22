@@ -9,6 +9,10 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Adjuntos**: «+ Subir PDF o EPUB» (o soltar el archivo ahí) y ✕ para quitar uno, con «Deshacer». Si tiene anotaciones, pregunta antes.
 - Todo pasa también al editor si está abierto con ese paper. Si el editor tiene cambios sin guardar en las notas generales, se sigue en él para no perderlos.
 
+## v0.49.0: línea fija entre la vista previa del PDF y la ficha
+
+- Panel «▥ Ficha»: una línea de lado a lado separa la vista previa del PDF de los datos. Con 📌, esa línea se queda fija y marca el tope donde desaparece el texto al desplazar la ficha, con la vista previa arriba o abajo. Antes, los títulos parecían cortados por un fallo.
+
 ## v0.48.0: chincheta en la vista previa del PDF
 
 **📌 Fijar la vista previa** en el panel «▥ Ficha»: la chincheta de su esquina la deja quieta mientras se desplaza el resto de la ficha; otro clic la suelta. Funciona con la vista previa arriba (se fija debajo de la cabecera) o abajo (se fija al pie). Fijada, ocupa como mucho el 40 % del alto de la ventana, para dejar sitio a los datos. Se recuerda en cada navegador, como el ancho del panel.
