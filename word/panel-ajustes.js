@@ -53,8 +53,8 @@ function wire() {
   $('#list').onclick = e => { const hl = e.target.closest('[data-hl]'); if (hl) { GPW.hlPid = hl.dataset.hl; $('#hlQ').value = ''; return tabGo('hl'); } const nc = e.target.closest('[data-nc]'); if (nc) return toggleNoCite(nc.dataset.nc); const a = e.target.closest('[data-add]'); if (a) return pick(a.dataset.add, true); const it = e.target.closest('.it'); if (it) pick(it.dataset.id, e.shiftKey); };
   const prevOn = e => { const it = e.target.closest?.('.it'); if (it && it.dataset.id !== GPW.prevId) { GPW.prevId = it.dataset.id; drawPrev(); } };
   $('#list').onmouseover = prevOn; $('#list').addEventListener('focusin', prevOn);
-  $('#locT').innerHTML = locOpts(''); $('#locT').onchange = drawPrev; $('#pre').oninput = drawPrev; $('#suf').oninput = drawPrev;
-  $('#bAff').onclick = () => { const a = $('#aff'); a.hidden = !a.hidden; $('#bAff').setAttribute('aria-expanded', String(!a.hidden)); if (!a.hidden) $('#pre').focus(); };
+  $('#locT').innerHTML = locOpts(''); $('#locT').onchange = drawPrev; $('#pre').oninput = drawPrev; $('#suf').oninput = drawPrev; $('#secW').oninput = drawPrev; $('#secY').oninput = drawPrev;
+  $('#bAff').onclick = () => { const a = $('#aff'); a.hidden = !a.hidden; $('#aff2').hidden = a.hidden; $('#bAff').setAttribute('aria-expanded', String(!a.hidden)); if (!a.hidden) $('#pre').focus(); };
   $('#edit').onclick = e => { const b = e.target.closest('[data-ed]'); if (b) edDo(b.dataset.ed, +b.dataset.i).catch(er => toast('No se pudo: ' + er.message, 4000)); };
   $('#edit').oninput = edField; $('#edit').onchange = e => { if (e.target.name === 'edm' || e.target.dataset.edf === 'lt') edField(e); };
   $('#modb').onclick = e => { const b = e.target.closest('[data-mod]'); if (b) modDo(b.dataset.mod).catch(er => toast('No se pudo: ' + er.message, 4000)); };
@@ -71,8 +71,9 @@ function wire() {
   $('#hlP').onchange = e => { GPW.hlPid = e.target.value; GPW.hlCol = ''; drawHl(); };
   $('#hlQ').oninput = () => drawHl();
   $('#hlC').onclick = e => { const b = e.target.closest('[data-col]'); if (b) { GPW.hlCol = b.dataset.col; drawHl(); } };
-  $('#hlList').onclick = e => { const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt, nt.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a, a.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
-  $('#hlList').onkeydown = e => { if (e.key === 'Enter' && e.target.closest('[data-a],[data-nt]')) { e.preventDefault(); e.target.click(); } };
+  $('#hlList').onchange = e => { const id = e.target.dataset.sec; if (id) (GPW.hlNoSec ||= new Set())[e.target.checked ? 'delete' : 'add'](id); };
+  $('#hlList').onclick = e => { if (e.target.closest('.hlsec')) return; const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt, nt.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a, a.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
+  $('#hlList').onkeydown = e => { if (e.key === 'Enter' && !e.target.closest('.hlsec') && e.target.closest('[data-a],[data-nt]')) { e.preventDefault(); e.target.click(); } };
   $('#blInfo').onclick = e => { if (e.target.id === 'blOff') blSet('').catch(() => {}); };
   $('#docInfo').onchange = e => { const t = e.target, E = er => toast('No se pudo: ' + er.message, 4000);   // título y obras de cada bibliografía
     if (t.id === 'bbTo') return blSet(t.value).catch(E);

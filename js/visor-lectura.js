@@ -270,15 +270,10 @@ function lnSelMore(ep) {
   let pg = 0; if (ep) { const s = r.startContainer.parentElement?.closest('section.epc'); pg = s ? +s.dataset.i : epLoc().i; } else { const L = vwRangeAnn(r); pg = L.length ? L[0].p : VW.cur; }
   LN.sel = {t: t.slice(0, 4000), pg, ep}; const w = t.split(/\s+/).filter(Boolean).length, one = w > 0 && w <= 3;
   const m = ep ? epMenu : vwMenu; if (ep) EP.menuR = bar; else VW.menuR = bar;
-  m(bar, `${vfH('cite', '<button data-onclick="lnSelCite()" title="«…» (autor, año, página): para pegarlo en un trabajo">❝ Copiar con la cita</button>')}
-    ${vfH('ustyle', `<button data-onmousedown="event.preventDefault()" data-onclick="lnSelStyle('u')" title="Con el color elegido, una línea debajo en vez de resaltar">U̲ Subrayar con una línea</button><button data-onmousedown="event.preventDefault()" data-onclick="lnSelStyle('x')">S̶ Tachar</button>`)}
+  m(bar, `${vfH('ustyle', `<button data-onmousedown="event.preventDefault()" data-onclick="lnSelStyle('u')" title="Con el color elegido, una línea debajo en vez de resaltar">U̲ Subrayar con una línea</button><button data-onmousedown="event.preventDefault()" data-onclick="lnSelStyle('x')">S̶ Tachar</button>`)}
     ${one && vfOn('web') ? `<button data-onclick="lnSelWeb('rae')">📖 Definición (RAE)</button><button data-onclick="lnSelWeb('cam')">📖 Definition (Cambridge)</button>` : ''}
     ${sayCan() && vfOn('say') ? `<button data-onclick="saySel(${!!ep})">🔊 Leer en voz alta desde aquí</button>` : ''}${vfH('web', `<button data-onclick="lnSelWeb('tr')">🌐 Traducir al español</button><button data-onclick="lnSelWeb('sch')">🎓 Buscar en Google Académico</button>
     <div class="vwhint">Lo de fuera se abre en una pestaña nueva y envía solo el texto elegido.</div>`)}`);
-}
-async function lnSelCite() {
-  const s = LN.sel; if (!s?.t) return; const P = s.ep ? epPaperOf() : vwPaper(), ref = P ? annCite(P, s.pg + 1, s.ep) : `(${s.ep ? 'cap.' : 'p.'} ${s.pg + 1})`;
-  await clipText(`«${s.t}» ${ref}`, $(s.ep ? '#ep' : '#vw')); getSelection().removeAllRanges(); $(s.ep ? '#epSel' : '#vwSel').hidden = true; toast('Copiado con la cita.', [], 1600);
 }
 const LN_WEB = {rae: t => 'https://dle.rae.es/' + encodeURIComponent(t.toLowerCase()), cam: t => 'https://dictionary.cambridge.org/dictionary/english/' + encodeURIComponent(t.toLowerCase()),
   tr: t => 'https://translate.google.com/?sl=auto&tl=es&op=translate&text=' + encodeURIComponent(t.slice(0, 1500)), sch: t => 'https://scholar.google.com/scholar?q=' + encodeURIComponent(t.slice(0, 300))};

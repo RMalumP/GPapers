@@ -65,7 +65,7 @@ function drData() {
     .filter(x => x.pdfs.length || x.notes.length);
 }
 function drQuote(p, a, ep) {   // [texto, cita, bloque]: «subrayado» (Autor, año, p. N); en APA, 40 palabras o más en bloque
-  const st = mainSty(), o = ex(), loc = ep ? 'cap. ' + (a.p + 1) : String(a.p + 1), ci = STYLES[st].inText(p, o, loc)[0]?.t || '', t = sumOne(a.t), en = o.lang === 'en';
+  const st = mainSty(), o = ex(), loc = ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), ci = secCite(STYLES[st].inText(p, o, loc)[0]?.t || '', a.sc?.w ? a.sc : null, o, st), t = sumOne(a.t), en = o.lang === 'en';
   const block = /^apa|^derecho/.test(st) && t.split(/\s+/).length >= 40;
   return [block ? (/[.!?…]$/.test(t) ? t : t + '.') : en ? `“${t}”` : `«${t}»`, ci, block];
 }

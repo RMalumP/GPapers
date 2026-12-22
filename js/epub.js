@@ -120,6 +120,7 @@ function epClean(node, ctx, out) {
     if (al) el.style.textAlign = al.toLowerCase(); if (/font-style\s*:\s*italic/i.test(st)) el.style.fontStyle = 'italic'; if (/font-weight\s*:\s*(bold|[6-9]00)/i.test(st)) el.style.fontWeight = 'bold';
     if (/^(center|centered|centrado)$/i.test(n.getAttribute('class') || '') || n.getAttribute('align') === 'center') el.style.textAlign = 'center';
     const ty = epAttr(n, 'type'); if (/\bnoteref\b/.test(ty)) el.className = 'epnr';
+    if (/\bpagebreak\b/.test(ty) || /\bdoc-pagebreak\b/.test(n.getAttribute('role') || '')) { const pg = (n.getAttribute('title') || n.getAttribute('aria-label') || n.textContent || '').replace(/^\D*(?=\d)/, '').trim(); if (/^[\w-]{1,12}$/.test(pg)) el.dataset.pg = pg; }   // página de la edición impresa
     if (t === 'a') epLink(el, n.getAttribute('href') || epAttr(n, 'href'), ctx);
     out.appendChild(el); epClean(n, ctx, el);
   }
@@ -166,7 +167,7 @@ function epBuild() {
     <div class="vwbody"><div id="epScroll" tabindex="0" aria-label="Texto del libro"><div id="epDoc"></div></div><p id="epLoad" class="vwload">Abriendo el EPUB…</p><aside id="epSide" hidden></aside>
       <button id="epFsX" class="vwfloat vwib" data-onclick="epFs(false)" title="Salir de pantalla completa (Esc)" aria-label="Salir de pantalla completa">✕</button></div>
     <div class="epfoot"><input id="epBar" type="range" min="0" max="1000" value="0" aria-label="Posición en el libro" data-oninput="epBarTip(this.value)" data-onchange="epBarGo(this.value)"><span id="epPct"></span></div>
-    <div id="epSel" class="vwfloat" hidden data-onmousedown="event.preventDefault()">${sw('epSelColor')}<button class="vwib" data-onclick="epSelNote()" title="Subrayar y comentar" aria-label="Subrayar y comentar">💬</button><button class="vwib" data-onclick="epSelCopy()" title="Copiar el texto" aria-label="Copiar">📋</button><button class="vwib vwselm" data-onclick="lnSelMore(true)" title="Más: copiar con la cita, definición, traducir…" aria-label="Más">⋯</button></div>
+    <div id="epSel" class="vwfloat" hidden data-onmousedown="event.preventDefault()">${sw('epSelColor')}<button class="vwib" data-onclick="epSelNote()" title="Subrayar y comentar" aria-label="Subrayar y comentar">💬</button><button class="vwib vwselc" data-vf="cite" data-onclick="copyAsCite('eps')" title="Copiar con su cita: «texto» (autor, año, capítulo). Si el texto cita a otro autor, (ese autor, año, citado en…) · tecla Q" aria-label="Copiar con su cita">❝<small>Citar</small></button><button class="vwib" data-onclick="epSelCopy()" title="Copiar solo el texto" aria-label="Copiar">📋</button><button class="vwib vwselm" data-onclick="lnSelMore(true)" title="Más: definición, traducir…" aria-label="Más">⋯</button></div>
     <div id="epPop" class="vwfloat vwpop" hidden></div></dialog>`);
   const d = $('#ep'), sc = $('#epScroll');
   d.addEventListener('cancel', e => { e.preventDefault(); epEsc(); });
@@ -178,6 +179,7 @@ function epBuild() {
   sc.addEventListener('touchend', e => { EP.autoHold = false; if (EP.auto) EP.autoY = sc.scrollTop; const s = EP.tx; EP.tx = null; if (!s || !EP.paged || tsStr() || tsJust()) return; const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - s.t < 800) { EP.swiped = Date.now(); epStep(dx < 0 ? 1 : -1); } }, {passive: true});
   EP.ts = tsBind(d, sc, '#epDoc', {done: () => epSelShow()});
+  sc.addEventListener('contextmenu', e => { const c = e.target.closest?.('.epcit'); if (c && vfOn('cites') && ecTap(c, true)) e.preventDefault(); });   // clic derecho en una cita: la tarjeta
   sc.addEventListener('click', epClick);   // también en los márgenes (página a página: tocar a los lados)
   document.addEventListener('selectionchange', () => { if (EP.open) { clearTimeout(EP.selT); EP.selT = setTimeout(epSelShow, 250); } });
   new ResizeObserver(() => { if (!EP.open || !EP.secs.length) return; const a = EP.anchor || epLoc(); epLayout(); epGoLoc(a, true); }).observe(sc);
@@ -192,7 +194,7 @@ const epAnns = () => { const h = epHolders()[0]; return h && Array.isArray(h.ann
 async function epOpen(src, file) {
   epBuild(); if (EP.open) epClose(true); if (VW.open) await vwClose();
   const gen = ++EP.gen, d = $('#ep');
-  Object.assign(EP, {open: true, src, file, bk: null, secs: [], len: [], cum: [], fold: [], pop: null, find: {q: '', hits: [], i: -1}, starts: null, urls: [], moved: false, anchor: null, auto: false});
+  Object.assign(EP, {open: true, src, file, bk: null, secs: [], len: [], cum: [], fold: [], pop: null, find: {q: '', hits: [], i: -1}, starts: null, pgs: null, urls: [], moved: false, anchor: null, auto: false});
   ep$('.vwt').textContent = ep$('.vwt').title = epTitle(); $('#epDoc').innerHTML = ''; $('#epLoad').hidden = false; $('#epLoad').textContent = 'Abriendo el EPUB…'; $('#epWhere').textContent = '';
   $('#epQ').value = ''; $('#epQn').textContent = ''; d.classList.remove('find', 'fs', 'conc'); epPopClose(); $('#epSel').hidden = true; ep$('.epnb').hidden = src?.kind !== 'paper';
   EP.side = !!VW.sideNext || !vwMv() && innerWidth > 1100 && vwSideOn() && epAnns().length > 0; if (VW.sideNext) EP.tab = 'ann'; VW.sideNext = false;
@@ -211,7 +213,7 @@ async function epOpen(src, file) {
     }
     $('#epDoc').appendChild(frag); $('#epLoad').hidden = true;
     EP.len = EP.secs.map(s => s.textContent.length); let c = 0; EP.cum = EP.len.map(n => (c += n) - n); EP.total = Math.max(1, c);
-    epLayout(); epDrawAnn(); epSideShow(); txAfterEpub(src);
+    epLayout(); epDrawAnn(); epSideShow(); txAfterEpub(src); ecSoon(src);
     const pf = epHolders()[0], ch = Math.min(EP.secs.length, Math.max(1, pdfPage(pf?.page) || 1)) - 1;
     let loc = {i: ch, f: 0}; try { const r = JSON.parse(localStorage.getItem(EP_POS_K) || '{}')[vwSrcKey(src)]; if (Array.isArray(r) && r[0] === ch && r[1] >= 0 && r[1] < 1) loc.f = r[1]; } catch (e) {}
     epGoLoc(loc, true); epOnScroll(); epImgs(gen); $('#epScroll').focus({preventScroll: true});
@@ -225,7 +227,7 @@ function epClose(keep) {
   if (!EP.open) return; epAutoStop(); if (SAY.ep) sayStop(true); if (EP.fs) epFs(false); epSaveComment(); epPosSave(true);
   const src = EP.src; EP.open = false; EP.gen++;
   EP.urls.forEach(u => URL.revokeObjectURL(u)); Object.assign(EP, {urls: [], secs: [], bk: null, file: null, starts: null});
-  $('#epDoc').innerHTML = ''; epPopClose(); $('#epSel').hidden = true; const m = $('#epMenu'); if (m) m.hidden = true; lnClose(); LN.ep = []; lnEpBackShow(); EP.txt = null; wlSync();
+  $('#epDoc').innerHTML = ''; lcHide(); if ($('#citCard')) citarClose(); epPopClose(); $('#epSel').hidden = true; const m = $('#epMenu'); if (m) m.hidden = true; lnClose(); LN.ep = []; lnEpBackShow(); EP.txt = null; wlSync();
   if (!keep) { const d = $('#ep'); if (d.open) d.close(); }
   if (src?.kind === 'paper' && db.papers.some(p => p.id === src.id)) renderPaper(src.id);
   if (src?.kind === 'inbox') inboxDraw();
@@ -337,8 +339,9 @@ function epShow(el) {   // lleva a la vista un elemento (un subrayado, un result
 /* ---- Toques y enlaces ---- */
 function epClick(e) {
   const a = e.target.closest('a');
+  const cit = e.target.closest('.epcit'); if (cit && !tsStr() && vfOn('cites') && ecTap(cit)) return e.preventDefault();   // una cita: la tarjeta de su referencia
   if (a && a.dataset.go) { e.preventDefault(); lnClose(); return lnEpLink(a); }   // vista previa y «↩ Volver»
-  if (lnShown()) return lnClose();
+  if (lnShown()) return lnClose(); if (!$('#lcCard')?.hidden && $('#lcCard')) return lcHide();
   if (a && a.target === '_blank') return;
   if (tsJust()) return;   // el toque que acaba de seleccionar (táctil)
   if (tsStr() && $('#ep').classList.contains('tsel')) { tsClear(); $('#epSel').hidden = true; return; }   // táctil: tocar quita la selección (el navegador ya no lo hace)
@@ -389,6 +392,7 @@ function epMut(fn, quiet) {   // cambia las anotaciones (en todos sus sitios), l
 function epSelRange() { const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return null; const r = s.getRangeAt(0); return $('#epDoc')?.contains(r.commonAncestorContainer) ? r : null; }
 function epSelShow() {
   const r = epSelRange(), b = $('#epSel'); if (!b) return; if (!r || !r.toString().trim()) { b.hidden = true; return; }
+  if ($('#citCard')) citarClose();
   if (EP.auto && !EP.autoPaused) epAutoPause(true);
   b.hidden = false; const rs = r.getClientRects(), last = rs[rs.length - 1] || r.getBoundingClientRect(); epPlace(b, last);
 }
@@ -400,7 +404,7 @@ function epFromSel(ci, comment, style) {   // subraya la selección (si cruza ca
     const sec = EP.secs[i], a = i === i0 ? epOff(sec, r.startContainer, r.startOffset) : 0, b = i === i1 ? epOff(sec, r.endContainer, r.endOffset) : EP.len[i]; if (b <= a) continue;
     let t = ''; for (const [n, o] of epTexts(sec)) { const s = Math.max(a, o), e = Math.min(b, o + n.length); if (s < e) t += n.data.slice(s - o, e - o); }
     t = t.replace(/\s+/g, ' ').trim(); if (!t) continue;
-    add.push({id: uid(), k: 'hl', p: i, q: [a, -a, b, -a], c: VW_COLORS[ci][0], ...(style ? {s: style} : {}), t: t.slice(0, 4000), at: now, up: now});
+    add.push({id: uid(), k: 'hl', p: i, q: [a, -a, b, -a], c: VW_COLORS[ci][0], ...(style ? {s: style} : {}), t: t.slice(0, 4000), ...ecFill({i, a, b}), at: now, up: now});
   }
   getSelection().removeAllRanges(); $('#epSel').hidden = true; if (!add.length) return;
   epMut(l => l.push(...add)); if (comment) setTimeout(() => epPopOpen(add[add.length - 1].id, true), 30);
@@ -416,7 +420,7 @@ function epPopOpen(id, focus) {
   const a = epAnns().find(x => x.id === id), pp = $('#epPop'); if (!a || !pp) return; epSaveComment(); EP.pop = id;
   pp.innerHTML = `<div class="vwpoph"><span class="vwk">🖍 Subrayado · cap. ${a.p + 1}${annLbl(a.c) ? ' · ' + esc(annLbl(a.c)) : ''}</span><span class="vwcs">${VW_COLORS.map(([c, t], i) => `<button class="vwc${a.c === c ? ' on' : ''}" style="--c:${c}" title="${t}" aria-label="${t}" data-onclick="epPopColor(${i})"></button>`).join('')}</span><button class="vwib" data-onclick="epPopClose()" aria-label="Cerrar">✕</button></div>
     ${a.t ? `<blockquote class="vwq">${esc(a.t)}</blockquote>` : ''}<textarea id="epCm" placeholder="Comentario…" data-oninput="epCmIn()">${esc(a.m || '')}</textarea>
-    <div class="row vwpopb">${lnStyRow(a, 'epPopStyle')}<button data-onclick="epPopCopy()">📋 Copiar</button>${EP.src?.kind === 'paper' && a.t ? '<button data-onclick="copyAsCite(\'ep\')" title="Copiar el texto entre comillas con su cita y capítulo, en el formato de Configuración → Citas">❝ Como cita</button>' : ''}${EP.src?.kind === 'paper' ? '<button data-onclick="epToNote()" title="Añade el texto y el comentario a las notas del paper">📝 A las notas</button>' : ''}<button class="danger" data-onclick="epPopDel()">🗑 Borrar</button></div>`;
+    <div class="row vwpopb">${lnStyRow(a, 'epPopStyle')}<button data-onclick="epPopCopy()">📋 Copiar</button>${EP.src?.kind === 'paper' && a.t ? '<button class="pri" data-onclick="copyAsCite(\'ep\')" title="Copiar el texto entre comillas con su cita y capítulo, en el formato de Configuración → Notas y citas (tecla Q)">❝ Con su cita</button>' : ''}${EP.src?.kind === 'paper' ? '<button data-onclick="epToNote()" title="Añade el texto y el comentario a las notas del paper">📝 A las notas</button>' : ''}<button class="danger" data-onclick="epPopDel()">🗑 Borrar</button></div>`;
   pp.hidden = false; const m = $('#epDoc').querySelector(`mark[data-a="${id}"]`); if (m) { epShow(m); epPlace(pp, m.getBoundingClientRect()); } else { pp.style.left = '50%'; pp.style.top = '30%'; }
   document.querySelectorAll('#ep mark.eph.on').forEach(x => x.classList.remove('on')); document.querySelectorAll(`#ep mark[data-a="${id}"]`).forEach(x => x.classList.add('on'));
   if (focus) $('#epCm').focus({preventScroll: true}); if (EP.side && EP.tab === 'ann') epSideDraw();
@@ -449,9 +453,10 @@ function epSideShow() {
 }
 function epSideDraw() {
   const s = $('#epSide'), t = EP.tab;
-  const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // resultados de la búsqueda
+  const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...(vfOn('refs') ? [['refs', '📚 Referencias']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // resultados de la búsqueda
   const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="epTab('${k}')">${n}</button>`).join('')}</div><button class="vwib" data-onclick="epSideClose()" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'find') return lnEpFindDraw(s, head);
+  if (t === 'refs') return lcRefsDraw(s, head);
   if (t === 'toc') {
     const L = EP.bk?.toc || [], cur = epLoc().i;
     s.innerHTML = `${head}<div class="vwsl vwtoc"><ul>${L.length ? L.map((x, k) => `<li><button class="vwtl${x.i === cur ? ' on' : ''}" data-k="${k}" style="--d:${x.lv}" data-onclick="epTocGo(${k})"><span>${esc(x.t)}</span></button></li>`).join('')
@@ -616,7 +621,8 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 function epEsc() {
   if (epConcTap()) return;
   const m = $('#epMenu'); if (m && !m.hidden) { m.hidden = true; return; }
-  if (lnShown()) return lnClose();
+  if ($('#citCard')) return citarClose();
+  if (lnShown()) return lnClose(); if ($('#lcCard') && !$('#lcCard').hidden) return lcHide();
   if (SAY.on && SAY.ep) return sayStop();
   if (!$('#epPop').hidden) return epPopClose();
   if (!$('#epSel').hidden) { getSelection().removeAllRanges(); $('#epSel').hidden = true; return; }
@@ -635,6 +641,7 @@ const EP_KEYS = {
   p: ['Página a página o seguido', () => epMode(epSet().mode === 'page' && !epSet().two ? 'scroll' : 'page')], d: ['Doble página', () => epMode(epSet().two && epSet().mode === 'page' ? 'page' : 'two')],
   a: ['Desplazamiento automático', () => EP.auto ? epAutoStop() : epAutoStart()], c: ['Modo concentración', () => epConcSet(!vwConcOn())],
   ArrowUp: ['Más deprisa (automático)', () => EP.auto ? epAutoSpeed(1) : false], ArrowDown: ['Más despacio (automático)', () => EP.auto ? epAutoSpeed(-1) : false],
+  q: ['Copiar lo seleccionado con su cita', () => { if (epSelRange()) copyAsCite('eps'); else if (EP.pop) copyAsCite('ep'); }],
   '?': ['Esta lista de atajos', () => epKeysHelp()]
 };
 function epKey(e) {

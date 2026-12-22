@@ -684,7 +684,7 @@ function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }
 /* ---- Del visor a las notas del paper ---- */
 function vwToNote() {
   vwSaveComment(); const a = vwAnns().find(x => x.id === VW.pop), p = vwPaper(); if (!a || !p) return;
-  const content = [a.t ? `«${a.t}» (p. ${a.p + 1})` : `(p. ${a.p + 1})`, a.m].filter(Boolean).join('\n\n');
+  const content = [a.t ? `«${a.t}» (p. ${annPp(a)})` : `(p. ${annPp(a)})`, a.m].filter(Boolean).join('\n\n');
   const note = {id: uid(), sectionId: p.sectionIds?.[0] || '', content};
   if (TAB.sat) { p.notes.push(note); vwBc({t: 'note', pj: PJ.cur, pid: p.id, note, what: 'Nota desde el PDF (p. ' + (a.p + 1) + ')'}); return toast('Añadido a las notas del paper.', [], 3000); }   // pestaña aparte: lo guarda la principal
   if (p === D) { D.notes.push(note); drawD(); toast('Añadido a las notas del paper (se guarda al guardar la ficha).', [], 3000); return; }
@@ -699,10 +699,9 @@ const ANN_FMTS = [['txt', 'Texto'], ['md', 'Markdown'], ['cite', 'Con cita (auto
 const annY = a => Math.max(...a.q.filter((_, i) => i % 2));
 const annSorted = L => [...L].sort((a, b) => a.p - b.p || annY(b) - annY(a));   // por página y de arriba abajo
 const annNoteId = (p, n) => `annpdf${n === 2 ? 2 : 1}${p.id}`;
-function annCite(p, page, ep) {
-  const a = (p.authors || []).map(x => String(x).split(',')[0].trim()).filter(Boolean);
-  const who = !a.length ? shortTxt(p.alias || p.title || '').slice(0, 40) : a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} y ${a[1]}` : `${a[0]} et al.`;
-  return `(${who}, ${p.year || 's. f.'}, ${ep ? 'cap.' : 'p.'} ${page})`;
+function annCite(p, a, ep) {   // la cita de un subrayado, en el estilo principal; en los numéricos y de notas (aquí no hay lista ni pie de página), autor y año
+  const m = mainSty(), o = ex(), loc = ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), t0 = STYLES[m].inText(p, o, loc)[0]?.t || '', st = m === 'chicago_nb' ? 'chicago_af' : /^\(.*\)$/s.test(t0) && !/^\(n(?=[\s,)])/.test(t0) ? m : 'apa';
+  return citeTxt(secCite(st === m ? t0 : STYLES[st].inText(p, o, loc)[0]?.t || '', a.sc?.w ? a.sc : null, o, st));
 }
 function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotaciones de un EPUB (capítulos, no páginas)
   const G = typeof annLbls === 'function' && Object.keys(annLbls()).length && new Set(L.map(a => a.c)).size > 1;   // con colores con significado, agrupadas por significado
@@ -713,7 +712,7 @@ function annText1(p, L, fmt, ep) {
   const name = new Proxy({}, {get: (_, c) => typeof annColName === 'function' ? annColName(c) : c}), one = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
   L = annSorted(L);
   if (fmt === 'md') return L.map(a => `- **${annPg(a, ep)}** · ${a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado'} (${name[a.c] || a.c})${a.t ? `\n  > ${one(a.t)}` : ''}${a.m ? `\n  ${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`).join('\n');
-  return L.map(a => { const ref = fmt === 'cite' && p ? annCite(p, a.p + 1, ep) : `(${annPg(a, ep)})`;
+  return L.map(a => { const ref = fmt === 'cite' && p ? annCite(p, a, ep) : `(${annPg(a, ep)})`;
     return (a.t ? `«${one(a.t)}» ${ref}` : ref) + (a.m ? '\n' + a.m.trim() : ''); }).join('\n\n');
 }
 async function annCopy(text) {
