@@ -250,7 +250,7 @@ function annFilePg(A, pg, q = '') {   // al revés: la página del archivo de un
   const t = norm(q || '').trim(), P = A.filter(x => x.pg), a = t && A.find(x => norm(x.t || '').trim() === t) || P.find(x => x.pg === String(pg)); if (a) return a.p + 1;
   const o = P.map(x => +x.pg - x.p - 1).find(Number.isFinite), f = o == null ? 0 : +pg - o; return f >= 1 ? f : +pg;
 }
-const annPg = (a, ep) => (ep ? 'cap. ' : 'p. ') + (a.p + 1);   // dónde está una anotación: página del PDF o capítulo del EPUB
+const annPg = (a, ep) => ep ? `cap. ${a.p + 1}` : `p. ${annPp(a)}`;   // dónde está una anotación: página del PDF (la impresa, si se sabe) o capítulo del EPUB
 /* Marcadores rápidos del visor: «bm», las páginas marcadas (desde 0), ordenadas y sin repetir */
 const bmClean = l => Array.isArray(l) ? [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x <= 99999))].sort((a, b) => a - b).slice(0, 500) : [];
 const PDF_VIS = new Set(['si', 'no']);   // por PDF: también en el Drive normal (si), solo en la carpeta oculta (no); sin el campo, lo de Configuración

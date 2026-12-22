@@ -347,8 +347,8 @@ addEventListener('pagehide', () => { try { rlFlush(); } catch (e) {} });
      corregir el automático. Se guarda por PDF en este dispositivo (gp-vw-crop); «↺ Automático» lo quita.
    · ↻ Girar (⋯ → 📖 Modo de lectura): esta página o todas, de 90 en 90 grados (tablas apaisadas, escaneos de lado). Se guarda por PDF
      en este dispositivo (gp-vw-rot); los subrayados siguen en su sitio (van en coordenadas del PDF). */
-function vwPopStyle(s) { const id = rdPopStyle(VW, vwMut, s); if (id) vwPopOpen(id); }
-function epPopStyle(s) { const id = rdPopStyle(EP, epMut, s); if (id) epPopOpen(id); }
+function vwPopStyle(s) { vwSaveComment(); const id = rdPopStyle(VW, vwMut, s); if (id && !VW.popS) vwPopOpen(id); }
+function epPopStyle(s) { epSaveComment(); const id = rdPopStyle(EP, epMut, s); if (id && !EP.popS) epPopOpen(id); }
 const lnStyRow = (a, fn) => !vfOn('ustyle') && !a.s ? '' : `<span class="lnsty" role="group" aria-label="Estilo">${[['', '🖍', 'Resaltado'], ['u', 'U̲', 'Línea debajo'], ['x', 'S̶', 'Tachado']].map(([s, i, t]) => `<button class="${(a.s || '') === s ? 'on' : ''}" title="${t}" aria-label="${t}" data-onclick="${fn}('${s}')">${i}</button>`).join('')}</span>`;
 function lnSelStyle(s) { const x = LN.sel; if (!x) return; if (x.ep) epFromSel(EP.color, false, s); else vwFromSel(VW.color, false, s); }
 
@@ -549,7 +549,7 @@ function lnInkUp(g, cancel) {
   const box = s => { const xs = s.filter((_, j) => !(j % 2)), ys = s.filter((_, j) => j % 2); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
   if (L && L.p === g.p.i && L.c === c && Date.now() - L.t < 2000 && vwAnns().some(a => a.id === L.id && (a.g?.length || 0) < 60)) {
     vwMut(l => { const a = l.find(x => x.id === L.id); if (!a) return; a.g = [...a.g, st]; a.q = box(a.g.flat()); a.up = now; });
-  } else { const id = uid(); vwAdd({id, k: 'ink', p: g.p.i, q: box(st), g: [st], c, at: now, up: now}); VW.inkLast = {id, p: g.p.i, c}; }
+  } else { const id = uid(); vwAdd({id, k: 'ink', p: g.p.i, q: box(st), g: [st], c, ...lcFill([])({p: g.p.i}), at: now, up: now}); VW.inkLast = {id, p: g.p.i, c}; }
   VW.inkLast.t = Date.now();
 }
 function lnInkSvg(p, a) {   // los trazos de una anotación «ink», en el espacio de la página como se ve (escala 1)

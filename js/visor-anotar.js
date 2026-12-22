@@ -238,7 +238,7 @@ function vwModeShow() { document.querySelectorAll('#vw .vwm[data-m]').forEach(b 
 const ANN_COL_K = 'gp-ann-col';
 const annColOnly = () => { try { return localStorage.getItem(ANN_COL_K) === 'one'; } catch (e) { return false; } };
 function annColSet(one) { try { localStorage.setItem(ANN_COL_K, one ? 'one' : 'next'); } catch (e) {} toast(one ? 'Cambiar el color de un subrayado ya no cambia el color para subrayar.' : 'Al cambiar el color de un subrayado, también será el color para los siguientes.', [], 2600); }
-function vwColor(i) { if (VW.pop) { vwUpd(VW.pop, {c: VW_COLORS[i][0]}); if (annColOnly()) return; } VW.color = i; vwColorShow(); if (VW.mode === 'sel' && vwSelRange()) vwFromSel(i); }
+function vwColor(i) { if (rdFloat(VW)) { vwUpd(VW.pop, {c: VW_COLORS[i][0]}); if (annColOnly()) return; } VW.color = i; vwColorShow(); if (VW.mode === 'sel' && vwSelRange()) vwFromSel(i); }
 function vwColorShow() { document.querySelectorAll('#vw .vwtb .vwc').forEach(b => b.classList.toggle('on', +b.dataset.c === VW.color)); }
 function vwCaret(x, y) {
   let n = null, o = 0;
@@ -281,7 +281,7 @@ function vwHandles() {
   }
   const D = d.getBoundingClientRect(), f = els[0].getBoundingClientRect(), l = els.at(-1).getBoundingClientRect();
   Object.assign(hs[0].style, {left: f.left - D.left + 'px', top: f.bottom - D.top + 'px', '--c': a.c}); Object.assign(hs[1].style, {left: l.right - D.left + 'px', top: l.bottom - D.top + 'px', '--c': a.c});
-  hs.forEach(h => h.hidden = false);
+  const R = $('#vwScroll').getBoundingClientRect(), bt = vwMv() && VW.side ? Math.min(R.bottom, $('#vwSide').getBoundingClientRect().top) : R.bottom; [[f.left, f.bottom], [l.right, l.bottom]].forEach(([x, y], k) => { hs[k].hidden = x < R.left - 4 || x > R.right + 4 || y < R.top || y > bt + 4; });   // fuera de la página a la vista, no
 }
 function vwHdDown(e) {
   const h = e.currentTarget, a = vwAnns().find(x => x.id === VW.pop); if (!a) return; e.preventDefault(); e.stopPropagation();
@@ -303,9 +303,10 @@ function vwHdUp(e) {
   const x = VW.ext; if (!x || x.pid !== e.pointerId) return; VW.ext = null; VW.drag = null; e.currentTarget.classList.remove('drag');
   const r = e.type !== 'pointercancel' && vwSelRange(); if (r) vwWordEdges(r); const parts = r ? vwRangeAnn(r) : [], t = r ? vwRangeText(r).slice(0, 4000) : '';
   getSelection().removeAllRanges(); $('#vwSel').hidden = true;
-  if (parts.length) { const now = vwNow(); vwMut(l => { const a = l.find(y => y.id === x.id); if (!a) return; const [p0, ...more] = parts; Object.assign(a, {p: p0.p, q: p0.q, up: now}); if (t) a.t = t;
-    for (const pp of more) l.push({id: uid(), k: 'hl', p: pp.p, q: pp.q, c: a.c, ...(t ? {t} : {}), at: now, up: now}); }); }
-  vwPopOpen(x.id);
+  if (parts.length) { const now = vwNow(); vwMut(l => { const a = l.find(y => y.id === x.id); if (!a) return; const [p0, ...more] = parts; const f0 = lcFill([a])(a), fill = lcFill(parts), f1 = fill(p0), js = v => JSON.stringify(v || '');
+    Object.assign(a, {p: p0.p, q: p0.q, up: now}); if (t) a.t = t; for (const k of ['pg', 'sc']) if (js(a[k]) === js(f0[k])) { if (f1[k]) a[k] = f1[k]; else delete a[k]; }   // la página y el autor citado siguen al texto, si no se cambiaron a mano
+    for (const pp of more) l.push({id: uid(), k: 'hl', p: pp.p, q: pp.q, c: a.c, ...(t ? {t} : {}), ...fill(pp), at: now, up: now}); }); }
+  vwPopOpen(x.id, false, VW.popS);
 }
 function vwDown(e) {
   if (VW.pinch || e.button > 0) return;
@@ -337,7 +338,7 @@ function vwMove(e) {
 }
 function vwUp(e) {
   clearTimeout(VW.lpT);
-  const pn = VW.pan; if (pn && pn.id === e.pointerId) { VW.pan = null; const hp = !!VW.pop; if (e.type !== 'pointercancel' && Math.hypot(e.clientX - pn.x, e.clientY - pn.y) < 8 && !vwConcTap() && !vwTapAt(e.clientX, e.clientY) && !vwReadTap(e.clientX, e.clientY, hp)) vwEmptyTap(e.clientX, e.clientY); return; }
+  const pn = VW.pan; if (pn && pn.id === e.pointerId) { VW.pan = null; const hp = rdFloat(VW); if (e.type !== 'pointercancel' && Math.hypot(e.clientX - pn.x, e.clientY - pn.y) < 8 && !vwConcTap() && !vwTapAt(e.clientX, e.clientY) && !vwReadTap(e.clientX, e.clientY, hp)) vwEmptyTap(e.clientX, e.clientY); return; }
   const g = VW.drag; if (e.type === 'pointercancel') { if (g?.kind === 'ink') lnInkUp(g, true); VW.drag = null; VW.tap = null; $('#vwBox')?.remove(); return; }
   if (g && g.id === e.pointerId) {
     VW.drag = null; $('#vwBox')?.remove();
@@ -347,7 +348,7 @@ function vwUp(e) {
       const p = g.p, pr = vwVisRect(p), cl = (v, a, b) => Math.min(b, Math.max(a, v));
       const l = cl(Math.min(g.x, e.clientX), pr.left, pr.right), r = cl(Math.max(g.x, e.clientX), pr.left, pr.right), t = cl(Math.min(g.y, e.clientY), pr.top, pr.bottom), b = cl(Math.max(g.y, e.clientY), pr.top, pr.bottom);
       if (r - l < 6 || b - t < 6) return vwTapAt(e.clientX, e.clientY);
-      const id = uid(), now = vwNow(); vwAdd({id, k: 'area', p: p.i, q: vwRectToPdf(p, l, t, r, b), c: VW_COLORS[VW.color][0], at: now, up: now}); vwFlash(id); return;
+      const id = uid(), now = vwNow(); vwAdd({id, k: 'area', p: p.i, q: vwRectToPdf(p, l, t, r, b), c: VW_COLORS[VW.color][0], ...lcFill([])({p: p.i}), at: now, up: now}); vwFlash(id); return;
     }
   }
   const tp = VW.tap; VW.tap = null;
@@ -355,47 +356,49 @@ function vwUp(e) {
     if (vwConcTap()) return;
     const n = e.target.closest?.('.vwnote'); if (n) return vwPopOpen(n.dataset.a);
     if (VW.mode === 'note') { const p = vwPageAt(e.clientX, e.clientY); if (!p) return; const [x, y] = vwToPdf(p, e.clientX, e.clientY), id = uid(), now = vwNow();
-      vwAdd({id, k: 'note', p: p.i, q: [x, y, x, y], c: VW_COLORS[VW.color][0], at: now, up: now}); return vwPopOpen(id, true); }
-    if (!vwSelRange()) { const hp = !!VW.pop; if (VW.mode === 'sel' && (lnTap(e.clientX, e.clientY) || lcTap(e.clientX, e.clientY, e.pointerType)) || vwTapAt(e.clientX, e.clientY) || vwReadTap(e.clientX, e.clientY, hp)) return; vwEmptyTap(e.clientX, e.clientY); }
+      vwAdd({id, k: 'note', p: p.i, q: [x, y, x, y], c: VW_COLORS[VW.color][0], ...lcFill([])({p: p.i}), at: now, up: now}); return vwPopOpen(id, true); }
+    if (!vwSelRange()) { const hp = rdFloat(VW); if (VW.mode === 'sel' && (lnTap(e.clientX, e.clientY) || lcTap(e.clientX, e.clientY, e.pointerType)) || vwTapAt(e.clientX, e.clientY) || vwReadTap(e.clientX, e.clientY, hp)) return; vwEmptyTap(e.clientX, e.clientY); }
     else if ($('#vw').classList.contains('tsel') && !tsJust()) { tsClear(); $('#vwSel').hidden = true; }   // táctil: tocar fuera quita la selección (el navegador ya no lo hace)
   }
 }
 function vwTapAt(x, y) {   // tocar un subrayado o una zona abre su ventanita
   const m = document.documentElement.classList.contains('mv') || matchMedia('(pointer: coarse)').matches ? 10 : 2;   // con el dedo, más margen
   const hit = [...document.querySelectorAll('#vw .vwhl, #vw .vwcmk')].reverse().find(el => { const r = el.getBoundingClientRect(); return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m; });
-  if (hit) vwPopOpen(hit.dataset.a); else if (VW.pop) vwPopClose();
+  if (hit) vwPopOpen(hit.dataset.a); else if (rdFloat(VW)) vwPopClose();
   return !!hit;
 }
 
-/* ---- Ventanita de una anotación: color, comentario, copiar, a las notas del paper, borrar ---- */
-function vwPopOpen(id, focus) {
+/* ---- El menú de una anotación (rdMenu, en js/visor-comun.js): en la ventanita, sobre el texto, o desplegado en su fila del panel (side) ---- */
+function vwPopOpen(id, focus, side) {
   vwSaveComment(); const a = vwAnns().find(x => x.id === id); if (!a) return;
-  VW.pop = id; const pp = $('#vwPop'), paper = vwPaper(), P = paper && db.papers.find(p => p.id === paper.id);
-  pp.innerHTML = `<div class="vwpoph"><span class="vwk">${a.k === 'note' ? '🗒 Nota' : a.k === 'area' ? '▭ Zona' : a.k === 'ink' ? '✏ Trazo a mano' : '🖍 Subrayado'} · p. ${a.p + 1}${annLbl(a.c) ? ' · ' + esc(annLbl(a.c)) : ''}</span><span class="vwcs">${VW_COLORS.map(([c, t], i) => `<button class="vwc${a.c === c ? ' on' : ''}" style="--c:${c}" title="${t}" aria-label="Color ${t}" data-onclick="vwPopColor(${i})"></button>`).join('')}</span><button class="vwib" data-onclick="vwPopClose()" aria-label="Cerrar">✕</button></div>
-    ${a.t ? `<blockquote class="vwq">${esc(a.t.length > 400 ? a.t.slice(0, 400) + '…' : a.t)}</blockquote>` : ''}
-    <textarea id="vwCm" rows="3" placeholder="${a.k === 'note' ? 'Escribe la nota…' : 'Comentario (opcional)…'}" data-oninput="vwCmIn()">${esc(a.m || '')}</textarea>
-    <div class="row vwpopb">${a.k === 'hl' ? lnStyRow(a, 'vwPopStyle') : ''}${vxAreaBtns(a)}${a.t ? '<button data-onclick="vwPopCopy()" title="Copiar el texto subrayado">📋 Copiar</button>' : ''}${a.t && P ? '<button class="pri" data-onclick="copyAsCite(\'vw\')" title="Copiar el texto entre comillas con su cita y página, en el formato de Configuración → Notas y citas (tecla Q)">❝ Con su cita</button>' : ''}${P ? '<button data-onclick="vwToNote()" title="Añadir a las notas del paper, con la página, para citarlo">📝 A las notas</button>' : ''}<button class="danger" data-onclick="vwPopDel()">🗑 Borrar</button></div>`;
-  pp.hidden = false; vwPopPlace(); document.querySelectorAll('#vw .on[data-a]').forEach(e => e.classList.remove('on')); document.querySelectorAll(`#vw [data-a="${id}"]`).forEach(e => e.classList.add('on'));
+  const was = VW.popS, pp = $('#vwPop'), ls = VW.side && (VW.tab || 'ann') === 'ann'; VW.pop = id; VW.popS = !!side && ls;
+  if (VW.popS) { pp.hidden = true; pp.innerHTML = ''; vwSideDraw(); rdSee(VW); }
+  else { if (was && ls) vwSideDraw(); pp.innerHTML = rdMenu(VW, a); pp.hidden = false; rdCite(VW); vwPopPlace(); if (ls) { rdRowOn(VW); rdSee(VW); } }
+  document.querySelectorAll('#vw .on[data-a]').forEach(e => e.classList.remove('on')); document.querySelectorAll(`#vw [data-a="${id}"]`).forEach(e => e.classList.add('on'));
   if (focus) setTimeout(() => $('#vwCm')?.focus(), 30);
   vwHandles();
 }
 function vwPopPlace() {
-  const pp = $('#vwPop'), el = document.querySelector(`#vwPages [data-a="${VW.pop}"]`), d = $('#vw').getBoundingClientRect();
+  if (VW.popS) return; const pp = $('#vwPop'), el = document.querySelector(`#vwPages [data-a="${VW.pop}"]`), d = $('#vw').getBoundingClientRect();
   if (document.documentElement.classList.contains('mv')) { pp.style.left = pp.style.top = ''; return; }   // en el móvil es una hoja abajo (movil: CSS)
   const r = el ? el.getBoundingClientRect() : {left: d.width / 2, bottom: 120, top: 120}, w = pp.offsetWidth, h = pp.offsetHeight;
   let x = Math.min(Math.max(8, r.left), d.width - w - 8), y = r.bottom + 8; if (y + h > d.height - 8) y = Math.max(56, r.top - h - 8);
   y = Math.min(Math.max(56, y), Math.max(56, d.height - h - 8));   // siempre dentro de la pantalla, aunque la anotación no se vea
   pp.style.left = x + 'px'; pp.style.top = y + 'px'; vwHandles();
 }
-function vwPopClose() { vwSaveComment(); VW.pop = null; document.querySelectorAll('#vw .vwhd:not(.tsh)').forEach(h => h.hidden = true); const pp = $('#vwPop'); if (pp) pp.hidden = true; document.querySelectorAll('#vw .on[data-a]').forEach(e => e.classList.remove('on')); }
-function vwCmIn() { clearTimeout(VW.cmT); VW.cmT = setTimeout(vwSaveComment, 700); }
+function vwPopClose() {
+  vwSaveComment(); const was = VW.popS; VW.pop = null; VW.popS = false; document.querySelectorAll('#vw .vwhd:not(.tsh)').forEach(h => h.hidden = true); const pp = $('#vwPop'); if (pp) pp.hidden = true;
+  document.querySelectorAll('#vw .on[data-a]').forEach(e => e.classList.remove('on')); if (was) rdUned(VW); if (was && VW.open && VW.side && VW.tab === 'ann') vwSideDraw(); else rdRowOn(VW);
+}
+function vwUnf(id) { VW.popS && VW.pop === id ? vwPopClose() : vwPopOpen(id, false, true); }   // la flecha de una fila del panel
+function vwCmIn() { clearTimeout(VW.cmT); VW.cmD = true; VW.cmT = setTimeout(vwSaveComment, 700); }
 function vwSaveComment() {   // el comentario se guarda al dejar de escribir (y al cerrar)
-  clearTimeout(VW.cmT); const t = $('#vwCm'); if (!t || !VW.pop) return; const a = vwAnns().find(x => x.id === VW.pop); if (!a) return;
+  clearTimeout(VW.cmT); VW.cmD = false; if (typeof citarFlush === 'function') citarFlush(); const t = $('#vwCm'); if (!t || !VW.pop) return; const a = vwAnns().find(x => x.id === VW.pop); if (!a) return;
   const v = t.value.slice(0, 20000); if ((a.m || '') === v) return;
   vwUpd(a.id, {m: v}, true); vwMut(l => { const x = l.find(y => y.id === a.id); if (x && !x.m) delete x.m; }, true);
-  document.querySelectorAll(`#vw [data-a="${a.id}"]`).forEach(e => { e.classList.toggle('cm', !!v); if (e.classList.contains('vwnote')) e.title = v || 'Nota'; }); if (VW.side) vwSideDraw();
+  document.querySelectorAll(`#vw [data-a="${a.id}"]`).forEach(e => { e.classList.toggle('cm', !!v); if (e.classList.contains('vwnote')) e.title = v || 'Nota'; }); if (VW.side && !VW.popS) vwSideDraw();
 }
-function vwPopColor(i) { const id = VW.pop; if (!annColOnly()) { VW.color = i; vwColorShow(); } vwUpd(id, {c: VW_COLORS[i][0]}); vwPopOpen(id); }
+function vwPopColor(i) { const id = VW.pop; if (!annColOnly()) { VW.color = i; vwColorShow(); } vwSaveComment(); vwUpd(id, {c: VW_COLORS[i][0]}); VW.popS ? vwHandles() : vwPopOpen(id); }
 async function vwPopDel() {
   const a = vwAnns().find(x => x.id === VW.pop); if (!a) return; $('#vwCm') && ($('#vwCm').value = a.m || '');
   vwPopClose(); vwDel(a.id); toast('Anotación borrada.', [{t: 'Deshacer', fn: () => undo()}], 4000);
@@ -405,14 +408,14 @@ async function vwPopCopy() { const a = vwAnns().find(x => x.id === VW.pop); if (
 /* ---- Panel de anotaciones: lista por página, filtros, ir a cada una ---- */
 const vwSideOn = () => { try { return localStorage.getItem('gp-vw-side') !== '0'; } catch (e) { return true; } };
 function vwSide(on) { VW.side = on ?? !VW.side; try { localStorage.setItem('gp-vw-side', VW.side ? '1' : '0'); } catch (e) {} vwSideShow(); }
-function vwSideShow() { const s = $('#vwSide'); s.hidden = !VW.side; $('#vw').classList.toggle('side', VW.side); document.querySelector('#vw .vwsb')?.classList.toggle('on', VW.side && VW.tab === 'ann'); document.querySelector('#vw .vwtc')?.classList.toggle('on', VW.side && (VW.tab === 'toc' || VW.tab === 'th')); if (VW.side) vwSideDraw(); else VW.thIo?.disconnect(); }
+function vwSideShow() { if (!VW.side && VW.popS) vwPopClose(); const s = $('#vwSide'); s.hidden = !VW.side; $('#vw').classList.toggle('side', VW.side); document.querySelector('#vw .vwsb')?.classList.toggle('on', VW.side && VW.tab === 'ann'); document.querySelector('#vw .vwtc')?.classList.toggle('on', VW.side && (VW.tab === 'toc' || VW.tab === 'th')); if (VW.side) vwSideDraw(); else VW.thIo?.disconnect(); }
 const VW_TABS = [['ann', '💬 Anotaciones'], ['toc', '📑 Índice'], ['th', '▦ Páginas']];
 function vwPanel(t) { if (t === 'toc' && !vfOn('toc')) return; if (VW.side && VW.tab === t) return vwSide(false); VW.tab = t; VW.side ? vwSideShow() : vwSide(true); }
 function vwTab(t) { VW.tab = t; vwSideShow(); }
 const vwKindOf = a => a.k === 'note' ? 'note' : 'hl';   // las notas 🗒, aparte de los subrayados y zonas
-const vwSideList = () => { const f = VW.filt, k = VW.kind; const T = new Map(); return vwAnns().filter(a => (!f || (f === 'cm' ? a.m : a.c === f)) && (!k || vwKindOf(a) === k)).map(a => (T.set(a, vwTop(a)), a)).sort((a, b) => a.p - b.p || T.get(a) - T.get(b)); };   // la altura, una vez por anotación
+const vwSideList = () => { const f = VW.filt, k = VW.kind; const T = new Map(); return vwAnns().filter(a => (!f || (f === 'cm' ? a.m : a.c === f)) && (!k || vwKindOf(a) === k) || VW.popS && a.id === VW.pop).map(a => (T.set(a, vwTop(a)), a)).sort((a, b) => a.p - b.p || T.get(a) - T.get(b)); };   // la altura, una vez por anotación
 function vwSideDraw() {
-  const s = $('#vwSide'), t = VW.tab || 'ann';
+  const s = $('#vwSide'), t = VW.tab || 'ann'; if (VW.popS) { if (t !== 'ann') vwPopClose(); else if (VW.cmD) vwSaveComment(); }
   const tabs = (VW.find.hits.length || t === 'find' ? [...VW_TABS, ['find', `🔍 ${VW.find.hits.length || ''}`]] : VW_TABS).filter(([k]) => vfOn({toc: 'toc', th: 'toc', fig: 'fig', find: 'findL', refs: 'refs'}[k] || 'x'));   // los resultados de la búsqueda, solo si hay
   const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="vwTab('${k}')" title="${esc(n)}" aria-label="${esc(n)}">${t === k || tabs.length < 4 || k === 'find' ? n : n.split(' ')[0]}</button>`).join('')}</div><button class="vwib" data-onclick="vwSide(false)" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'toc') return vwTocDraw(s, head);
@@ -420,13 +423,13 @@ function vwSideDraw() {
   if (t === 'find') return lnFindDraw(s, head);
   if (t === 'fig') return vxFigDraw(s, head);   // v40.8
   if (t === 'refs') return lcRefsDraw(s, head);   // v40.33
-  vwAnnDraw(s, head);
+  const foc = rdKeep(s, `ann ${VW.filt || ''} ${VW.kind || ''}`, () => vwAnnDraw(s, head)); if (VW.popS) rdCite(VW); foc();   // el foco, con el menú ya completo
 }
 function vwAnnDraw(s, head) {
   const all = vwAnns(), f = VW.filt, k = VW.kind || '', L = vwSideList(), nH = all.filter(a => vwKindOf(a) === 'hl').length, nN = all.length - nH;
   const fr = VW.foreign || [], frV = fr.filter(x => !x.dup && !all.some(a => a.src === x.id));
   const pk = VW.pick, n = pk?.size || 0;
-  const item = a => `<button class="vwi${VW.pop === a.id || pk?.has(a.id) ? ' on' : ''}" style="--c:${a.c}" data-onclick="vwPick('${a.id}')"${pk ? ` aria-pressed="${pk.has(a.id)}"` : ''}><small>${pk ? (pk.has(a.id) ? '☑ ' : '☐ ') : ''}p. ${a.p + 1} · ${a.k === 'note' ? '🗒 Nota' : a.k === 'area' ? '▭ Zona' : a.k === 'ink' ? '✏ Trazo' : '🖍'}</small>${a.t ? `<span class="vwit">${esc(a.t.length > 220 ? a.t.slice(0, 220) + '…' : a.t)}</span>` : ''}${a.m ? `<span class="vwim">💬 ${esc(a.m.length > 300 ? a.m.slice(0, 300) + '…' : a.m)}</span>` : ''}</button>`;
+  const P = vwPaper(), item = a => rdItem(VW, a, P);
   const grp = !k && nH && nN ? [['hl', '🖍 Subrayados'], ['note', '🗒 Notas']].map(([g, n]) => { const G = L.filter(a => vwKindOf(a) === g); return G.length ? `<h4 class="vwgh">${n} (${G.length})</h4>${G.map(item).join('')}` : ''; }).join('') : L.map(item).join('');
   s.innerHTML = `${head}<div class="vwshw"><div class="vwsh">${all.length ? `<span class="vwkd" role="group" aria-label="Tipo"><button class="${k ? '' : 'on'}" data-onclick="vwKind('')">Todas ${all.length}</button><button class="${k === 'hl' ? 'on' : ''}" data-onclick="vwKind('hl')" title="Subrayados y zonas">🖍 Subrayados ${nH}</button><button class="${k === 'note' ? 'on' : ''}" data-onclick="vwKind('note')" title="Notas adhesivas">🗒 Notas ${nN}</button></span><button class="vwpk${pk ? ' on' : ''}" data-onclick="vwPickToggle()" title="Elegir varias para borrarlas, copiarlas o llevarlas a las notas">${pk ? '✓ Elegir' : '☐ Elegir'}</button>` : '<b>Anotaciones</b>'}</div>
     ${pk ? `<div class="vwpkb"><button data-onclick="vwPickAll()">${L.length && L.every(a => pk.has(a.id)) ? '☐ Ninguna' : '☑ Todas las de la lista'}</button><button class="danger" data-onclick="vwPickDel()" ${n ? '' : 'disabled'}>🗑 Borrar${n ? ` (${n})` : ''}</button></div>` : ''}
@@ -439,13 +442,13 @@ function vwAnnDraw(s, head) {
     <div class="vwsx"><button data-onclick="vwOut()" title="Descargar el PDF con los subrayados y comentarios dentro (se ven en Acrobat, Foxit y otros lectores)">⬇ PDF anotado</button>${all.length && vfOn('anki') ? '<button data-onclick="vxAnki()" title="Tarjetas para Anki: el texto subrayado delante; el comentario y la cita detrás">🃏 Anki</button>' : ''}</div></div>`;
 }
 const vwTop = a => { const p = VW.pages[a.p], b = p && vwBoxes(p, a.q, true)[0]; return b ? b.y : 0; };
-function vwFilt(f) { VW.filt = f; vwSideDraw(); }
-function vwKind(k) { VW.kind = k; vwSideDraw(); }
+function vwFilt(f) { if (VW.popS) vwPopClose(); VW.filt = f; vwSideDraw(); }
+function vwKind(k) { if (VW.popS) vwPopClose(); VW.kind = k; vwSideDraw(); }
 function vwPickAll() { const L = vwSideList(), pk = VW.pick; if (!pk) return; if (L.length && L.every(a => pk.has(a.id))) L.forEach(a => pk.delete(a.id)); else L.forEach(a => pk.add(a.id)); vwSideDraw(); }
 async function vwPickDel() {   // borra de una vez las elegidas (un solo «Deshacer»)
   const ids = new Set(VW.pick || []), n = ids.size; if (!n) return;
   if (!await askOk(`¿Borrar ${n} ${n === 1 ? 'anotación' : 'anotaciones'}?`, {ok: 'Borrar', danger: true})) return;
-  VW.pop = null; $('#vwPop').hidden = true; VW.pick = new Set();
+  VW.pop = null; VW.popS = false; $('#vwPop').hidden = true; VW.pick = new Set();
   vwMut(l => { for (let i = l.length - 1; i >= 0; i--) if (ids.has(l[i].id)) l.splice(i, 1); });
   toast(`${n} ${n === 1 ? 'anotación borrada' : 'anotaciones borradas'}.`, [{t: 'Deshacer', fn: () => undo()}], 5000);
 }
@@ -498,11 +501,11 @@ function vwNightApply() {
   VW.pages.forEach(p => { if (p.cv) { p.rs = 0; VW.queue.add(p.i); } }); vwPump(); if (VW.side && VW.tab === 'th') vwSideDraw(); p2Redraw();
 }
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => vwNightApply()); } catch (e) {}
-function vwJump(id) {
+function vwJump(id, side) {   // lleva a una anotación y abre su menú: en la ventanita o (side, desde la lista) en el panel
   const a = vwAnns().find(x => x.id === id); if (!a) return; const p = VW.pages[a.p]; if (!p) return;
   const b = vwBoxes(p, a.q, true)[0]; lnPush(); vwShowAt(p, b ? b.y : 0);   // con «atrás»
-  if (document.documentElement.classList.contains('mv')) vwSide(false);
-  setTimeout(() => { vwFlash(id); vwPopOpen(id); }, 120);
+  if (document.documentElement.classList.contains('mv')) { vwSide(false); side = false; }
+  if (side) vwPopOpen(id, false, true); setTimeout(() => { vwFlash(id); if (!side) vwPopOpen(id); else vwHandles(); }, 120);
 }
 
 /* ---- Anotaciones que ya traía el PDF (Acrobat, Foxit…): se ven en la página y se listan; «Hacerlas editables» las copia como propias ---- */

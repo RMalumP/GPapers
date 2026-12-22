@@ -226,7 +226,7 @@ async function lcCites() {   // todas las citas del texto: {pages: Map(i → [{x
 }
 function lcCitesSoon() {   // al abrir el PDF (visor completo): buscar las citas sin estorbar y pintarlas
   if (!VW.doc || !vfOn('cites') && !vfOn('cite')) return; const gen = VW.gen;
-  setTimeout(async () => { if (gen !== VW.gen) return; const C = await lcCites().catch(e => { console.debug('[citas]', e); return null; }); if (!C || gen !== VW.gen) return; lcPagesP(); if (vfOn('cite')) citarJs().catch(() => {}); if (!vfOn('cites')) return;
+  setTimeout(async () => { if (gen !== VW.gen) return; const C = await lcCites().catch(e => { console.debug('[citas]', e); return null; }); if (!C || gen !== VW.gen) return; lcPagesP(); lcFullSoon(gen); if (vfOn('cite')) citarJs().catch(() => {}); if (!vfOn('cites')) return;
     for (const p of VW.pages) if (p.tl) lcPaint(p); if (VW.side && VW.tab === 'refs') vwSideDraw();
     await LC.pgP; if (C.n && VW.src?.kind === 'paper' && gen === VW.gen) rbPut(VW.src, vwHolders()[0]?.name || '', VW.doc.fingerprints?.[0], LC.bib);   // con las páginas de los volados y «(n)»
   }, 1500);
@@ -237,6 +237,10 @@ function lcPagesP() {   // los números de página impresos, una vez por PDF: la
     let lab = null; try { lab = await VW.doc.getPageLabels(); } catch (e) {} if (lab && lab.every((x, i) => x === String(i + 1))) lab = null;
     const off = await lcPageOff(VW.pages.length, i => vxCols(VW.pages[i]), vwPaper()?.pages).catch(() => null); if (gen === VW.gen) LC.pn = {lab, off};
   })();
+}
+async function lcFullSoon(gen) {   // con las citas y las páginas ya leídas: la lista de anotaciones y el menú abierto, al día (las antiguas no llevaban la página impresa ni a quién citan)
+  await lcPagesP(); for (const i of new Set(vwAnns().filter(a => a.k === 'hl' && a.t && !a.sc).map(a => a.p))) { const p = VW.pages[i]; if (gen !== VW.gen) return; if (p && !p.proxy) { vwAnnFetch(p); await p.annGet; } }
+  if (gen !== VW.gen || !vwAnns().length) return; if (VW.side && VW.tab === 'ann') vwSideDraw(); if (rdFloat(VW)) rdCite(VW);
 }
 function lcPg(i) {   // la página que se cita: la impresa, si se sabe; si no, la del archivo
   const n = LC.gen === VW.gen && LC.pn, l = n && n.lab?.[i]; if (n && n.off != null && i + 1 + n.off > 0) return String(i + 1 + n.off);
