@@ -87,7 +87,7 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
    o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['rlLog', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
-  ['showInbox', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
+  ['showInbox', 't'], ['citePg', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
   ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']],
   ...STY_OPT.map(x => [x.k, typeof x.t === 'string' ? x.t : Object.keys(x.t)])];   // y los detalles de cada estilo (js/citas.js)

@@ -2,7 +2,7 @@
   "name": "gpapers",
   "displayName": "GPaper para Typst",
   "description": "Cita desde tu biblioteca de GPaper mientras escribes en Typst: sugerencias al escribir @, buscador, página, referencia al pasar el ratón y varias bibliografías y apartados como en Word.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "gpapers",
   "license": "MIT",
   "engines": {"vscode": "^1.80.0"},
@@ -13,6 +13,7 @@
   "contributes": {
     "commands": [
       {"command": "gpapers.citar", "title": "GPaper: citar"},
+      {"command": "gpapers.citarSegunda", "title": "GPaper: citar de segunda mano (citado en)"},
       {"command": "gpapers.alDestino", "title": "GPaper: llevar la cita a su lista"},
       {"command": "gpapers.nuevo", "title": "GPaper: nuevo main.typ desde un documento de Word"},
       {"command": "gpapers.bibliografia", "title": "GPaper: nueva bibliografía"},
@@ -25,7 +26,8 @@
       "commandPalette": [{"command": "gpapers.alDestino", "when": "false"}],
       "editor/context": [
         {"command": "gpapers.citar", "when": "resourceExtname == .typ", "group": "gpapers@1"},
-        {"command": "gpapers.mover", "when": "resourceExtname == .typ", "group": "gpapers@2"}
+        {"command": "gpapers.citarSegunda", "when": "resourceExtname == .typ", "group": "gpapers@2"},
+        {"command": "gpapers.mover", "when": "resourceExtname == .typ", "group": "gpapers@3"}
       ]
     },
     "keybindings": [
@@ -35,7 +37,8 @@
       "title": "GPaper",
       "properties": {
         "gpapers.archivosBib": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Más archivos .bib (rutas completas), por ejemplo el de tu Drive: «G:\\Mi unidad\\GPaper\\Tesis.bib». Los .bib de la carpeta abierta se leen siempre."},
-        "gpapers.pagina": {"type": "boolean", "default": true, "description": "Al citar con el buscador, preguntar la página."}
+        "gpapers.pagina": {"type": "boolean", "default": true, "description": "Al citar con el buscador, preguntar la página."},
+        "gpapers.citadoEn": {"type": "string", "default": "citado en", "description": "Lo que se pone en una cita de segunda mano: «citado en», «como se citó en», «citado por» o, en inglés, «as cited in»."}
       }
     }
   }

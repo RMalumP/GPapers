@@ -73,20 +73,30 @@ const hover = {
 };
 
 /* ---- GPaper: citar (buscador) ---- */
-async function citar() {
+async function citar(segunda) {   // segunda: {w, y}, el autor al que cita la obra (cita de segunda mano, v0.3.0)
   const ed = vscode.window.activeTextEditor; if (!ed) return;
   await refs(); if (!REFS.size) return vscode.window.showWarningMessage('No hay referencias: pon el refs.bib de GPaper en la carpeta, o añade tu .bib en Ajustes → GPaper.');
   const items = [...REFS.values()].map(e => ({label: etq(e), description: e.key, detail: e.title || '', e}));
-  const sel = await vscode.window.showQuickPick(items, {canPickMany: true, matchOnDescription: true, matchOnDetail: true, placeHolder: 'Busca por autor, año, título o clave (puedes marcar varias)'});
-  if (!sel || !sel.length) return;
+  const dos = !!(segunda && segunda.w), r = await vscode.window.showQuickPick(items, {canPickMany: !dos, matchOnDescription: true, matchOnDetail: true, placeHolder: dos ? `¿Dónde has leído lo que dice ${segunda.w}?` : 'Busca por autor, año, título o clave (puedes marcar varias)'});
+  const sel = r && !Array.isArray(r) ? [r] : r; if (!sel || !sel.length) return;
   let pag = '';
   if (sel.length === 1 && vscode.workspace.getConfiguration('gpapers').get('pagina') !== false) {
     pag = await vscode.window.showInputBox({prompt: 'Página (opcional): 45, 45-47, cap. 3…', placeHolder: 'Enter sin nada: sin página'});
     if (pag === undefined) return;
   }
-  const t = textoCita(sel.map(x => x.e.key), pag); await ed.edit(b => ed.selections.forEach(s => b.replace(s, t)));
+  const t = (dos ? textoSegunda(segunda) : '') + textoCita(sel.map(x => x.e.key), pag); await ed.edit(b => ed.selections.forEach(s => b.replace(s, t)));
   for (const x of sel) await alDestino(x.e.key);
 }
+/* v0.3.0: cita de segunda mano: lo dice Smith (2010), pero lo has leído en García (2021) → Smith (2010), citado en @garcia2021[p. 45]
+   Es lo mismo que copia GPaper con el formato Typst; en la bibliografía solo va lo leído. */
+async function citarSegunda() {
+  if (!vscode.window.activeTextEditor) return;
+  const w = await vscode.window.showInputBox({prompt: 'Autor citado en el texto (el que lo dice)', placeHolder: 'Smith y Jones'}); if (!w || !w.trim()) return;
+  const y = await vscode.window.showInputBox({prompt: 'Año de ese autor', placeHolder: '2010 (Enter sin nada: s. f.)'}); if (y === undefined) return;
+  return citar({w: w.trim(), y: y.trim()});
+}
+const escTyp = t => String(t).replace(/[\\#*_`$<>@\[\]~]/g, '\\$&');
+function textoSegunda(s) { const c = vscode.workspace.getConfiguration('gpapers').get('citadoEn'), en = typeof c === 'string' && c.trim() || 'citado en'; return `${escTyp(s.w)} (${escTyp(s.y || (/cited|quoted/.test(en) ? 'n.d.' : 's. f.'))}), ${escTyp(en)} `; }
 function textoCita(keys, pag) {
   pag = String(pag || '').trim();
   const loc = !pag ? '' : /^\d+$/.test(pag) ? `p. ${pag}` : /^\d+\s*[-–]\s*\d+$/.test(pag) ? `pp. ${pag.replace(/\s*[-–]\s*/, '–')}` : pag;
@@ -268,7 +278,8 @@ function activate(ctx) {
   ctx.subscriptions.push(
     vscode.languages.registerCompletionItemProvider(sel, completar, '@'),
     vscode.languages.registerHoverProvider(sel, hover),
-    vscode.commands.registerCommand('gpapers.citar', citar),
+    vscode.commands.registerCommand('gpapers.citar', () => citar()),
+    vscode.commands.registerCommand('gpapers.citarSegunda', citarSegunda),
     vscode.commands.registerCommand('gpapers.nuevo', nuevo),
     vscode.commands.registerCommand('gpapers.bibliografia', nuevaBib),
     vscode.commands.registerCommand('gpapers.apartado', apartado),
@@ -289,4 +300,4 @@ function activate(ctx) {
   refs().then(revisarTodo); pintarBarra();
 }
 function deactivate() {}
-module.exports = {activate, deactivate, _prueba: {listas, tupla, rutaBib, destino, faltan, revisar, etq, ref, textoCita, mainTyp, completar, hover, refs: () => REFS, cargar}};
+module.exports = {activate, deactivate, _prueba: {listas, tupla, rutaBib, destino, faltan, revisar, etq, ref, textoCita, textoSegunda, mainTyp, completar, hover, refs: () => REFS, cargar}};

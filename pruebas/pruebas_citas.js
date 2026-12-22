@@ -10,7 +10,7 @@ ${src.match(/^const norm .*$/m)[0]}
 let OPT = {lang:'es', dateFmt:'long', vanAll:false, ppChap:true}; const ex = () => OPT; const uid = () => 'u' + Math.random().toString(36).slice(2);
 ${cut('const TYPES', 'function NEWF')}
 ${cut('/* ===== Citas', '/* ===== Persistencia')}
-return {so, styOptsOf, STY_OPT, styMiss, styOpts, TYPES, shows, NEWS, typeWarn, TYPE_WARN, STYLES, chiFn, isNum, yE, citeTxt, citeHtml, ini, isOrg, fdate, citeLink, pAuth, edLbl, numLbl, yearSuffixes, abcLetters, syncStyles, cuNew, setOpt: o => OPT = {...OPT, ...o}, reset: () => OPT = {lang:'es', dateFmt:'long', vanAll:false, ppChap:true}};`;
+return {secCite, secNom, so, styOptsOf, STY_OPT, styMiss, styOpts, TYPES, shows, NEWS, typeWarn, TYPE_WARN, STYLES, chiFn, isNum, yE, citeTxt, citeHtml, ini, isOrg, fdate, citeLink, pAuth, edLbl, numLbl, yearSuffixes, abcLetters, syncStyles, cuNew, setOpt: o => OPT = {...OPT, ...o}, reset: () => OPT = {lang:'es', dateFmt:'long', vanAll:false, ppChap:true}};`;
 const T = new Function(code)();
 let fail = 0, n = 0;
 const eq = (name, got, want) => { n++; if (got !== want) { fail++; console.log('FALLA', name, '\n  got :', JSON.stringify(got), '\n  want:', JSON.stringify(want)); } };
@@ -974,5 +974,21 @@ eq('opciones de APA en inglés: sin las que son solo del español', T.styOptsOf(
 eq('selector: cada estilo sale una vez', (T.styOpts('chicago_nb').match(/>Chicago</g) || []).length === 1 && T.styOpts('chicago_nb').includes('value="chicago_nb" selected'), true);
 eq('faltan datos', T.styMiss(P({type:'capitulo', authors:['A, B.'], title:'x', venue:'L', editors:['C, D.'], pages:'1'}), 'apa').join(), 'publisher');
 eq('no falta nada', T.styMiss(P({type:'libro', authors:['A, B.'], title:'x', venue:'E'}), 'apa').join(), '');
+
+// v0.45: cita de segunda mano: lo dice Smith (2010), leído en García (2020)
+{ const G = P({authors: ['García López, Ana', 'Ruiz, Eva', 'Sanz, Leo'], year: 2020, title: 'Aprender en grupo', venue: 'Rev. Educ.', volume: '12', issue: '3', pages: '45-67'}), S = {w: 'Smith & Jones', y: '2010', r: '4. Smith J, Jones K. Spaced practice. Mem Rev. 2010;7:1-9.'};
+  const c = (st, o = {}, s = S, loc = '47') => { const O = {lang: 'es', ...o}; T.setOpt(O); return T.citeTxt(T.secCite(T.STYLES[st].inText(G, O, loc)[0].t, s, O, st)); };
+  const W = {apa: '(Smith y Jones, 2010, citado en García López et al., 2020, p. 47)', derecho: '(Smith y Jones, 2010, citado en García López et al., 2020, p. 47)', mla: '(Smith y Jones citado en García López et al. 47)', chicago_af: '(Smith y Jones 2010, citado en García López y otros 2020, 47)', une_nf: '(Smith y Jones 2010, citado por García López et al. 2020, p. 47)',
+    ieee: 'Smith and Jones (2010), as cited in [n, p. 47]'};
+  for (const [st, w] of Object.entries(W)) eq('citado en · ' + st, c(st), w);
+  eq('citado en · Vancouver', c('vancouver'), 'Smith y Jones (2010), citado en (n p. 47)');
+  eq('citado en · Chicago notas: la referencia entera, sin su número', c('chicago_nb').startsWith('Smith J, Jones K. Spaced practice. Mem Rev. 2010;7:1-9, citado en Ana García López'), true);
+  eq('citado en · Chicago notas sin la referencia', c('chicago_nb', {}, {w: 'Smith', y: '2010'}).startsWith('Smith, 2010, citado en Ana García López'), true);
+  eq('citado en · en inglés', [c('apa', {lang: 'en'}), c('mla', {lang: 'en'}), c('chicago_af', {lang: 'en'})].join(' '), '(Smith & Jones, 2010, as cited in García López et al., 2020, p. 47) (Smith and Jones qtd. in García López et al. 47) (Smith and Jones 2010, quoted in García López et al. 2020, 47)');
+  eq('citado en · «como se citó en» (Detalles)', c('apa', {secPhr: 'como'}), '(Smith y Jones, 2010, como se citó en García López et al., 2020, p. 47)');
+  eq('citado en · sin año, y sin nadie', [c('apa', {}, {w: 'Smith', y: ''}), c('apa', {}, null), c('apa', {}, {w: '', y: ''})].join(' '), '(Smith, s. f., citado en García López et al., 2020, p. 47) (García López et al., 2020, p. 47) (García López et al., 2020, p. 47)');
+  const O = {lang: 'es'}; T.setOpt(O);
+  eq('nombres: el «et al.», la «e» y las entidades', [T.secNom('Brown et al.', O, 'apa'), T.secNom('Brown et al.', O, 'chicago_af'), T.secNom('Pérez and Iglesias', O, 'apa'), T.secNom('Lee, Park, and Kim', O, 'apa'), T.secNom('World Health Organization', O, 'apa')].join(' · '), 'Brown et al. · Brown y otros · Pérez e Iglesias · Lee et al. · World Health Organization');
+  T.syncStyles([{...T.cuNew(), id: 'q1', name: 'Mi estilo'}]); const cu = Object.keys(T.STYLES).find(k => T.STYLES[k].custom); if (cu) eq('citado en · un estilo propio', /^\(Smith y Jones(,)? (2010, )?citado en .+\)$|^Smith y Jones \(2010\), citado en .+$/.test(c(cu)), true); T.syncStyles([]); }
 
 console.log(`${n - fail}/${n} pruebas correctas`); process.exit(fail ? 1 : 0);

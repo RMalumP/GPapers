@@ -45,8 +45,9 @@
       <label title="Narrativa: García (2021)"><input type="radio" name="mode" value="n"><span>Autor (año)</span></label>
       <label title="Solo el año: (2021)"><input type="radio" name="mode" value="y"><span>(año)</span></label>
     </div>
-    <div class="row opts"><select id="locT" aria-label="Tipo de localizador" title="Página, capítulo, sección…"></select><input id="loc" size="6" placeholder="45" aria-label="Número"><button class="lnk" id="bAff" aria-expanded="false" title="Texto antes o después de la cita: (véase García, 2021, p. 4, cursiva añadida)">＋ prefijo/sufijo</button><span class="grow"></span><button class="lnk" id="bFlt" aria-expanded="false" title="Sección, etiqueta y solo los papers de este documento">⚲ Filtros</button></div>
+    <div class="row opts"><select id="locT" aria-label="Tipo de localizador" title="Página, capítulo, sección…"></select><input id="loc" size="6" placeholder="45" aria-label="Número"><button class="lnk" id="bAff" aria-expanded="false" title="Texto antes o después de la cita: (véase García, 2021, p. 4, cursiva añadida), o a quién cita: (Smith, 2010, citado en García, 2021, p. 4)">＋ prefijo, citado en…</button><span class="grow"></span><button class="lnk" id="bFlt" aria-expanded="false" title="Sección, etiqueta y solo los papers de este documento">⚲ Filtros</button></div>
     <div id="aff" class="row" hidden><input id="pre" placeholder="Prefijo: véase" aria-label="Prefijo"><input id="suf" placeholder="Sufijo: cursiva añadida" aria-label="Sufijo"></div>
+    <div id="aff2" class="row" hidden title="Cita de segunda mano: lo dice otro autor y lo has leído en este paper"><input id="secW" maxlength="200" placeholder="Cita a otro autor: Smith y Jones" aria-label="Autor citado en el texto"><input id="secY" size="6" maxlength="20" placeholder="2010" aria-label="Año del autor citado"></div>
     <div id="flt" class="flt" hidden>
       <div class="row"><select id="fSec" aria-label="Sección"></select><select id="fTag" aria-label="Etiqueta"></select></div>
       <label class="chk"><input type="checkbox" id="fDoc"> Solo los que ya están en este documento</label>
@@ -131,6 +132,7 @@
 <div id="toastBox" class="toastb" hidden><span id="toast" class="toast"></span><button id="toastU" class="undo" hidden>Deshacer</button></div>
 <script src="../js/modelo.js"></script>
 <script src="../js/citas.js"></script>
+<script src="../js/visor-citas.js"></script>
 <script src="../js/bib.js"></script>
 <script src="../js/persistencia.js"></script>
 <script src="../js/drive.js"></script>

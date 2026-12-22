@@ -334,6 +334,36 @@ with sync_playwright() as pw:
         eq('«Volver a la de GPaper» la rehace', A.evaluate(cc), ['García y López (2021); Lozano (2019, p. 12)'])
         A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); $('#q').value = ''; drawCite()")
 
+        # ---- v0.45: citas de segunda mano (citado en): desde un subrayado, desde Citar, al editar, con @claves, en cada estilo y en notas
+        A.evaluate("""(() => { window.ANTES = {doc: DOC.slice(), set: JSON.parse(JSON.stringify(DOCSET)), req: window.REQ}; DOC.length = 0; DOCSET.gpc = {}; DOCSET.gp_autob = false; DOCSET.gp_style = 'apa'; GPW.docAll = []; const p = db.papers.find(x => x.id === 'p1'), H = (id, pp, t, x = {}) => ({id, k: 'hl', p: pp, q: [1, 700, 2, 710], c: '#ffd400', t, at: '', ...x});
+          p.pdf = {name: 'm.pdf', ann: annClean([H('s1', 0, 'La práctica espaciada mejora la memoria (Smith & Jones, 2010).'), H('s2', 1, 'Depende de la práctica.1,2 Y del tiempo [12].', {pg: '46', sc: {w: 'Adams et al.', y: '2001', r: 'Adams J, Baker K, Cole L. Practice. J Test. 2001;3:1-5.'}}),
+            H('s3', 2, 'Lo dice Brown (2015), pero no lo cites.', {sc: {w: '', y: ''}}), H('s4', 3, 'Nada que ver.')])}; GPW.hlPid = 'p1'; GPW.hlCol = ''; $('#hlQ').value = ''; tabGo('hl'); })()"""); A.wait_for_timeout(200)
+        eq('Lecturas: página impresa y casilla «citado en» en los que citan a otro (no si en GPaper dijiste que no)', A.evaluate("[...document.querySelectorAll('#hlList .hl[data-a]')].map(e => [e.dataset.a, e.querySelector('small').textContent, e.querySelector('.hlsec')?.textContent.trim() || ''])"),
+           [['s1', 'p. 1', 'Smith y Jones, 2010, citado en…'], ['s2', 'p. 46', 'Adams et al., 2001, citado en…'], ['s3', 'p. 3', ''], ['s4', 'p. 4', '']])
+        A.click('#hlList [data-a=s1] q'); A.wait_for_timeout(300); A.click('#hlList [data-a=s2] q'); A.wait_for_timeout(300)
+        eq('subrayado que cita a otro: sin la marca original y con «citado en»', A.evaluate("DOC.map(x => x.text)"), ['«La práctica espaciada mejora la memoria.» ', '(Smith y Jones, 2010, citado en García y López, 2021, p. 1)', '«Depende de la práctica. Y del tiempo.» ', '(Adams et al., 2001, citado en García y López, 2021, p. 46)'])
+        eq('el PDF de una cita con la página impresa se abre en la del archivo', A.evaluate("(o => { window.open = () => {}; const r = ['46', '47-48', '1', 'cap. 3'].map(l => JSON.parse(new URL(openPdf('p1', l)).searchParams.get('vw')).pg || 0); window.open = o; return r; })(window.open)"), [2, 3, 1, 0])
+        A.uncheck('#hlList [data-sec=s1]'); A.wait_for_timeout(100); eq('la casilla no inserta nada', A.evaluate("DOC.length"), 4)
+        A.click('#hlList [data-a=s1] q'); A.wait_for_timeout(300); eq('sin la casilla: la cita normal y el texto entero', A.evaluate("DOC.slice(-2).map(x => x.text)"), ['«La práctica espaciada mejora la memoria (Smith & Jones, 2010).» ', '(García y López, 2021, p. 1)'])
+        eq('para Typst y LaTeX, el prefijo con lo mismo', A.evaluate("Object.values(DOCSET.gpc).map(c => c.pre || 0)"), [['Smith y Jones, 2010, citado en'], ['Adams et al., 2001, citado en'], 0])
+        got = {}
+        for k in ('mla', 'chicago_af', 'une_nf', 'ieee', 'vancouver'): A.evaluate(f"DOCSET.gp_style = '{k}'; updateAll(true)"); A.wait_for_timeout(250); got[k] = [A.evaluate(cc)[1], A.evaluate("Object.values(DOCSET.gpc)[1].pre[0]")]
+        eq('cambiar de estilo rehace también las de segunda mano', got, {'mla': ['(Adams et al. citado en García y López 46)', 'Adams et al. citado en'], 'chicago_af': ['(Adams y otros 2001, citado en García y López 2021, 46)', 'Adams y otros 2001, citado en'],
+           'une_nf': ['(Adams et al. 2001, citado por García y López 2021, p. 46)', 'Adams et al. 2001, citado por'], 'ieee': ['Adams et al. (2001), as cited in [1, p. 46]', 'Adams et al., 2001, as cited in'], 'vancouver': ['Adams et al. (2001), citado en (1 p. 46)', 'Adams et al., 2001, citado en']})
+        A.evaluate("DOCSET.gp_style = 'apa'; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')"); A.fill('#q', 'atención'); A.wait_for_timeout(150)
+        A.select_option('#locT', ''); A.fill('#secW', 'Pérez & Gil'); A.fill('#secY', '1987'); A.fill('#loc', '9'); A.wait_for_timeout(100)
+        eq('Citar: «Cita a otro autor», en la vista previa', '(Pérez y Gil, 1987, citado en Lozano, 2019, p. 9)' in A.evaluate("$('#prev').textContent"), True)
+        A.click('#list .it[data-id=p2] .itx'); A.wait_for_timeout(300); eq('Citar: insertada, y los campos vacíos', [A.evaluate(cc), A.evaluate("$('#secW').value + $('#secY').value")], [['(Pérez y Gil, 1987, citado en Lozano, 2019, p. 9)'], ''])
+        A.evaluate("window.CURCC = DOC.find(x => x.kind === 'cc'); edCheck()"); A.wait_for_timeout(300)
+        eq('editar: sus campos, sin el prefijo', A.evaluate("[$('#edit [data-edf=sw]').value, $('#edit [data-edf=sy]').value, !!$('#edit [data-edf=pre]')]"), ['Pérez & Gil', '1987', False])
+        A.fill('#edit [data-edf=sy]', '1990'); eq('editar: cómo quedará', A.evaluate("$('#edit .prev b').textContent"), '(Pérez y Gil, 1990, citado en Lozano, 2019, p. 9)')
+        A.uncheck('#edit [data-edf=sec]'); A.click('#edit [data-ed=ok]'); A.wait_for_timeout(400); eq('editar: quitarla deja la normal, sin prefijo', [A.evaluate(cc), A.evaluate("Object.values(DOCSET.gpc).map(c => [c.sec || 0, c.pre || 0])")], [['(Lozano, 2019, p. 9)'], [[0, 0]]])
+        A.evaluate("window.CURCC = null; GPW.ed = null; drawEd(); $('#q').value = ''; DOC.length = 0; DOCSET.gpc = {}; db.papers.find(p => p.id === 'p1').key = 'garcia2021'; DOC.push({kind: 'text', text: 'Lo dice otro [Smith y Jones, 2010, citado en @garcia2021, p. 45] y punto [@garcia2021].'}); convertKeys()"); A.wait_for_timeout(300)
+        eq('@claves: lo que GPaper copia en Markdown', A.evaluate(cc), ['(Smith y Jones, 2010, citado en García y López, 2021, p. 45)', '(García y López, 2021)'])
+        A.evaluate("DOC.length = 0; DOCSET.gpc = {}; DOCSET.gp_style = 'chicago_nb'; DOCSET.gp_fn = true; window.REQ = {...(window.REQ || {}), 'WordApi 1.5': true}; (async () => { await insertCite(['p1'], ['46'], 'p', {sec: [{w: 'Adams et al.', y: '2001', r: 'Adams J, Baker K. Practice. 2001.'}]}); await insertCite(['p1'], ['47'], 'p'); })()"); A.wait_for_timeout(500)
+        f = A.evaluate(cc); eq('en notas (Chicago): la referencia entera, citado en…; y la siguiente no es «Ibid.»', [f[0].startswith('Adams J, Baker K. Practice. 2001, citado en Ana García y Luis López, ') and f[0].endswith('46.'), f[1].startswith('García y López,') and f[1].endswith('47.')], [True, True])
+        A.evaluate("DOC.length = 0; DOC.push(...ANTES.doc); for (const k in DOCSET) delete DOCSET[k]; Object.assign(DOCSET, ANTES.set); window.REQ = ANTES.req; db.papers.find(p => p.id === 'p1').key = ''; delete db.papers.find(p => p.id === 'p1').pdf; docIdsLoad().then(drawCite)"); A.wait_for_timeout(200)
+
         # ---- v40.39: la bibliografía no pisa texto que no escribió GPaper
         BT = "(DOC.find(x => x.tag === 'gp:bib')?.text || '')"
         A.evaluate("updateAll(true, 'end')"); A.wait_for_timeout(500)

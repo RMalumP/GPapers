@@ -101,7 +101,7 @@ html.mv #inbox{margin:6px 0}html.mv .ibt{width:72px;height:96px}html.mv .ibb but
 .vwexp{align-items:center}.vwexp small{color:var(--mut,#666)}.vwexp select{font-size:calc(13px * var(--fz,1));padding:3px 4px;max-width:150px}
 
 /* v39.2 */
-html.mv #vwSide{transform:none;visibility:visible;width:auto!important;padding-left:0;overflow:hidden;transition:none}   /* es un <aside>: no le aplica el panel lateral del móvil */
+html.mv :is(#vwSide,#epSide){transform:none;visibility:visible;width:auto!important;padding-left:0;overflow:hidden;transition:none}   /* es un <aside>: no le aplica el panel lateral del móvil */
 .vwdet{position:absolute;display:block;pointer-events:none}
 .vwcmk{position:absolute;font-style:normal;font-size:calc(var(--scale-factor,1) * 9px);min-width:14px;line-height:1;padding:1px 2px;border-radius:5px;background:color-mix(in srgb,var(--c) 70%,#fff);box-shadow:0 1px 2px #0004;pointer-events:none;z-index:2;transform:translateY(-35%)}
 html.mv .vwnote{width:32px;height:32px;font-size:18px;transform:translate(-7px,-7px)}
@@ -212,7 +212,7 @@ html.mv #vwAuto{bottom:10px}html.mv #vwAuto .vwib{min-width:40px;min-height:40px
 #epDoc img{max-width:100%;height:auto}#epDoc figure{margin:1em 0;text-align:center}#epDoc figcaption{font-size:.85em;opacity:.8}
 #epDoc blockquote{margin:1em 0 1em 1em;padding-left:.8em;border-left:3px solid color-mix(in srgb,var(--ep-fg) 25%,transparent)}
 #epDoc table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;font-size:.88em;margin:1em 0}#epDoc :is(td,th){border:1px solid color-mix(in srgb,var(--ep-fg) 25%,transparent);padding:.2em .45em;vertical-align:top}
-#epDoc pre{white-space:pre-wrap;font-size:.85em}#epDoc a{color:var(--ep-link)}#epDoc hr{border:0;border-top:1px solid color-mix(in srgb,var(--ep-fg) 25%,transparent);margin:1.5em 0}
+#epDoc pre{white-space:pre-wrap;font-size:.85em}#epDoc a{color:var(--ep-link);word-break:normal}#epDoc hr{border:0;border-top:1px solid color-mix(in srgb,var(--ep-fg) 25%,transparent);margin:1.5em 0}
 #epDoc .epnr{text-decoration:none;font-size:.8em;vertical-align:super;line-height:0;padding:0 .15em}
 .epc{padding-bottom:1.5em;display:flow-root}.epc+.epc{border-top:1px dashed color-mix(in srgb,var(--ep-fg) 18%,transparent);padding-top:1.5em}
 #ep.eppaged #epScroll{overflow:hidden}
@@ -375,8 +375,8 @@ html.mv .vxfls article{padding:10px 16px 40vh}
 .vxdf{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,#f03e3e 10%,var(--card));font-size:calc(13px * var(--fz,1))}
 .vxdf span{flex:1}.vxdf button{border:0;background:none;padding:2px 8px;font-size:calc(15px * var(--fz,1))}.vxdf small{opacity:.7}
 /* v40.8: con 🔤 la barra de selección no cabía en un móvil de 412 px: menos hueco y, si aún no cabe (320 px), se desliza dentro de la pantalla */
-html.mv #vwSel{max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}html.mv #vwSel::-webkit-scrollbar{display:none}html.mv #vwSel>*{flex:none}
-@media(max-width:440px){html.mv #vwSel{gap:4px;padding:6px}html.mv #vwSel>button:not(.vwc){padding-left:6px;padding-right:6px}}
+html.mv :is(#vwSel,#epSel){max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}html.mv :is(#vwSel,#epSel)::-webkit-scrollbar{display:none}html.mv :is(#vwSel,#epSel)>*{flex:none}
+@media(max-width:440px){html.mv :is(#vwSel,#epSel){gap:4px;padding:6px}html.mv :is(#vwSel,#epSel)>button:not(.vwc){padding-left:4px;padding-right:4px;min-width:41px}}
 #vxRl .vxrlg{touch-action:none}   /* html.mv button pone «manipulation» y el navegador se quedaba el gesto: el asa no se podía arrastrar con el dedo */
 /* v40.33: lector de papers (js/lector.js): tarjeta de la referencia, índice sacado del texto y pestaña Referencias */
 .lccard{width:min(380px,calc(100vw - 16px))}.lccard .lcb{font-size:calc(13px * var(--fz,1));line-height:1.4}
@@ -466,3 +466,15 @@ html.mv :is(#vw,#ep).find .vwh .vwf{flex:1 1 0}html.mv :is(#vw,#ep).find .vwh .v
 html.mv #vw.fs .vwtb .vwm small{display:none}html.mv #vw.fs .vwtb .vwm{flex:1 1 0;justify-content:center}
 /* - «faltan 1, 2…» de Referencias, legible en oscuro */
 :root[data-theme=dark] .lcmiss{color:#ff8787}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lcmiss{color:#ff8787}}
+/* Citas de un EPUB y la tarjeta «Copiado con su cita» (v0.45) */
+#epDoc .epcit{cursor:pointer;text-decoration:none;color:inherit;background:rgb(22 89 214 / .1);border-bottom:1.5px solid rgb(22 89 214 / .7);border-radius:2px}#ep.lcoff #epDoc .epcit{background:none;border-bottom-color:transparent}
+#ep[data-th=night] #epDoc .epcit{background:rgb(141 180 255 / .16);border-bottom-color:#8db4ff}#epDoc sup .epcit,#epDoc .epcit sup{line-height:0}
+#epDoc .epcitf{animation:epcitf 1.6s ease-out}@keyframes epcitf{0%,40%{background:#ffd40066}}
+.vwselc{font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}.vwselc small{font-size:calc(13px * var(--fz,1));font-weight:600}@media(max-width:440px){html.mv .vwselc small{display:none}}
+.citcard{display:flex;flex-direction:column;gap:7px;font-size:calc(13px * var(--fz,1));z-index:9}.citcard .vwpoph{margin:0}.citcard .vwk{opacity:1;font-weight:600}
+.citcard .citpv{line-height:1.4;padding:6px 8px;border-left:3px solid var(--pri);background:var(--bg);border-radius:0 6px 6px 0;max-height:9.8em;overflow:auto;overflow-wrap:anywhere}.citcard .citpv small{opacity:.65}
+.citcard .citck{display:flex;align-items:center;gap:6px;margin:0;font-size:inherit;cursor:pointer}.citcard .citck input{width:auto;margin:0}
+.citcard .citsec{display:flex;flex-direction:column;gap:6px;padding-left:22px}.citcard .citsec select{width:100%;margin:0}.citcard .citman{display:flex;gap:6px}.citcard .citman #citW{flex:1;min-width:0}.citcard .citman #citY{width:76px}
+.citcard .citpg{display:flex;align-items:center;gap:8px}.citcard .citpg input[type=text]{width:92px}.citcard .citpg small{margin-left:auto;opacity:.6;text-align:right}
+.citcard.cfix{position:fixed;left:50%;bottom:24px;transform:translateX(-50%)}
+html.mv .citcard{font-size:calc(15px * var(--fz,1))}html.mv .citcard .citck{min-height:36px}html.mv .citcard.cfix{transform:none;bottom:0}

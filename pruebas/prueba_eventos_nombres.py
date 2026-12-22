@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     c = b.new_context(locale='es-ES', viewport={'width': 1280, 'height': 900}, service_workers='block')
     A = c.new_page(); A.set_default_timeout(20000); A.on('pageerror', lambda e: errs.append(str(e))); A.add_init_script("window.ASK_AUTO = 'accept';")
-    A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(1000)
+    A.goto(f'http://localhost:{PORT}/index.html'); A.wait_for_timeout(1000); A.evaluate('citarJs()')   # js/citar.js no va en index.html: se carga la primera vez que hace falta
     # ---- 1. Los data-on del código
     eq(f'los {len(SRC)} data-on del código usan nombres que existen', A.evaluate(CHECK, SRC), [])
     eq(f'y los {len(CODE)} manejadores que se pasan como texto', A.evaluate(CHECK.replace('catch (e) { bad.push(String(e)); }', 'catch (e) {}'), CODE), [])

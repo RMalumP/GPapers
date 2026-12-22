@@ -58,6 +58,11 @@ const doc = line => ({lineAt: () => ({text: line}), getWordRangeAtPosition: (p, 
   Q.pick.push(items => [items.find(i => i.description === 'wolf2018lectura')]); Q.input.push('45-47');
   await REG.cmd['gpapers.citar'](); eq('buscador: una referencia y su página', txt, '@wolf2018lectura[pp. 45–47]');
   Q.pick.push(items => items.slice(0, 2)); await REG.cmd['gpapers.citar'](); eq('buscador: varias a la vez (grupo), sin preguntar página', txt, '@garcia2021memoria @wolf2018lectura');
+  // v0.3.0: cita de segunda mano
+  Q.input.push('Smith_y Jones', '2010', '45'); Q.pick.push(items => items.find(i => i.description === 'garcia2021memoria'));
+  await REG.cmd['gpapers.citarSegunda'](); eq('segunda mano: autor, año, dónde lo has leído y página', txt, 'Smith\\_y Jones (2010), citado en @garcia2021memoria[p. 45]');
+  Q.input.push('OMS', '', ''); Q.pick.push(items => items.find(i => i.description === 'wolf2018lectura')); await REG.cmd['gpapers.citarSegunda'](); eq('segunda mano: sin año y sin página', txt, 'OMS (s. f.), citado en @wolf2018lectura');
+  txt = '-'; Q.input.push(undefined); await REG.cmd['gpapers.citarSegunda'](); eq('segunda mano: cancelar no escribe nada', txt, '-');
   Q.pick.push(items => [items[0]]); Q.input.push('cap. 3'); await REG.cmd['gpapers.citar'](); eq('página con texto', txt, '@garcia2021memoria[cap. 3]');
   Q.pick.push(items => items[0]); await REG.cmd['gpapers.nuevo']();
   const m = OUT.files['main.typ'] || '';

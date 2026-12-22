@@ -84,7 +84,7 @@ function relMatch(s, L = db.papers) {   // {p, cf: 'alta' | 'media', why} o null
 const RB_RANGE = () => IDBKeyRange.bound('lcbib:', 'lcbib:\uffff');
 const rbKeyOf = src => src?.kind === 'paper' ? pdfKey(src.id, src.n || 1) : null;
 const rbOk = e => !!e && e.v === 1 && typeof e.pid === 'string' && Array.isArray(e.refs);
-const RB_RV = 2;   // versión del lector de bibliografías (sube cuando lee mejor: las guardadas con una anterior se releen al abrir el PDF)
+const RB_RV = 3;   // versión del lector de bibliografías (sube cuando lee mejor: las guardadas con una anterior se releen al abrir el PDF)
 async function rbCached(src, doc) {   // la bibliografía ya leída de ese PDF (misma huella), o null
   const k = rbKeyOf(src); if (!k) return null;
   const r = await idb('readonly', st => st.get('lcbib:' + k)).catch(() => null), fp = doc?.fingerprints?.[0] || '';
@@ -93,7 +93,7 @@ async function rbCached(src, doc) {   // la bibliografía ya leída de ese PDF (
 async function rbPut(src, name, fp, refs) {
   const k = rbKeyOf(src); if (!k) return;
   const e = {v: 1, rv: RB_RV, pid: src.id, n: src.n || 1, name: String(name || ''), fp: fp || '', at: new Date().toISOString(),
-    refs: refs.slice(0, 600).map(r => ({...(r.n != null ? {n: r.n} : {}), s: String(r.s).slice(0, 900), i: r.i | 0, y: Math.round(r.y) || 0, ...(r.pg?.length ? {pg: r.pg.slice(0, 50)} : {})}))};
+    refs: refs.slice(0, 600).map(r => ({...(r.n != null ? {n: r.n} : {}), s: String(r.s).slice(0, 900), i: r.i | 0, y: Math.round(r.y) || 0, ...(r.x != null ? {x: Math.round(r.x) || 0} : {}), ...(r.pg?.length ? {pg: r.pg.slice(0, 50)} : {})}))};
   await idb('readwrite', st => st.put(e, 'lcbib:' + k)).catch(() => {});
 }
 async function rbAll(any) {   // Map clave → bibliografía guardada (solo de los papers de este proyecto, salvo any)
@@ -128,7 +128,9 @@ async function rbPagesOf(key, name, doc, alive) {   // el texto de cada página:
 }
 async function rbFromDoc(doc) {   // un PDF abierto con PDF.js (sin el visor) → su bibliografía
   const colsAt = async i => { const pg = await doc.getPage(i + 1), v = pg.getViewport({scale: 1}), tc = await pg.getTextContent(); const B = vxColsOf(vxLinesTc(tc, v), v.width); pg.cleanup(); return B; };
-  return lcBibRead(doc.numPages, colsAt);
+  const C = new Map(), cols = async i => { if (!C.has(i)) C.set(i, await colsAt(i)); return C.get(i); }, links = await lcLinksOf(doc, doc.numPages), refs = await lcBibRead(doc.numPages, cols, () => true, links);
+  if (refs.length) { const c = await lcCitesRead(doc.numPages, cols, refs, {links}).catch(() => null); if (c) for (const [k, v] of lcBy(c.pages)) refs[k].cp = [...new Set(v.map(x => x.i + 1))]; }   // en qué páginas se cita (con los enlaces, los volados y las partidas entre líneas)
+  return refs;
 }
 function rbProps(pid, refs) {   // «cita a» que faltan: lo que el PDF de pid cita y está en tu biblioteca
   const P = db.papers.find(p => p.id === pid); if (!P) return [];
@@ -180,6 +182,7 @@ async function rbScanAll() {   // «Buscar en tus PDF»: la bibliografía de tod
     try {
       lib ||= await vwLib(); const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableXfa: false}).promise;
       try { const refs = await rbFromDoc(doc); if (refs.length) rbCalls(refs, await rbPagesOf(x.key, x.pf.name, doc), Math.min(...refs.map(r => r.i)));
+        refs.forEach(r => { if (r.cp) r.pg = [...new Set([...(r.pg || []), ...r.cp])].sort((a, b) => a - b); });
         await rbPut({kind: 'paper', id: x.p.id, n: x.n}, x.pf.name, doc.fingerprints?.[0], refs); } finally { doc.destroy(); }
       done++;
     } catch (e) { bad++; }

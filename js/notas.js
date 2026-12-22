@@ -461,10 +461,10 @@ const SV_MDH = /^\s*- \*\*(p\.|cap\.)\s*(\d+)\*\* · (Nota|Zona|Trazo a mano|Sub
 const SV_K = {hl: ['🖍', 'Subrayado del PDF'], nt: ['💬', 'Nota puesta en el PDF'], zn: ['▭', 'Zona o trazo marcado en el PDF'], ink: ['✎', 'Trazo a mano en el PDF']};
 function svMd(p, n) {   // el texto de la nota: las citas y anotaciones del PDF van como lista; lo demás, como siempre
   const L = String(n.content || '').split(/\r?\n/), pn = svPdfN(p, n), an = ntAnn(n), out = []; let buf = [], qs = [], md1 = false, gap = false;
-  const pgB = (cap, pg) => cap === 'cap.' ? `<small>cap. ${pg}</small>` : pn ? `<button class="svpg" data-onclick="${p === D ? 'ntPg' : 'svPg'}('${p.id}',${pn},${+pg})" title="Abrir el PDF en la página ${pg}">p. ${pg}</button>` : `<small>p. ${pg}</small>`;
+  const pgB = (cap, pg, q) => { const fp = pn && !an ? annFilePg(p[pdfF(pn)]?.ann || [], pg, q) : +pg; return cap === 'cap.' ? `<small>cap. ${pg}</small>` : pn ? `<button class="svpg" data-onclick="${p === D ? 'ntPg' : 'svPg'}('${p.id}',${pn},${fp})" title="Abrir el PDF en la página ${fp}">p. ${pg}</button>` : `<small>p. ${pg}</small>`; };
   const li = it => { const m = it.m.filter(x => x.trim()), k = !an ? '' : it.k === 'nt' && !m.length ? 'zn' : it.k, [ic, ti] = SV_K[k] || [];   // (p. N) sin texto: una zona o un trazo
     const body = it.q != null ? `<span class="svqt">${mdInline(it.q)}</span>` : k === 'nt' && m.length ? `<span class="svqt">${mdInline(m.shift())}</span>` : `<span class="svqe">${esc(ti || '')}</span>`;
-    return `<li${k ? ` class="svk svk-${k}"` : ''}>${ic ? `<span class="svki" title="${esc(ti)}" aria-label="${esc(ti)}">${ic}</span>` : ''}${body} ${pgB(it.cap, it.pg)}${m.map(x => `<div class="svqm">${k === 'hl' ? '<span class="svki" aria-hidden="true">💬</span>' : ''}${mdInline(x.trim())}</div>`).join('')}</li>`; };
+    return `<li${k ? ` class="svk svk-${k}"` : ''}>${ic ? `<span class="svki" title="${esc(ti)}" aria-label="${esc(ti)}">${ic}</span>` : ''}${body} ${pgB(it.cap, it.pg, it.q)}${m.map(x => `<div class="svqm">${k === 'hl' ? '<span class="svki" aria-hidden="true">💬</span>' : ''}${mdInline(x.trim())}</div>`).join('')}</li>`; };
   const fb = () => { if (buf.length) out.push(md(buf.join('\n'))); buf = []; }, fq = () => { if (qs.length) out.push(`<ul class="svqs${an ? ' svqa' : ''}">${qs.map(li).join('')}</ul>`); qs = []; md1 = gap = false; };
   L.forEach((line, i) => {
     const h = i === 0 && /^Anotaciones del (PDF|EPUB)( «.*»)?$/.exec(line.trim()); if (h) { out.push(`<div class="svah">${esc(line.trim())}</div>`); return; }

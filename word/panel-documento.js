@@ -14,7 +14,7 @@ function drawHl() {   // buscar en todos los subrayados y notas, filtrar por col
   const one = (p, all) => { const A = annsOf(p).filter(a => (!col || a.c === col) && (!W.length || hit(a.t + ' ' + (a.m || '')))), N = col ? [] : notesOf(p).filter(n => !W.length || hit(n.t + ' ' + n.s));
     if (all && !A.length && !N.length) return '';
     return (all ? `<div class="hlh">${esc(pName(p))} (${esc(p.year || 's. f.')}) · ${esc(shortT(p.alias || p.title, 6))}</div>` : '')
-      + A.map(a => `<div class="hl${used[a.id] ? ' used' : ''}" style="--c:${esc(a.c)}" data-a="${esc(a.id)}" data-p="${esc(p.id)}" tabindex="0" title="Clic: insertar entre comillas con su cita y página"><q>${mark(a.t)}</q><small>${a.ep ? 'cap.' : 'p.'} ${a.p + 1}${a.m ? ' · ' + esc(a.m) : ''}</small></div>`).join('')
+      + A.map(a => `<div class="hl${used[a.id] ? ' used' : ''}" style="--c:${esc(a.c)}" data-a="${esc(a.id)}" data-p="${esc(p.id)}" tabindex="0" title="Clic: insertar entre comillas con su cita y página"><q>${mark(a.t)}</q><small>${a.ep && !a.pg ? 'cap.' : 'p.'} ${esc(annPp(a))}${a.m ? ' · ' + esc(a.m) : ''}</small>${hlSecRow(a)}</div>`).join('')
       + (N.length ? (all ? '' : '<h4>Notas</h4>') + N.map(n => `<div class="hl nt" data-nt="${esc(n.id)}" data-p="${esc(p.id)}" tabindex="0" title="Clic: insertar la nota como párrafo de borrador, con su cita al final"><small>${esc(n.s)}</small><span>${mark(shortTxtW(n.t, 60))}</span></div>`).join('') : ''); };
   const cur = GPW.lib?.get(GPW.hlPid), C = [...new Set((W.length ? P.flatMap(annsOf) : annsOf(cur)).map(a => a.c).filter(Boolean))];
   $('#hlP').hidden = !!W.length;
@@ -23,6 +23,11 @@ function drawHl() {   // buscar en todos los subrayados y notas, filtrar por col
   $('#hlList').innerHTML = h || (W.length || col ? '<p class="small">Nada con esa búsqueda.</p>' : P.length ? '' : '<p class="small">Cuando subrayes PDF o escribas notas en GPaper, salen aquí para insertarlos con su cita.</p>');
   $('#bSendN').hidden = !cur || !!W.length;
 }
+/* v0.45: si el subrayado cita a otro autor, entra como cita de segunda mano (Smith, 2010, citado en García, 2020, p. 45); se quita con su casilla.
+   El autor viene de GPaper (sc, que lo guarda al subrayar) o, si no, de lo escrito en el propio texto. */
+const hlSec = a => a.sc ? a.sc.w ? a.sc : null : lcSecIn(a.t)[0] || null;
+const hlSecOn = a => !(GPW.hlNoSec ||= new Set()).has(a.id) && hlSec(a);
+const hlSecRow = a => { const S = hlSec(a), o = docOpts(); return S ? `<label class="hlsec" title="Este subrayado cita a otro autor. Desmárcalo para citar solo el paper."><input type="checkbox" data-sec="${esc(a.id)}"${hlSecOn(a) ? ' checked' : ''}> ${esc(citeTxt(secLead(S, o, o.style)))}, ${esc(secPhr(o, o.style))}…</label>` : ''; };
 const shortTxtW = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
 async function insertNoteW(nid, pid) {   // una nota del paper como borrador, con su cita al final
   const p = GPW.lib.get(pid || GPW.hlPid), n = notesOf(p).find(x => x.id === nid); if (!n) return;
@@ -38,10 +43,10 @@ async function sendNote() {   // lo seleccionado en Word, como nota del paper en
 }
 async function insertHl(aid, pid) {
   const p = GPW.lib.get(pid || GPW.hlPid), a = annsOf(p).find(x => x.id === aid); if (!a) return;
-  const o = docOpts(), en = o.lang === 'en', t = String(a.t).replace(/\s+/g, ' ').trim(), block = /^apa|^derecho/.test(o.style) && t.split(' ').length >= 40;
+  const o = docOpts(), en = o.lang === 'en', S = hlSecOn(a), raw = String(a.t).replace(/\s+/g, ' ').trim(), cs = lcSecIn(raw), t = lcSecStrip(a.sc ? lcSecRaw(raw) : raw, cs, S ? cs.find(x => nrm(x.w) === nrm(S.w) && x.y === S.y) : null), block = /^apa|^derecho/.test(o.style) && t.split(' ').length >= 40;
   await WD.insertQuote(block ? (/[.!?…]$/.test(t) ? t : t + '.') + ' ' : (en ? `“${t}” ` : `«${t}» `), block);
   const U = DS.get('gpq') || {}; U[aid] = 1; DS.set('gpq')(U);
-  await insertCite([p.id], [(a.ep ? 'cap. ' : '') + (a.p + 1)], 'p');
+  await insertCite([p.id], [a.ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a)], 'p', S ? {sec: [{w: S.w, y: S.y || '', ...(S.r ? {r: S.r} : {})}]} : {});
 }
 
 /* ---- v40.23: exportar a Typst. El lector del documento está en Rust (typst/conversor) compilado a WebAssembly (typst/gpapers/conversor.wasm):
@@ -163,7 +168,7 @@ Los datos de la portada (universidad, director, fecha...) se escriben en la cabe
 function openPdf(pid, loc) {
   const p = GPW.lib?.get(pid); if (!p) return;
   const n = p.pdf ? 1 : p.pdf2 ? 2 : 0; if (!n) return toast('Este paper no tiene PDF en GPaper.');
-  const pg = /cap|párr|sec|fig|tabla/i.test(loc || '') ? 0 : +(/\d+/.exec(loc || '') || [0])[0];
+  const pc = /cap|párr|sec|fig|tabla/i.test(loc || '') ? 0 : +(/\d+/.exec(loc || '') || [0])[0], pg = pc && annFilePg(p[pdfF(n)].ann || [], pc);   // la cita lleva la página impresa; el PDF se abre por la del archivo
   const u = new URL('../index.html', location.href); u.searchParams.set('vw', JSON.stringify({pj: GPW.pj, kind: 'paper', id: pid, n, ...(pg ? {pg} : {})}));
   window.open(u.href, '_blank'); return u.href;
 }
