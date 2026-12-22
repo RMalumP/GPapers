@@ -102,7 +102,7 @@ function lnUrlPop(url, R, k) {
   pp.hidden = false; lnPlace(pp, R, $(k === 'vw' ? '#vw' : '#ep'));
 }
 function lnUrlGo() { const u = LN.url; lnClose(); if (/^(https?|mailto):/i.test(u || '')) window.open(u, '_blank', 'noopener'); }
-async function lnUrlCopy() { const u = LN.url; lnClose(); if (u) copyOk(await clipText(u, $(VW.open ? '#vw' : '#ep')), 'Enlace copiado.'); }
+async function lnUrlCopy() { const u = LN.url; lnClose(); if (u) copyOk(await copyText(u, $(VW.open ? '#vw' : '#ep')), 'Enlace copiado.'); }
 async function lnPrev(t, R) {   // la vista previa del destino: el trozo de la página donde lleva, pintado aparte (no se mueve lo que lees)
   const pp = lnPop('vwLk'), p = VW.pages[t.i], gen = VW.gen; LN.t = t;
   pp.innerHTML = `<div class="vwpoph"><span class="vwk">🔗 Página ${t.i + 1}</span><button class="vwib" data-onclick="lnClose()" aria-label="Cerrar">✕</button></div>
@@ -267,7 +267,7 @@ function annFiltChips(all, f, fn) {   // los colores del filtro del panel (con s
 function lnSelText(ep) { const r = ep ? epSelRange() : vwSelRange(); return r ? r.toString().replace(/\s+/g, ' ').replace(/(\w)- (\w)/g, '$1$2').trim() : ''; }
 function lnSelMore(ep) {
   const r = ep ? epSelRange() : vwSelRange(); if (!r) return; const t = lnSelText(ep), bar = $(ep ? '#epSel' : '#vwSel').getBoundingClientRect();
-  let pg = 0; if (ep) { const s = r.startContainer.parentElement?.closest('section.epc'); pg = s ? +s.dataset.i : epLoc().i; } else { const L = vwRangeAnn(r); pg = L.length ? L[0].p : VW.cur; }
+  let pg; if (ep) { const s = r.startContainer.parentElement?.closest('section.epc'); pg = s ? +s.dataset.i : epLoc().i; } else { const L = vwRangeAnn(r); pg = L.length ? L[0].p : VW.cur; }
   LN.sel = {t: t.slice(0, 4000), pg, ep}; const w = t.split(/\s+/).filter(Boolean).length, one = w > 0 && w <= 3;
   const m = ep ? epMenu : vwMenu; if (ep) EP.menuR = bar; else VW.menuR = bar;
   m(bar, `${vfH('ustyle', `<button data-onmousedown="event.preventDefault()" data-onclick="lnSelStyle('u')" title="Con el color elegido, una línea debajo en vez de resaltar">U̲ Subrayar con una línea</button><button data-onmousedown="event.preventDefault()" data-onclick="lnSelStyle('x')">S̶ Tachar</button>`)}
@@ -426,7 +426,7 @@ function saySplit(s, base = 0, out = []) {   // frases [inicio, fin) de un texto
   while ((m = rx.exec(s))) { const e = m.index + m[0].length; add(a, e); a = e; }
   add(a, s.length); return out;
 }
-const sayWords = t => String(t || '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 5).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+const sayWords = t => String(t || '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 5).map(rxEsc).join('\\s*');
 async function sayPdfPage(i) {   // las frases de una página del PDF, con sus rectángulos (para marcarlas)
   const p = VW.pages[i]; if (!p || !VW.doc) return []; p.proxy ||= await VW.doc.getPage(i + 1); vwVp(p);
   const tc = await p.proxy.getTextContent(), it = []; let s = '';
@@ -668,7 +668,7 @@ function pzAt(x, y, el) {   // -1 anterior, 1 siguiente, 0 nada: según la casil
 }
 const pzMini = g => `<span class="pzmini" aria-hidden="true">${g.map(v => `<i class="${v < 0 ? 'pv' : v > 0 ? 'nx' : ''}"></i>`).join('')}</span>`;
 function pzMenu(ep) {
-  const o = pzGet(), cur = o.sel, me = `pzMenu(${ep ? 'true' : 'false'})`;
+  const o = pzGet(), cur = o.sel;
   const opt = (v, g) => `<button data-keep data-onclick="pzSet('${v}',${ep ? 'true' : 'false'})">${tick(cur === v)}${pzMini(g)}${pzName(v)}</button>`;
   const lab = v => v < 0 ? '◀ Anterior' : v > 0 ? 'Siguiente ▶' : '—';
   const ed = PZ_PRE[cur] ? '' : `<div class="ctxh">✎ ${pzName(cur)}: toca cada casilla para cambiarla</div>

@@ -125,7 +125,7 @@ function epMath(n) {
   s.attachShadow({mode: 'open'}).append(txt ? m : alt); return s;
 }
 function epSvg(n, ctx) {   // un dibujo SVG: como imagen (así no puede ejecutar nada ni pedir nada fuera); la carga epImgs, como las demás
-  const w = n.getAttribute('width') || '', h = n.getAttribute('height') || '', st = n.getAttribute('style') || '';
+  const w = n.getAttribute('width') || '', st = n.getAttribute('style') || '';
   if (!n.firstElementChild || /display\s*:\s*none/i.test(st) || /^0(\D|$)/.test(w)) return null;   // vacío o solo definiciones
   const c = n.cloneNode(true); for (const x of [...epTags(c, 'script'), ...epTags(c, 'foreignObject')]) x.remove();
   const k = 'svg:' + ctx.i + '-' + ctx.svg.size; ctx.svg.set(k, new Blob([new XMLSerializer().serializeToString(c)], {type: 'image/svg+xml'}));
@@ -269,7 +269,7 @@ function epClose(keep) {
 }
 function epDbChanged() { if (!EP.open || !EP.secs.length) return; epDrawAnn(); epBmShow(); if (EP.side) epSideDraw(); if (EP.pop && !epAnns().some(a => a.id === EP.pop)) epPopClose();
   else if (rdFloat(EP) && !EP.cmD) { const t = $('#epCm'); if (t) t.value = epAnns().find(a => a.id === EP.pop).m || ''; if (!$('#epPop').contains(document.activeElement)) epPopOpen(EP.pop); } }
-function epDownload() { const f = EP.file; if (!f) return; const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name || 'libro.epub'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+function epDownload() { const f = EP.file; if (!f) return; download(f, f.name || 'libro.epub', f.type); }
 async function epShare() { const f = EP.file; if (!f) return; try { await navigator.share({files: [new File([f], f.name || 'libro.epub', {type: 'application/epub+zip'})], title: epTitle()}); } catch (e) { if (e.name !== 'AbortError') epDownload(); } }
 const epCanShare = () => { try { return !!navigator.canShare && navigator.canShare({files: [new File([''], 'a.epub', {type: 'application/epub+zip'})]}); } catch (e) { return false; } };
 
@@ -447,7 +447,7 @@ function epColor(i) { if (rdFloat(EP)) { epUpd(EP.pop, {c: VW_COLORS[i][0]}); if
 function epColorShow() { document.querySelectorAll('#ep .vwtb .vwc').forEach(b => b.classList.toggle('on', +b.dataset.c === EP.color)); }
 function epSelColor(i) { EP.color = i; epColorShow(); epFromSel(i); }
 function epSelNote() { epFromSel(EP.color, true); }
-async function epSelCopy() { const r = epSelRange(); if (!r) return; const ok = await clipText(r.toString().replace(/\s+/g, ' ').trim(), $('#ep')); getSelection().removeAllRanges(); $('#epSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
+async function epSelCopy() { const r = epSelRange(); if (!r) return; const ok = await copyText(r.toString().replace(/\s+/g, ' ').trim(), $('#ep')); getSelection().removeAllRanges(); $('#epSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
 const epUpd = (id, o, quiet) => epMut(l => { const a = l.find(x => x.id === id); if (a) Object.assign(a, o, {up: vwNow()}); }, quiet);
 function epUndo() { epSaveComment(); getSelection().removeAllRanges(); undo(); }
 function epPopOpen(id, focus, side) {   // el menú de un subrayado (rdMenu, en js/visor-comun.js): en la ventanita o, con side, desplegado en su fila del panel
@@ -473,7 +473,7 @@ function epSaveComment() {
 }
 function epPopColor(i) { const id = EP.pop; if (!annColOnly()) { EP.color = i; epColorShow(); } epSaveComment(); epUpd(id, {c: VW_COLORS[i][0]}); if (!EP.popS) epPopOpen(id); }
 async function epPopDel() { const id = EP.pop; if (!id) return; EP.pop = null; EP.popS = false; $('#epPop').hidden = true; epMut(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }); toast('Subrayado borrado.', [{t: 'Deshacer', fn: () => undo()}], 4000); }
-async function epPopCopy() { const a = epAnns().find(x => x.id === EP.pop); if (a?.t) copyOk(await clipText(a.t, $('#ep')), 'Texto copiado.'); }
+async function epPopCopy() { const a = epAnns().find(x => x.id === EP.pop); if (a?.t) copyOk(await copyText(a.t, $('#ep')), 'Texto copiado.'); }
 function epToNote() {
   epSaveComment(); const a = epAnns().find(x => x.id === EP.pop), s = EP.src, p = s?.kind === 'paper' ? (D && D.id === s.id && $('#dlg').open ? D : db.papers.find(x => x.id === s.id)) : null; if (!a || !p) return;
   const note = {id: uid(), sectionId: p.sectionIds?.[0] || '', content: [a.t ? `«${a.t}» (cap. ${a.p + 1})` : `(cap. ${a.p + 1})`, a.m].filter(Boolean).join('\n\n')};
@@ -518,7 +518,7 @@ function epTocCur() { const s = $('#epSide'); if (!EP.side || EP.tab !== 'toc' |
   s.querySelectorAll('.vwtl').forEach((b, k) => b.classList.toggle('on', L.length ? L[k]?.i === cur : k === cur)); }
 const epExpList = () => { epSaveComment(); const f = EP.filt || ''; return epAnns().map(a => rdFull(EP, a)).filter(a => !f || (f === 'cm' ? a.m : a.c === f)); };
 const epPaperOf = () => EP.src?.kind === 'paper' ? db.papers.find(p => p.id === EP.src.id) : null;
-async function epExpCopy() { const L = epExpList(); if (!L.length) return; copyOk(await annCopy(annText(epPaperOf(), L, undefined, true)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'}.`, 2000); }
+async function epExpCopy() { const L = epExpList(); if (!L.length) return; copyOk(await copyText(annText(epPaperOf(), L, undefined, true)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'}.`, 2000); }
 function epExpNotes() {
   const P = epPaperOf(), L = epExpList(); if (!P || !L.length) return;
   if (!EP.filt) { if (annNoteSet(P, EP.src.n || 1, L)) { P.modified = vwNow(); logChange(P, 'Anotaciones del EPUB a las notas'); markDirty(); } return toast('Nota «Anotaciones del EPUB» al día en el paper.', [{t: 'Deshacer', fn: undo}], 4000); }
@@ -526,7 +526,7 @@ function epExpNotes() {
   toast('Añadidas como nota nueva del paper.', [{t: 'Deshacer', fn: undo}], 4000);
 }
 function epExpMd() { const L = epExpList(); if (!L.length) return; const P = epPaperOf(), head = `# ${epTitle()}\n\n${P?.authors?.length ? P.authors.join('; ') + (P.year ? ` (${P.year})` : '') + '\n\n' : ''}`;
-  download(head + annText(P, L, 'md', true) + '\n', (epTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown'); }
+  download(head + annText(P, L, 'md', true) + '\n', fileName(epTitle(), 80, 'anotaciones') + ' - anotaciones.md', 'text/markdown'); }
 
 /* ---- Buscar en el libro (sin distinguir mayúsculas ni tildes) ---- */
 const epFold = s => s.split('').map(c => (c.normalize('NFD')[0] || c).toLowerCase()[0] || c).join('');
@@ -622,11 +622,7 @@ function epAutoTick(t) {   // la velocidad va en líneas: con letra más grande,
 }
 
 /* ---- Menús, pantalla completa, teclado ---- */
-function epMenu(r, html) {
-  let m = $('#epMenu'); if (!m) { m = document.createElement('div'); m.id = 'epMenu'; m.className = 'vwfloat vwmenu'; $('#ep').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }
-  m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; r ||= EP.menuR = menuAnchor('#epMoreB'); m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
-  m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';
-}
+function epMenu(r, html) { rdDrop(EP, r, html); }
 function epMore(e) {
   e?.stopPropagation?.(); if (e?.currentTarget) EP.menuR = e.currentTarget.getBoundingClientRect(); const s = epSet(), P = epPaperOf();
   const mode = (EP.auto ? 'Automático' : s.mode === 'page' ? (s.two ? 'Doble página' : 'Página a página') : 'Seguido');

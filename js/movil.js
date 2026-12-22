@@ -149,11 +149,11 @@ function mvBuild() {
     d.insertAdjacentHTML('afterbegin', '<button class="mvdx" data-mv="dx" aria-label="Cerrar">✕</button>'); };
   document.querySelectorAll('dialog').forEach(d => new MutationObserver(() => dx(d)).observe(d, {childList: true, attributes: true, attributeFilter: ['open']}));
   // pulsación larga = clic derecho (en iPhone no existe; en Android ya lo hace el navegador y no se repite)
-  let lp = 0, lpEv = null, lpDone = false;
+  let lp = 0, lpDone = false;
   document.addEventListener('touchstart', e => {
     lpDone = false; if (!mvOn() || e.touches.length !== 1) return; const t = e.target.closest('[data-oncontextmenu]'); if (!t) return;
     const {clientX, clientY} = e.touches[0]; clearTimeout(lp);
-    lp = setTimeout(() => { lpDone = true; lpEv = t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX, clientY})); navigator.vibrate?.(15); }, 550);
+    lp = setTimeout(() => { lpDone = true; t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX, clientY})); navigator.vibrate?.(15); }, 550);
   }, {passive: true});
   ['touchmove', 'touchend', 'touchcancel'].forEach(k => document.addEventListener(k, () => clearTimeout(lp), {passive: true}));
   document.addEventListener('contextmenu', e => { if (e.isTrusted) clearTimeout(lp); if (e.isTrusted && lpDone && mvOn()) e.preventDefault(); }, true);

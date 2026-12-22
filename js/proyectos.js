@@ -129,7 +129,8 @@ async function bkRestore(i) {
    El primero es «main»: en Google Drive conserva los nombres de archivo de antes. */
 const PJ = {cur: 'main', list: [{id: 'main', name: isEn() ? 'My library' : 'Mi biblioteca', created: ''}], gone: []};   // gone: borrados aquí cuyos archivos de Drive aún hay que borrar
 const pjCur = () => PJ.list.find(p => p.id === PJ.cur);
-const pjFile = n => (String(n).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'papers') + '.json';   // nombre de su archivo JSON
+const pjSafe = (n, alt) => String(n).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || alt;
+const pjFile = n => pjSafe(n, 'papers') + '.json';   // nombre de su archivo JSON
 const pjNameFor = f => { const b = String(f || '').split(/[\\/]/).pop().replace(/\.json$/i, '').trim(); return !b ? (isEn() ? 'My library' : 'Mi biblioteca') : b === 'ejemplo_papers' ? (isEn() ? 'Example' : 'Ejemplo') : b.slice(0, 60); };
 const pjUnique = (n, skip) => { let o = n, i = 2; while (PJ.list.some(p => p.id !== skip && p.name.toLowerCase() === o.toLowerCase())) o = `${n} (${i++})`; return o; };
 const pjSave = () => BOOTED && !TAB.sat ? idb('readwrite', st => st.put({v: 1, cur: PJ.cur, list: PJ.list, gone: PJ.gone}, 'projects')).catch(() => {}) : Promise.resolve();

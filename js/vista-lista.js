@@ -21,7 +21,7 @@ const ZL_IC = {preprint: '📝', magacin: '🗞️', resena: '🧐', entrevista:
 const zlIcon = p => ZL_IC[p.type] || '📄';
 function zlAu(p) {   // como en los gestores de escritorio: «Bader», «Weir y Kessler», «Hare et al.»
   const a = p.authors.map(x => String(x).split(',')[0].trim()).filter(Boolean);
-  return a.length > 2 ? `${a[0]} et al.` : a.length === 2 ? `${a[0]} ${typeof isEn === 'function' && isEn() ? 'and' : 'y'} ${a[1]}` : a[0] || '';
+  return a.length > 2 ? `${a[0]} et al.` : a.length === 2 ? `${a[0]} ${isEn() ? 'and' : 'y'} ${a[1]}` : a[0] || '';
 }
 const zlKids = p => pNotes(p).length + pdfsOf(p).length + (p.shots?.length ? 1 : 0);
 const zlCols = C => `<colgroup>${C.map(k => `<col class="z-${k}"${ZL_W[k] ? ` style="width:${ZL_W[k]}"` : ''}>`).join('')}</colgroup>`;

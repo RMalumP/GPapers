@@ -82,14 +82,13 @@ async function txBuild() {   // Configuración → Datos: prepara el texto de to
   const have = new Set((await idb('readonly', st => st.getAllKeys(TX_RANGE())).catch(() => [])).map(k => k.slice(6)));
   const todo = L.filter(x => !have.has(x.key)); let done = 0, miss = 0, bad = 0;
   if (!todo.length) return toast('Ya está preparado el texto de todos los PDF y EPUB.', [], 3500);
-  let lib = null;
   for (const x of todo) {
     toast(`Preparando la búsqueda en los documentos… ${done + miss + bad + 1} de ${todo.length}`, [], 60000);
-    const file = await pdfKept(x.key, x.pf.name).catch(() => null) || (x.pf.from && await pdfKept(x.pf.from, x.pf.name).catch(() => null)) || PDF_FILES.get(x.key);
+    const file = await pdfHere(x.key, x.pf);
     if (!file) { miss++; continue; }
     try {
       if (isEpub(x.pf.name)) await txPut(x.key, x.pf.name, await txFromEpub(file));
-      else { lib ||= await vwLib(); const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false, enableXfa: false}).promise;
+      else { const doc = await pdfDoc(file);
         try { await txPut(x.key, x.pf.name, await txFromPdfDoc(doc)); } finally { doc.destroy(); } }
       done++;
     } catch (e) { bad++; }

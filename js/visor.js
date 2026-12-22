@@ -44,6 +44,8 @@ async function vwLib() {
   if (!PDFJS) { PDFJS = await import(vwUrl('pdf.min.mjs')); PDFJS.GlobalWorkerOptions.workerSrc = vwUrl('pdf.worker.min.mjs'); }
   return PDFJS;
 }
+const pdfTask = (L, buf) => L.getDocument({data: new Uint8Array(buf), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false, enableXfa: false});   // las opciones de PDF.js, iguales para todos
+const pdfDoc = async file => { const L = await vwLib(); return pdfTask(L, await file.arrayBuffer()).promise; };   // un PDF para leerlo por dentro (portada, título, texto…), sin el visor
 const vwPdfLib = () => PDFLIBP ??= window.PDFLib ? Promise.resolve(window.PDFLib) : new Promise((ok, ko) => {   // pdf-lib, solo para escribir el PDF anotado
   const s = document.createElement('script'); s.src = 'lib/pdf-lib.min.js'; s.onload = () => ok(window.PDFLib); s.onerror = () => { PDFLIBP = null; ko(Error('No se pudo cargar pdf-lib')); }; document.head.appendChild(s); });
 const vw$ = s => document.querySelector('#vw ' + s);
@@ -165,7 +167,7 @@ async function vwOpen(src, file) {
 }
 function vwLoadDoc(L, file) {
   return file.arrayBuffer().then(buf => {
-    const task = L.getDocument({data: new Uint8Array(buf), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false, enableXfa: false});
+    const task = pdfTask(L, buf);
     task.onPassword = (cb, why) => vwAskPass(why === 2).then(p => p == null ? task.destroy() : cb(p));
     return task.promise;
   });

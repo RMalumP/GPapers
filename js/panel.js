@@ -235,16 +235,16 @@ function rpCite(p) {
 async function rpCopy(k) {
   rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p) return;
   if (k === 'doi') return pmCopyLink(p.id);
-  if (k === 'cite') { const c = cite(p, {...ex(), style: mainSty()}); return copyOk(await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(c)}</p>`, citeTxt(c), document.body), 'Cita copiada.', 1800); }
+  if (k === 'cite') { const c = cite(p, {...ex(), style: mainSty()}); return copyOk(await copyCite(c, true, document.body), 'Cita copiada.', 1800); }
   const had = p.key, key = keyFix(p.id); if (!had) { dSync(p.id, ['key']); rpDraw(true); }
-  copyOk(await clipText(key, document.body), `Clave copiada: ${key}`, 2500);
+  copyOk(await copyText(key, document.body), `Clave copiada: ${key}`, 2500);
 }
 /* v0.62: los papers relacionados; un clic pasa a su ficha */
 const RP_RELN = 6;   // cuántos se ven de cada clase; los demás, en «Relaciones de…»
 function rpRel(p) {
   const get = L => [...new Set(L || [])].map(id => byId(db.papers).get(id)).filter(q => q && q !== p), by = db.papers.filter(q => q !== p && (q.refTo || []).includes(p.id));
   const G = [['Cita a', get(p.refTo)], ['Citado por', by], ['Relacionados', get(p.related)]].filter(([, L]) => L.length), n = G.reduce((s, [, L]) => s + L.length, 0);
-  const row = q => `<button class="rprl" data-onclick="rpRelGo('${q.id}')" title="${esc(q.title)}" translate="no"><span>${esc(q.alias || q.title) || '—'}</span><small>${esc([pmWho(q), q.year].filter(Boolean).join(' · '))}</small></button>`;
+  const row = q => `<button class="rprl" data-onclick="rpRelGo('${q.id}')" title="${esc(q.title)}" translate="no"><span>${esc(q.alias || q.title) || '—'}</span><small>${esc([zlAu(q), q.year].filter(Boolean).join(' · '))}</small></button>`;
   return {n, h: (G.map(([t, L]) => `<h4 class="rprh"><span>${t}</span> <small>(${L.length})</small></h4>${L.slice(0, RP_RELN).map(row).join('')}${L.length > RP_RELN ? `<button class="sm" data-onclick="viewRel('${p.id}')">Ver todos (${L.length})</button>` : ''}`).join('') || '<small class="empty">Sin relaciones todavía.</small>')
     + `<div class="rpgb">${n ? `<button class="sm" data-onclick="viewRel('${p.id}')" title="Tipo, nota y páginas de cada relación">Tipo, nota y páginas…</button>` : ''}<button class="sm" data-onclick="rpNotes('${p.id}','cls')" title="Añadir o quitar relaciones en el editor, aquí en el panel">✎ Relaciones</button></div>`};
 }
@@ -360,7 +360,7 @@ async function rpPrevFill(p) {
 async function rpPrevMake(p, c) {
   if (!isEpub(c.pf.name) && vwCan()) {
     const file = await covQuiet(c.key, c.pf).catch(() => null);
-    if (file) { let doc; try { const L = await vwLib(); doc = await L.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+    if (file) { let doc; try { doc = await pdfDoc(file);
       const pg = await doc.getPage(1), v = pg.getViewport({scale: 1}), s = Math.min(3, 900 / v.width), vp = pg.getViewport({scale: s}), cv = document.createElement('canvas');
       cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await pg.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp}).promise;
       return cv.toDataURL('image/jpeg', .85); } catch (e) {} finally { try { doc?.destroy(); } catch (e) {} } }

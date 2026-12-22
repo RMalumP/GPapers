@@ -80,7 +80,7 @@ async function covQuiet(key, pf) {   // el archivo, solo si se puede leer sin pr
 async function covMake(key, pf, file) {
   if (file && isEpub(pf.name)) { const bk = await epBook(file).catch(() => null), d = bk ? await epThumb(bk) : ''; if (d) await idb('readwrite', st => st.put({n: pf.name, d}, 'pdft:' + key)).catch(() => {}); return d; }   // EPUB: su portada
   if (!vwCan() || !file) return ''; let doc;
-  try { const L = await vwLib(); doc = await L.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+  try { doc = await pdfDoc(file);
     const d = await pdfPage1(doc); await idb('readwrite', st => st.put({n: pf.name, d}, 'pdft:' + key)).catch(() => {}); return d; }
   catch (e) { return ''; } finally { doc?.destroy(); }
 }
@@ -170,7 +170,7 @@ async function inboxScan(id, file) {   // miniatura, DOI y título probable de l
   let doc; try {
     let doi, guess;
     if (isEpub(file.name)) { const m = await epMeta(file); if (!m) return; if (m.thumb) await idb('readwrite', st => st.put(m.thumb, 'pdft:' + inKey(id))).catch(() => {}); doi = m.doi; guess = [m.title, m.authors.map(a => a.split(',')[0]).slice(0, 3).join(', ')].filter(Boolean).join(' · ').slice(0, 400); }
-    else { const L = await vwLib(); doc = await L.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+    else { doc = await pdfDoc(file);
       const th = await pdfPage1(doc); await idb('readwrite', st => st.put(th, 'pdft:' + inKey(id))).catch(() => {}); ({doi, title: guess} = await pdfSniffDoc(doc)); }
     const it = (db.inbox || []).find(x => x.id === id); if (!it) return;
     if ((doi && it.doi !== doi) || (guess && it.guess !== guess)) { if (doi) it.doi = doi; if (guess) it.guess = guess; it.up = new Date().toISOString(); markDirty(); }
@@ -274,7 +274,7 @@ async function syVisFolder(tok) {
    (los archivos de los proyectos que compartes). Lo que estaba suelto en «GPapers» se mueve a su sitio la primera vez que se toca;
    lo que hayas movido tú a otra carpeta no se toca. */
 const VIS_SHARED = 'Proyectos compartidos', VIS_SUB = new Map();   // subcarpeta → su id (en esta sesión)
-const visSafe = n => String(n || '').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+const visSafe = (n, max = 120) => String(n || '').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const visPjName = pj => visSafe(PJ.list.find(p => p.id === pj)?.name) || (pj === 'main' ? 'Mi biblioteca' : 'Proyecto');
 async function syVisSub(tok, name) {   // la subcarpeta «name» de «GPapers» (la busca o la crea)
   const root = await syVisFolder(tok), k = root + '/' + name; if (VIS_SUB.has(k)) return VIS_SUB.get(k);
@@ -318,7 +318,7 @@ async function syVisUp(tok, id, folder, name, bytes) {
   return u.json();
 }
 const visName = s => { if (s.it) return s.it.name; const p = s.p, a = (p.authors[0] || '').split(',')[0].trim();
-  return `${[a, p.year].filter(Boolean).join(' ')}${a || p.year ? ' - ' : ''}${p.alias || p.title}`.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + (s.n > 1 ? ` (${s.n})` : '') + (isEpub(s.pf.name) ? '.epub' : '.pdf'); };
+  return visSafe(`${[a, p.year].filter(Boolean).join(' ')}${a || p.year ? ' - ' : ''}${p.alias || p.title}`, 140) + (s.n > 1 ? ` (${s.n})` : '') + (isEpub(s.pf.name) ? '.epub' : '.pdf'); };
 let VIS_RUN = null; const VIS_IDS = new Map();   // una sola subida a la vez; el id de lo ya creado en esta sesión (para no duplicar si la ficha aún no lo tiene)
 function syPdfsVis(tok, m, pj = PJ.cur) { const run = (VIS_RUN || Promise.resolve()).then(() => syPdfsVis1(tok, m, pj)); VIS_RUN = run.catch(() => {}); return run; }
 async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive normal», ya anotado, si cambió desde la última vez (y no está abierto en el visor)
@@ -349,7 +349,7 @@ function setBibDrive(on) {
   if (syP().fileScope) { if (syAuto()) sySoon(800); return; }
   toast('Google te pedirá permiso para crear la carpeta «GPapers» en tu Drive (la app solo verá lo que ella crea).', [{t: 'Dar permiso', fn: syGrantFile}], 0, 'vis');
 }
-const bibVisName = () => String(pjCur()?.name || 'Mi biblioteca').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.bib';
+const bibVisName = () => visSafe(pjCur()?.name || 'Mi biblioteca') + '.bib';
 function bibVisText() {   // fija las claves que falten (una vez por paper) y devuelve el BibTeX del proyecto
   let n = 0; const used = keysUsed(); for (const p of db.papers) if (!p.key) { const k = keyNew(p, used); p.key = k; used.add(k.toLowerCase()); n++; }
   if (n) markDirty(); return bibtex(db.papers);
@@ -500,7 +500,7 @@ async function shotOpen(id, i = 0, ext = 'png', bajar = 0) {   // la imagen, den
   const s = db.papers.find(x => x.id === id)?.shots?.[i]; if (!s) return;
   const w = ext !== 'png' && !bajar ? window.open('', '_blank') : null; if (w) w.document.title = 'Captura…';
   const blob = async b => ext === 'html' ? new Blob([shotHtmlSafe(await b.text())], {type: 'text/html;charset=utf-8'}) : new Blob([b], {type: SHOT_MT[ext]});
-  const dar = u => { if (ext === 'png') return shotView(s, u); if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.download = `${s.name}.${ext}`; a.click(); } setTimeout(() => URL.revokeObjectURL(u), 120000); };
+  const dar = u => { if (ext === 'png') return shotView(s, u); if (w) w.location.href = u; else dlUrl(u, `${s.name}.${ext}`); setTimeout(() => URL.revokeObjectURL(u), 120000); };
   const loc = await shotLocal(s.key, ext);   // guardada sin Drive, en este navegador
   if (loc) return dar(URL.createObjectURL(await blob(loc)));
   if (!syAvail() || !syOn()) { w?.close(); return toast('Para ver la captura, conecta antes Google Drive (botón 🔄 de la cabecera).', [], 6000); }
@@ -556,8 +556,8 @@ async function regBaja() {
   try {
     const tok = await syToken(true), [f] = await syLs(tok, `name = '${REG_TXT}'`);
     if (!f) return toast('Aún no hay registro: la extensión lo empieza al guardar, apuntar o buscar algo.', [], 6000);
-    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text(), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + text], {type: 'text/plain;charset=utf-8'})); a.download = 'GPaper - registro de consultas.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const text = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).text();
+    download('\ufeff' + text, 'GPaper - registro de consultas.txt', 'text/plain;charset=utf-8');
     toast(`Descargado el registro de consultas (${Math.max(0, text.trim().split('\n').length - 2)} líneas).`, [], 5000);
   } catch (e) { toast('No se pudo leer el registro de consultas de Google Drive.', [], 6000); }
 }
@@ -784,10 +784,6 @@ function annText1(p, L, fmt, ep) {
   return L.map(a => { const ref = fmt === 'cite' && p ? annCite(p, a, ep) : `(${annPg(a, ep)})`;
     return (a.t ? `«${one(a.t)}» ${ref}` : ref) + (a.m ? '\n' + a.m.trim() : ''); }).join('\n\n');
 }
-async function annCopy(text) {
-  try { await navigator.clipboard.writeText(text); return true; }
-  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (dlgTop() || document.body).append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove(); return ok; }
-}
 function annNoteSet(P, n, L, fmt) {   // la nota «Anotaciones del PDF» de ese PDF (en el paper y, si su ficha está abierta, en el borrador)
   const id = annNoteId(P, n), pf = P[pdfF(n)], ep = isEpub(pf?.name), head = `Anotaciones del ${ep ? 'EPUB' : 'PDF'}${pf?.name ? ' «' + pf.name + '»' : ''}`;
   const content = L.length ? head + '\n\n' + annText(P, L, fmt, ep) : '';
@@ -807,7 +803,7 @@ function annAutoSync(src) {   // «Mantener al día»: tras cada cambio de las a
 }
 /* en el visor */
 function vwExpList() { vwSaveComment(); const all = vwAnns().map(a => rdFull(VW, a)); if (VW.pick?.size) return {L: all.filter(a => VW.pick.has(a.id)), part: true}; const f = VW.filt; return {L: f ? all.filter(a => f === 'cm' ? a.m : a.c === f) : all, part: !!f}; }
-async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; copyOk(await annCopy(annText(vwPaper(), L)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, 2500); }
+async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; copyOk(await copyText(annText(vwPaper(), L)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, 2500); }
 function vwExpNotes() {
   const {L, part} = vwExpList(), P = vwPaper(); if (!L.length) return; if (P) rdPgSave(VW, L);
   if (!P || VW.src.kind !== 'paper') return toast('Este PDF aún no tiene cita: créala primero (⋯ → Crear la cita) para tener sus notas.', [], 4500);
@@ -823,7 +819,7 @@ function vwExpNotes() {
   toast('Nota «Anotaciones del PDF» al día en el paper (se actualiza, no se repite).', [{t: 'Deshacer', fn: undo}], 3500);
 }
 function vwExpMd() { const {L} = vwExpList(); if (!L.length) return; const P = vwPaper(), head = `# ${vwTitle()}\n\n${P?.authors?.length ? P.authors.join('; ') + (P.year ? ` (${P.year})` : '') + '\n\n' : ''}`;
-  download(head + annText(P, L, 'md') + '\n', (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown'); }
+  download(head + annText(P, L, 'md') + '\n', fileName(vwTitle(), 80, 'anotaciones') + ' - anotaciones.md', 'text/markdown'); }
 function vwExpFmt(v) { setCfg('annFmt', v); }
 function vwPickToggle() { if (VW.popS) vwPopClose(); VW.pick = VW.pick ? null : new Set(); vwSideDraw(); }
 function vwPick(id) { if (!VW.pick) return vwJump(id, true); VW.pick.has(id) ? VW.pick.delete(id) : VW.pick.add(id); vwSideDraw(); }

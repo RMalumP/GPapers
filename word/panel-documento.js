@@ -12,7 +12,7 @@ function drawHl() {   // buscar en todos los subrayados y notas, filtrar por col
   if (!P.some(p => p.id === GPW.hlPid)) GPW.hlPid = P[0]?.id || '';
   $('#hlP').innerHTML = P.length ? P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.hlPid ? 'selected' : ''}${NT}>${esc(pName(p))} (${esc(p.year || sinA())}) · ${esc(shortT(p.alias || p.title, 6))}${GPW.docIds.has(p.id) ? ' ❝' : ''}</option>`).join('') : '<option value="">Ningún paper tiene subrayados ni notas</option>';
   const q = nrm($('#hlQ').value), col = GPW.hlCol, used = DS.get('gpq') || {}, W = q.split(' ').filter(Boolean), hit = t => W.every(w => nrm(t).includes(w));
-  const mark = t => { let h = esc(t); for (const w of W) if (w.length > 2) h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); return h; };
+  const mark = t => { let h = esc(t); for (const w of W) if (w.length > 2) h = h.replace(new RegExp('(' + rxEsc(w) + ')', 'ig'), '<mark>$1</mark>'); return h; };
   const one = (p, all) => { const A = annsOf(p).filter(a => (!col || a.c === col) && !(GPW.hlNew && used[a.id]) && (!W.length || hit(a.t + ' ' + (a.m || '')))), N = col ? [] : notesOf(p).filter(n => !W.length || hit(n.t + ' ' + n.s));
     if (all && !A.length && !N.length) return '';
     return (all ? `<div class="hlh"${NT}>${esc(pName(p))} (${esc(p.year || sinA())}) · ${esc(shortT(p.alias || p.title, 6))}</div>` : '')
@@ -77,7 +77,7 @@ async function conv() {
 const typEsc = t => String(t || '').replace(/[\\#*_`$<>@\[\]~]/g, '\\$&');
 async function exportTypst() {
   if (!GPW.lib) return toast('Conecta primero con tu biblioteca.');
-  const st = $('#tyCit').value, pl = $('#tyPl').value, C = docCites(), {P, bib, gpk} = await tyKeys();
+  const st = $('#tyCit').value, pl = $('#tyPl').value, C = docCites(), {bib, gpk} = await tyKeys();
   const [docx, cv, plant] = await Promise.all([WD.docx(), conv(), fetch(new URL('../typst/gpapers/plantilla.typ', location.href)).then(r => { if (!r.ok) throw Error('plantilla'); return r.text(); })]);
   const o = {gpc: C, gpk, gpn: docNoCite(), gpbs: DS.get('gpbs'), gp_style: docStyle(), bib: 'refs.bib', en: docOpts().lang === 'en', ...(st === 'texto' ? {estilo: 'texto'} : {})};
   const j = JSON.parse(new TextDecoder().decode(cv.call('convertir', docx, JSON.stringify(o))));
@@ -87,7 +87,7 @@ async function exportTypst() {
   files.push([nom + (isEn() ? '/README.txt' : '/LEEME.txt'), (isEn() ? TY_README : TY_LEEME).replace(/\n/g, '\r\n')]);
   if (bib) files.push([nom + '/refs.bib', bib + '\n']);
   for (const im of j.imagenes) { try { files.push([nom + '/' + im.archivo, cv.call('parte', docx, im.parte)]); } catch (e) { j.avisos.push('No se pudo sacar la imagen ' + im.parte); } }
-  const z = zipStore(files), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = nom + '-typst.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  download(zipStore(files), nom + '-typst.zip', 'application/zip');
   let dr = '';
   if (GPW.tok) try { await tySync(true); dr = ' El .bib queda en tu Drive.'; } catch (e) { j.avisos.push('No se pudo guardar el .bib en Drive: ' + e.message); }
   else j.avisos.push('Sin conectar con Google, el .bib no se ha guardado en Drive.');
@@ -108,7 +108,7 @@ async function exportLatex() {
   const files = [[nom + '/main.tex', j.tex], [nom + (isEn() ? '/README.txt' : '/LEEME.txt'), (isEn() ? TX_README : TX_LEEME).replace(/\n/g, '\r\n')]];
   if (bib && j.estilo) files.push([nom + '/refs.bib', bib + '\n']);
   for (const im of j.imagenes) { try { files.push([nom + '/' + im.archivo, cv.call('parte', docx, im.parte)]); } catch (e) { j.avisos.push('No se pudo sacar la imagen ' + im.parte); } }
-  const z = zipStore(files), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = nom + '-latex.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  download(zipStore(files), nom + '-latex.zip', 'application/zip');
   GPW.tyAv = j.avisos; expDone('LaTeX'); toast(`Descargado ${nom}-latex.zip: súbelo a Overleaf o compílalo con pdfLaTeX y Biber.` + (j.avisos.length ? ` ${j.avisos.length} avisos en Exportar.` : ''), 5000);
   if ($('#t-exp').classList.contains('on')) drawExp();
   return {files: files.map(f => f[0]), j};
@@ -386,7 +386,6 @@ function drawExp() {
   $('#expInfo').onchange = e => { if (e.target.tagName === 'SELECT') (GPW.expO ||= {})[e.target.id] = e.target.value; };
 }
 const expDone = what => { GPW.lastExp = tr(what) + (isEn() ? ', at ' : ', a las ') + new Date().toLocaleTimeString(uiLoc(), {hour: '2-digit', minute: '2-digit'}); if ($('#t-exp').classList.contains('on')) drawExp(); };
-const dlFile = (data, name, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 function zipNames(b) {   // los nombres de las partes de un .docx (directorio central del zip)
   const u16 = i => b[i] | b[i + 1] << 8, u32 = i => (u16(i) | u16(i + 2) << 16) >>> 0; let e = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (u32(i) === 0x06054b50) { e = i; break; }
@@ -419,7 +418,7 @@ async function exportClean() {   // copia para entregar: el .docx de ahora, sin 
     files.push([n, t ?? b]);
   }
   const nom = (docName().replace(/\.docx?$/i, '') || 'documento') + (isEn() ? ' (to hand in).docx' : ' (para entregar).docx');
-  dlFile(zipStore(files), nom, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  download(zipStore(files), nom, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   toast(`Descargado «${nom}»: las citas y la bibliografía van como texto normal.`, 5000); expDone('copia para entregar');
   return files;
 }
@@ -429,8 +428,8 @@ async function bibOnly(copy) {   // solo la bibliografía de este documento: tex
   const html = bibHtml(X), d = document.createElement('div'); d.innerHTML = html; const txt = [...d.querySelectorAll('p')].map(p => p.textContent.trim()).join('\r\n\r\n'), nom = docName().replace(/\.docx?$/i, '') || 'documento';
   if (copy) { try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([txt], {type: 'text/plain'})})]); } catch (e) { await navigator.clipboard.writeText(txt); }
     return toast(`${X.L.length} obras copiadas: pégalas donde quieras.`); }
-  if ($('#bbF').value === 'bib') { const {bib} = await tyKeys(); dlFile(bib + '\n', nom + '.bib', 'application/x-bibtex'); expDone('BibTeX'); return bib; }
-  dlFile('﻿' + txt + '\r\n', nom + (isEn() ? ' - bibliography.txt' : ' - bibliografía.txt'), 'text/plain;charset=utf-8'); expDone('bibliografía en texto'); return txt;
+  if ($('#bbF').value === 'bib') { const {bib} = await tyKeys(); download(bib + '\n', nom + '.bib', 'application/x-bibtex'); expDone('BibTeX'); return bib; }
+  download('﻿' + txt + '\r\n', nom + (isEn() ? ' - bibliography.txt' : ' - bibliografía.txt'), 'text/plain;charset=utf-8'); expDone('bibliografía en texto'); return txt;
 }
 
 /* ---- Lo citado, a Drive: GPaper lo enseña en la ficha de cada paper («Citado en…») ---- */

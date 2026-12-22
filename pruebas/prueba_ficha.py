@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     def shot(name, k):
         if shots: pg.evaluate("s => { $(s).scrollIntoView({block: 'start'}); $('#rpIn').scrollTop -= 60; }", blk(k)); pg.wait_for_timeout(150); pg.locator('#rp').screenshot(path=os.path.join(shots, name + '.png'))
     # ---- la cita y lo que se copia
-    pg.evaluate("window.CLIP = []; clipHtml = async (h, t) => { CLIP.push(['html', h, t]); }; clipText = async t => { CLIP.push(['text', t]); }; annCopy = async t => { CLIP.push(['text', t]); }; 0")
+    pg.evaluate("window.CLIP = []; copyRich = async (h, t) => { CLIP.push(['html', h, t]); }; copyText = async t => { CLIP.push(['text', t]); }; 0")
     eq('la cita sale en el estilo principal, igual que en el editor', pg.evaluate(f"[$('#rpIn .rpct').textContent, $('#rpIn .rpct i').textContent, $('#rpIn .rpcs').textContent]"), [pg.evaluate(f"citeTxt(cite({P1}, {{...ex(), style: 'apa'}}))"), 'Nature', "APA 7"])
     shot('ficha_cita', 'cite')
     pg.evaluate("db.settings.mainStyle = 'vancouver'; db.settings.export.style = 'apa'; render()"); van = pg.evaluate(f"citeTxt(cite({P1}, {{...ex(), style: mainSty()}}))")

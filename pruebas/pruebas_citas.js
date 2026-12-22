@@ -7,6 +7,7 @@ const code = `
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 ${src.match(/^const noAcc .*$/m)[0]}
 ${src.match(/^const norm .*$/m)[0]}
+${src.match(/^const rxEsc .*$/m)[0]}
 let OPT = {lang:'es', dateFmt:'long', vanAll:false, ppChap:true}; const ex = () => OPT; const uid = () => 'u' + Math.random().toString(36).slice(2);
 ${cut('const TYPES', 'function NEWF')}
 ${cut('/* ===== Citas', '/* ===== Persistencia')}

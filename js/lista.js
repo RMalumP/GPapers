@@ -248,7 +248,7 @@ function filtDraw() {   // chips de Secciones, Etiquetas y Lectura, con cuántos
   else stDraw(cS, nS, N);   // v40.59: en la barra, el árbol (js/arbol.js)
   $('#secF2').innerHTML = secC(0);
   { const on = bibOn() && bibL().length > 0; let fb = $('#fs-bib');   // secciones de bibliografía, en gris; «Sin apartado» para dejarla lista (el bloque solo existe con la función encendida)
-    if (on && !fb) { $('#fs-tag').insertAdjacentHTML('beforebegin', BIB_FS); fb = $('#fs-bib'); } else if (!on && fb) fb.remove();
+    if (on && !fb) { $('#fs-tag').insertAdjacentHTML('beforebegin', BIB_FS); } else if (!on && fb) fb.remove();
     if (on) { const cB = new Map(); let nB = 0; db.papers.forEach(p => { const s = bibOf(p); if (s) cB.set(s.id, (cB.get(s.id) || 0) + 1); else nB++; });
       $('#bibF').innerHTML = chip({name: 'Todas', color: BIB_GRAY}, !F.bibs.size && !F.noBib, 'bibFSet(\'\')', 0, '', N) + bibL().map(s => `<span class="cw" data-bib="${s.id}">${chip({name: s.name, color: BIB_GRAY}, F.bibs.has(s.id), `bibFSet('${s.id}')`, 0, '', cB.get(s.id) || 0)}</span>`).join('') + chip({name: 'Sin apartado', color: BIB_GRAY}, F.noBib, 'bibNoF()', 0, '', nB); }
     else { F.bibs.clear(); F.noBib = false; } }
@@ -717,7 +717,7 @@ function selAllP() { db.papers.forEach(p => SEL.add(p.id)); render(); }
    en un solo panel compacto. Lectura, valoración, etiquetas y secciones se aplican al momento y el panel se queda abierto. */
 function selMenu(e) { ctxShow(e, selMenuHTML()); $('#ctx').classList.add('selm'); }
 function selMenuHTML() {
-  const v = visible().length, n = db.papers.length, k = SEL.size, S = selPapers(), b = (on, t, ti, c) => `<button${c ? ` class="${c}"` : ''} data-onclick="${on}"${ti ? ` title="${ti}"` : ''}>${t}</button>`;
+  const v = visible().length, n = db.papers.length, k = SEL.size, b = (on, t, ti, c) => `<button${c ? ` class="${c}"` : ''} data-onclick="${on}"${ti ? ` title="${ti}"` : ''}>${t}</button>`;
   let h = `<div class="ctxh">☑ Selección${k ? ` · <b>${k}</b> ${k === 1 ? 'elegido' : 'elegidos'}` : ''}</div><div class="smr">${b('selVisible();selRedraw()', `☑ Los que se ven (${v})`, 'Seleccionar los papers que se ven')}${b('selAllP();selRedraw()', `☑ Todo el proyecto (${n})`, 'Seleccionar todos los papers del proyecto')}</div>`;
   return k ? h + selBodyHTML() : h;
 }
@@ -849,8 +849,7 @@ const docxRuns = (s, sz) => {   // *cursiva* y **negrita** (y \* literal) → ru
     out.push(`<w:r>${b || i || sz ? `<w:rPr>${b ? '<w:b/>' : ''}${i ? '<w:i/>' : ''}${sz ? `<w:sz w:val="${sz}"/>` : ''}</w:rPr>` : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`); }
   return out.join(''); };
 function exDocx(L, o) {
-  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', P = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const body = [];
+  const body = [], P = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`;
   for (const S of exSecs(L, o)) {
     if (S.h) body.push(P(S.sub ? `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${xesc(S.h)}</w:t></w:r>` : `<w:r><w:t xml:space="preserve">${xesc(S.h)}</w:t></w:r>`, S.sub ? '<w:spacing w:before="200" w:after="120"/>' : '<w:pStyle w:val="Heading1"/>'));
     if (S.lines) { S.lines.forEach(l => body.push(P(docxRuns(l), '<w:spacing w:after="40"/>'))); continue; }
@@ -963,33 +962,22 @@ function exRows(L, o) {   // filas del CSV: una por paper. Las páginas van con 
     ['Fecha de creación', p => String(p.created || '').slice(0, 10)], ['Cita', p => citeTxt(cite(p, {...o, style: M}))], ...o.notes ? [['Notas', p => pNotes(p).map(n => `[${noteLabel(n)}] ${mdPlain(n.content.trim())}`).join('\n')]] : []];
   return [C.map(c => tr(c[0])), ...L.map(p => C.map(c => c[1](p)))];
 }
-async function exCopy() { if (ex().fmt === 'csv') { const ok = await clipText(csvText(exRows(exList(), ex()), '\t').slice(1), $('#ex')); keysFix(); $('#exMsg').textContent = ok ? 'Copiado ✓ · pégalo en la hoja de cálculo' : 'No se pudo copiar'; return; }   // con tabuladores: al pegar, cada dato va a su celda
+async function exCopy() { if (ex().fmt === 'csv') { const ok = await copyText(csvText(exRows(exList(), ex()), '\t').slice(1), $('#ex')); keysFix(); $('#exMsg').textContent = ok ? 'Copiado ✓ · pégalo en la hoja de cálculo' : 'No se pudo copiar'; return; }   // con tabuladores: al pegar, cada dato va a su celda
   const t = $('#exText'), ok = await copyText(t.value, $('#ex')); t.select(); $('#exMsg').textContent = !ok ? 'No se pudo copiar' : 'Copiado ✓' + (keysFix() ? ' · claves de cita fijadas' : ''); }
 const copyOk = (ok, msg, ms = 1500) => toast(ok ? msg : 'No se pudo copiar.', [], ok ? ms : 4000);   // el aviso de después de copiar: solo dice que está copiado si es verdad
-async function clipHtml(html, text, host) {   // HTML + texto: al pegar en Word o Docs conserva el formato. Devuelve si se ha copiado
-  try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'})})]); return true; }
-  catch { const d = document.createElement('div'); d.contentEditable = true; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; host.appendChild(d);
-    const r = document.createRange(); r.selectNodeContents(d); const g = getSelection(); g.removeAllRanges(); g.addRange(r); const ok = document.execCommand('copy'); g.removeAllRanges(); d.remove(); return ok; }
-}
-async function clipText(t, host) {   // devuelve si se ha copiado
-  try { await navigator.clipboard.writeText(t); return true; } catch {}
-  const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; host.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok;
-}
 /* ---- Copiar como cita: el código vive en js/citar.js y se carga la primera vez que se usa ---- */
 let CITAR_P = null;
 const citarJs = () => CITAR_P ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'js/citar.js'; s.onload = ok; s.onerror = () => { CITAR_P = null; s.remove(); ko(Error('No se pudo cargar «Copiar como cita» (¿sin conexión?).')); }; document.head.append(s); });
 function copyAsCite(src, i) { citarJs().then(() => citarCopy(src, i)).catch(e => toast(e.message, [], 4000)); }
 async function exCopyRich() {   // con sangría francesa, para pegar en Word o Docs
   const L = exList(), o = ex(), t = $('#exText').value;   // con lo que se haya corregido en la vista previa
-  $('#exMsg').textContent = await clipHtml(t === exText(L, o) ? exHtml(L, o) : exHtmlEd(t, L, o), t, $('#ex')) ? 'Copiado con formato ✓' : 'No se pudo copiar';
+  $('#exMsg').textContent = await copyRich(t === exText(L, o) ? exHtml(L, o) : exHtmlEd(t, L, o), t, $('#ex')) ? 'Copiado con formato ✓' : 'No se pudo copiar';
 }
 async function exSave() {
   const o = ex(), L = exList(), [lbl, mime] = EXF[o.fmt]; if (!L.length) return say('No hay nada que exportar.');
   const text = o.fmt === 'doc' ? wordDoc(L, o) : o.fmt === 'docx' ? exDocx(L, o) : o.fmt === 'csv' ? csvText(exRows(L, o)) : $('#exText').value;
   const ext = o.fmt === 'csl' ? 'json' : o.fmt; keysFix();
-  try { if (FSA) { const h = await showSaveFilePicker({suggestedName: 'citas.' + ext, types: [{description: lbl, accept: {[mime]: ['.' + ext]}}]}); await writeTo(h, text); }
-    else download(text, 'citas.' + ext, mime); }
-  catch (e) { if (e.name !== 'AbortError') say('Error al guardar: ' + e.message); }
+  await saveText(text, 'citas.' + ext, mime, ext, lbl);
 }
 document.querySelectorAll('dialog:not(#dlg)').forEach(d => {   // todas las ventanas se cierran con un clic fuera (sin tocar la de edición que haya debajo); la de editar paper guarda al salir, más abajo
   d.addEventListener('mousedown', e => bdDown = outside(e, d));

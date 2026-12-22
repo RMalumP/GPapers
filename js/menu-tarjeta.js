@@ -8,7 +8,6 @@
    - Lectura y estrellas cambian el paper sin cerrar el menú. */
 let PM = '';   // id del paper del menú abierto
 const pmP = () => db.papers.find(p => p.id === PM);
-const pmWho = p => { const a = (p.authors || []).map(x => String(x).split(',')[0].trim()).filter(Boolean); return !a.length ? '' : a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} ${isEn() ? 'and' : 'y'} ${a[1]}` : `${a[0]} et al.`; };
 function pmOpen(e, id) {
   const b = e.target.closest?.('button'); PM = id; ctxShow(e, pmHTML()); const m = $('#ctx'); m.classList.add('pm'); m.setAttribute('role', 'menu'); pmPlace(b);
   m.querySelector('button')?.focus({preventScroll: true});
@@ -29,7 +28,7 @@ function pmDraw1(sub) {
 }
 function pmHTML() {
   const p = pmP(); if (!p) return ''; const id = p.id, D = pdfsOf(p), b = (on, ic, t, k, cls) => `<button role="menuitem"${cls ? ` class="${cls}"` : ''} data-onclick="${on}">${ic} <span class="pmt">${t}</span>${k ? `<span class="k">${k}</span>` : ''}</button>`;
-  const who = pmWho(p), ty = rpType(p), sub = [who && `<span translate="no">${esc(who)}</span>`, p.year && `<span translate="no">${esc(p.year)}</span>`, ty && `<span>${esc(ty)}</span>`].filter(Boolean).join(' · ');
+  const who = zlAu(p), ty = rpType(p), sub = [who && `<span translate="no">${esc(who)}</span>`, p.year && `<span translate="no">${esc(p.year)}</span>`, ty && `<span>${esc(ty)}</span>`].filter(Boolean).join(' · ');
   const pdf1 = D.length ? `<button data-onclick="ctxClose();pdfOpen('${id}',${D[0]},event)">${isEpub(p[pdfF(D[0])].name) ? '📘' : '📄'}<span>${isEpub(p[pdfF(D[0])].name) ? 'Abrir EPUB' : 'Abrir PDF'}</span></button>`
     : `<button data-onclick="pmAttach('${id}')">📎<span>Adjuntar PDF</span></button>`;
   let h = `<div class="pmh"><b translate="no">${esc(p.alias || p.title || 'Sin título')}</b>${sub ? `<small>${sub}</small>` : ''}</div>`
@@ -68,7 +67,7 @@ function pmSec(sid) {
   pmSet(p => { const i = p.sectionIds.indexOf(sid), n = secById(sid)?.name || '?'; i < 0 ? p.sectionIds.push(sid) : p.sectionIds.splice(i, 1); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${n}`); return true; });
   render(); pmDraw('sec');   // puede entrar o salir de la lista (secciones elegidas en la barra) y cambian las cuentas
 }
-async function pmCopy(text, msg) { ctxClose(); copyOk(await annCopy(text), msg, 1800); }
+async function pmCopy(text, msg) { ctxClose(); copyOk(await copyText(text), msg, 1800); }
 function pmCopyBib(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(bibtex([p]), 'BibTeX copiado.'); }
 function pmCopyLink(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(p.doi ? `https://doi.org/${p.doi}` : p.url, p.doi ? 'DOI copiado.' : 'Enlace copiado.'); }
 function pmWeb(id) { const p = db.papers.find(x => x.id === id); ctxClose(); if (p?.url && /^https?:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener'); }
@@ -90,9 +89,6 @@ function pmOA(id) { if (pmEdit(id)) oaFill(); }
 async function pmAttach(id) {   // elegir un PDF o EPUB y enlazarlo al primer hueco libre (como al soltarlo sobre la tarjeta)
   ctxClose();
   try {
-    let file, h;
-    if (FSA) { [h] = await showOpenFilePicker({types: PDF_T}); file = await h.getFile(); }
-    else file = await new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = DOC_ACC; i.onchange = () => res(i.files[0] || null); i.oncancel = () => res(null); i.click(); });
-    if (file) await docAttach(id, file, h);
+    const {file, h} = await docPick(); await docAttach(id, file, h);
   } catch (e) { if (e.name !== 'AbortError') say(e.message); }
 }

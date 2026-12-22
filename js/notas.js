@@ -312,8 +312,7 @@ function lkDraw() {
   $('#lk').innerHTML = `<h2>${esc(shortTxt(p.alias || p.title))}</h2><button class="pri lkr" data-onclick="lkInsert('[[p:${p.id}]]')">🔗 Enlazar al paper</button><div class="ctxh">…o a una de sus notas:</div>${p.notes.filter(n => n.content.trim()).map(n => `<button class="lkr" data-onclick="lkInsert('[[n:${n.id}]]')"><b>${esc(secName(n.sectionId))}</b> · ${esc(shortTxt(n.content.replace(LINK_RX, '')).slice(0, 60))}</button>`).join('') || '<small>Este paper no tiene notas.</small>'}<div class="row" style="margin-top:12px"><button data-onclick="put(LK,'pid','',lkDraw)">← Volver</button><button data-onclick="$('#lk').close()">Cancelar</button></div>`;
 }
 function lkSearch() {
-  const q = norm($('#lkQ').value), L = db.papers.filter(p => p.id !== edP(LK.key)?.id && (!q || norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q))).slice(0, 10);
-  $('#lkR').innerHTML = L.map(p => `<button class="lkr" data-onclick="put(LK,'pid','${p.id}',lkDraw)">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
+  const me = edP(LK.key)?.id; $('#lkR').innerHTML = papFind(norm($('#lkQ').value), p => p.id !== me, 10, 'lkr', p => `put(LK,'pid','${p.id}',lkDraw)`);
 }
 /* ===== v0.40.84: la pestaña «Notas» del editor: una barra para buscar en las notas del paper, filtrar por sección y plegar o desplegar todo
    (sin redibujar: lo escrito y el cursor se quedan como están). Las notas «Anotaciones del PDF» se ven como lista de citas con su página
@@ -506,13 +505,7 @@ function svMarkQ(root) {   // resalta lo buscado (sin distinguir mayúsculas ni 
   const q = norm(SV.q).trim(); if (!q || !root) return;
   const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: t => t.parentElement.closest('.svnx, .svpt2') && !t.parentElement.closest('mark') ? 1 : 2}), T = [];
   while (W.nextNode()) T.push(W.currentNode);
-  for (const t of T) {
-    const v = t.nodeValue, flat = [...v].map(c => norm(c) || c).join('');   // norm por letra: mismos índices que el texto
-    if (flat.length !== v.length) continue; let i = flat.indexOf(q); if (i < 0) continue;
-    const fr = document.createDocumentFragment(); let at = 0;
-    while (i >= 0) { fr.append(v.slice(at, i)); const m = document.createElement('mark'); m.textContent = v.slice(i, i + q.length); fr.append(m); at = i + q.length; i = flat.indexOf(q, at); }
-    fr.append(v.slice(at)); t.replaceWith(fr);
-  }
+  markTxt(T, q);
 }
 document.addEventListener('click', e => {   // «Solo el principio»: un clic en una nota la abre entera (y otro la vuelve a recoger)
   const x = e.target.closest?.('#svB.svcmp .svnx'); if (!x || e.target.closest('a,button') || String(getSelection?.() || '').trim()) return; x.classList.toggle('open');
@@ -563,11 +556,13 @@ const svMarkdown = () => `# ${svTitle()}\n\n` + (SV.group !== 'paper'
 const svHtml = () => `<div style="font-family:'Times New Roman',serif;font-size:12pt"><h1 style="font-size:16pt">${esc(svTitle())}</h1>${SV.group !== 'paper'
   ? svGroups().map(({s, it}) => `<h2 style="font-size:13pt">${esc(svGName(s))}</h2>${it.map(({p, n}) => `<p style="margin-bottom:0"><b>${esc(p.alias || p.title)}</b> <i>(${esc(svAuth(p))})</i>${esc(svLblG(n) + svTagsTxt(n))}</p><div>${md(n.content)}</div>`).join('')}`).join('')
   : svData().map(({p, ns}) => `<h2 style="font-size:13pt;margin-bottom:0">${esc(p.alias || p.title)}</h2><p style="margin-top:0"><i>${esc(svAuth(p))}</i></p>${ns.map(n => `<div>${SV.sec ? '' : `<b>[${esc(noteLabel(n))}]</b>`}${esc(svTagsTxt(n))} ${md(n.content)}</div>`).join('')}`).join('')}</div>`;
-async function copyText(text, host) {
+/* Copiar al portapapeles, para toda la app: devuelven si se ha copiado. host: dónde va el elemento de apoyo cuando el navegador no deja usar
+   navigator.clipboard (tiene que estar dentro de la ventana abierta; si no se dice, la de encima). */
+async function copyText(text, host = dlgTop() || document.body) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
-  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:-9999px'; (host || document.body).appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:-9999px;top:0'; host.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
 }
-async function copyRich(html, text, host) {   // HTML + texto: al pegar en Word o Docs conserva el formato
+async function copyRich(html, text, host = dlgTop() || document.body) {   // HTML + texto: al pegar en Word o Docs conserva el formato
   try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'})})]); return true; } catch {}
   const d = document.createElement('div'); d.contentEditable = true; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; host.appendChild(d);
   const r = document.createRange(); r.selectNodeContents(d); const g = getSelection(); g.removeAllRanges(); g.addRange(r); const ok = document.execCommand('copy'); g.removeAllRanges(); d.remove(); return ok;

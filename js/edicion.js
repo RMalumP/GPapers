@@ -49,7 +49,6 @@ function drawD() {
     h += blk('tags', 'Etiquetas', db.tags.map(t => chip(t, D.tagIds.includes(t.id), `toggleT('${t.id}')`)).join('') || '<p class="empty">No hay etiquetas. Créalas con «Gestionar etiquetas».</p>', true);
   }
   if (fold) {
-    const chips = (ids, color, del) => ids.map(id => db.papers.find(p => p.id === id)).filter(Boolean).map(p => chip({name: shortTxt(p.alias || p.title) + (del ? ' ✕' : ''), color}, 1, del ? `${del}('${p.id}')` : '')).join('');
     const by = db.papers.filter(q => (q.refTo || []).includes(D.id)).map(q => q.id);
     const RK = {rel: ['Relacionado', '#6b45c2', 'relDel'], ref: ['Cita a', '#0f8b8d', 'refDel'], by: ['Citado por', '#888888', '']};   // una sola lista, con el tipo de cada relación
     const rows = [...D.related.map(id => ['rel', id]), ...D.refTo.map(id => ['ref', id]), ...by.map(id => ['by', id])].map(([k, id]) => [k, db.papers.find(p => p.id === id)]).filter(x => x[1]);
@@ -90,7 +89,7 @@ function akTog(i) { const a = String(D.authors[i] || '').trim(); if (!a) return;
   if (isEnt(a, D.authorType, K) !== (v === 'entidad')) K[a] = v; if (Object.keys(K).length) D.auKind = K; else delete D.auKind; akPaint(); dPrevPaint(); }
 let dPrevT = 0;
 function dPrevPaint() {   // vista previa de la cita en el estilo principal, al pie de «Datos»
-  const el = $('#dPrev'); if (!el || !D) return; const M = mainSty(); let t = '';
+  const el = $('#dPrev'); if (!el || !D) return; const M = mainSty(); let t;
   try { t = D.cites[M] ?? STYLES[M].fn(D) ?? ''; } catch { t = ''; }
   el.innerHTML = t ? ceHtml(t) : '<i>Rellena el título y los autores para ver la cita.</i>';
 }

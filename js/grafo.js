@@ -305,7 +305,7 @@ function grExport(fmt) {
   if (fmt === 'svg') return download(txt, 'relaciones.svg', 'image/svg+xml');
   const sc = Math.min(2, 8000 / Math.max(b.w, b.h)), img = new Image(), url = URL.createObjectURL(new Blob([txt], {type: 'image/svg+xml'}));
   img.onload = () => { const cv = document.createElement('canvas'); cv.width = Math.round(b.w * sc); cv.height = Math.round(b.h * sc); const x = cv.getContext('2d'); x.scale(sc, sc); x.drawImage(img, 0, 0, b.w, b.h); URL.revokeObjectURL(url);
-    cv.toBlob(bl => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'relaciones.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); };
+    cv.toBlob(bl => download(bl, 'relaciones.png', 'image/png'), 'image/png'); };
   img.onerror = () => { URL.revokeObjectURL(url); say('No se pudo preparar la imagen.'); }; img.src = url;
 }
 function grHelp(on) {   // sin relaciones: qué es esta función y cómo empezar, atenuado porque es un texto provisional; on = pedido con el botón ❓ (con relaciones), sin atenuar

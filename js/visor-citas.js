@@ -264,7 +264,7 @@ async function lcCitesRead(N, colsAt, L, {links = null, alive = () => true, slee
     const lk = links?.get(i); if (lk?.length) {
       let prev = null; const seg = all.flatMap(l => (l.m ||= lcMap(l.sg || [l])) && l.m.M.map(m => ({m, l})));
       for (const a of [...lk].sort((a, b) => Math.abs(a.y0 - b.y0) < 4 ? a.x0 - b.x0 : a.y0 - b.y0)) {
-        const cy = (a.y0 + a.y1) / 2; if (!a.t || a.t.i < first.i || a.t.i > last.i) { prev = null; continue; }
+        if (!a.t || a.t.i < first.i || a.t.i > last.i) { prev = null; continue; }
         let s = ''; const H = []; for (const {m, l} of seg) { const g = m.g, gy = (g.y0 + g.y1) / 2; if (gy < a.y0 - 2 || gy > a.y1 + 2 || g.x1 <= a.x0 + .3 || g.x0 >= a.x1 - .3) continue; const n = m.b - m.a, w = g.x1 - g.x0 || 1, V = lcAdv(g, l.m.t.slice(m.a, m.b)), near = x => { const f = (x - g.x0) / w; let k = 0; while (k < n && Math.abs(V[k + 1] - f) <= Math.abs(V[k] - f)) k++; return k; }, p0 = near(a.x0), p1 = near(a.x1); if (p1 > p0) { s += l.m.t.slice(m.a + p0, m.a + p1); H.push(l); } }
         s = s.trim(); if (!s) { prev = null; continue; }
         if (numd) { const ns = lcNumsIn(s, 0, maxN); if (!ns.length || !/^[\s\d,;.()[\]–—\-−‐‑‒]+$/.test(s)) continue; cand.push({i, r: a, bo: H[0].bo, ns: [...new Set(ns.flatMap(x => x.ns))], kd: 'lnk', lbl: s.replace(/^[\s,;([]+|[\s,;)\]]+$/g, '')}); continue; }
@@ -350,17 +350,16 @@ function lcSecRaw(t) {   // lo mismo sin saber qué citas tiene (en Word, de un 
   const N = String.raw`\d{1,3}(?:\s?[,–—-]\s?\d{1,3})*`;
   return String(t || '').replace(new RegExp(String.raw`\s*\[${N}\]`, 'g'), '').replace(new RegExp(String.raw`([\p{L}]+)([.,;:)”»]*)${N}(?=[\s.,;:)]|$)`, 'gu'), (m, w, p) => w.length > 3 && /\p{Ll}$/u.test(w) || p && w.length > 1 && !/^(figs?|tabs?|eqs?|secs?|pp|cap|vol|nos?|núm|art|n)$/i.test(w) ? w + p : m).replace(/\s+([.,;:)])/g, '$1').trim();
 }
-const lcRxE = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function lcSecStrip(t, cs, sel = null) {   // el texto sin las marcas de sus citas: los números siempre (fuera del artículo no dicen nada); «(Smith, 2010)», solo si es la que se pone detrás (sel)
   t = String(t || ''); const num = cs.filter(c => c.kd !== 'ay'), nset = new Set(num.flatMap(c => lcNumsIn(c.lbl).flatMap(x => x.ns))), all = g => { const L = lcNumsIn(g).flatMap(x => x.ns); return L.length > 0 && L.every(n => nset.has(n)); };
   const done = new Set();
   for (const c of num) if (c.kd === 'sup' && c.gt && !done.has(c.bf + '|' + c.gt)) {
-    done.add(c.bf + '|' + c.gt); const g = lcRxE(c.gt).replace(/\s+/g, '').replace(/([,;–—‐‑‒−-])/g, '\\s*$1\\s*');
-    for (let n = c.bf.length; n >= 1; n = n > 4 ? n - 3 : n - 1) { const b = c.bf.slice(-n), rx = new RegExp((n === c.bf.length || t.startsWith(b) ? '' : '^') + '(' + lcRxE(b).replace(/\s+/g, '\\s+') + ')\\s*' + g + '(?!\\d)', 'u'); if (rx.test(t)) { t = t.replace(rx, '$1'); break; } }
+    done.add(c.bf + '|' + c.gt); const g = rxEsc(c.gt).replace(/\s+/g, '').replace(/([,;–—‐‑‒−-])/g, '\\s*$1\\s*');
+    for (let n = c.bf.length; n >= 1; n = n > 4 ? n - 3 : n - 1) { const b = c.bf.slice(-n), rx = new RegExp((n === c.bf.length || t.startsWith(b) ? '' : '^') + '(' + rxEsc(b).replace(/\s+/g, '\\s+') + ')\\s*' + g + '(?!\\d)', 'u'); if (rx.test(t)) { t = t.replace(rx, '$1'); break; } }
   }
   if (num.some(c => c.kd === 'brk')) t = t.replace(/\s*\[([\d\s,;–—‐‑‒−-]+)\]/g, (m, g) => all(g) ? '' : m).replace(/\s*\[[\d\s,;–—-]*$/, '');
   if (num.some(c => c.kd === 'par')) t = t.replace(/\s*\(([\d\s,;–—‐‑‒−-]+)\)/g, (m, g) => all(g) ? '' : m);
-  if (sel?.lbl && sel.kd === 'ay') { const L = lcRxE(sel.lbl.replace(/^[(\s]+|[)\s]+$/g, '')).replace(/\s+/g, '\\s+');
+  if (sel?.lbl && sel.kd === 'ay') { const L = rxEsc(sel.lbl.replace(/^[(\s]+|[)\s]+$/g, '')).replace(/\s+/g, '\\s+');
     t = t.replace(new RegExp(String.raw`\s*\((?:see|e\.g\.,?|cf\.|véase|ver|p\. ej\.,?)?\s*${L}(?:,?\s*(?:pp?\.|p[aá]gs?\.)\s*[\d–-]+)?\s*(?:\)|$)`, 'u'), ''); }
   return t.replace(/\s+([.,;:)])/g, '$1').replace(/\s+/g, ' ').trim();
 }

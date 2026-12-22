@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.66.1: código repetido y sin uso, fuera
+
+Solo por dentro: la app hace lo mismo que antes.
+
+- **Una función donde había varias**: copiar al portapapeles (`copyText()` y `copyRich()`), copiar una cita (`copyCite()`), abrir un PDF para leerlo (`pdfDoc()`), descargar (`download()`), nombres de archivo (`fileName()`, `visSafe()` y `pjSafe()`), textos en expresiones regulares (`rxEsc()`), autores cortos (`zlAu()`), elegir un PDF (`docPick()`), buscar un paper para enlazarlo (`papFind()`), resaltar lo buscado (`markTxt()`), importar una referencia escrita (`vxRefImp()`), la palabra bajo el cursor del visor y su menú desplegable (`rdDrop()`).
+- **Los nombres de los datos en el historial** salen de la misma tabla que los del editor, con sus excepciones.
+- **Quitado lo que no se usaba**: `syPlain()`, `shOf()` y las variables que se guardaban y no se leían.
+- **Configuración**: una mayúscula de más en la explicación del modo Sencillo.
+
 ## v0.66.0: arreglos de la revisión completa y funciones nuevas
 
 ### El editor no pierde nada al guardar
