@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.50.0: secciones, notas generales y adjuntos, también en la ficha
+
+- **Secciones**: «✎ Secciones» en el panel «▥ Ficha» enseña todas; un clic en cada una la pone o la quita.
+- **Notas generales**: tienen su propio bloque en la ficha (antes solo salían si no había resumen) y se editan ahí con la misma barra de formato, plantillas y enlaces que en el editor. Esc, Ctrl+Intro o un clic fuera guarda; «Cancelar» las deja como estaban.
+- **Adjuntos**: «+ Subir PDF o EPUB» (o soltar el archivo ahí) y ✕ para quitar uno, con «Deshacer». Si tiene anotaciones, pregunta antes.
+- Todo pasa también al editor si está abierto con ese paper. Si el editor tiene cambios sin guardar en las notas generales, se sigue en él para no perderlos.
+
 ## v0.49.0: línea fija entre la vista previa del PDF y la ficha
 
 - Panel «▥ Ficha»: una línea de lado a lado separa la vista previa del PDF de los datos. Con 📌, esa línea se queda fija y marca el tope donde desaparece el texto al desplazar la ficha, con la vista previa arriba o abajo. Antes, los títulos parecían cortados por un fallo.
