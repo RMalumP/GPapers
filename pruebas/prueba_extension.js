@@ -98,7 +98,7 @@ async function rutas(ctx) {
   const ext = path.join(DIST, 'chrome'); fs.mkdirSync(ext); execSync(`cd ${ext} && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('.')" ${path.join(DIST, 'gpapers-chrome.zip')}`);
   eq('se hacen el .zip de Chrome y el .xpi de Firefox', fs.readdirSync(DIST).filter(f => /\./.test(f)).sort(), ['gpapers-chrome.zip', 'gpapers-firefox.xpi']);
   const mf = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'))), mff = JSON.parse(execSync(`python3 -c "import zipfile,sys; print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())" ${path.join(DIST, 'gpapers-firefox.xpi')}`).toString());
-  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'captura.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
+  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'motor.js', 'captura.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
 
   const ctx = await chromium.launchPersistentContext('', {channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], locale: 'es-ES', viewport: {width: 1100, height: 800}, deviceScaleFactor: CAP ? 2 : 1});
   await rutas(ctx);
@@ -123,9 +123,9 @@ async function rutas(ctx) {
   await art.reload(); await art.waitForTimeout(600);
   eq('con «leer sin pulsar» en ⚙, el icono se enciende y dice el tipo (ART: artículo)', await sw.evaluate(async t => [await chrome.action.getBadgeText({tabId: t}), await chrome.action.getTitle({tabId: t})], tabId), ['ART', 'Guardar este artículo en GPaper']);
   eq('sin conectar, avisa y ofrece conectar', await pop.evaluate(() => [!$('aviso').hidden, $('aviso').textContent.includes('Conectar')]), [true, true]);
-  await pop.evaluate(() => { window.__cb = []; navigator.clipboard.writeText = t => (window.__cb.push(t), Promise.resolve()); });
+  await pop.evaluate(() => { window.__cb = []; navigator.clipboard.writeText = t => (window.__cb.push(t), Promise.resolve()); navigator.clipboard.write = async L => { window.__cbH = await (await L[0].getType('text/html')).text(); window.__cb.push(await (await L[0].getType('text/plain')).text()); }; });
   await pop.selectOption('#fEst', 'vancouver'); await pop.click('#bCopiar'); await pop.waitForFunction(() => window.__cb.length);
-  eq('📋 Copiar cita en el estilo elegido (de doi.org)', await pop.evaluate(() => [window.__cb[0], $('bCopiar').textContent]), ['Cita de 10.1234/jsr.2021.77 en vancouver', '✓ Copiada']);
+  eq('📋 Copiar cita en el estilo elegido (con el motor de GPaper)', await pop.evaluate(() => [window.__cb[0], $('bCopiar').textContent]), ['García A, Smith B. Memory consolidation during sleep. Journal of Sleep Research [Internet]. 2021 mar;30(2):101-118. Disponible en: https://doi.org/10.1234/jsr.2021.77', '✓ Copiada']);
   await pop.selectOption('#fEst', 'apa');
   if (CAP) await pop.screenshot({path: path.join(CAP, '1_guardar_paper.png')});
   await pop.click('#fNotaD summary'); await pop.fill('#fNota', 'Para el capítulo 2');
@@ -179,7 +179,7 @@ async function rutas(ctx) {
   eq('cada DOI de la lista, con su título, autor y año (de CrossRef)', await pop.evaluate(() => [...$('resL').querySelectorAll('li label')].map(d => d.textContent)), ['Primer artículo de la listaRuiz, Gil · 2020 · 10.5555/uno', 'Segundo artículoMora · 2021 · 10.5555/dos']);
   CSL['10.5555/uno'] = {type: 'article-journal', title: 'Primero', DOI: '10.5555/uno'}; CSL['10.5555/dos'] = {type: 'article-journal', title: 'Segundo', DOI: '10.5555/dos'};
   await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 6000}).catch(() => {});
-  eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPaper los añade al sincronizar.', 3]);
+  eq('guarda los dos con los datos de sus DOI', [await pop.textContent('#estado'), nombres('gpapers-web-').length], ['✓ Guardados 2 papers. GPaper los añade al sincronizar. Deshacer', 3]);
   eq('… y quedan como «llevados» (no se marcan otra vez)', await pop.evaluate(() => [$('resL').querySelectorAll('input:disabled').length, $('resL').textContent.includes('✓ llevado a GPaper'), $('bGuardar').disabled]), [2, true, true]);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabId}`); await pop.waitForSelector('#ficha:not([hidden])'); await pop.waitForTimeout(900);
   eq('con la biblioteca leída, ofrece sus secciones y etiquetas', await pop.evaluate(() => [[...$('fSec').options].map(o => o.textContent), [...$('fTagL').options].map(o => o.value)]), [['Sin sección', 'Capítulo 1', '\u00a0\u00a0\u00a0↳ Apartado', 'Capítulo 2'], ['sueño']]);
@@ -318,7 +318,7 @@ async function rutas(ctx) {
   await sw.evaluate(t => alMenu({menuItemId: 'importar', linkUrl: 'https://revista.ejemplo.org/refs.bib'}, {id: t, index: 0}), tabId); await new Promise(r => setTimeout(r, 1200));
   eq('＋ importar un enlace .bib (cada referencia, aparte)', nombres('gpapers-web-').length - w1, 6);
   await sw.evaluate(async t => { await chrome.scripting.executeScript({target: {tabId: t}, func: () => { navigator.clipboard.writeText = x => (window.__cb = x, Promise.resolve()); }}); await alMenu({menuItemId: 'copiarCita'}, {id: t, index: 0}); }, tabId); await new Promise(r => setTimeout(r, 600));
-  eq('«Copiar la cita» desde el clic derecho', await sw.evaluate(t => chrome.action.getTitle({tabId: t}), tabId), 'GPaper: Cita copiada: Cita de 10.1234/jsr.2021.77 en apa');
+  eq('«Copiar la cita» desde el clic derecho', await sw.evaluate(t => chrome.action.getTitle({tabId: t}), tabId), 'GPaper: Cita copiada: García, A. y Smith, B. (2021). Memory consolidation during sleep. Journal of Sleep Research, 30(2), 101-118. https://doi');
   const ris = await ctx.newPage(); await ris.goto('https://revista.ejemplo.org/cita.ris'); await ris.waitForTimeout(500);
   const tabRis = await sw.evaluate(async () => (await chrome.tabs.query({url: 'https://revista.ejemplo.org/cita.ris'}))[0].id);
   await pop.goto(`chrome-extension://${id}/popup.html?tab=${tabRis}`); await pop.waitForSelector('#bFich:not([hidden])', {timeout: 5000}).catch(() => {});
@@ -364,7 +364,7 @@ async function rutas(ctx) {
   eq('los nombres de la lista, como autores', await pop.evaluate(() => [nombreCsl('JA Smith'), nombreCsl('Smith JA'), nombreCsl('García, Ana'), nombreCsl('Juan Pérez García')]), [{family: 'Smith', given: 'JA'}, {family: 'Smith', given: 'JA'}, {family: 'García', given: 'Ana'}, {family: 'Pérez García', given: 'Juan'}]);
   const wM = nombres('gpapers-web-').length; CSL['10.5555/lucid.2017'] = {type: 'article-journal', title: 'Lucid dreams and memory', author: [{family: 'Mora', given: 'Diego'}], issued: {'date-parts': [[2017]]}, 'container-title': 'Dreaming', DOI: '10.5555/lucid.2017'};
   await pop.click('#bGuardar'); await pop.waitForFunction(() => /Guardados 4/.test(document.getElementById('estado').textContent), null, {timeout: 15000}).catch(() => {});
-  eq('lleva los 4 marcados a GPaper', [await pop.textContent('#estado'), nombres('gpapers-web-').length - wM], ['✓ Guardados 4 papers. GPaper los añade al sincronizar.', 4]);
+  eq('lleva los 4 marcados a GPaper', [await pop.textContent('#estado'), nombres('gpapers-web-').length - wM], ['✓ Guardados 4 papers. GPaper los añade al sincronizar. Deshacer', 4]);
   const jM = nombres('gpapers-web-').slice(-0).map(n => JSON.parse([...STORE.values()].find(f => f.name === n).body.toString())).filter(j => j.from === 'Navegador' && /ejemplo\.org\/(dormir|adol|mayores)|10\.5555\/lucid/.test(j.url));
   eq('sin DOI (ni en CrossRef por el título): con los datos de la lista; con DOI: los del DOI', jM.map(j => [j.csl.title, j.csl.author?.[0]?.family, j.csl.issued?.['date-parts']?.[0]?.[0], j.csl['container-title'] || j.csl.publisher || '']).sort(),
     [['Dormir poco y la memoria', 'Díaz', 2016, ''], ['El sueño en adolescentes', 'Ruiz', 2019, ''], ['Lucid dreams and memory', 'Mora', 2017, 'Dreaming'], ['Memoria y siesta en mayores', 'Vela', 2020, 'Gerontology']]);
@@ -384,7 +384,7 @@ async function rutas(ctx) {
   const wF = nombres('gpapers-web-').length; pop.once('dialog', d => d.accept());
   await pop.setInputFiles('#resFich', {name: 'scopus.bib', mimeType: 'text/plain', buffer: Buffer.from(BIB2)});
   await pop.waitForFunction(() => /Guardados 2/.test(document.getElementById('estado').textContent), null, {timeout: 8000}).catch(() => {});
-  eq('📂 Importar un archivo .bib: cada referencia aparte', [await pop.textContent('#estado'), nombres('gpapers-web-').length - wF], ['✓ Guardados 2 papers. GPaper los añade al sincronizar.', 2]);
+  eq('📂 Importar un archivo .bib: cada referencia aparte', [await pop.textContent('#estado'), nombres('gpapers-web-').length - wF], ['✓ Guardados 2 papers. GPaper los añade al sincronizar. Deshacer', 2]);
   pop.once('dialog', d => d.accept()); await pop.click('#bResVac'); await pop.waitForTimeout(500);
   eq('«Vaciar» empieza otra vez con lo que se ve', await pop.evaluate(() => [$('resL').children.length, $('resProg').textContent.startsWith('Esta página')]), [2, true]);
   await pm.close(); await gm.close();

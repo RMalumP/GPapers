@@ -603,18 +603,31 @@ const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.sh
 const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
 function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
   return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
-    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name}))};
+    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf, ...(p.key ? {key: p.key} : {})})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name})),
+    cit: {mainStyle: mainSty(), export: db.settings.export, customStyles: db.settings.customStyles, customTypes: db.settings.customTypes, citeFmt: db.settings.citeFmt, citePg: db.settings.citePg}};   // v0.51: las citas de la extensión, con tu estilo y sus Detalles
 }
+async function extAbre(m) {   // v0.51: «Abrir en GPaper» de la extensión: el paper, en su proyecto
+  if (m.pj !== PJ.cur) await pjOpen(m.pj); if (m.pj !== PJ.cur || !db.papers.some(p => p.id === m.id)) { toast('Ese paper ya no está en este proyecto.', [], 4000); return false; }
+  if (rpCan()) { if (!RP.on) rpToggle(true); rpPick(m.id); } else openPaper(m.id); return true;
+}
+function extDeshaz(m) {   // «Deshacer» de la extensión: lo que acaba de guardar, a la papelera
+  if (m.pj !== PJ.cur) return []; const L = (Array.isArray(m.ids) ? m.ids : []).filter(id => db.papers.some(p => p.id === id)); if (!L.length) return [];
+  lastRecAt = 0; L.forEach(trashPaper); markDirty(); render(); toast(`${L.length === 1 ? 'Un paper' : L.length + ' papers'} a la papelera, desde la extensión.`, [{t: 'Deshacer', fn: undo}], 6000); return L;
+}
+function extAjustes(m) { for (const c of ['webBtn', 'showWebs']) if (typeof m[c] === 'boolean') db.settings[c] = m[c]; markDirty(); render(); return true; }   // sin Drive, los ajustes «En GPaper» llegan directos
 async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf, shotHtml}}] → los ids que se han recogido
   const C = webCtx(PJ.cur), ok = [];
   for (const it of items) { if (!it || it.pj !== PJ.cur || !it.j || it.j.kind !== 'web') continue; try { webIn(C, it.j, it.files || {}); ok.push(it.id); } catch (e) { console.debug('[extensión]', e); } }
   await webFin(C); return ok;
 }
 window.addEventListener('message', async e => {
-  if (e.source !== window || e.origin !== location.origin || !e.data || e.data.gpExt !== 1) return;
-  const m = e.data, di = r => window.postMessage({gpApp: 1, re: m.n, ...r}, location.origin);
+  const arch = location.protocol === 'file:'; if (e.source !== window || (!arch && e.origin !== location.origin) || !e.data || e.data.gpExt !== 1) return;
+  const m = e.data, di = r => window.postMessage({gpApp: 1, re: m.n, ...r}, arch ? '*' : location.origin);   // abierta desde un archivo no hay origen: el mensaje va a esta misma ventana
   if (TAB.passive) return di({error: 'pasiva'});   // una pestaña satélite (PDF en otra pestaña) no recoge nada
   if (m.q === 'hola' || m.q === 'resumen') return di({r: extResumen()});
+  if (m.q === 'abre') return di({r: await extAbre(m)});
+  if (m.q === 'deshaz') return di({r: extDeshaz(m)});
+  if (m.q === 'ajustes') return di({r: extAjustes(m)});
   if (m.q === 'entrega') return di({r: await extLocal(Array.isArray(m.items) ? m.items : [])});
 });
 /* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento

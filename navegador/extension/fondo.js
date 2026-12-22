@@ -1,5 +1,5 @@
 /* GPaper para el navegador: proceso de fondo. Lleva el acceso a Google, guarda en Drive, baja los PDF y enciende el icono. */
-if (typeof importScripts === 'function' && typeof GP === 'undefined') importScripts('comun.js', 'captura.js');   // Chrome (service worker); en Firefox, comun.js va antes en el manifiesto
+if (typeof importScripts === 'function' && typeof GP === 'undefined') importScripts('comun.js', 'motor.js', 'captura.js');   // Chrome (service worker); en Firefox, van antes en el manifiesto
 
 /* ---- Icono: «+» verde si la página tiene un paper, «PDF» si es un PDF ---- */
 B.runtime.onMessage.addListener((m, s, responder) => {
@@ -21,7 +21,7 @@ async function aviso(m, tabId) {   // el icono: «+» paper, «PDF», «.bib», 
 /* ---- Índice de lo que ya tienes (DOI y títulos del proyecto elegido), para el icono. Se rehace al abrir la ventana y cada media hora ---- */
 async function enIndice(doi, titulo) {
   const {indice, pj = 'main'} = await B.storage.local.get(['indice', 'pj']);
-  if ((!indice || indice.pj !== pj || Date.now() - indice.at > 30 * 60000) && !enIndice.va) { enIndice.va = true; token().then(t => t && biblioteca(t, pj)).catch(() => {}).finally(() => enIndice.va = false); }
+  if ((!indice || indice.pj !== pj || Date.now() - indice.at > 30 * 60000) && !enIndice.va) { enIndice.va = true; token().then(t => t ? biblioteca(t, pj) : bibLocal(pj)).catch(() => {}).finally(() => enIndice.va = false); }
   if (!indice || indice.pj !== pj) return false;
   const d = normDoi(doi), t = normTit(titulo); return !!((d && indice.dois.includes(d)) || (t && t.length > 12 && indice.tits.includes(t)));
 }
@@ -95,7 +95,7 @@ async function conectar(trabajo) {   // abre la ventanita para entrar; el trabaj
   }
   const {waf} = await B.storage.local.get('waf');
   if (waf === 'si') { const t = await tokFlujo(true); if (t) { await hacerPendiente(); return {ok: true}; } }
-  const {web} = await B.storage.local.get('web'), url = (web || GP.web) + 'navegador/conectar.html#extension';
+  const {web} = await B.storage.local.get('web'), url = (/^https:/.test(web || '') ? web : GP.web) + 'navegador/conectar.html#extension';
   const {ventana} = await ses.get('ventana');
   if (ventana) try { await B.windows.update(ventana, {focused: true}); return {abierta: true}; } catch (e) {}
   const w = await B.windows.create({url, type: 'popup', width: 440, height: 560, focused: true});
@@ -117,7 +117,8 @@ async function hacerPendiente(tabId) {
 /* ---- Biblioteca: proyectos, secciones, etiquetas y lo que ya tienes (para avisar de duplicados) ---- */
 async function proyectos(tok) {
   const [f] = await drvLs(tok, `name = '${GP.idx}'`);
-  const L = f ? ((await drvJson(tok, f.id)).idx?.projects || []).filter(p => p && /^[a-z0-9]+$/.test(p.id) && typeof p.name === 'string' && !p.del) : [];
+  const ix = f ? (await drvJson(tok, f.id)).idx : null; if (ix?.settings) await B.storage.local.set({cit: citAjustes(ix.settings)});   // v1.8: el estilo principal y sus Detalles, para las citas
+  const L = f ? (ix?.projects || []).filter(p => p && /^[a-z0-9]+$/.test(p.id) && typeof p.name === 'string' && !p.del) : [];
   if (!L.some(p => p.id === 'main')) L.unshift({id: 'main', name: 'Proyecto principal'});
   return L.map(p => ({id: p.id, name: p.name}));
 }
@@ -139,7 +140,7 @@ async function biblioteca(tok, pj) {
   await B.storage.local.set({indice: {pj, at: Date.now(), dois: full.papers.map(p => p.doi).filter(Boolean), tits: full.papers.map(p => normTit(p.title)).filter(Boolean)}});
   return full;
 }
-const resumen = d => ({papers: (d?.papers || []).map(p => ({id: p.id, doi: normDoi(p.doi), title: p.title || '', pdf: !!p.pdf})),   // solo lo necesario
+const resumen = d => ({papers: (d?.papers || []).map(p => ({id: p.id, doi: normDoi(p.doi), title: p.title || '', pdf: !!p.pdf, ...(p.key ? {key: p.key} : {})})),   // solo lo necesario
   sections: (d?.sections || []).map(s => ({id: s.id, name: s.name, ...(typeof s.parentId === 'string' && s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: (d?.tags || []).map(t => ({id: t.id, name: t.name}))});
 
 /* ---- Bajar un PDF (con las cookies del navegador, para el acceso por la universidad) ---- */
@@ -199,8 +200,8 @@ const tipoTxt = c => c ? (TIPOS[c.type] || 'Paper') : 'PDF';
 /* ---- v1.3: entrega directa a GPaper abierto en este navegador (app-puente.js), además de Drive. Lo guardado espera aquí (IndexedDB de la extensión)
    hasta que GPaper lo recoge; con copia en Drive, como mucho 2 días (después lo trae Drive) ---- */
 const colaDb = () => new Promise((ok, ko) => { const r = indexedDB.open('gpapers-cola', 1); r.onupgradeneeded = () => r.result.createObjectStore('items', {keyPath: 'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
-async function colaOp(modo, f) { const db = await colaDb(); return new Promise((ok, ko) => { const t = db.transaction('items', modo), st = t.objectStore('items'); let r; Promise.resolve(f(st)).then(x => r = x); t.oncomplete = () => { db.close(); ok(r?.result ?? r); }; t.onerror = () => { db.close(); ko(t.error); }; }); }
-const colaPon = it => colaOp('readwrite', st => st.put({...it, at: Date.now()})).catch(() => {});
+async function colaOp(modo, f) { const db = await colaDb(); return new Promise((ok, ko) => { const t = db.transaction('items', modo), st = t.objectStore('items'); let r; Promise.resolve(f(st)).then(x => r = x); t.oncomplete = () => { db.close(); ok(r instanceof IDBRequest ? r.result : r); }; t.onerror = () => { db.close(); ko(t.error); }; }); }
+const colaPon = (it, unica) => colaOp('readwrite', st => st.put({...it, at: Date.now()})).catch(e => { if (unica) throw Error('No queda sitio en este navegador para guardarlo (' + (e?.message || e) + ').'); });   // unica: sin Drive es la única copia, así que un fallo se dice
 async function colaDe(pj) {
   const L = await colaOp('readonly', st => st.getAll()).catch(() => []) || [], viejo = Date.now() - 2 * 864e5;
   const caducos = L.filter(x => x.drive && x.at < viejo); if (caducos.length) await colaOp('readwrite', st => caducos.forEach(x => st.delete(x.id))).catch(() => {});
@@ -209,27 +210,67 @@ async function colaDe(pj) {
 const aUrl = b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); });
 async function colaPara(pj, max = 30) {   // para la pestaña de GPaper: los archivos en data: URL (los mensajes de la extensión no llevan Blob)
   const L = (await colaDe(pj)).slice(0, max), out = [];
-  for (const x of L) { const files = {drive: !!x.drive}; for (const k of ['pdf', 'shotPng', 'shotPdf', 'shotHtml']) if (x.files?.[k] instanceof Blob && x.files[k].size < 40 * 1048576) files[k] = await aUrl(x.files[k]); out.push({id: x.id, pj: x.pj, j: x.j, files}); }
+  for (const x of L) { const files = {drive: !!x.drive}; for (const k of COLA_F) if (x.files?.[k] instanceof Blob) files[k] = {size: x.files[k].size, type: x.files[k].type}; out.push({id: x.id, pj: x.pj, j: x.j, files}); }
   return out;
 }
+/* v1.8: los archivos van a trozos (un mensaje de la extensión no puede pasar de 64 MB): antes, uno de más de 40 MB no llegaba y se perdía */
+const COLA_F = ['pdf', 'shotPng', 'shotPdf', 'shotHtml'], TROZO = 8 * 1048576;
+async function colaTrozo(id, k, i) { const x = COLA_F.includes(k) && await colaOp('readonly', st => st.get(String(id))), b = x?.files?.[k]; if (!(b instanceof Blob)) throw Error('Ese archivo ya no está en la extensión.'); return aUrl(b.slice(i * TROZO, (i + 1) * TROZO)); }
+async function appTabs() {   // las pestañas con GPaper: gpaper.es y las de este ordenador que hayas aceptado
+  const T = await B.tabs.query({}).catch(() => []), out = []; for (const t of T) if (!/\/navegador\//.test(t.url || '') && await esMiApp(t.url)) out.push(t); return out;
+}
 async function colaEntrega() {   // avisa a las pestañas de GPaper abiertas de que hay algo para recoger
-  const T = await B.tabs.query({url: GP.apps}).catch(() => []);
-  for (const t of T) B.tabs.sendMessage(t.id, {tipo: 'appRecoge'}).catch(() => {});
+  for (const t of await appTabs()) B.tabs.sendMessage(t.id, {tipo: 'appRecoge'}).catch(() => {});
 }
 async function deApp(m) {   // pregunta a una pestaña de GPaper abierta (resumen de la biblioteca, proyectos)
-  const T = await B.tabs.query({url: GP.apps}).catch(() => []);
-  for (const t of T) { try { const r = await B.tabs.sendMessage(t.id, m); if (r) return r; } catch (e) {} }
+  for (const t of await appTabs()) { try { const r = await B.tabs.sendMessage(t.id, m); if (r) return r; } catch (e) {} }
   return null;
+}
+
+/* ---- v1.8: sin Google Drive y con GPaper cerrado: lo último que dijo GPaper (secciones, etiquetas y lo que tienes, por proyecto) se recuerda aquí,
+   y lo que espera a que lo recoja también cuenta como tuyo ---- */
+async function resumenGuarda(r) {
+  if (!r || !Array.isArray(r.papers) || typeof r.pj !== 'string') return; const {locLib = {}} = await B.storage.local.get('locLib');
+  locLib[r.pj] = {at: Date.now(), papers: r.papers, sections: r.sections || [], tags: r.tags || []};
+  for (const k of Object.keys(locLib).sort((a, b) => locLib[b].at - locLib[a].at).slice(8)) delete locLib[k];
+  await B.storage.local.set({locLib, locPj: r.proyectos || [], ...(r.cit ? {cit: citAjustes(r.cit)} : {})});
+}
+async function bibLocal(pj = 'main') {
+  const a = await deApp({tipo: 'appResumen'}); if (a) await resumenGuarda(a);
+  const {locLib = {}} = await B.storage.local.get('locLib'), c = locLib[pj], cola = await colaDe(pj); if (!c && !cola.length) return null;
+  const papers = [...(c?.papers || [])], ya = new Set(papers.map(p => p.id));
+  for (const x of cola) if (!ya.has(x.id) && !x.j.link) papers.push({id: x.id, doi: normDoi(x.j.csl?.DOI), title: x.j.csl?.title || '', pdf: !!x.j.pdf, espera: true});
+  await B.storage.local.set({indice: {pj, at: Date.now(), dois: papers.map(p => p.doi).filter(Boolean), tits: papers.map(p => normTit(p.title)).filter(Boolean)}});
+  return {papers, sections: c?.sections || [], tags: c?.tags || [], abierto: !!(a && a.pj === pj)};
+}
+async function abreApp(m) {   // abre GPaper (o pasa a su pestaña) y, si se pide, un paper en él
+  const {web} = await B.storage.local.get('web'), T = await appTabs();
+  if (m.id) await ses.set({abrir: {pj: m.pj || 'main', id: String(m.id), at: Date.now()}});
+  if (T[0]) { await B.tabs.update(T[0].id, {active: true}); B.windows.update(T[0].windowId, {focused: true}).catch(() => {}); B.tabs.sendMessage(T[0].id, {tipo: 'appRecoge'}).catch(() => {}); }
+  else await B.tabs.create({url: web || GP.web});
+  return true;
+}
+async function deshacer(h) {   // lo último guardado: lo que GPaper aún no ha recogido se borra aquí y en Drive; lo que ya recogió, se lo pide a GPaper (va a su papelera)
+  const tok = h.subidos?.length ? await token() : null, faltan = [...(h.ids || [])], enDrive = new Set(); let n = 0;
+  for (const id of h.ids || []) {
+    const enCola = await colaOp('readonly', st => st.get(id)).catch(() => null); if (enCola) await colaOp('readwrite', st => st.delete(id)).catch(() => {});
+    for (const x of tok ? (h.subidos || []).filter(x => x.id === id) : []) { const ok = await drv(tok, '/drive/v3/files/' + x.f, {method: 'DELETE'}).then(() => true, () => false); if (ok && x.json) enDrive.add(id); }   // el .json sigue en Drive: GPaper no lo ha recogido por ahí
+    if (enCola) enDrive.add(id);
+  }
+  if (faltan.length) { const r = await deApp({tipo: 'appDeshaz', pj: h.pj, ids: faltan}); n += r?.length || 0; for (const id of faltan.splice(0)) if (!r?.includes(id)) { if (enDrive.has(id)) n++; else faltan.push(id); } }
+  await B.storage.local.remove('indice'); const {cache} = await B.storage.local.get('cache'); if (cache?.[h.pj]) { delete cache[h.pj]; await B.storage.local.set({cache}); }
+  return {n, faltan: faltan.length};
 }
 
 const capNombre = (it, d = new Date()) => `Captura ${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()} - ` + String(it.titulo || it.ref?.csl?.title || (it.url || '').replace(/^https?:\/\//, '')).replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110);
 /* ---- Guardar: un archivo por paper en la carpeta privada; GPaper lo añade al sincronizar ---- */
 async function guardar(trabajo, progreso = () => {}) {
   const tok = await token();   // v1.3: sin Drive conectado, se guarda solo en este navegador (GPaper lo recoge al abrirlo aquí)
-  const sube = (nombre, blob, tipo) => tok ? drvSube(tok, nombre, blob, tipo) : null, dnd = tok ? 'tu Google Drive' : 'este navegador';
+  const subidos = [], ids = []; let idAct = '';
+  const sube = async (nombre, blob, tipo) => { if (!tok) return null; const r = await drvSube(tok, nombre, blob, tipo); if (r?.id) subidos.push({id: idAct, f: r.id, ...(/-web-/.test(nombre) ? {json: true} : {})}); return r; }, dnd = tok ? 'tu Google Drive' : 'este navegador';
   const pj = trabajo.pj || 'main', P = pfx(pj), hechos = [], avisos = [], reg = [];
   for (const [i, it] of trabajo.items.entries()) {
-    const id = uid(), n = trabajo.items.length > 1 ? ` (${i + 1} de ${trabajo.items.length})` : '';
+    const id = idAct = uid(), n = trabajo.items.length > 1 ? ` (${i + 1} de ${trabajo.items.length})` : '';
     if (it.buscar && !it.doi && !it.pmid && !it.ref) {   // v1.6: un resultado de una lista sin DOI: se busca por título en CrossRef; si no, valen los datos de la lista
       progreso('Buscando el DOI por el título' + n + '…'); it.doi = await doiDeTitulo(it.buscar.titulo, it.buscar.autor, it.buscar.anio).catch(() => '');
       if (!it.doi) it.ref = {csl: it.buscar.csl};
@@ -261,7 +302,7 @@ async function guardar(trabajo, progreso = () => {}) {
     if (it.enlace) {   // solo la captura, para un paper que ya está en GPaper
       progreso('Enlazando la captura' + n + '…');
       const jl = {app: 'gpapers', kind: 'web', v: 1, id, link: String(it.enlace.id), shot, ...(img ? {img} : {}), url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
-      await sube(`${P}web-${id}.json`, JSON.stringify(jl), 'application/json'); await colaPon({id, pj, j: jl, files: F, drive: !!tok});
+      await sube(`${P}web-${id}.json`, JSON.stringify(jl), 'application/json'); await colaPon({id, pj, j: jl, files: F, drive: !!tok}, !tok);
       hechos.push(it.enlace.title); reg.push(['Captura enlazada a «' + String(it.enlace.title).slice(0, 120) + '»', it.titulo || it.url || '', it.url || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]); continue;
     }
     if (it.pdf) try {
@@ -272,14 +313,14 @@ async function guardar(trabajo, progreso = () => {}) {
     progreso('Guardando en GPaper' + n + '…');
     const j = {app: 'gpapers', kind: 'web', v: 1, id, ...(it.ref?.csl ? {csl: it.ref.csl} : {}), ...(it.ref?.bib ? {bib: it.ref.bib} : {}), ...(it.ref?.ris ? {ris: it.ref.ris} : {}), pdf, ...(shot ? {shot} : {}), ...(img ? {img} : {}), note: String(it.nota || '').slice(0, 20000),
       sec: trabajo.sec || '', tag: trabajo.tag || '', ...(trabajo.tags?.length ? {tags: trabajo.tags.slice(0, 30).map(String)} : {}), ...(trabajo.tagsNew?.length ? {tagsNew: trabajo.tagsNew.slice(0, 30).map(x => String(x).slice(0, 60))} : {}), reading: trabajo.lectura || '', url: it.url || '', from: 'Navegador', at: new Date().toISOString()};
-    await sube(`${P}web-${id}.json`, JSON.stringify(j), 'application/json'); await colaPon({id, pj, j, files: F, drive: !!tok});
+    await sube(`${P}web-${id}.json`, JSON.stringify(j), 'application/json'); await colaPon({id, pj, j, files: F, drive: !!tok}, !tok); ids.push(id);
     hechos.push(it.ref?.csl?.title || it.titulo || pdf?.name || 'PDF');
     reg.push(['Guardado (' + tipoTxt(it.ref?.csl) + (shot ? (shot.f?.includes('html') ? (shot.f.includes('png') ? ', con captura y HTML' : ', con el HTML') : ', con captura') : pdf ? ', con PDF' : '') + ')', hechos.at(-1), it.ref?.csl?.URL || it.url || it.pdf || '', ...(trabajo.pjN ? [trabajo.pjN] : [])]);
   }
   if (!hechos.length) throw Error(avisos.join(' ') || 'No se guardó nada.');
   indiceAnade(pj, trabajo.items.filter(i => !i.enlace)).catch(() => {}); registra(reg).catch(() => {}); colaEntrega();
   const ult = await B.storage.local.get('hechos'); await B.storage.local.set({hechos: [...hechos.map(t => ({t, pj, at: Date.now()})), ...(ult.hechos || [])].slice(0, 30)});
-  return {n: hechos.length, avisos, texto: (trabajo.items.length === 1 && trabajo.items[0].enlace ? `Captura enlazada a «${hechos[0].slice(0, 80)}»` : hechos.length === 1 ? `Guardado «${hechos[0].slice(0, 80)}»` : `Guardados ${hechos.length} papers`) + (tok ? '. GPaper lo añade al sincronizar.' : '. Guardado en este navegador (sin Google Drive): GPaper lo recoge al abrirlo aquí.') + (avisos.length ? ' ⚠ ' + avisos.join(' ') : '')};
+  return {n: hechos.length, avisos, deshacer: ids.length ? {pj, ids, subidos} : null, texto: (trabajo.items.length === 1 && trabajo.items[0].enlace ? `Captura enlazada a «${hechos[0].slice(0, 80)}»` : hechos.length === 1 ? `Guardado «${hechos[0].slice(0, 80)}»` : `Guardados ${hechos.length} papers`) + (tok ? '. GPaper lo añade al sincronizar.' : '. Guardado en este navegador (sin Google Drive): GPaper lo recoge al abrirlo aquí.') + (avisos.length ? ' ⚠ ' + avisos.join(' ') : '')};
 }
 
 /* ---- v1.6: la cesta de resultados de cada pestaña (en la memoria de la sesión: se borra al cerrar la pestaña o el navegador). Los cambios van en fila ---- */
@@ -307,12 +348,12 @@ const ORDENES = {
   },
   csl: m => m.doi ? cslDeDoi(m.doi) : cslDePmid(m.pmid),
   doiDeTitulo: m => doiDeTitulo(m.titulo, m.autor, m.anio),
-  cita: m => citaTexto(m.csl, m.estilo),
+  cita: m => citaDe(m.csl, m.estilo),
   oa: m => oaInfo(m.doi),
   async texto(m) { const r = await fetch(m.url, {credentials: 'include'}); if (!r.ok) { const e = Error('error ' + r.status); e.estado = r.status; throw e; } return {url: r.url, texto: await r.text()}; },   // para Google Scholar
   async registra(m) { await registra(m.lineas || []); return {ok: true}; },
   async ajGp(m) {   // ⚙ → En GPaper: el botón 🌐 Webs y mostrar las webs; GPaper lo aplica al sincronizar
-    const tok = await token(); if (!tok) { const e = Error('Conecta antes la extensión con tu Google Drive.'); e.estado = 401; throw e; }
+    const tok = await token(); if (!tok) { if (await deApp({tipo: 'appAjustes', webBtn: !!m.webBtn, showWebs: !!m.showWebs})) return {ok: true, local: true}; throw Error('Abre GPaper en este navegador (o conecta Google Drive) y vuelve a marcarlo.'); }
     const body = JSON.stringify({app: 'gpapers', kind: 'extaj', v: 1, webBtn: !!m.webBtn, showWebs: !!m.showWebs, at: new Date().toISOString()}), [f] = await drvLs(tok, "name = 'gpapers-ext-ajustes.json'");
     if (f) await drv(tok, `/upload/drive/v3/files/${f.id}?uploadType=media`, {method: 'PATCH', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body});
     else await drvSube(tok, 'gpapers-ext-ajustes.json', body, 'application/json');
@@ -320,10 +361,20 @@ const ORDENES = {
   },
   async registro() { return {texto: await regTexto()}; },
   async estado() { const t = await token(); return {conectado: !!t}; },
-  async proyectos() { const t = await token(); if (!t) { const a = await deApp({tipo: 'appResumen'}); return a?.proyectos || null; } const L = await proyectos(t); await B.storage.local.set({proyectos: L}); return L; },
-  async biblioteca(m) { const t = await token(); if (t) return biblioteca(t, m.pj); const a = await deApp({tipo: 'appResumen'}); return a && a.pj === (m.pj || 'main') ? {papers: a.papers, sections: a.sections, tags: a.tags} : null; },   // sin Drive: lo que dice GPaper abierto aquí
-  async appLista(m) { return colaPara(m.pj || 'main'); },   // de app-puente.js
-  async appHecho(m) { const ids = (m.ids || []).map(String); if (ids.length) await colaOp('readwrite', st => ids.forEach(id => st.delete(id))); return true; },
+  async proyectos() { const t = await token(); if (!t) { const a = await deApp({tipo: 'appResumen'}); if (a) await resumenGuarda(a); const {locPj = []} = await B.storage.local.get('locPj'); if (locPj.length) await B.storage.local.set({proyectos: locPj}); return locPj.length ? locPj : null; } const L = await proyectos(t); await B.storage.local.set({proyectos: L}); return L; },
+  async biblioteca(m) { const t = await token(); return t ? biblioteca(t, m.pj) : bibLocal(m.pj || 'main'); },   // sin Drive: lo que dice GPaper abierto aquí o, si está cerrado, lo último que dijo
+  async appLista(m, s) { return await esMiApp(s.url) ? colaPara(m.pj || 'main') : []; },   // de app-puente.js
+  async appTrozo(m, s) { if (!await esMiApp(s.url)) throw Error('Esa página no es tu GPaper.'); return colaTrozo(m.id, m.k, Math.max(0, m.i | 0)); },
+  async appDice(m, s) { if (await esMiApp(s.url)) { await resumenGuarda(m.r); return true; }   // GPaper cuenta lo que tiene; si es uno de este ordenador sin aceptar, se pregunta en la ventana
+    if (esLocal(s.url)) { const u = sinCola(s.url), {locNo = []} = await B.storage.local.get('locNo'); if (!locNo.includes(u)) await B.storage.local.set({locSug: u}); } return false; },
+  async appAbrir(m, s) { if (!await esMiApp(s.url)) return null; const {abrir} = await ses.get('abrir'); if (!abrir) return null; await ses.remove('abrir'); return Date.now() - abrir.at < 120000 ? abrir : null; },   // el paper que se pidió abrir
+  async localSi(m) { const {locales = []} = await B.storage.local.get('locales'); await B.storage.local.set({locales: [...new Set([...locales, m.url])].slice(-10), web: m.url, locSug: ''}); colaEntrega(); return true; },
+  async localNo(m) { const {locNo = []} = await B.storage.local.get('locNo'); await B.storage.local.set({locNo: [...new Set([...locNo, m.url])].slice(-20), locSug: ''}); return true; },
+  abre: m => abreApp(m),
+  deshacer: m => deshacer(m.h || {}),
+  async espera() { const L = await colaOp('readonly', st => st.getAll()).catch(() => []) || [], P = {}; for (const x of L) if (!x.drive) P[x.pj] = (P[x.pj] || 0) + 1; return {pjs: P, n: Object.values(P).reduce((a, b) => a + b, 0), abierta: (await appTabs()).length > 0}; },   // lo que aún no ha recogido GPaper
+  versionNueva: () => versionNueva(),
+  async appHecho(m, s) { if (!await esMiApp(s.url)) return false; const ids = (m.ids || []).map(String); if (ids.length) await colaOp('readwrite', st => ids.forEach(id => st.delete(id))); return true; },
   async guardar(m) {
     return guardar(m.trabajo, texto => B.runtime.sendMessage({tipo: 'progreso', texto}).catch(() => {}));
   },
@@ -375,6 +426,7 @@ function menus() {
     m({id: 'proxyPag', title: '🔓 Abrir esta página con la biblioteca (proxy)', contexts: ['page', 'frame']});
     m({id: 'proxyEnl', title: '🔓 Abrir este enlace con la biblioteca (proxy)', contexts: ['link']});
     m({id: 'importar', title: '＋ Importar a GPaper este archivo .bib / .ris', contexts: ['link'], targetUrlPatterns: ['*://*/*.bib', '*://*/*.bib?*', '*://*/*.ris', '*://*/*.ris?*', '*://*/*scholar.bib*', '*://*/*scholar.ris*']});
+    m({id: 'selCita', title: '❝ Copiar «%s» con su cita', contexts: ['selection']});
     m({id: 'selNota', title: '📝 Mandar a GPaper «%s» como nota del paper de esta página', contexts: ['selection']});
     m({id: 'tituloScholar', title: 'Buscar el título de esta página en Google Scholar', contexts: ['page', 'frame']});
     m({id: 'pdf', title: '＋ Guardar este PDF en GPaper', contexts: ['link'], targetUrlPatterns: ['*://*/*.pdf', '*://*/*.pdf?*', '*://*/*/pdf/*', '*://*/*/pdf']});
@@ -405,8 +457,10 @@ async function itemDePestana(tab) {   // lo mismo que la ventana: los datos de l
 const DOI_SEL = /10\.\d{4,9}\/[^\s"'<>]+/;
 async function alMenu(info, tab) {
   const id = String(info.menuItemId), nueva = url => B.tabs.create({url, index: tab ? tab.index + 1 : undefined});
-  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = 'apa', proxy = '', aCap = true, aHtml = true, aLeg = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap', 'aHtml', 'aLeg']);
-  const copia = (t, txt) => B.scripting.executeScript({target: {tabId: t}, args: [txt], func: d => navigator.clipboard.writeText(d).catch(() => { const a = document.createElement('textarea'); a.value = d; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); })}).catch(() => {});
+  const {pj = 'main', lectura = 'por_leer', aPdf = true, web, estilo = '', proxy = '', aCap = true, aHtml = true, aLeg = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf', 'web', 'estilo', 'proxy', 'aCap', 'aHtml', 'aLeg']);
+  const copia = (t, txt, html = '') => B.scripting.executeScript({target: {tabId: t}, args: [txt, html], func: async (d, h) => {
+    try { if (h) await navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([d], {type: 'text/plain'}), 'text/html': new Blob([h], {type: 'text/html'})})]); else await navigator.clipboard.writeText(d); }
+    catch (e) { const f = ev => { ev.preventDefault(); ev.clipboardData.setData('text/plain', d); if (h) ev.clipboardData.setData('text/html', h); }; document.addEventListener('copy', f, {capture: true, once: true}); document.execCommand('copy'); document.removeEventListener('copy', f, true); } }}).catch(() => {});
   if (id === 'abrir') return nueva(web || GP.web);
   if (id === 'scholarAct') return nueva('https://scholar.google.com/?hl=es');
   if (id === 'scholar' || id.startsWith('b:')) { const k = id === 'scholar' ? 'scholar' : id.slice(2), q = info.selectionText || '', u = WEBS[k][1](q);
@@ -427,13 +481,20 @@ async function alMenu(info, tab) {
   if (id === 'apuntar') { await registra([['Consultada', tab.title || tab.url, tab.url]]); return marca(tab.id, true, 'Apuntada en el registro de consultas: ' + (tab.title || tab.url)); }
   if (id === 'copiarCita') {
     const it = await itemDePestana(tab); if (!it?.ref?.csl) return marca(tab.id, false, 'Esta página no tiene datos de un paper.');
-    const t = await citaTexto(it.ref.csl, estilo); await copia(tab.id, t); return marca(tab.id, true, 'Cita copiada: ' + t.slice(0, 120));
+    let c; try { c = await citaDe(it.ref.csl, estilo); } catch (e) { return marca(tab.id, false, e.message); }
+    await copia(tab.id, c.texto, c.html); return marca(tab.id, true, 'Cita copiada: ' + c.texto.slice(0, 120));
   }
   if (id === 'proxyPag' || id === 'proxyEnl') { if (!proxy) return marca(tab?.id, false, 'Pon el proxy de tu biblioteca en los ajustes de la extensión (⚙).'); const u = id === 'proxyEnl' ? info.linkUrl : tab.url; return id === 'proxyPag' ? B.tabs.update(tab.id, {url: conProxy(proxy, u)}) : nueva(conProxy(proxy, u)); }
   if (id === 'importar') {
     try { const r = await fetch(info.linkUrl, {credentials: 'include'}), txt = await r.text(), ti = tipoFichero(info.linkUrl, txt); if (!ti) return marca(tab?.id, false, 'El enlace no es un archivo .bib ni .ris.');
       const L = trocear(txt, ti).slice(0, 500); return guardarRapido({pj, lectura, oa: false, items: L.map(x => ({ref: {[ti]: x}, url: info.linkUrl, titulo: ''}))}, tab?.id); }
     catch (e) { return marca(tab?.id, false, 'No se pudo leer el archivo: ' + e.message); }
+  }
+  if (id === 'selCita') {   // v1.8: ❝ copiar lo seleccionado con su cita, como en el visor de GPaper
+    const it = await itemDePestana(tab); if (!it?.ref?.csl) return marca(tab.id, false, 'Esta página no tiene datos de un paper que citar.');
+    await motorAlDia(); const {locLib = {}, cache = {}} = await B.storage.local.get(['locLib', 'cache']), L = cache[pj]?.w?.papers || locLib[pj]?.papers || [], c = it.ref.csl, d = normDoi(c.DOI), ya = L.find(p => d && p.doi === d) || L.find(p => normTit(p.title) === normTit(c.title));
+    const e = estiloDe(estilo), r = GPMotor.conCita(c, (info.selectionText || '').trim(), ya?.key || '', ESTILOS_DOI[e] ? '' : e);
+    await copia(tab.id, r.text, r.html || ''); return marca(tab.id, true, 'Copiado con su cita: ' + r.text.slice(-120));
   }
   if (id === 'selNota') {
     const it = await itemDePestana(tab); if (!it?.ref) return marca(tab.id, false, 'Esta página no tiene datos de un paper al que poner la nota.');

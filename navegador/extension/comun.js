@@ -122,18 +122,35 @@ async function oaInfo(doi) {
     const j = await r.json(), pdf = j.best_oa_location?.pdf_url || (j.locations || []).find(l => l.is_oa && l.pdf_url)?.pdf_url || '';
     return {pdf, retractado: !!j.is_retracted}; } catch (e) { return {}; }
 }
-/* ---- La cita con formato: doi.org la da en cualquier estilo CSL; sin DOI, APA hecho aquí ---- */
-const ESTILOS = {apa: 'APA 7', 'modern-language-association': 'MLA', 'chicago-author-date': 'Chicago (autor-fecha)', 'harvard-cite-them-right': 'Harvard', vancouver: 'Vancouver', ieee: 'IEEE', 'iso690-author-date-es': 'UNE-ISO 690'};
-function apaLocal(c) {
-  const a = (c.author || []).map(x => x.literal || [x.family, (x.given || '').split(/[\s-]+/).filter(Boolean).map(g => g[0] + '.').join(' ')].filter(Boolean).join(', '));
-  const au = a.length > 20 ? a.slice(0, 19).join(', ') + ', … ' + a.at(-1) : a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a.at(-1) : a[0] || '';
-  const y = cslAnio(c) || 's. f.', t = String(c.title || '').replace(/<[^>]+>/g, ''), cont = c['container-title'] || '';
-  const vol = c.volume ? `, ${c.volume}` + (c.issue ? `(${c.issue})` : '') : '', pp = c.page ? `, ${c.page}` : '', id = c.DOI ? ` https://doi.org/${c.DOI}` : c.URL ? ` ${c.URL}` : '';
-  return `${au ? au + ' ' : ''}(${y}). ${t}${/[.?!]$/.test(t) ? '' : '.'}${cont ? ` ${cont}${vol}${pp}.` : c.publisher ? ` ${c.publisher}.` : ''}${id}`.replace(/\s+/g, ' ').trim();
+/* ---- La cita con formato (v1.8): la hace el motor de GPaper (motor.js), con tu estilo principal y sus Detalles. Los ajustes llegan de GPaper
+   (abierto en este navegador o por Drive) y se guardan aquí en «cit». Harvard no está en GPaper: ese lo sigue dando doi.org ---- */
+const ESTILOS_DOI = {'doi:harvard-cite-them-right': 'Harvard (de doi.org)'};
+const ESTILOS_ANTES = {'modern-language-association': 'mla', 'chicago-author-date': 'chicago_af', 'harvard-cite-them-right': 'doi:harvard-cite-them-right', 'iso690-author-date-es': 'une_nf'};   // los nombres de la 1.7 y anteriores
+const estiloDe = e => ESTILOS_ANTES[e] || e || '';   // '' = el estilo principal de GPaper
+const citAjustes = d => { const s = d || {}; return {mainStyle: s.mainStyle || '', export: s.export || {}, customStyles: s.customStyles || [], customTypes: s.customTypes || [], citeFmt: s.citeFmt || 'word', citePg: s.citePg !== false}; };
+async function motorAlDia() { const {cit} = await B.storage.local.get('cit'); GPMotor.pon(cit); }
+async function citaDe(c, estilo = '') {   // → {texto, html}
+  await motorAlDia(); const e = estiloDe(estilo);
+  if (ESTILOS_DOI[e]) {
+    if (!c?.DOI) throw Error('Harvard lo da doi.org y esta referencia no tiene DOI. Elige otro estilo.');
+    const r = await fetch('https://doi.org/' + encodeURI(c.DOI), {headers: {Accept: `text/x-bibliography; style=${e.slice(4)}; locale=es-ES`}}), t = r.ok ? (await r.text()).replace(/\s+/g, ' ').trim() : '';
+    if (!t || /^</.test(t)) throw Error('doi.org no ha dado la cita en Harvard.'); return {texto: t, html: esc(t)};
+  }
+  return GPMotor.cita(c || {}, e);
 }
-async function citaTexto(c, estilo = 'apa') {
-  if (c?.DOI) try { const r = await fetch('https://doi.org/' + encodeURI(c.DOI), {headers: {Accept: `text/x-bibliography; style=${estilo}; locale=es-ES`}}); if (r.ok) { const t = (await r.text()).replace(/\s+/g, ' ').trim(); if (t && !/^</.test(t)) return t; } } catch (e) {}
-  return apaLocal(c || {});
+const opcionesEstilo = e => { e = estiloDe(e); const p = GPMotor.principal(); return `<option value=""${e ? '' : ' selected'}>El de GPaper: ${esc(GPMotor.nombre(p))}</option>` + GPMotor.opciones(e || p).replace(/ selected/g, m => e && !ESTILOS_DOI[e] ? m : '') + `<optgroup label="Otros">${Object.entries(ESTILOS_DOI).map(([k, v]) => `<option value="${k}"${k === e ? ' selected' : ''}>${v}</option>`).join('')}</optgroup>`; };
+/* ---- v1.8: GPaper en este ordenador: abierto desde un archivo (file://…/index.html) o desde localhost. Solo cuenta si lo has aceptado en la ventana ---- */
+const esLocal = u => /^(file:\/\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/)/i.test(u || '');
+const sinCola = u => String(u || '').split(/[?#]/)[0];
+const esOficial = u => /^https:\/\/(gpaper\.es|rmalump\.github\.io\/GPapers)\//.test(u || '');
+async function esMiApp(u) { if (esOficial(u)) return true; if (!esLocal(u)) return false; const {locales = []} = await B.storage.local.get('locales'); return locales.includes(sinCola(u)); }
+
+/* ---- v1.8: ¿hay una versión nueva? La extensión se instala a mano: lo mira como mucho una vez al día, al abrir la ventana (⚙ para quitarlo) ---- */
+const masNueva = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function versionNueva() {
+  const m = B.runtime.getManifest(), {verVista = {}, verAviso = true} = await B.storage.local.get(['verVista', 'verAviso']); if (!verAviso || m.update_url) return '';   // de una tienda: se actualiza sola
+  let v = verVista.v || ''; if (Date.now() - (verVista.at || 0) > 864e5) { try { const r = await fetch(GP.web + 'versiones.json', {cache: 'no-store'}); if (r.ok) v = String((await r.json()).extension || ''); } catch (e) {} await B.storage.local.set({verVista: {v, at: Date.now()}}); }
+  return /^\d+(\.\d+){1,2}$/.test(v) && masNueva(v, m.version) ? v : '';
 }
 /* ---- Proxy de la biblioteca (EZproxy y parecidos): https://proxy.uni.es/login?url=  o con {url} donde va la dirección ---- */
 const conProxy = (p, u) => {
