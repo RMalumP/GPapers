@@ -25,13 +25,16 @@
     if (!skip) { if (at == null) DOC.push(p); else DOC.splice(at, 0, p); } return p;
   }
   function paras() {   // trozos seguidos de texto y citas = un párrafo; títulos, párrafos, tablas y la bibliografía, aparte
-    const out = []; let cur = null;
-    for (const x of DOC) { const inl = x.kind === 'text' || (x.kind === 'cc' && !/^gp:bib(:|$)/.test(x.tag) && !x.fnote);
-      if (inl) { if (!cur) { cur = {text: '', styleBuiltIn: 'Normal', contentControls: {load() {}, items: []}}; out.push(cur); } cur.text += x.kind === 'cc' ? x.text : x.text || ''; if (x.kind === 'cc') cur.contentControls.items.push(x); continue; }
+    const out = [], mkP = () => { const p = {text: '', N: [], styleBuiltIn: 'Normal', contentControls: {load() {}, items: []}, getRange: () => ({footnotes: notas('fnote', p.N), endnotes: notas('enote', p.N)})}; return p; }; let cur = null;
+    for (const x of DOC) { const inl = x.kind === 'text' || (x.kind === 'cc' && !/^gp:bib(:|$)/.test(x.tag) && !x.fnote && !x.enote);
+      if (x.fnote || x.enote) { if (!cur) { cur = mkP(); out.push(cur); } cur.N.push(x); continue; }
+      if (inl) { if (!cur) { cur = mkP(); out.push(cur); } cur.text += x.kind === 'cc' ? x.text : x.text || ''; if (x.kind === 'cc') cur.contentControls.items.push(x); continue; }
       cur = null; if (x.kind === 'table') continue;
-      out.push({text: x.kind === 'cc' ? x.text : x.text || '', styleBuiltIn: x.kind === 'h' ? 'Heading' + x.lv : 'Normal', contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}}); }
+      out.push({getRange: () => ({}), text: x.kind === 'cc' ? x.text : x.text || '', styleBuiltIn: x.kind === 'h' ? 'Heading' + x.lv : 'Normal', contentControls: {load() {}, items: x.kind === 'cc' ? [x] : []}}); }
     return out;
   }
+  const nota = cc => ({cc, body: {text: cc.text, load() {}, contentControls: {load() {}, items: [cc]}}});   // cada cita en nota (fnote o enote) es una nota con solo su cita
+  const notas = (k, L = DOC) => ({load() {}, get items() { return L.filter(x => x[k]).map(nota); }});
   const ctx = {document: {
     getSelection: () => ({select() {}, insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {},
       getRange: () => ({insertText: t => ({font: {}, insertContentControl() { const i = window.CUR && DOC.includes(window.CUR) ? DOC.indexOf(window.CUR) + 1 : DOC.length; const cc = mkCC(i); cc.insertText(t); return cc; }})}),
@@ -51,8 +54,8 @@
           for (const k of mine) if (k.node === n && k.start >= r.end) { k.node = after; k.start -= r.end; k.end -= r.end; } return cc; }}; mine.push(r); M.push(r); } }
       return {load() {}, items: M};
     },
-    get paragraphs() { return {load() {}, get items() { return paras(); }}; },
-    get text() { return paras().map(p => p.text).join('\n'); }, load() {}, footnotes: {load() {}, items: []}}},
+    get paragraphs() { return {load() {}, get items() { return paras(); }}; }, get endnotes() { return notas('enote'); }, get footnotes() { return notas('fnote'); },
+    get text() { return paras().map(p => p.text).join('\n'); }, load() {}}},
     sync: () => Promise.resolve()};
   window.Word = {run: fn => fn(ctx), InsertLocation: {end: 'End', replace: 'Replace'}};
   window.Office = {onReady: cb => setTimeout(() => cb({host: 'Word', platform: 'PC'})), AsyncResultStatus: {Succeeded: 'succeeded'}, EventType: {DialogMessageReceived: 'dialogMessageReceived', DocumentSelectionChanged: 'documentSelectionChanged'},

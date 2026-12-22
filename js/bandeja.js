@@ -374,12 +374,13 @@ function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get(
 async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hecho (syPdfJob)
   if (PJ.cur !== pj) return;
   const pre = wcPre(pj), files = (ls || await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
-  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [];
+  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [], eds = [];
   for (const f of files) {
     const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
     if (prev) { docs.push(prev); continue; }
     if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
     if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
+    if (/-word-e-/.test(f.name)) { eds.push(f); continue; }   // v0.51: datos de un paper corregidos desde Word
     if (/-word-m-/.test(f.name)) continue;   // los que manda GPaper a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
     try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
   }
@@ -396,8 +397,18 @@ async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hech
   const SJ = []; for (const f of secs) try { const j = await syGet(tok, f.id); SJ.push([f, syOk(j) && j.kind === 'wordsec' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
   for (const [f, j] of SJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) {   // en el orden en que se mandaron; cada archivo se aplica una vez y se borra
     try { if (j && wordSecApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
+  const EJ = []; for (const f of eds) try { const j = await syGet(tok, f.id); EJ.push([f, syOk(j) && j.kind === 'wordedit' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
+  for (const [f, j] of EJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) { try { if (j && wordEdApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
+}
+const WED = {title: 1, authors: 2, editors: 2, year: 1, pubDate: 1, venue: 1, volume: 1, issue: 1, pages: 1, publisher: 1, place: 1, doi: 1, url: 1};
+function wordEdApply(j) {   // {pid, set, was}: solo cambia los datos que siguen como estaban cuando se corrigieron en Word; se comprueban como en el editor (paperFix)
+  const i = db.papers.findIndex(x => x.id === j.pid); if (i < 0 || !j.set || typeof j.set !== 'object') return false;
+  const old = db.papers[i], p = structuredClone(old), tx = v => Array.isArray(v) ? v.join('\n') : String(v ?? ''), ks = Object.keys(j.set).filter(k => Object.hasOwn(WED, k) && typeof j.set[k] === 'string' && tx(old[k]) === String(j.was?.[k] ?? '')); if (!ks.length) return false;
+  for (const k of ks) p[k] = WED[k] === 2 ? lines(j.set[k].slice(0, 20000)) : j.set[k].trim().slice(0, 4000);
+  if (paperFix(p)) return false;
+  p.modified = new Date().toISOString(); logChange(p, `Datos corregidos desde ${String(j.doc || 'Word').slice(0, 60)}`, ...diffPaper(old, p)); db.papers[i] = p; dSync(p.id, [...ks, ...ks.includes('authors') ? ['auKind'] : []]); return true;
 }
 function wordSecApply(j) {   // {op: 'new', id, name} crea la sección de bibliografía (y enciende la función); {op: 'set', pid, sec} cambia la de un paper ('' = ninguna)
   const L = bibL(), name = typeof j.name === 'string' ? j.name.trim().slice(0, 120) : '', id = typeof j.id === 'string' ? idFix(j.id) : '';
@@ -606,6 +617,9 @@ function extResumen() {   // para la ventana de la extensión: tus proyectos, y 
     papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf, ...(p.key ? {key: p.key} : {})})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name})),
     cit: {mainStyle: mainSty(), export: db.settings.export, customStyles: db.settings.customStyles, customTypes: db.settings.customTypes, citeFmt: db.settings.citeFmt, citePg: db.settings.citePg}};   // v0.51: las citas de la extensión, con tu estilo y sus Detalles
 }
+/* v0.51: index.html?abre={"pj":…,"id":…} abre ese paper (desde el complemento de Word y VS Code) */
+addEventListener('load', () => { let o; try { const q = new URLSearchParams(location.search).get('abre'); if (!q) return; o = JSON.parse(q); history.replaceState(null, '', location.pathname); } catch (e) { return; }
+  if (typeof o?.id !== 'string') return; const t = setInterval(() => { if (RENDER_HOLD) return; clearInterval(t); extAbre({pj: typeof o.pj === 'string' ? o.pj : 'main', id: o.id}).catch(() => {}); }, 200); });
 async function extAbre(m) {   // v0.51: «Abrir en GPaper» de la extensión: el paper, en su proyecto
   if (m.pj !== PJ.cur) await pjOpen(m.pj); if (m.pj !== PJ.cur || !db.papers.some(p => p.id === m.id)) { toast('Ese paper ya no está en este proyecto.', [], 4000); return false; }
   if (rpCan()) { if (!RP.on) rpToggle(true); rpPick(m.id); } else openPaper(m.id); return true;

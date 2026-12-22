@@ -57,6 +57,7 @@
     <div id="blInfo" class="blinfo small" hidden></div>
     <div id="onlyBar" class="onlyb" hidden></div>
     <div id="grp" class="grp" hidden></div>
+    <div id="relB" class="relb" hidden></div>
     <div id="list" class="list"></div>
     </div>
   </section>
@@ -64,13 +65,14 @@
     <input id="hlQ" type="search" placeholder="🔎 Buscar en todos tus subrayados y notas" autocomplete="off">
     <select id="hlP" aria-label="Paper"></select>
     <div id="hlC" class="cols" aria-label="Filtrar por color"></div>
+    <div id="hlT" class="row hlt"></div>
     <div id="hlList" class="list"></div>
     <button class="sec" id="bSendN" title="Lo que tengas seleccionado en Word pasa a las notas de este paper en GPaper (al sincronizar)">➕ Mandar lo seleccionado en Word a las notas de este paper</button>
   </section>
   <section id="t-doc" class="tab">
     <div class="grid">
       <button class="tile pri" id="bBib"><b>📚 Bibliografía</b><small>Insertar o rehacer la lista</small></button>
-      <button class="tile" id="bRev" title="Repasa el documento: citas literales sin página, papers sin año o sin DOI, retractados, borrados, duplicados, bibliografía y @claves"><b>✔ Revisar</b><small>Busca fallos antes de entregar</small></button>
+      <button class="tile" id="bRev" title="Repasa el documento: citas literales sin página, datos que faltan para tu estilo, retractados, borrados, duplicados, bibliografía y @claves"><b>✔ Revisar</b><small>Busca fallos antes de entregar</small></button>
       <button class="tile" id="bKeys" title="Convierte en citas lo que escribiste como @clave o [@clave, p. 45]"><b>@ Convertir claves</b><small>@garcia2021 → cita</small></button>
       <button class="tile" id="bTblO"><b>▦ Tabla de síntesis</b><small>De una sección o etiqueta</small></button>
       <button class="tile" id="bBibE" title="Qué obras salen en la bibliografía: quita alguna citada o añade otras sin citarlas"><b>✎ Editar bibliografía</b><small>Quitar o añadir obras</small></button>
@@ -85,6 +87,7 @@
     <div id="acct"></div>
     <label>Proyecto de GPaper <select id="cPj"></select></label>
     <label>Estilo de cita de este documento <select id="cSty"></select></label>
+    <details id="cDet" class="cbo"></details>
     <label class="chk"><input type="checkbox" id="cAutoB"> Bibliografía automática: cada obra que cites entra sola en la bibliografía (si no hay, se crea al final del documento)</label>
     <label>Idioma de citas y bibliografía <select id="cLang"><option value="">Como en GPaper</option><option value="es">Español (y, s. f., Referencias)</option><option value="en">Inglés (&amp;, n.d., References)</option></select></label>
     <div id="cBo" class="cbo"></div>
@@ -129,6 +132,7 @@
     <p class="small">Los atajos y la pestaña <b>GPaper</b> de la cinta necesitan Word de Microsoft 365 (versión 2408 o posterior).</p>
   </div>
 </div>
+<div id="ped" class="help" hidden role="dialog" aria-label="Datos del paper"></div>
 <div id="toastBox" class="toastb" hidden><span id="toast" class="toast"></span><button id="toastU" class="undo" hidden>Deshacer</button></div>
 <script src="../js/modelo.js"></script>
 <script src="../js/citas.js"></script>

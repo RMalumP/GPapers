@@ -4,7 +4,7 @@
 function drawCfg() {
   const P = GPW.idx?.projects?.length ? GPW.idx.projects : [{id: 'main', name: 'Proyecto principal'}];
   $('#cPj').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.pj ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-  const st = docStyle(), O = Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(s.name)}</option>`).join(''); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O;
+  drawSty();
   $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPaper para Word ' + GPW.v;
   $('#cTheme').value = themeGet();
   $('#cBo').innerHTML = `<b>Bibliografía</b> (regla general; cada lista puede cambiarla en Documento)<label>Orden ${ordSel('*', 'o', true)}</label><label>Números ${ordSel('*', 'n', true)}</label><label>Varias obras del mismo autor ${ordSel('*', 'd', true)}</label>`;   // v40.38
@@ -14,8 +14,19 @@ function drawCfg() {
   $('#acct').innerHTML = GPW.tok ? '<p class="small"><span class="dot"></span>Conectado con Google Drive.</p>' : '<p class="small"><span class="dot off"></span>Sin conectar con Google. <button class="lnk" id="bConn2">Entrar con Google</button></p>';
   if ($('#bConn2')) $('#bConn2').onclick = () => connect(true);
 }
+function drawSty() { const O = styOpts(docStyle()); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O; drawDet(); }   // v0.51: los mismos grupos que en GPaper; las variantes (APA con nombre completo, Chicago notas…), en Detalles
+/* v0.51: 🎛 Detalles del estilo, como en GPaper, pero solo para este documento (gp_det); lo que no se toque sale como en GPaper */
+function drawDet() {
+  const st = docStyle(), o = docOpts(), V = styVar(st), D = docDet(), n = Object.keys(D).length;
+  $('#cDet').innerHTML = `<summary>🎛 Detalles de ${esc(styName(st))}${n ? ` <small>(${n} solo aquí)</small>` : ''}</summary>`
+    + (V ? `<label>Variante <select data-var>${Object.entries(V[1]).map(([k, t]) => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : '')
+    + styOptsOf(st, o).map(x => typeof x.t === 'string' ? `<label class="chk" title="${esc(x.h || '')}"><input type="checkbox" data-det="${x.k}"${so(o, x.k) ? ' checked' : ''}> ${esc(x.l)}</label>` : `<label title="${esc(x.h || '')}">${esc(x.l)} <select data-det="${x.k}">${Object.entries(x.t).map(([v, t]) => `<option value="${v}"${v === so(o, x.k) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`).join('')
+    + `<p class="small">Valen solo para este documento.${n ? ' <button class="lnk" data-det0>Volver a los de GPaper</button>' : ''}</p>`;
+}
+function detPut(k, v) { const D = docDet(); if (k) { D[k] = v; if (so(docOptsGp(), k) === v) delete D[k]; } DS.put('gp_det', k ? D : {}); drawDet(); drawCite(); return updateAll(true).then(() => toast('Citas y bibliografía rehechas.')).catch(er => toast('No se pudo: ' + er.message, 4000)); }
+const docOptsGp = () => ({...defSettings().export, ...db.settings.export});
 async function setStyle(v) {   // el estilo del documento, desde la barra de arriba, Ajustes o la cinta
-  DS.put('gp_style', v); $('#cSty').value = v; $('#tSty').value = v; $('#cFn').checked = fnMode(); drawCite(); stInfo();
+  DS.put('gp_style', v); drawSty(); $('#cFn').checked = fnMode(); drawCite(); stInfo();
   await updateAll().catch(() => {}); toast('Estilo: ' + (STYLES[v]?.name || v) + '. Citas y bibliografía rehechas.');
 }
 function drawFilters() {
@@ -66,13 +77,20 @@ function wire() {
   $('#tSty').onchange = e => setStyle(e.target.value);
   $('#bHelp').onclick = () => helpShow(true); $('#bHelp2').onclick = () => helpShow(true); $('#bHelpX').onclick = () => helpShow(false);
   $('#help').onclick = e => { if (e.target.id === 'help') helpShow(false); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#help').hidden) helpShow(false); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#ped').hidden) $('#ped').hidden = true; else if (!$('#help').hidden) helpShow(false); });
   $('#toastU').onclick = () => { const u = UNDOW; $('#toastBox').hidden = true; UNDOW = null; if (u) Promise.resolve(u()).catch(er => toast('No se pudo deshacer: ' + er.message + '. Prueba con Ctrl+Z en Word.', 5000)); };
   $('#hlP').onchange = e => { GPW.hlPid = e.target.value; GPW.hlCol = ''; drawHl(); };
   $('#hlQ').oninput = () => drawHl();
+  $('#hlT').onclick = e => { const id = e.target.id; if (id === 'hlSel') GPW.hlPick = new Map(); else if (id === 'hlNo') GPW.hlPick = null; else if (id === 'hlIns') return insertHls().catch(er => toast('No se pudo insertar: ' + er.message, 4000)); else return; drawHl(); };
+  $('#hlT').onchange = e => { if (e.target.id === 'hlNew') { GPW.hlNew = e.target.checked; drawHl(); } };
+  $('#relB').onclick = e => { const b = e.target.closest('[data-id]'); if (b) return insertCite([b.dataset.id], [''], modeNow()).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); if (e.target.dataset.x) { GPW.relOf = ''; relDraw(); } };
+  $('#ped').onclick = e => { const b = e.target.closest('[data-ped]'); if (b || e.target.id === 'ped') pedDo(b ? b.dataset.ped : 'x').catch(er => toast('No se pudo guardar: ' + er.message, 5000)); };
+  $('#docInfo').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) pedOpen(b.dataset.ed); });
+  $('#cDet').onchange = e => { const t = e.target; if (t.dataset.var != null) return setStyle(t.value); if (t.dataset.det) detPut(t.dataset.det, t.type === 'checkbox' ? t.checked : t.value); };
+  $('#cDet').onclick = e => { if (e.target.dataset.det0 != null) detPut(''); };
   $('#hlC').onclick = e => { const b = e.target.closest('[data-col]'); if (b) { GPW.hlCol = b.dataset.col; drawHl(); } };
   $('#hlList').onchange = e => { const id = e.target.dataset.sec; if (id) (GPW.hlNoSec ||= new Set())[e.target.checked ? 'delete' : 'add'](id); };
-  $('#hlList').onclick = e => { if (e.target.closest('.hlsec')) return; const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt, nt.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a) insertHl(a.dataset.a, a.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
+  $('#hlList').onclick = e => { if (e.target.closest('.hlsec')) return; const nt = e.target.closest('[data-nt]'); if (nt) return insertNoteW(nt.dataset.nt, nt.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); const a = e.target.closest('[data-a]'); if (a && GPW.hlPick) { const k = a.dataset.a; if (!GPW.hlPick.delete(k)) GPW.hlPick.set(k, a.dataset.p); return drawHl(); } if (a) insertHl(a.dataset.a, a.dataset.p).catch(er => toast('No se pudo insertar: ' + er.message, 4000)); };
   $('#hlList').onkeydown = e => { if (e.key === 'Enter' && !e.target.closest('.hlsec') && e.target.closest('[data-a],[data-nt]')) { e.preventDefault(); e.target.click(); } };
   $('#blInfo').onclick = e => { if (e.target.id === 'blOff') blSet('').catch(() => {}); };
   $('#docInfo').onchange = e => { const t = e.target, E = er => toast('No se pudo: ' + er.message, 4000);   // título y obras de cada bibliografía
@@ -114,7 +132,9 @@ function wire() {
   $('#cPj').onchange = e => { DS.put('gp_pj', e.target.value); GPW.pj = e.target.value; connect(true); };
   $('#cSty').onchange = e => setStyle(e.target.value);
   $('#cAuto').onchange = e => DS.put('gp_auto', e.target.checked);
-  $('#bUnlink').onclick = async () => { if (!confirm('¿Dejar todas las citas y la bibliografía de ESTE documento como texto normal? El panel ya no podrá actualizarlas. (Para mandarlo a alguien es mejor Exportar → Copia para entregar.)')) return; const n = await WD.unlink(); DS.put('gpc', {}); toast(`Listo: ${n || 'todas las'} citas quedan como texto.`, 4000); };
+  let sure = 0; $('#bUnlink').onclick = async () => {   // v0.51: se confirma con un segundo clic (Word no siempre deja abrir un aviso del navegador)
+    const b = $('#bUnlink'), off = () => { clearTimeout(sure); sure = 0; b.textContent = 'Quitar el complemento de este documento…'; };
+    if (!sure) { b.textContent = '¿Seguro? Todas las citas quedarán como texto. Pulsa otra vez para hacerlo'; sure = setTimeout(off, 8000); return; } off(); const n = await WD.unlink(); DS.put('gpc', {}); toast(`Listo: ${n || 'todas las'} citas quedan como texto.`, 4000); };
   try { Office.context.officeTheme && Office.context.document.addHandlerAsync?.(Office.EventType?.OfficeThemeChanged || 'officeThemeChanged', themeApply); } catch (e) {}
   try { window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', themeApply); } catch (e) {}
 }
