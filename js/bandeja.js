@@ -315,7 +315,7 @@ async function syVisUp(tok, id, folder, name, bytes) {
   return u.json();
 }
 const visName = s => { if (s.it) return s.it.name; const p = s.p, a = (p.authors[0] || '').split(',')[0].trim();
-  return `${[a, p.year].filter(Boolean).join(' ')}${a || p.year ? ' - ' : ''}${p.alias || p.title}`.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + (s.n === 2 ? ' (2)' : '') + (isEpub(s.pf.name) ? '.epub' : '.pdf'); };
+  return `${[a, p.year].filter(Boolean).join(' ')}${a || p.year ? ' - ' : ''}${p.alias || p.title}`.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + (s.n > 1 ? ` (${s.n})` : '') + (isEpub(s.pf.name) ? '.epub' : '.pdf'); };
 let VIS_RUN = null; const VIS_IDS = new Map();   // una sola subida a la vez; el id de lo ya creado en esta sesión (para no duplicar si la ficha aún no lo tiene)
 function syPdfsVis(tok, m, pj = PJ.cur) { const run = (VIS_RUN || Promise.resolve()).then(() => syPdfsVis1(tok, m, pj)); VIS_RUN = run.catch(() => {}); return run; }
 async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive normal», ya anotado, si cambió desde la última vez (y no está abierto en el visor)
@@ -692,7 +692,7 @@ function tyLect(P, keyOf) {
   const st = mainSty(), out = {};
   for (const p of P) { const k = keyOf(p); if (!k) continue; const L = PDF_N.flatMap(n => (p[pdfF(n)]?.ann || []).filter(a => a.t).map(a => ({t: String(a.t).replace(/\s+/g, ' ').trim(), ...a.m ? {m: String(a.m)} : {}, pg: isEpub(p[pdfF(n)].name) && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), fp: a.p + 1, n, ...annLbl(a.c) ? {l: annLbl(a.c)} : {}})));
     const N = p.notes.filter(x => String(x.content || '').trim() && !/^annpdf\d/.test(x.id || '')).map(x => ({s: db.sections.find(s => s.id === x.sectionId)?.name || '', t: mdPlain(x.content).trim().slice(0, 4000)}));
-    out[k] = {id: p.id, ...p.pdf ? {pdf: 1} : p.pdf2 ? {pdf: 2} : {}, ...p.retracted ? {ret: true} : {}, falta: styMiss(p, st), ann: L, notas: N}; }
+    out[k] = {id: p.id, ...p.pdf ? {pdf: 1} : p.pdf2 ? {pdf: 2} : p.pdf3 ? {pdf: 3} : {}, ...p.retracted ? {ret: true} : {}, falta: styMiss(p, st), ann: L, notas: N}; }
   return JSON.stringify({app: 'gpapers', kind: 'lecturas', v: 1, web: location.href.split(/[?#]/)[0], pj: PJ.cur, estilo: styName(st), papers: out}, null, 1);
 }
 const tyAllK = () => 'tyAll:' + PJ.cur, tyAll = () => idb('readonly', st => st.get(tyAllK())).then(v => !!v, () => false);
@@ -763,7 +763,7 @@ function vwToNote() {
 const ANN_FMTS = [['txt', 'Texto'], ['md', 'Markdown'], ['cite', 'Con cita (autor, año, p.)']];
 const annY = a => Math.max(...a.q.filter((_, i) => i % 2));
 const annSorted = L => [...L].sort((a, b) => a.p - b.p || annY(b) - annY(a));   // por página y de arriba abajo
-const annNoteId = (p, n) => `annpdf${n === 2 ? 2 : 1}${p.id}`;
+const annNoteId = (p, n) => `annpdf${n > 1 ? n : 1}${p.id}`;
 function annCite(p, a, ep) {   // la cita de un subrayado, en el estilo principal; en los numéricos y de notas (aquí no hay lista ni pie de página), autor y año
   const m = mainSty(), o = ex(), loc = ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), t0 = STYLES[m].inText(p, o, loc)[0]?.t || '', st = m === 'chicago_nb' ? 'chicago_af' : /^\(.*\)$/s.test(t0) && !/^\(n(?=[\s,)])/.test(t0) ? m : 'apa';
   return citeTxt(secCite(st === m ? t0 : STYLES[st].inText(p, o, loc)[0]?.t || '', a.sc?.w ? a.sc : null, o, st));

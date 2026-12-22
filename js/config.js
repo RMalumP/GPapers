@@ -174,6 +174,8 @@ function cfgBodies() {
     + (mdEnVieja() ? ci(`<div class="row cfgact"><button data-onclick="$('#cfg').close();mdLlevar()">📦 Llevar mis datos a gpaper.es</button><small>Copia a gpaper.es lo que GPaper guarda en este navegador (proyectos, PDF guardados, copias y ajustes). Aquí no se borra nada.</small></div>`) : '')
     + ci(`<div class="row cfgact"><button data-onclick="bvRestore()">🧪 Recuperar el proyecto de prueba</button><small>Si borraste «Mi proyecto Prueba», con los papers de ejemplo, lo vuelve a crear y lo abre.</small></div>`)
     + ci(`<div class="row cfgact"><button data-onclick="retrCheck()">⚠ Comprobar retractados</button><small>Envía a OpenAlex los DOI de los papers de este proyecto y marca los que la revista retiró.</small></div>`)
+    + ci(`<div class="row cfgact"><button data-onclick="mfPub()">📰 Buscar preprints ya publicados</button><small>Pregunta a CrossRef, por el DOI o el título, si tus preprints tienen ya versión publicada, y ofrece sus datos.</small></div>`)
+    + sel('Días en la papelera', 'Los papers eliminados se borran definitivamente al pasar estos días.', 'trashDaysSet(this.value)', TRASH_OPT.map(n => [n, n + ' días']), trashDays())
     + cChk(c.jsonPretty, "setCfg('jsonPretty', this.checked)", 'Guardar el archivo JSON con sangría', 'Más fácil de leer a mano, pero más grande y algo más lento.'))};
 }
 function cfgBody() {   // con texto en el buscador: los ajustes de todas las pestañas que coinciden, con los bloques abiertos

@@ -861,3 +861,6 @@ html:not(.mv) #mg{width:min(980px,96vw)}#mg .mgr .mgn{text-overflow:ellipsis}#mg
 .cbtns .detb.on{border-color:var(--pri);color:var(--pri)}.cmiss{display:block;margin:2px 0}
 .auks{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}.auks:empty{display:none}.auks small{flex-basis:100%;opacity:.75}.auk{padding:2px 8px;border-radius:999px;font-size:calc(12px * var(--fz,1));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.auk.ent{border-color:var(--pri)}
 .exwarn>summary{cursor:pointer}#ex .cdet{margin:0 0 10px}#ex .cdet>summary{font-size:calc(14px * var(--fz,1));flex-wrap:wrap}
+/* v0.63: completar varios papers, preprints publicados y marcar en Importar */
+.iall{margin:0 0 8px;gap:6px}.mfp{padding:8px 10px;border-bottom:1px solid var(--bd)}.mfp:last-child{border-bottom:0}.mfp .irow{border:0;padding:0 0 4px}.mft{padding-bottom:4px}.mfk{display:flex;flex-direction:row;gap:8px;align-items:baseline;padding:2px 0 2px 22px;font-size:calc(13px * var(--fz,1))}.mfk input{width:auto}.mfk>span{flex:0 0 130px;opacity:.75}.mfk small{min-width:0;overflow-wrap:anywhere}
+.trdays{flex-direction:row;align-items:center;gap:8px;margin-bottom:10px}.trdays select{width:auto}

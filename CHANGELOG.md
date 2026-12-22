@@ -2,6 +2,24 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.63.0: completar, exportar y llegar antes a todo
+
+**Completar y actualizar**
+- **Completar varios papers a la vez**: selecciona papers y pulsa «🔎 Completar datos…» (o Ctrl+K). Busca en CrossRef por el DOI o el título, propone solo los campos vacíos y nada cambia hasta que lo aplicas.
+- **Preprints ya publicados**: «📰 Buscar preprints ya publicados» (Configuración → Datos, o Ctrl+K) encuentra la versión publicada y ofrece sus datos. Lo encontrado solo por el título sale sin marcar.
+
+**Importar y exportar**
+- **«Todos», «Ninguno» y «Solo los nuevos»** en la vista previa de Importar.
+- **Exportar a CSV** para Excel y otras hojas de cálculo, con secciones, etiquetas, lectura y la cita. «Copiar» lo deja listo para pegar en celdas.
+
+**Papelera, copias y documentos**
+- **Días de la papelera**: 5, 15, 30 o 90, en la propia papelera o en Configuración.
+- **Borrar una copia de seguridad** se puede deshacer.
+- **Un tercer PDF o EPUB por paper**, para el material suplementario. Desde la bandeja y la extensión se siguen llenando solo los dos primeros.
+
+**Teclado**
+- **Ctrl+K** cambia de proyecto y de tema, muestra u oculta el panel derecho y abre todas las notas.
+
 ## v0.55.0: tus datos, tus PDF y tu privacidad
 
 **Textos**

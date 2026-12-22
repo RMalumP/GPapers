@@ -96,8 +96,19 @@ async function bkOpen() {
 async function bkNow() { await bkTake('Manual', true); bkOpen(); }
 async function bkDownload(i) { const c = (await bkList())[i]; if (c) download(await bkJSON(c), `${pjCur().name} · copia ${c.at.slice(0, 10)}.json`, 'application/json'); }
 async function bkDelete(i) {
-  const c = (await bkList())[i]; if (!c || !await askOk(`¿Borrar la copia del ${bkFmt(c)} (${c.n} papers)? No se podrá recuperar.`, {ok: 'Borrar copia', danger: true})) return;
-  await bkPutList(PJ.cur, (await bkList()).filter(x => x.k !== c.k)); bkOpen();
+  const c = (await bkList())[i]; if (!c || !await askOk(`¿Borrar la copia del ${bkFmt(c)} (${c.n} papers)?`, {ok: 'Borrar copia', danger: true})) return;
+  const id = PJ.cur, old = await bkRead(id, c); await bkPutList(id, (await bkList(id)).filter(x => x.k !== c.k)); if ($('#bk').open) await bkOpen();   // antes que el aviso, que va dentro de la ventana
+  toast(`Copia del ${bkFmt(c)} borrada.`, old ? [{t: 'Deshacer', fn: () => bkBack(id, c, old)}] : [], 8000);
+}
+async function bkRead(id, c) {   // lo guardado de una copia, con sus imágenes: [registro, huella → imagen]; null si no se puede leer
+  try { const rec = await idb('readonly', st => st.get(bkKey(id, c.k))), imgs = new Map(); if (!rec) return null;
+    for (const h of new Set([...String(rec.json).matchAll(/"ref":"([0-9a-f]+)"/g)].map(m => m[1]))) { const v = await idb('readonly', st => st.get('imgd:' + h)); if (typeof v === 'string') imgs.set(h, v); }
+    return [rec, imgs]; } catch (e) { return null; }
+}
+async function bkBack(id, c, [rec, imgs]) {   // «Deshacer»: la copia vuelve a su sitio por fecha (undo() no sirve: las copias no están en db)
+  if (!PJ.list.some(p => p.id === id)) return;
+  const L = await bkList(id); if (!L.some(x => x.k === c.k)) { L.push(c); L.sort((a, b) => b.at.localeCompare(a.at)); await bkPutList(id, L, [[c.k, rec, imgs]]); }
+  if ($('#bk').open) await bkOpen(); toast('Copia recuperada.', [], 2500);
 }
 async function bkRestore(i) {
   const c = (await bkList())[i]; if (!c) return;

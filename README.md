@@ -6,7 +6,7 @@ Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 ## Qué hace
 - **Biblioteca de papers por proyectos**, con secciones, etiquetas, estados de lectura, valoración, notas con formato, relaciones («cita a», relacionados) y papelera.
 - **Añadir papers** por DOI (CrossRef, DataCite, Zenodo y cualquier agencia vía doi.org), arXiv, PubMed, ISBN o título; importar BibTeX, RIS, ScienceDirect o citas de Google Scholar; compartir un PDF o un EPUB a la app.
-- **Citas** en APA 7, Vancouver, MLA, IEEE, Chicago, UNE-ISO 690, Derecho y estilos propios; clave de cita fija para LaTeX y Pandoc; exportar a Word, BibTeX, RIS y Markdown para Obsidian.
+- **Citas** en APA 7, Vancouver, MLA, IEEE, Chicago, UNE-ISO 690, Derecho y estilos propios; clave de cita fija para LaTeX y Pandoc; exportar a Word, BibTeX, RIS, CSV y Markdown para Obsidian.
 - **Panel «▥ Ficha»** a la derecha de la lista (ordenador): datos del paper elegido, resumen, adjuntos y la vista previa de su PDF (arriba, abajo o sin ella); de ancho ajustable, con el visor de PDF o solo las notas del paper dentro, al lado de la lista.
 - **Visor de PDF y lector de EPUB** con subrayados, notas, lápiz, marcadores, modo de lectura, leer en voz alta y búsqueda de órdenes (Ctrl+K); búsqueda dentro del texto de todos los documentos desde la lista.
 - **OpenAlex**: resumen y citas, papers retractados, relaciones entre tus papers, lo que te falta y papers parecidos.
@@ -56,7 +56,7 @@ Los ajustes son comunes a todos: nombre de la aplicación, colores, atajos, tipo
 - **Copias de seguridad** por proyecto (IndexedDB: índice `bk:<id>` y cada copia en `bkd:<id>:<k>`): una al abrir cada día y antes de restaurar o de sustituirlo todo por Drive, las últimas 10; crear, descargar, restaurar (deshacible) y borrar desde ▾ → «Copias de seguridad…». Solo en el navegador.
 - **Buscar duplicados** (grupo Selección): mismo DOI o título; «Quedarme con este» fusiona campos vacíos, etiquetas, secciones, notas y relaciones, y manda los demás a la papelera.
 - **Mover o copiar a otro proyecto** (grupo Selección): notas, etiquetas y secciones (por nombre; se crean si faltan) y relaciones entre los elegidos.
-- **PDF enlazados** (Datos): hasta dos por paper (`pdf` y `pdf2`); solo el nombre y la página van al JSON; el enlace al archivo vive en el navegador. Opcional (Configuración → «Subir a mi Google Drive los PDF enlazados»): cada PDF se copia a la carpeta oculta de Drive (`gpapers-pdf-<id>` y `gpapers-pdf-<id>~2`, subida reanudable, máx. 100 MB) y se abre desde otros dispositivos; se borra al quitar el enlace.
+- **PDF enlazados** (Datos): hasta tres por paper (`pdf`, `pdf2` y `pdf3`); solo el nombre y la página van al JSON; el enlace al archivo vive en el navegador. Opcional (Configuración → «Subir a mi Google Drive los PDF enlazados»): cada PDF se copia a la carpeta oculta de Drive (`gpapers-pdf-<id>` y `gpapers-pdf-<id>~2`, subida reanudable, máx. 100 MB) y se abre desde otros dispositivos; se borra al quitar el enlace.
 - **Copiar cita 📋** en tarjetas y tabla; **vistas ⭐** (filtros guardados) por proyecto (IndexedDB `fav:<id>`; los recientes, en `rec:<id>`); **barra de progreso** de lectura junto al nombre del proyecto.
 
 ## Interfaz para móviles

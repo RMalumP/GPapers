@@ -125,10 +125,10 @@ async function dpMerge(keepId, ids) {
   const k = db.papers.find(p => p.id === keepId), gone = ids.filter(i => i !== keepId).map(i => db.papers.find(p => p.id === i)).filter(Boolean); if (!k || !gone.length) return;
   const slots = PDF_N.map(n => k[pdfF(n)]).filter(Boolean), out = [], docs = [];   // docs: [paper, hueco] de cada PDF que pasa · out: los que no caben
   for (const q of gone) for (const n of pdfsOf(q)) { const pf = q[pdfF(n)]; if (slots.some(x => dpSame(x, pf))) continue; if (slots.length < PDF_N.length) { slots.push(pf); docs.push([q, n]); } else out.push(pf); }
-  if (out.length && !await askOk(`«${shortTxt(k.alias || k.title)}» no tiene sitio para ${out.map(pf => `«${pf.name}»${annN(pf) ? ` (${annN(pf)} ${annN(pf) === 1 ? 'anotación' : 'anotaciones'})` : ''}`).join(', ')}: cada paper admite dos documentos. Si sigues, se ${out.length === 1 ? 'queda' : 'quedan'} en la papelera, que se vacía a los ${TRASH_DAYS} días.`, {ok: 'Fusionar igualmente', danger: true})) return;
+  if (out.length && !await askOk(`«${shortTxt(k.alias || k.title)}» no tiene sitio para ${out.map(pf => `«${pf.name}»${annN(pf) ? ` (${annN(pf)} ${annN(pf) === 1 ? 'anotación' : 'anotaciones'})` : ''}`).join(', ')}: cada paper admite tres documentos. Si sigues, se ${out.length === 1 ? 'queda' : 'quedan'} en la papelera, que se vacía a los ${trashDays()} días.`, {ok: 'Fusionar igualmente', danger: true})) return;
   if (!db.papers.includes(k) || gone.some(q => !db.papers.includes(q))) return;   // cambió algo mientras se preguntaba
   recFlush(); lastRecAt = 0;
-  const SKIP = new Set(['id', 'history', 'created', 'modified', 'notes', 'tagIds', 'sectionIds', 'bibIds', 'related', 'refTo', 'cites', 'general', 'rating', 'reading', 'pdf', 'pdf2', 'shots']), G = new Set(gone.map(q => q.id)), uniq = a => [...new Set(a)], moved = [];
+  const SKIP = new Set(['id', 'history', 'created', 'modified', 'notes', 'tagIds', 'sectionIds', 'bibIds', 'related', 'refTo', 'cites', 'general', 'rating', 'reading', 'pdf', 'pdf2', 'pdf3', 'shots']), G = new Set(gone.map(q => q.id)), uniq = a => [...new Set(a)], moved = [];
   for (const q of gone) {
     for (const key of Object.keys(q)) if (!SKIP.has(key) && dpEmpty(k[key]) && !dpEmpty(q[key])) { k[key] = structuredClone(q[key]);
       if (key === 'image' && q.image.kind === 'file') moved.push(['img:' + q.id, 'img:' + k.id]); }
@@ -244,11 +244,11 @@ function progDraw() {   // barra de progreso de lectura del proyecto, en la cabe
   el.querySelector('small').textContent = `${c.leido}/${n} leídos`; el.title = `${READ.leido}: ${c.leido} · ${READ.leyendo}: ${c.leyendo} · ${READ.por_leer}: ${c.por_leer} (de ${n} papers)`;
 }
 
-/* ===== PDF enlazados (hasta dos por paper: «pdf» y «pdf2», p. ej. el artículo y su material suplementario) =====
+/* ===== PDF enlazados (hasta tres por paper: «pdf», «pdf2» y «pdf3», p. ej. el artículo y su material suplementario) =====
    Como la imagen enlazada: en el JSON solo va el nombre (y la página donde abrir, si se indica) y el enlace al archivo vive en este
    navegador (IndexedDB). En otro dispositivo, o si el archivo se movió, al abrirlo se pide elegirlo de nuevo.
    En navegadores sin acceso a archivos hay que elegir el PDF cada vez que se abre.
-   Cada hueco tiene su clave (pdfKey): la del primero es el id del paper, como siempre; la del segundo, <id>~2. Con ella se nombran el enlace
+   Cada hueco tiene su clave (pdfKey): la del primero es el id del paper, como siempre; las de los otros, <id>~2 y <id>~3. Con ella se nombran el enlace
    en IndexedDB («pdf:<clave>») y la copia en Google Drive («gpapers-pdf-<clave>»). */
 const PDF_T = [{description: 'PDF o EPUB', accept: {'application/pdf': ['.pdf'], 'application/epub+zip': ['.epub']}}], DOC_ACC = '.pdf,.epub,application/pdf,application/epub+zip', PEND_PDF = new Map(), PDF_FILES = new Map();   // PEND_PDF: elegidos en el borrador · PDF_FILES: archivos de esta sesión (sin acceso a archivos); ambos por clave
 const pdfsOf = p => PDF_N.filter(n => p[pdfF(n)]);   // huecos con PDF de un paper
@@ -397,26 +397,26 @@ async function docDel(pid, n) {   // ✕ de un adjunto en la ficha. El archivo g
   const o = db.papers.find(p => p.id === pid)?.[pdfF(n)]; if (!o || !await pdfRmAsk(o)) return;
   if (VW.open && VW.src?.kind === 'paper' && VW.src.id === pid && VW.src.n === n) await vwClose();
   const P = db.papers.find(p => p.id === pid); if (!P?.[pdfF(n)]) return; const K = docKind(o.name);
-  recFlush(); lastRecAt = 0; P[pdfF(n)] = null; P.modified = new Date().toISOString(); logChange(P, `${K}${n === 2 ? ' 2' : ''} quitado: ${o.name}`); covForget(pdfKey(pid, n)); markDirty(); dSync(pid, [pdfF(n)]); render(); rpDraw(true);
+  recFlush(); lastRecAt = 0; P[pdfF(n)] = null; P.modified = new Date().toISOString(); logChange(P, `${K}${n > 1 ? ' ' + n : ''} quitado: ${o.name}`); covForget(pdfKey(pid, n)); markDirty(); dSync(pid, [pdfF(n)]); render(); rpDraw(true);
   toast(`${K} quitado: ${o.name}`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 async function docAttach(pid, file, h) {   // soltado sobre una tarjeta o una fila, o elegido en la ficha del panel: al primer hueco libre del paper
   const P = db.papers.find(p => p.id === pid); if (!P || !isDoc(file)) return; const T = shortTxt(P.alias || P.title), K = docKind(file.name);
-  if ([P.pdf, P.pdf2].some(pf => pf && pf.name === file.name)) return toast(`«${T}» ya tiene enlazado «${file.name}».`, [{t: 'Abrir', fn: () => pdfOpen(pid, P.pdf?.name === file.name ? 1 : 2)}], 4000);
-  let n = !P.pdf ? 1 : !P.pdf2 ? 2 : 0;
-  if (!n) { const o = P.pdf2, a = annN(o); if (!await askOk(`«${T}» ya tiene dos documentos. ¿Sustituir el segundo, «${o.name}», por «${file.name}»?${a ? ` Tiene ${a} ${a === 1 ? 'anotación, que se perderá' : 'anotaciones, que se perderán'}.` : ''}`, {ok: 'Sustituir', danger: !!a})) return; n = 2; }
+  const same = PDF_N.find(x => P[pdfF(x)]?.name === file.name); if (same) return toast(`«${T}» ya tiene enlazado «${file.name}».`, [{t: 'Abrir', fn: () => pdfOpen(pid, same)}], 4000);
+  let n = PDF_N.find(x => !P[pdfF(x)]) || 0;
+  if (!n) { const o = P.pdf3, a = annN(o); if (!await askOk(`«${T}» ya tiene tres documentos. ¿Sustituir el tercero, «${o.name}», por «${file.name}»?${a ? ` Tiene ${a} ${a === 1 ? 'anotación, que se perderá' : 'anotaciones, que se perderán'}.` : ''}`, {ok: 'Sustituir', danger: !!a})) return; n = 3; }
   const key = pdfKey(pid, n); PDF_FILES.set(key, file); covForget(key);
   await idb('readwrite', st => { if (!h) return st.delete('pdf:' + key); st.delete('pdfb:' + key); return st.put(h, 'pdf:' + key); }).catch(() => {}); if (!h) pdfKeep(key, file);
-  P[pdfF(n)] = {name: file.name.slice(0, 260)}; P.modified = new Date().toISOString(); logChange(P, `${K}${n === 2 ? ' 2' : ''} enlazado: ${file.name}`); markDirty(); dSync(pid, [pdfF(n)]); render();
+  P[pdfF(n)] = {name: file.name.slice(0, 260)}; P.modified = new Date().toISOString(); logChange(P, `${K}${n > 1 ? ' ' + n : ''} enlazado: ${file.name}`); markDirty(); dSync(pid, [pdfF(n)]); render();
   toast(`${K} enlazado a «${T}».`, [{t: 'Abrir', fn: () => pdfOpen(pid, n)}, {t: 'Deshacer', fn: undo}], 6000);
   setTimeout(() => docOffer(file, pid), 1500);
 }
 async function docDraft(file, h, n) {   // soltado o pegado en la ficha abierta: en ese hueco o en el primero libre del borrador
-  if (!D || !$('#dlg').open || !isDoc(file)) return; n = n === 1 || n === 2 ? n : !D.pdf ? 1 : !D.pdf2 ? 2 : 0;
-  if (!n) { const a = annN(D.pdf2); if (!await askOk(`Este paper ya tiene dos documentos. ¿Sustituir el segundo, «${D.pdf2.name}»?${a ? ` Tiene ${a} ${a === 1 ? 'anotación' : 'anotaciones'}.` : ''}`, {ok: 'Sustituir', danger: !!a})) return; n = 2; }
+  if (!D || !$('#dlg').open || !isDoc(file)) return; n = PDF_N.includes(n) ? n : PDF_N.find(x => !D[pdfF(x)]) || 0;
+  if (!n) { const a = annN(D.pdf3); if (!await askOk(`Este paper ya tiene tres documentos. ¿Sustituir el tercero, «${D.pdf3.name}»?${a ? ` Tiene ${a} ${a === 1 ? 'anotación' : 'anotaciones'}.` : ''}`, {ok: 'Sustituir', danger: !!a})) return; n = 3; }
   else { const o = D[pdfF(n)], a = o && o.name !== file.name ? annN(o) : 0, id = D.id;   // un hueco concreto, ya ocupado; el mismo archivo (movido) conserva sus anotaciones
     if (a && (!await askOk(`¿Sustituir «${o.name}» por «${file.name}»? Tiene ${a} ${a === 1 ? 'anotación, que se perderá' : 'anotaciones, que se perderán'}.`, {ok: 'Sustituir', danger: true}) || D?.id !== id)) return; }
-  if (n === 2 && !D.pdf) n = 1;
+  if (!D[pdfF(n)]) n = PDF_N.find(x => !D[pdfF(x)]);
   const key = pdfKey(D.id, n), o = D[pdfF(n)]; PDF_FILES.set(key, file); if (h) PEND_PDF.set(key, h); else { PEND_PDF.delete(key); pdfKeep(key, file); }
   D[pdfF(n)] = o && o.name === file.name ? {...o} : {name: file.name.slice(0, 260), ...(pdfPage(o?.page) ? {page: o.page} : {}), ...(o?.vis ? {vis: o.vis} : {})}; drawD();
   toast(`${docKind(file.name)} enlazado: se guarda al guardar la ficha.`, [], 3000); docOffer(file);

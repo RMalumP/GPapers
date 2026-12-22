@@ -12,8 +12,13 @@ function trashPaper(id) {   // el paper sale de la lista pero se guarda en el JS
 }
 function trOpen() { db.trash = db.trash.filter(t => trashLeft(t) > 0); trDraw(); $('#tr').showModal(); }
 function trDraw() {
-  $('#tr').innerHTML = `<h2>Papelera</h2><p class="empty">Los papers eliminados se borran definitivamente a los ${TRASH_DAYS} días.</p>` + (db.trash.length ? [...db.trash].reverse().map(t => `<div class="irow"><span><b>${esc(t.paper.alias || t.paper.title)}</b><br><small>${esc(svAuth(t.paper))} · quedan ${trashLeft(t)} días</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="trashRestore('${t.paper.id}')">Restaurar</button><button class="sm" title="Borrar definitivamente" data-onclick="trashDelete('${t.paper.id}')">✕</button></span></div>`).join('') : '<p class="empty">La papelera está vacía.</p>')
+  $('#tr').innerHTML = `<h2>Papelera</h2><p class="empty">Los papers eliminados se borran definitivamente a los ${trashDays()} días.</p><label class="row trdays">Guardar en la papelera <select data-onchange="trashDaysSet(this.value)">${TRASH_OPT.map(n => `<option value="${n}" ${n === trashDays() ? 'selected' : ''}>${n} días</option>`).join('')}</select></label>` + (db.trash.length ? [...db.trash].reverse().map(t => `<div class="irow"><span><b>${esc(t.paper.alias || t.paper.title)}</b><br><small>${esc(svAuth(t.paper))} · quedan ${trashLeft(t)} días</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="trashRestore('${t.paper.id}')">Restaurar</button><button class="sm" title="Borrar definitivamente" data-onclick="trashDelete('${t.paper.id}')">✕</button></span></div>`).join('') : '<p class="empty">La papelera está vacía.</p>')
     + `<div class="row" style="margin-top:12px">${db.trash.length ? '<button data-onclick="trashEmpty()">Vaciar papelera</button>' : ''}<button style="margin-left:auto" data-onclick="$('#tr').close()">Cerrar</button></div>`;
+}
+async function trashDaysSet(v) {   // menos días: si algún paper caduca ya con el plazo nuevo, se avisa antes
+  const d = TRASH_OPT.includes(+v) ? +v : TRASH_OPT[0], n = db.trash.filter(t => trashLeft(t, d) <= 0).length, re = () => { if ($('#tr').open) trDraw(); if ($('#cfg').open) drawCfg(); };
+  if (n && !await askOk(`Con ${d} días, ${n === 1 ? 'se borra ya 1 paper' : `se borran ya ${n} papers`} de la papelera. No se ${n === 1 ? 'podrá' : 'podrán'} recuperar.`, {ok: 'Cambiar y borrar', danger: true})) return re();
+  db.settings.trashDays = d; db.trash = db.trash.filter(t => trashLeft(t) > 0); foldSnap(); dirty = true; touch(); re();
 }
 function trashRestore(id) {
   const i = db.trash.findIndex(t => t.paper.id === id); if (i < 0) return;

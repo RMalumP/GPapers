@@ -560,9 +560,9 @@ function lnInkSvg(p, a) {   // los trazos de una anotación «ink», en el espac
 
 /* ---- ⧉ Los dos PDF a la vez ---- */
 const P2 = {doc: null, gen: 0, z: 1, n: 0, io: null};
-function p2Other() {   // el otro PDF del paper (1 o 2), si lo tiene y es un PDF; 0 si no
-  const s = VW.src; if (s?.kind !== 'paper') return 0; const P = (D && D.id === s.id ? D : null) || db.papers.find(x => x.id === s.id), n = s.n === 2 ? 1 : 2, pf = P?.[pdfF(n)];
-  return pf && !isEpub(pf.name) ? n : 0;
+function p2Other() {   // otro PDF del paper (el primero que no sea el abierto), si lo tiene y es un PDF; 0 si no
+  const s = VW.src; if (s?.kind !== 'paper') return 0; const P = (D && D.id === s.id ? D : null) || db.papers.find(x => x.id === s.id), ok = n => P?.[pdfF(n)] && !isEpub(P[pdfF(n)].name);
+  return PDF_N.find(n => n !== (s.n || 1) && ok(n)) || 0;
 }
 const p2MenuBtn = () => { const n = p2Other(); return n ? `<button data-onclick="${P2.doc ? 'p2Close()' : 'p2Open()'}">⧉ ${P2.doc ? `Cerrar el PDF ${P2.n} de al lado` : `Ver el PDF ${n} al lado`}</button>` : ''; };
 async function p2Open() {
