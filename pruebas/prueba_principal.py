@@ -205,6 +205,8 @@ with sync_playwright() as pw:
     eq('la chincheta se guarda con el estado del panel', pg.evaluate("uiState().rp.pin"), True)
     pg.evaluate("rpPrevSet('bottom')"); pg.wait_for_timeout(100)
     eq('con la vista previa abajo, se fija al pie', pg.evaluate(PV, 300), {'moved': False, 'seen': True, 'h': True, 'over': True})
+    eq('… sin que asome texto por debajo, ni a medias ni al final', pg.evaluate("[300, 1e6].map(y => { const b = $('#rpIn'); b.scrollTop = y; return Math.round($('#rpIn .rpfx').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom); })"), [0, 0])
+    pg.evaluate("$('#rpIn').scrollTop = 300")
     if shots: pg.screenshot(path=os.path.join(shots, 'chincheta_abajo.png'))
     pg.evaluate("rpPrevSet('top')"); pg.wait_for_timeout(100); pg.click('#rpIn .rppin'); pg.wait_for_timeout(100)
     eq('otro clic en 📌 la suelta', [pg.evaluate("[RP.pin, uiState().rp.pin]"), pg.evaluate(PV, 1500)['seen']], [[False, False], False])

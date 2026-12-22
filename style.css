@@ -541,8 +541,8 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 .rppv{cursor:pointer;border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:#fff;margin:0 0 10px;max-height:70vh;display:flex;justify-content:center;align-items:flex-start;box-shadow:0 1px 4px #0002}
 .rppv:hover,.rppv:focus-visible{border-color:var(--pri);outline:0}.rppv img{width:100%;height:auto;display:block}
 .rpfx{display:contents}.rppw{position:relative}   /* v0.46: 📌 en la vista previa: fija mientras se desplaza la ficha, y más baja para dejar sitio a los datos */
-.rpfx.on{display:block;position:sticky;z-index:2;background:var(--bg)}.rpfx.on.top{top:0;border-bottom:1px solid var(--bd);margin-bottom:8px}
-.rpfx.on.bottom{bottom:0;margin-bottom:-16px;padding-top:10px;border-top:1px solid var(--bd)}.rpfx.on .rppv{max-height:40vh}
+.rpfx.on{display:flow-root;position:sticky;z-index:2;background:var(--bg)}.rpfx.on.top{top:0;border-bottom:1px solid var(--bd);margin-bottom:8px}
+.rpfx.on.bottom{bottom:-16px;margin-bottom:-16px;padding-top:10px;border-top:1px solid var(--bd)}.rpfx.on .rppv{max-height:40vh}
 .rppin{position:absolute;top:6px;right:6px;padding:3px 7px;background:var(--bg);box-shadow:0 1px 4px #0003}.rppin.on{border-color:var(--pri)}.rppin:not(.on):hover,.rppin:not(.on):focus-visible{filter:none;opacity:1}
 .rppv0{font-size:calc(48px * var(--fz,1));padding:48px 0;opacity:.45}
 .rpb{border-top:1px solid var(--bd);padding:6px 0}.rpb>summary{cursor:pointer;font-weight:600;padding:4px 0}
