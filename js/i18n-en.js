@@ -4929,6 +4929,7 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "1 relación ·":"1 relation ·",
 "# papers · 1 relación ·":"# papers · 1 relation ·",
 "# papers · 1 relación (# sin relaciones, aparte) ·":"# papers · 1 relation (# without relations, set apart) ·",
-"# paper · # relaciones ·":"# paper · # relations ·"
+"# paper · # relaciones ·":"# paper · # relations ·",
+"El PDF no puede escribir estos caracteres y pone «?»: #. En Word salen bien.":"The PDF can't write these characters and shows «?» instead: #. In Word they come out right."
 });
 i18nStart();

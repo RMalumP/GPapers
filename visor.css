@@ -209,7 +209,7 @@ html.mv #vwAuto{bottom:10px}html.mv #vwAuto .vwib{min-width:40px;min-height:40px
 #epDoc{max-width:var(--ep-w);margin:0 auto;padding:28px 22px 40vh;font-family:var(--ep-ff);font-size:var(--ep-fs);line-height:var(--ep-lh);overflow-wrap:break-word;color:var(--ep-fg)}
 #epDoc p{margin:0 0 .8em}#ep.epjust #epDoc p{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 #epDoc :is(h1,h2,h3,h4,h5,h6){line-height:1.25;margin:1.2em 0 .6em;break-after:avoid}#epDoc h1{font-size:1.6em}#epDoc h2{font-size:1.35em}#epDoc h3{font-size:1.15em}#epDoc :is(h4,h5,h6){font-size:1em}
-#epDoc img{max-width:100%;height:auto}#epDoc figure{margin:1em 0;text-align:center}#epDoc figcaption{font-size:.85em;opacity:.8}
+#epDoc img{max-width:100%;height:auto}#epDoc .epmathb{display:block;overflow-x:auto;overflow-y:hidden;margin:.4em 0;padding:.5em 0}#ep[data-th=night] #epDoc .epsvg{background:#fff}#epDoc figure{margin:1em 0;text-align:center}#epDoc figcaption{font-size:.85em;opacity:.8}
 #epDoc blockquote{margin:1em 0 1em 1em;padding-left:.8em;border-left:3px solid color-mix(in srgb,var(--ep-fg) 25%,transparent)}
 #epDoc table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;font-size:.88em;margin:1em 0}#epDoc :is(td,th){border:1px solid color-mix(in srgb,var(--ep-fg) 25%,transparent);padding:.2em .45em;vertical-align:top}
 #epDoc pre{white-space:pre-wrap;font-size:.85em}#epDoc a{color:var(--ep-link);word-break:normal}#epDoc hr{border:0;border-top:1px solid color-mix(in srgb,var(--ep-fg) 25%,transparent);margin:1.5em 0}

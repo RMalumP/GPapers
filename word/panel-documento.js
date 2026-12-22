@@ -255,7 +255,7 @@ async function insertOutline() {
   const L = secTree(), deep = L.some(x => x.d);   // v40.59: cada subsección, un nivel de título más (Título 1 a Título 5)
   await WD.insertHeadings(L.map(x => ({t: x.s.name, l: x.d + 1}))); toast(`${L.length} títulos insertados (${deep ? 'Título 1 a ' + (Math.max(...L.map(x => x.d)) + 1) : 'Título 1'}).`); afterChange();
 }
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayISO();
 async function progress() {
   const W = await WD.words().catch(() => []), tot = W.reduce((a, x) => a + x.n, 0);
   let d = DS.get('gp_day'); if (!d || d.d !== today()) { d = {d: today(), w0: tot}; DS.put('gp_day', d); }

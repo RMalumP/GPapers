@@ -100,13 +100,46 @@ async function epMeta(file) {   // metadatos y portada (bandeja, completar la fi
 /* ---- Limpieza de cada capítulo: se crean elementos nuevos, con solo lo permitido ---- */
 const EP_KEEP = new Set('a abbr article aside b bdi bdo blockquote br caption cite code col colgroup dd del dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i img ins kbd li main mark nav ol p pre q rp rt ruby s samp section small span strong sub sup table tbody td tfoot th thead time tr u ul var wbr'.split(' '));
 const EP_AS = {center: 'div', font: 'span', big: 'span', tt: 'code', body: 'div', strike: 's', acronym: 'abbr', listing: 'pre', xmp: 'pre', blink: 'span', label: 'span', address: 'div', dir: 'ul', menu: 'ul', picture: 'span', details: 'div', summary: 'p'};
-const EP_SKIP = new Set('script style link meta title head iframe frame frameset object embed applet form input button select option textarea audio video source track canvas template noscript base param map area dialog math'.split(' '));
+const EP_SKIP = new Set('script style link meta title head iframe frame frameset object embed applet form input button select option textarea audio video source track canvas template noscript base param map area dialog'.split(' '));
+/* Fórmulas (MathML): también se crean de nuevo, solo con las etiquetas y los atributos de estas listas. Van en un shadow root: así su texto no cuenta en el del
+   capítulo y los subrayados que ya están hechos, que se guardan por su posición en ese texto, no se mueven. Si no hay nada que pintar, sale su texto alternativo. */
+const EP_MNS = 'http://www.w3.org/1998/Math/MathML', EP_MKEEP = new Set('math mi mn mo ms mtext mspace mrow mfrac msqrt mroot mstyle merror mpadded mphantom msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mtd'.split(' '));
+const EP_MATT = new Set('display mathvariant stretchy symmetric fence separator largeop movablelimits form minsize maxsize lspace rspace accent accentunder displaystyle scriptlevel linethickness width height depth voffset columnspan rowspan dir'.split(' '));
+function epMathCp(node, out) {
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { out.appendChild(document.createTextNode(n.data)); continue; }
+    if (n.nodeType !== 1) continue; const t = n.localName.toLowerCase();
+    if (/^(annotation|annotation-xml|script|style|maction)$/.test(t)) { if (t === 'maction' && n.firstElementChild) epMathCp({childNodes: [n.firstElementChild]}, out); continue; }
+    if (t === 'semantics') { if (n.firstElementChild) epMathCp({childNodes: [n.firstElementChild]}, out); continue; }   // lo que se pinta; el resto es la misma fórmula en LaTeX
+    const el = document.createElementNS(EP_MNS, EP_MKEEP.has(t) ? t : 'mrow'), mo = s => { const o = document.createElementNS(EP_MNS, 'mo'); o.textContent = s; el.appendChild(o); };
+    for (const a of n.attributes) if (EP_MATT.has(a.name) && /^[\w.%+ -]{1,40}$/.test(a.value)) el.setAttribute(a.name, a.value);
+    if (t === 'mfenced') { const sp = (n.getAttribute('separators') ?? ',').replace(/\s/g, ''), K = [...n.children]; mo((n.getAttribute('open') ?? '(').slice(0, 3)); K.forEach((k, i) => { if (i && sp) mo(sp[Math.min(i - 1, sp.length - 1)]); epMathCp({childNodes: [k]}, el); }); mo((n.getAttribute('close') ?? ')').slice(0, 3)); }
+    else epMathCp(n, el);
+    out.appendChild(el);
+  }
+}
+function epMath(n) {
+  const s = document.createElement('span'), alt = (n.getAttribute('alttext') || epTxt(epTags(n, 'annotation')[0])).trim().slice(0, 1000), box = document.createDocumentFragment(); s.className = 'epmath'; epMathCp({childNodes: [n]}, box);
+  const m = box.firstChild, txt = m.textContent.trim(); if (!txt && !alt) return null;
+  s.setAttribute('role', 'math'); s.setAttribute('aria-label', alt || txt); if (m.getAttribute('display') === 'block' || n.getAttribute('mode') === 'display') { m.setAttribute('display', 'block'); s.classList.add('epmathb'); }
+  s.attachShadow({mode: 'open'}).append(txt ? m : alt); return s;
+}
+function epSvg(n, ctx) {   // un dibujo SVG: como imagen (así no puede ejecutar nada ni pedir nada fuera); la carga epImgs, como las demás
+  const w = n.getAttribute('width') || '', h = n.getAttribute('height') || '', st = n.getAttribute('style') || '';
+  if (!n.firstElementChild || /display\s*:\s*none/i.test(st) || /^0(\D|$)/.test(w)) return null;   // vacío o solo definiciones
+  const c = n.cloneNode(true); for (const x of [...epTags(c, 'script'), ...epTags(c, 'foreignObject')]) x.remove();
+  const k = 'svg:' + ctx.i + '-' + ctx.svg.size; ctx.svg.set(k, new Blob([new XMLSerializer().serializeToString(c)], {type: 'image/svg+xml'}));
+  const im = document.createElement('img'), size = /^[\d.]+(px|pt|em|ex|rem|cm|mm|in|%)?$/, sw = (st.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i) || [])[1]?.trim() || w, va = (st.match(/vertical-align\s*:\s*(-?[\d.]+(?:px|em|ex|pt)|middle|top|bottom)/i) || [])[1];
+  im.dataset.src = k; im.className = 'epsvg'; im.decoding = 'async'; im.alt = (epTxt([...n.children].find(x => x.localName === 'title')) || n.getAttribute('aria-label') || '').slice(0, 300);
+  if (size.test(sw)) im.style.width = /\d$/.test(sw) ? sw + 'px' : sw; if (va) im.style.verticalAlign = va; return im;
+}
 function epClean(node, ctx, out) {
   for (const n of node.childNodes) {
     if (n.nodeType === 3) { out.appendChild(document.createTextNode(n.data)); continue; }
     if (n.nodeType !== 1) continue;
     let t = n.localName.toLowerCase();
-    if (t === 'svg') { const h = epAttr(epTags(n, 'image')[0], 'href'); if (h) out.appendChild(epImg(h, ctx, '')); continue; }   // portadas en SVG: la imagen
+    if (t === 'svg') { const h = epAttr(epTags(n, 'image')[0], 'href'); const x = h ? epImg(h, ctx, '') : epSvg(n, ctx); if (x) out.appendChild(x); continue; }   // portadas en SVG: la imagen
+    if (t === 'math') { const x = epMath(n); if (x) out.appendChild(x); continue; }
     if (EP_SKIP.has(t)) continue;
     t = EP_AS[t] || t;
     if (!EP_KEEP.has(t)) { epClean(n, ctx, out); continue; }   // etiqueta desconocida: solo su contenido
@@ -138,7 +171,7 @@ async function epImgs(gen) {   // las imágenes, de una en una; mientras no haya
   const L = [...$('#epDoc').querySelectorAll('img[data-src]')], cache = new Map(), t0 = performance.now();
   for (const im of L) {
     if (gen !== EP.gen) return; const p = im.dataset.src; im.removeAttribute('data-src');
-    let url = cache.get(p); if (url === undefined) { const b = await EP.bk.z.bytes(p).catch(() => null); if (gen !== EP.gen) return; url = b ? URL.createObjectURL(new Blob([b], {type: epMime(p)})) : ''; if (url) EP.urls.push(url); cache.set(p, url); }
+    let url = cache.get(p); if (url === undefined) { const sv = EP.svg.get(p), b = sv || await EP.bk.z.bytes(p).catch(() => null); if (gen !== EP.gen) return; url = b ? URL.createObjectURL(sv || new Blob([b], {type: epMime(p)})) : ''; if (url) EP.urls.push(url); cache.set(p, url); }
     if (!url) continue; im.src = url; try { await im.decode(); } catch (e) {}
     if (gen !== EP.gen) return; EP.starts = null; if (!EP.moved && EP.anchor && performance.now() - t0 < 20000) epGoLoc(EP.anchor, true);
   }
@@ -194,7 +227,7 @@ const epAnns = () => { const h = epHolders()[0]; return h && Array.isArray(h.ann
 async function epOpen(src, file) {
   epBuild(); if (EP.open) epClose(true); if (VW.open) await vwClose();
   const gen = ++EP.gen, d = $('#ep');
-  Object.assign(EP, {open: true, src, file, bk: null, secs: [], len: [], cum: [], fold: [], pop: null, find: {q: '', hits: [], i: -1}, starts: null, pgs: null, urls: [], moved: false, anchor: null, auto: false});
+  Object.assign(EP, {open: true, src, file, bk: null, secs: [], len: [], cum: [], fold: [], pop: null, find: {q: '', hits: [], i: -1}, starts: null, pgs: null, urls: [], svg: new Map(), moved: false, anchor: null, auto: false});
   ep$('.vwt').textContent = ep$('.vwt').title = epTitle(); $('#epDoc').innerHTML = ''; $('#epLoad').hidden = false; $('#epLoad').textContent = 'Abriendo el EPUB…'; $('#epWhere').textContent = '';
   $('#epQ').value = ''; $('#epQn').textContent = ''; d.classList.remove('find', 'fs', 'conc'); epPopClose(); $('#epSel').hidden = true; ep$('.epnb').hidden = src?.kind !== 'paper';
   EP.side = !!VW.sideNext || !vwMv() && innerWidth > 1100 && vwSideOn() && epAnns().length > 0; if (VW.sideNext) EP.tab = 'ann'; VW.sideNext = false;
@@ -209,7 +242,7 @@ async function epOpen(src, file) {
       let x = new DOMParser().parseFromString(raw, /xhtml|xml/.test(s.type) ? 'application/xhtml+xml' : 'text/html');
       if (x.getElementsByTagName('parsererror').length) x = new DOMParser().parseFromString(raw, 'text/html');
       const sec = document.createElement('section'); sec.className = 'epc'; sec.dataset.i = i;
-      epClean(x.body || epTags(x, 'body')[0] || x.documentElement, {i, dir: epDir(s.path), idx: bk.idx}, sec); sec.normalize(); frag.appendChild(sec); EP.secs.push(sec);
+      epClean(x.body || epTags(x, 'body')[0] || x.documentElement, {i, dir: epDir(s.path), idx: bk.idx, svg: EP.svg}, sec); sec.normalize(); frag.appendChild(sec); EP.secs.push(sec);
     }
     $('#epDoc').appendChild(frag); $('#epLoad').hidden = true;
     EP.len = EP.secs.map(s => s.textContent.length); let c = 0; EP.cum = EP.len.map(n => (c += n) - n); EP.total = Math.max(1, c);
@@ -583,10 +616,9 @@ function epAutoTick(t) {   // la velocidad va en líneas: con letra más grande,
 
 /* ---- Menús, pantalla completa, teclado ---- */
 function epMenu(r, html) {
-  let m = $('#epMenu'); if (!m) { m = document.createElement('div'); m.id = 'epMenu'; m.className = 'vwfloat vwmenu'; $('#ep').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); }
+  let m = $('#epMenu'); if (!m) { m = document.createElement('div'); m.id = 'epMenu'; m.className = 'vwfloat vwmenu'; $('#ep').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }
   m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; r ||= EP.menuR = menuAnchor('#epMoreB'); m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';
-  setTimeout(() => document.addEventListener('pointerdown', ev => { if (!m.contains(ev.target)) m.hidden = true; }, {once: true, capture: true}));
 }
 function epMore(e) {
   e?.stopPropagation?.(); if (e?.currentTarget) EP.menuR = e.currentTarget.getBoundingClientRect(); const s = epSet(), P = epPaperOf();

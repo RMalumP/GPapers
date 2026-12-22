@@ -754,7 +754,7 @@ function bulkDo(fn, msg, keep) {   // keep: desde el panel de ☑, que se queda 
 }
 function bulkRead(v, keep) { bulkDo(p => { if (p.reading === v) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[v]}`); p.reading = v; return true; }, n => `${nPap(n)}: «${READ[v]}».`, keep); }
 function bulkRate(v, keep) { bulkDo(p => { if (p.rating === v) return false; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }, n => `Valoración cambiada en ${nPap(n)}.`, keep); }
-function bulkCited(on, keep) { const d = new Date().toISOString().slice(0, 10); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
+function bulkCited(on, keep) { const d = dayISO(); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
 function bulkBib(sid, ids, keep) {   // a una sección de bibliografía (o a ninguna) los elegidos, o los ids que se arrastran a la barra
   const s = bibL().find(x => x.id === sid), name = s?.name || 'ninguna';
   if (ids) { const L = ids.filter(id => bibSetP(id, sid, true)), n = L.length; if (n) { pDone(db.papers.filter(p => L.includes(p.id)), ['bibIds']); render(); } return toast(n ? `${nPap(n)} en «${name}».` : 'Ya estaban ahí.', n ? [{t: 'Deshacer', fn: undo}] : [], 4000); }
@@ -884,7 +884,7 @@ function cslItem(p) {
   const is = cslDate(p.year, p.pubDate); if (is) o.issued = is; if (/^\d{1,4}$/.test(String(p.origYear || '').trim())) o['original-date'] = {'date-parts': [[+p.origYear]]}; if (okDate(p.accessed)) o.accessed = cslDate(0, p.accessed);
   if (p.venue) o[CSL_PUB.has(ty) ? 'publisher' : 'container-title'] = p.venue;
   if (p.publisher && !o.publisher) o.publisher = p.publisher;
-  const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', ecli: 'authority', shorthand: 'title-short'};
+  const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', ecli: 'authority', abbr: 'title-short'};
   for (const [k, c] of Object.entries(f)) if (p[k]) o[c] = String(p[k]);
   if (p.articleNum && ty === 'articulo') o.number = String(p.articleNum); if (p.series) o['collection-title'] = p.series; if (p.seriesNumber) o['collection-number'] = String(p.seriesNumber);
   if (p.status) o.status = p.status === 'prensa' ? 'in press' : 'advance online publication'; if (ty === 'resena' && p.about) o['reviewed-title'] = p.about; if (ty === 'entrevista' && p.about) o.interviewer = [cslName({}, p.about)];

@@ -145,7 +145,7 @@ eq('APA libro sin autor + edición', A(P({type:'libro', title:'El poema', year:2
 eq('APA tesis tipo', A(P({type:'tesis', authors:['Landaeta Olivo, J. F.'], year:2016, title:'Marco', venue:'Universidad Carlos III de Madrid', thesisType:'Tesis doctoral', url:'http://h.l/1'})), 'Landaeta Olivo, J. F. (2016). *Marco* [Tesis doctoral, Universidad Carlos III de Madrid]. http://h.l/1');
 eq('APA tesis tipo sin univ.', A(P({type:'tesis', authors:['Ruiz, A.'], year:2016, title:'X', thesisType:'Trabajo fin de grado'})), 'Ruiz, A. (2016). *X* [Trabajo fin de grado].');
 eq('APA web fecha completa', A(P({type:'web', authors:['Medina, O.'], year:2014, pubDate:'2014-09-26', title:'Anarquismo', venue:'Jot Down', url:'http://j.d'})), 'Medina, O. (2014, 26 de septiembre). *Anarquismo*. Jot Down. http://j.d');
-eq('APA web fecha completa en', A(P({type:'web', authors:['Medina, O.'], pubDate:'2014-09-26', title:'A', venue:'JD', url:'http://j.d'}), {lang:'en'}), 'Medina, O. (2014, September 26). *A*. JD. http://j.d');
+eq('APA web fecha completa en', A(P({type:'web', authors:['Medina, O.'], year:2014, pubDate:'2014-09-26', title:'A', venue:'JD', url:'http://j.d'}), {lang:'en'}), 'Medina, O. (2014, September 26). *A*. JD. http://j.d');
 eq('APA web sin pubDate usa año', A(P({type:'web', authors:['Medina, O.'], year:2014, title:'A', venue:'JD'})), 'Medina, O. (2014). *A*. JD.');
 eq('APA pubDate ignorada fuera de web', A(P({authors:['Ruiz, A.'], pubDate:'2014-09-26', title:'T', venue:'R'})), 'Ruiz, A. (2020). T. *R*.');
 eq('APA pubDate inválida', A(P({type:'web', authors:['Ruiz, A.'], year:2014, pubDate:'2014-13-01', title:'T', venue:'R'})), 'Ruiz, A. (2014). *T*. R.');
@@ -167,8 +167,8 @@ eq('VAN capítulo impreso', V({...vcap, url:'', accessed:''}), 'Mouchawar J, Tap
 eq('VAN congreso lugar/editorial/pp', V(P({type:'congreso', authors:['Ruiz, Ana'], year:2015, title:'Charla', venue:'Congreso X', place:'Alcalá', publisher:'Universidad', pages:'5-9'})), 'Ruiz A. Charla. En: Congreso X. Alcalá: Universidad; 2015. p. 5-9.');
 eq('VAN tesis tipo', V(P({type:'tesis', authors:['Seijas Roca, Nerea'], year:2019, title:'Intervenciones', venue:'Universidade da Coruña', place:'A Coruña', thesisType:'Trabajo fin de grado', url:'https://u.c', accessed:'2020-10-26'})), 'Seijas Roca N. Intervenciones [trabajo fin de grado en Internet]. A Coruña: Universidade da Coruña; 2019 [consultado 26 de octubre de 2020]. Disponible en: https://u.c');
 eq('VAN tesis tipo impresa', V(P({type:'tesis', authors:['Ruiz, A.'], year:2019, title:'I', venue:'U', thesisType:'Tesis doctoral'})), 'Ruiz A. I [tesis doctoral]. U; 2019.');
-eq('VAN web lugar + pubDate', V(P({type:'web', authors:[], year:2020, pubDate:'2017-10-24', title:'AMA', venue:'AMA', place:'Chicago', url:'http://a.b', accessed:'2020-10-26'})), 'AMA [Internet]. Chicago: AMA; 24 de octubre de 2017 [consultado 26 de octubre de 2020]. Disponible en: http://a.b');
-eq('VAN web pubDate iso', V(P({type:'web', title:'AMA', venue:'AMA', pubDate:'2017-10-24', url:'http://a.b'}), {dateFmt:'iso'}).includes('AMA; 2017-10-24. Disponible'), true);
+eq('VAN web lugar + pubDate', V(P({type:'web', authors:[], year:2017, pubDate:'2017-10-24', title:'AMA', venue:'AMA', place:'Chicago', url:'http://a.b', accessed:'2020-10-26'})), 'AMA [Internet]. Chicago: AMA; 24 de octubre de 2017 [consultado 26 de octubre de 2020]. Disponible en: http://a.b');
+eq('VAN web pubDate iso', V(P({type:'web', title:'AMA', venue:'AMA', year:2017, pubDate:'2017-10-24', url:'http://a.b'}), {dateFmt:'iso'}).includes('AMA; 2017-10-24. Disponible'), true);
 eq('VAN opciones ppChap no afectan', V(vcap, {ppChap:false}), V(vcap));
 
 // ===== F1c: variantes apa2 y vancouver2 =====
@@ -215,8 +215,8 @@ eq('suf apa2 sí', sx([q('1',['Ruiz, A.'],2020,'B'), q('2',['Ruiz, A.'],2020,'A'
 eq('APA con letra', A(P({authors:['Ruiz, A.'], title:'T', venue:'R'}), {ys:'a'}), 'Ruiz, A. (2020a). T. *R*.');
 eq('APA con letra sin año', A(P({authors:['Ruiz, A.'], year:'', title:'T', venue:'R'}), {ys:'b'}), 'Ruiz, A. (s.f.-b). T. *R*.');
 eq('APA con letra sin año en', A(P({authors:['Ruiz, A.'], year:'', title:'T', venue:'R'}), {ys:'b', lang:'en'}), 'Ruiz, A. (n.d.-b). T. *R*.');
-eq('APA letra con fecha completa', A(P({type:'web', authors:['Medina, O.'], pubDate:'2014-09-26', title:'A', venue:'JD'}), {ys:'a'}), 'Medina, O. (2014a, 26 de septiembre). *A*. JD.');
-eq('APA letra con fecha completa en', A(P({type:'web', authors:['Medina, O.'], pubDate:'2014-09-26', title:'A', venue:'JD'}), {ys:'a', lang:'en'}), 'Medina, O. (2014a, September 26). *A*. JD.');
+eq('APA letra con fecha completa', A(P({type:'web', authors:['Medina, O.'], year:2014, pubDate:'2014-09-26', title:'A', venue:'JD'}), {ys:'a'}), 'Medina, O. (2014a, 26 de septiembre). *A*. JD.');
+eq('APA letra con fecha completa en', A(P({type:'web', authors:['Medina, O.'], year:2014, pubDate:'2014-09-26', title:'A', venue:'JD'}), {ys:'a', lang:'en'}), 'Medina, O. (2014a, September 26). *A*. JD.');
 eq('APA2 con letra', A2(P({authors:['Ruiz, Ana'], title:'T', venue:'R'}), {ys:'a'}), 'Ruiz, A. [Ana] (2020a). T. *R*.');
 eq('Vancouver ignora ys', V(P({authors:['Ruiz, A.'], title:'T', venue:'R'}), {ys:'a'}), V(P({authors:['Ruiz, A.'], title:'T', venue:'R'})));
 
@@ -267,7 +267,7 @@ eq('MLA tesis con tipo', Mi(P({type:'tesis', authors:['Uribe González, Mónica'
 eq('MLA tesis sin tipo', M(P({type:'tesis', authors:['Ruiz, A.'], year:2005, title:'X', venue:'U'})), 'Ruiz, A. X. Tesis, U, 2005.');
 eq('MLA tesis sin tipo en', M(P({type:'tesis', authors:['Ruiz, A.'], year:2005, title:'X', venue:'U'}), {lang:'en'}), 'Ruiz, A. X. Thesis, U, 2005.');
 eq('MLA web con fecha completa', Mi(P({type:'web', authors:['Felluga, Dino'], year:2003, pubDate:'2003-11-28', title:'Guide to Literary Theory', venue:'Purdue University', url:'https://www.cla.purdue.edu/english/theory/', accessed:'2006-05-10'})), 'Felluga, Dino. “Guide to Literary Theory”. *Purdue University*, 28 nov. 2003, www.cla.purdue.edu/english/theory/. Consultado el 10 de mayo de 2006.');
-eq('MLA web fecha en inglés', M(P({type:'web', authors:['Felluga, Dino'], pubDate:'2003-11-28', title:'G', venue:'Purdue', url:'https://a.b/'}), {lang:'en'}), 'Felluga, Dino. “G.” Purdue, 28 Nov. 2003, a.b/.');
+eq('MLA web fecha en inglés', M(P({type:'web', authors:['Felluga, Dino'], year:2003, pubDate:'2003-11-28', title:'G', venue:'Purdue', url:'https://a.b/'}), {lang:'en'}), 'Felluga, Dino. “G.” Purdue, 28 Nov. 2003, a.b/.');
 eq('MLA web solo año', M(P({type:'web', authors:['Lundman, Susan'], year:2015, title:'How to Make Vegetarian Chili', venue:'eHow', url:'https://www.ehow.com/x.html', accessed:'2015-07-06'})), 'Lundman, Susan. “How to Make Vegetarian Chili”. eHow, 2015, www.ehow.com/x.html. Consultado el 6 de julio de 2015.');
 eq('MLA web sin autor ni fecha', M(P({type:'web', authors:[], year:'', title:'Chili', venue:'eHow', url:'http://e.how/x'})), '“Chili”. eHow, e.how/x.');
 eq('MLA web entidad = sitio', M(P({type:'web', authors:['NIH'], year:2020, title:'Salud', venue:'NIH', url:'https://nih.gov/s'})), '“Salud”. NIH, 2020, nih.gov/s.');
@@ -990,5 +990,24 @@ eq('no falta nada', T.styMiss(P({type:'libro', authors:['A, B.'], title:'x', ven
   const O = {lang: 'es'}; T.setOpt(O);
   eq('nombres: el «et al.», la «e» y las entidades', [T.secNom('Brown et al.', O, 'apa'), T.secNom('Brown et al.', O, 'chicago_af'), T.secNom('Pérez and Iglesias', O, 'apa'), T.secNom('Lee, Park, and Kim', O, 'apa'), T.secNom('World Health Organization', O, 'apa')].join(' · '), 'Brown et al. · Brown y otros · Pérez e Iglesias · Lee et al. · World Health Organization');
   T.syncStyles([{...T.cuNew(), id: 'q1', name: 'Mi estilo'}]); const cu = Object.keys(T.STYLES).find(k => T.STYLES[k].custom); if (cu) eq('citado en · un estilo propio', /^\(Smith y Jones(,)? (2010, )?citado en .+\)$|^Smith y Jones \(2010\), citado en .+$/.test(c(cu)), true); T.syncStyles([]); }
+
+// v0.57.0: notas de Chicago sin fecha o sin revista (B20), web con el año distinto del de la fecha completa (C4), editor que es una entidad en un estilo propio (C5) y datos que faltan sin restos (C7)
+{ T.reset(); const nb = (o, loc) => T.STYLES.chicago_nb.inText(P(o), undefined, loc || '')[0].t, W = {authors: ['Ruiz, Ana'], year: '', title: 'Título', venue: 'El País', url: 'https://a.b'};
+  for (const [type, want] of [['web', 'El País, s.f., https://a.b.'], ['prensa', '*El País*, s.f., https://a.b.'], ['blog', '*El País*, s.f., https://a.b.'], ['redsocial', '*El País*, s.f., https://a.b.'], ['preprint', 'preprint, El País, s.f., https://a.b.'], ['articulo', '*El País* (s.f.), https://a.b.']])
+    eq('nota Chicago sin fecha · ' + type, nb({...W, type}), 'Ana Ruiz, “Título,” ' + want);
+  eq('nota Chicago sin fecha, en inglés', T.STYLES.chicago_nb.inText(P({...W, type: 'web'}), {lang: 'en'}, '')[0].t, 'Ana Ruiz, “Título,” El País, n.d., https://a.b.');
+  eq('nota Chicago de un artículo sin revista', nb({authors: [], title: 'Título', volume: '12', issue: '3'}), '“Título,” 12, n.º 3 (2020).');
+  eq('nota Chicago de un capítulo sin libro', nb({type: 'capitulo', authors: [], title: 'Título', publisher: 'Ed'}), '“Título,” (Ed, 2020).');
+  const w = {type: 'web', authors: ['Ruiz, Ana'], year: 2019, pubDate: '2021-03-04', title: 'T', venue: 'S', url: 'https://a.b'};
+  for (const k of Object.keys(T.STYLES)) { const s = T.STYLES[k].fn(P(w)); eq('web de 2019 con fecha de 2021 · ' + k, [s.includes('2019'), s.includes('2021')].join(), 'true,false'); }
+  T.syncStyles([{...T.cuNew('Ed'), id: 'ed1', tpl: {'*': '{editors}. {title}'}}]); eq('estilo propio: editor que es una entidad', T.STYLES.cu_ed1.fn(P({type: 'capitulo', editors: ['Universidad de Salamanca'], title: 'T'})), 'Universidad de Salamanca. T'); T.syncStyles([]);
+  eq('comunicación personal sin autor ni fecha', T.STYLES.apa.inText(P({type: 'personal', year: ''}), undefined, '').map(x => x.t).join(' · '), '(comunicación personal) · Comunicación personal');
+  eq('sin título', A(P({authors: ['Ruiz, Ana'], title: '', venue: 'R'})), 'Ruiz, A. (2020). [Sin título]. *R*.');
+  const full = {title: 'Título', authors: ['Pérez, Juan'], year: 2020, venue: 'Sitio', volume: '12', issue: '3', pages: '45-67', publisher: 'Editorial', place: 'Madrid', edition: '2', editors: ['Gómez, Luis'], docNumber: 'D-1', series: 'Serie', seriesNumber: '4', url: 'https://a.b', accessed: '2024-05-06', pubDate: '2020-03-04', about: 'Obra'};
+  const KS = Object.keys(full), BAD = /,\s*[.,]|(?<!\.) \.|\(\s*[),;:.]|[,;:]\s*\)|“[.,]?”| {2}| ,|\b(En|In|en|in)\s*[.,]|^[\s,.;:]|undefined|,\s*$/, bad = new Map(), sets = [[], KS];
+  KS.forEach((a, i) => { sets.push([a], KS.filter(k => k !== a)); KS.slice(i + 1).forEach(b => sets.push([a, b], KS.filter(k => k !== a && k !== b))); });
+  for (const lang of ['es', 'en']) for (const type of Object.keys(T.TYPES)) for (const S of sets) { const p = {...full, type}; for (const k of S) p[k] = Array.isArray(full[k]) ? [] : ''; if (!p.year) p.pubDate = '';
+    for (const [k, s] of Object.entries(T.STYLES)) for (const t of [s.fn(p, {lang}), ...s.inText(p, {lang}, '').map(x => x.t)]) if (BAD.test(t.replace(/https?:\S+/g, 'URL'))) bad.set(k + ' ' + type, t); }
+  eq('ninguna cita deja restos cuando faltan datos', JSON.stringify([...bad].slice(0, 5)), '[]'); }
 
 console.log(`${n - fail}/${n} pruebas correctas`); process.exit(fail ? 1 : 0);

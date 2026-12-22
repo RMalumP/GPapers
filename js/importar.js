@@ -23,9 +23,17 @@ function absNoteAdd(p, abs, kw = []) {   // una sola nota por paper (marcada con
   p.notes.push({id: uid(), sectionId: p.sectionIds?.find(i => db.sections.some(s => s.id === i)) || '', content: absFill(tplAbs(), abs, kw), tpl: 't_abs'}); return true;
 }
 const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
-const ACC = {"'": '\u0301', '`': '\u0300', '"': '\u0308', '^': '\u0302', '~': '\u0303'};
-const untex = s => s.replace(/\\(['`"^~])\s*\{?\\?([a-zA-Z])\}?/g, (_, a, c) => (c + ACC[a]).normalize('NFC')).replace(/\\c\s*\{?([cC])\}?/g, (_, c) => (c + '\u0327').normalize('NFC'))
-  .replace(/\\ss\b/g, 'ß').replace(/\\&/g, '&').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+/* LaTeX → texto: los acentos y las letras, con la misma tabla que la extensión de VS Code (typst/vscode/extension.js, «acentos»); además, las órdenes de formato (\emph{x} → x) y los espacios */
+const TEX_AC = {"'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307', c: '\u0327', v: '\u030c', u: '\u0306', H: '\u030b', k: '\u0328', r: '\u030a'};
+const TEX_LT = {ss: 'ß', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', l: 'ł', L: 'Ł', i: 'i', j: 'j'};
+const TEX_SG = {textbackslash: '\u0001', textasciitilde: '\u0002', textasciicircum: '^'};
+const untex = s => s.replace(/\\(textbackslash|textasciitilde|textasciicircum)(?![A-Za-z])\s*(?:\{\})?/g, (_, x) => TEX_SG[x])
+  .replace(/\\(['`^"~=.])\s*(?:\{\s*(\\[ij](?![A-Za-z])|[A-Za-z])\s*\}|(\\[ij](?![A-Za-z])|[A-Za-z]))|\\([cvuHkr])(?:\s*\{\s*([A-Za-z])\s*\}|\s+([A-Za-z]))/g, (_, a, x, y, b, z, w) => ((x || y || z || w).replace('\\', '') + TEX_AC[a || b]).normalize('NFC'))
+  .replace(/\\(ss|ae|AE|oe|OE|aa|AA|o|O|l|L|i|j)(?![A-Za-z])(?:\{\}|\s)?/g, (_, x) => TEX_LT[x])
+  .replace(/\\(?:emph|text(?:it|bf|sc|sl|rm|sf|tt|up|md|normal|superscript|subscript)?|mbox|math(?:rm|it|bf|sf|cal|bb)|ensuremath|underline|em|it|bf|sc|sl|rm|sf|tt|itshape|bfseries|scshape)(?![A-Za-z])\s*/g, '')
+  .replace(/\\([&%$#_{}])/g, (_, c) => c === '{' || c === '}' ? '' : c).replace(/\\[-\/]/g, '').replace(/\\[ ,;:]|~/g, ' ').replace(/---/g, '—').replace(/--/g, '–')
+  .replace(/[{}]/g, '').replace(/\u0001/g, '\\').replace(/\u0002/g, '~').replace(/\s+/g, ' ').trim();
+const untexUrl = s => s.replace(/\\url(?![A-Za-z])\s*/g, '').replace(/\\(?:textasciitilde(?![A-Za-z])|~)\s*(?:\{\})?/g, '~').replace(/\\([&%$#_])/g, '$1').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();   // en un enlace o un DOI, «~» y «--» son parte de la dirección
 const fixAuthor = a => { a = a.trim(); if (/,.*,/.test(a)) { const n = parse([a])[0]; if (n.s) return nameInv(a); } if (a.includes(',')) return a.replace(/\s*,\s*/, ', '); if (isOrg(a)) return a; const j = /^(\S+\s.*\S)\s+(jr\.?|sr\.?|iii|iv)$/i.exec(a); if (j) return `${fixAuthor(j[1])}, ${j[2]}`; const w = a.split(/\s+/); return w.length > 1 ? `${w.at(-1)}, ${w.slice(0, -1).join(' ')}` : a; };   // → «Apellido, Nombre»
 const BIBT = {unpublished: 'preprint', review: 'resena', suppperiodical: 'articulo', periodical: 'magacin', thesis: 'tesis', article: 'articulo', book: 'libro', incollection: 'capitulo', inbook: 'capitulo', inproceedings: 'congreso', conference: 'congreso', proceedings: 'congreso', phdthesis: 'tesis', mastersthesis: 'tesis', techreport: 'informe', report: 'informe', standard: 'norma', patent: 'patente', dataset: 'dataset', software: 'software', legislation: 'legislacion', jurisdiction: 'jurisprudencia', movie: 'audiovisual', video: 'audiovisual', music: 'audio', audio: 'audio', misc: 'web', online: 'web', electronic: 'web'};
 const RIST = {RPRT: 'informe', STAND: 'norma', PAT: 'patente', MAP: 'mapa', DATA: 'dataset', COMP: 'software', DBASE: 'basedatos', VIDEO: 'audiovisual', MPCT: 'audiovisual', ADVS: 'audiovisual', SOUND: 'audio', MUSIC: 'audio', PCOMM: 'personal', SLIDE: 'presentacion', DICT: 'diccionario', ENCYC: 'diccionario', STAT: 'legislacion', BILL: 'legislacion', LEGAL: 'legislacion', CASE: 'jurisprudencia', NEWS: 'prensa', MGZN: 'magacin', UNPB: 'preprint', INPR: 'articulo', EJOUR: 'articulo', EBOOK: 'libro', EDBOOK: 'libro', ECHAP: 'capitulo', BLOG: 'blog', JOUR: 'articulo', BOOK: 'libro', CHAP: 'capitulo', CONF: 'congreso', CPAPER: 'congreso', THES: 'tesis', ELEC: 'web', WEB: 'web'};
@@ -81,7 +89,7 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
     const venue = V || pick('journal', 'journaltitle', 'booktitle', 'publisher', 'school', 'institution');
     const dt = g('date'), pub = pick('publisher');
     const bkey = body.slice(0, body.indexOf(',')).trim();
-    out.push({key: KEY_RX.test(bkey) ? bkey : '', title: g('title'), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(g('doi')), url: g('url'), type: ty, authors: raw.map(nm),
+    out.push({key: KEY_RX.test(bkey) ? bkey : '', title: g('title'), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(untexUrl(f.doi || '')), url: untexUrl(f.url || ''), type: ty, authors: raw.map(nm),
       ...refFields(ty, {volume: g('volume'), issue: pick('issue', 'number'), pages: normPages(g('pages')), publisher: pub && pub !== venue ? pub : '', place: pick('address', 'location'), edition: g('edition'),
         pubDate: ty === 'congreso' && okDate(ev[0]) ? ev[0] : /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : isoDate(g('year'), g('month'), g('day')), origYear: origOf(g('origdate') || g('origyear')), thesisType: ty === 'tesis' ? thesisFrom(g('type'), type) : '', editors: names(f.editor).map(nm), translators: names(f.translator).map(nm), auKind: kindsOf(raw.map(a => [nm(a), /^\{[^,]*\}$/.test(a)])),
         isbn: g('isbn'), issn: g('issn'), series: g('series'), seriesNumber: g('seriesnumber'), institution: g('institution') !== venue ? g('institution') : '',
@@ -183,7 +191,7 @@ function parseCsl(t) {
     return {title: cleanText(x.title), authors: (x.author || []).map(nm).filter(Boolean), year: is[0] ? String(is[0]) : '', venue: cleanText(pub ? x.publisher || x['container-title'] : x['container-title'] || ''), doi: normDoi(x.DOI), url: x.URL || '', type: ty,
       ...refFields(ty, {volume: str(x.volume), issue: str(x.issue), pages: normPages(x.page), publisher: pub ? '' : cleanText(x.publisher), place: str(x['publisher-place']), edition: str(x.edition), editors: (x.editor || []).map(nm).filter(Boolean), translators: (x.translator || []).map(nm).filter(Boolean), auKind: kindsOf((x.author || []).map(n => [nm(n), !!n.literal])),
         articleNum: str(x['article-number'] || (ty === 'articulo' ? x.number : '')), docNumber: str(x.number), series: str(x['collection-title']), seriesNumber: str(x['collection-number']), status: /press|forthcoming/i.test(prs) ? 'prensa' : /advance|ahead/i.test(prs) ? 'online' : '', about: str(x['reviewed-title']) || (x.interviewer || []).map(n => nm(n).split(', ').reverse().join(' ')).join(', '), thesisType: ty === 'tesis' ? thesisFrom(x.genre, '') : '', dateEnd: ev[1]?.length === 3 ? isoDate(...ev[1]) : '',
-        pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
+        abbr: str(x['title-short']), pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
       general: cleanText(x.abstract || ''), abs: absClean(x.abstract || ''), kw: kwList(...[].concat(x.keyword || [])), genAbs: true}; });   // genAbs: lo de general es el resumen (con la nota de la plantilla, no se repite)
 }
 /* ---- Buscar por ISBN (Open Library) o por título (CrossRef) ---- */
@@ -479,7 +487,7 @@ async function oaFill() {   // botón «OpenAlex» junto al DOI en la ventana de
 function oaGo() {
   const o = IMP.oa, add = s => { D.general = D.general ? D.general.replace(/\s+$/, '') + '\n\n' + s : s; };
   if ($('#oa_abs')?.checked) add('**Resumen:** ' + o.abstract);
-  if ($('#oa_cit')?.checked) add(`**Citas** (OpenAlex, ${new Date().toISOString().slice(0, 10)}): ${o.cites}`);
+  if ($('#oa_cit')?.checked) add(`**Citas** (OpenAlex, ${dayISO()}): ${o.cites}`);
   if ($('#oa_pdf')?.checked) { if (!D.url) D.url = o.pdf; else add('**PDF en abierto:** ' + o.pdf); }
   if (o.retracted && o.byDoi) D.retracted = true;
   $('#imp').close(); drawD();

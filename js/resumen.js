@@ -8,7 +8,7 @@ function sumData() {
     .filter(x => x.pdfs.length);
 }
 const sumOne = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
-const sumFile = ext => `Resumen de anotaciones ${new Date().toISOString().slice(0, 10)}.${ext}`;
+const sumFile = ext => `Resumen de anotaciones ${dayISO()}.${ext}`;
 function sumOpen() {
   let d = $('#sum'); if (!d) { d = document.createElement('dialog'); d.id = 'sum'; document.body.append(d); }
   sumDraw(); if (!d.open) d.showModal();
@@ -28,7 +28,8 @@ async function sumSave(fmt) {
   try {
     if (fmt === 'md') download(sumMd(D), sumFile('md'), 'text/markdown');
     else if (fmt === 'docx') download(sumDocx(D), sumFile('docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    else { toast('Preparando el PDF…', [], 2000); download(await sumPdf(D), sumFile('pdf'), 'application/pdf'); }
+    else { toast('Preparando el PDF…', [], 2000); const bad = new Set(); download(await sumPdf(D, bad), sumFile('pdf'), 'application/pdf');
+      if (bad.size) toast(`El PDF no puede escribir estos caracteres y pone «?»: ${[...bad].slice(0, 12).join(' ')}${bad.size > 12 ? '…' : ''}. En Word salen bien.`, [{t: '⬇ Word (.docx)', fn: () => sumSave('docx')}], 9000); }
   } catch (e) { say('No se pudo crear el resumen: ' + e.message); }
 }
 function sumMd(D) {
@@ -86,20 +87,56 @@ function drSave() {
   body.push(P(R(o.lang === 'en' ? 'References' : 'Referencias'), '<w:pStyle w:val="Heading1"/><w:pageBreakBefore/>'));
   [...Ls].sort((a, b) => COLL.compare(sortKeyOf(a, o.particles), sortKeyOf(b, o.particles)) || (+a.year || 0) - (+b.year || 0))
     .forEach(p => body.push(P(docxRuns(cite(p, o, sx.get(p.id))), '<w:ind w:left="720" w:hanging="720"/>')));
-  download(docxPack(body.join('')), `Borrador ${new Date().toISOString().slice(0, 10)}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  download(docxPack(body.join('')), `Borrador ${dayISO()}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
-async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): lo que no se pueda escribir con ellas sale como «?»
-  const {PDFDocument, StandardFonts, rgb} = await vwPdfLib(), doc = await PDFDocument.create();
+/* Letras que Times estándar no tiene (griego, cirílico, ő, ł, ≥, −…): Liberation Sans, que ya viene con PDF.js (lib/pdfjs/standard_fonts). pdf-lib solo mete fuentes
+   propias con otra librería (fontkit); aquí se hace a mano: el .ttf entero, con sus anchos y su tabla para copiar y buscar el texto (ToUnicode). */
+function ttfRead(b) {   // lo justo de un .ttf: qué dibujo es cada carácter (cmap, formatos 4 y 12) y cuánto mide (hmtx)
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), T = {}; for (let i = 0; i < v.getUint16(4); i++) { const o = 12 + i * 16; T[String.fromCharCode(...b.subarray(o, o + 4))] = v.getUint32(o + 8); }
+  const em = v.getUint16(T.head + 18), box = [36, 38, 40, 42].map(k => v.getInt16(T.head + k) * 1000 / em), asc = v.getInt16(T.hhea + 4) * 1000 / em, desc = v.getInt16(T.hhea + 6) * 1000 / em, nh = v.getUint16(T.hhea + 34), n = v.getUint16(T.maxp + 4), G = new Map();
+  const wd = g => v.getUint16(T.hmtx + Math.min(g, nh - 1) * 4) * 1000 / em, put = (c, g) => { if (g && !G.has(c)) G.set(c, g); };
+  for (let i = 0; i < v.getUint16(T.cmap + 2); i++) {
+    const o = T.cmap + 4 + i * 8, pl = v.getUint16(o), en = v.getUint16(o + 2), s = T.cmap + v.getUint32(o + 4), f = v.getUint16(s); if (pl !== 0 && !(pl === 3 && (en === 1 || en === 10))) continue;   // solo las tablas Unicode
+    if (f === 12) for (let k = 0; k < v.getUint32(s + 12); k++) { const q = s + 16 + k * 12, a = v.getUint32(q), z = v.getUint32(q + 4), g = v.getUint32(q + 8); for (let c = a; c <= z; c++) put(c, g + c - a); }
+    if (f === 4) { const x = v.getUint16(s + 6), E = s + 14, S = E + x + 2, Dl = S + x, R = Dl + x;
+      for (let k = 0; k < x; k += 2) { const z = v.getUint16(E + k), a = v.getUint16(S + k), d = v.getUint16(Dl + k), r = v.getUint16(R + k);
+        for (let c = a; c <= z && c < 0xFFFF; c++) { let g = c; if (r) { g = v.getUint16(R + k + r + (c - a) * 2); if (!g) continue; } put(c, (g + d) & 0xFFFF); } } }
+  }
+  return {G, wd, n, box, asc, desc};
+}
+const hex4 = n => n.toString(16).toUpperCase().padStart(4, '0');
+async function pdfTtf(L, doc, file) {   // → {has(código), width(texto, tamaño), draw(página, texto, x, y, tamaño)}
+  const r = await fetch(vwUrl('standard_fonts/' + file)); if (!r.ok) throw Error('sin ' + file);
+  const b = new Uint8Array(await r.arrayBuffer()), F = ttfRead(b), used = new Map(), ref = doc.context.nextRef(), gl = t => [...t].map(ch => { const c = ch.codePointAt(0), g = F.G.get(c) || 0; used.set(g, ch); return g; });
+  return {has: c => F.G.has(c), width: (t, size) => [...t].reduce((s, ch) => s + F.wd(F.G.get(ch.codePointAt(0)) || 0), 0) * size / 1000,
+    draw(pg, t, x, y, size, col) { const k = pg.node.newFontDictionary('GPU', ref); pg.pushOperators(L.pushGraphicsState(), L.beginText(), L.setFillingRgbColor(col, col, col), L.setFontAndSize(k, size), L.setTextMatrix(1, 0, 0, 1, x, y), L.showText(L.PDFHexString.of(gl(t).map(hex4).join(''))), L.endText(), L.popGraphicsState()); },
+    end() {   // al final, cuando ya se sabe qué letras se han usado
+      if (!used.size) return; const c = doc.context, name = file.replace(/\.ttf$/, ''), S = [...used].sort((x, y) => x[0] - y[0]), u16 = ch => Array.from({length: ch.length}, (_, i) => hex4(ch.charCodeAt(i))).join('');
+      const ff = c.register(c.flateStream(b, {Length1: b.length})), ds = c.register(c.obj({Type: 'FontDescriptor', FontName: name, Flags: 32, FontBBox: F.box, ItalicAngle: /Italic/.test(file) ? -12 : 0, Ascent: F.asc, Descent: F.desc, CapHeight: F.asc, StemV: 80, FontFile2: ff}));
+      const chunks = []; for (let i = 0; i < S.length; i += 100) chunks.push(S.slice(i, i + 100));
+      const tu = c.register(c.flateStream(`/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${chunks.map(C => `${C.length} beginbfchar\n${C.map(([g, ch]) => `<${hex4(g)}> <${u16(ch)}>`).join('\n')}\nendbfchar`).join('\n')}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`));
+      const cid = c.register(c.obj({Type: 'Font', Subtype: 'CIDFontType2', BaseFont: name, CIDSystemInfo: {Registry: L.PDFString.of('Adobe'), Ordering: L.PDFString.of('Identity'), Supplement: 0}, FontDescriptor: ds, CIDToGIDMap: 'Identity', DW: 1000, W: S.flatMap(([g]) => [g, [F.wd(g)]])}));
+      c.assign(ref, c.obj({Type: 'Font', Subtype: 'Type0', BaseFont: name, Encoding: 'Identity-H', DescendantFonts: [cid], ToUnicode: tu})); }};
+}
+async function sumPdf(D, bad = new Set()) {   // PDF con pdf-lib y Times estándar; lo que Times no tiene, con Liberation Sans o Symbol, y lo que tampoco esté ahí (chino, emojis…) sale como «?» y queda en «bad», para avisar
+  const PL = await vwPdfLib(), {PDFDocument, StandardFonts, rgb} = PL, doc = await PDFDocument.create();
   const F = {r: await doc.embedFont(StandardFonts.TimesRoman), b: await doc.embedFont(StandardFonts.TimesRomanBold), i: await doc.embedFont(StandardFonts.TimesRomanItalic)};
-  const OK = new Set(F.r.getCharacterSet()), clean = s => [...String(s)].map(ch => OK.has(ch.codePointAt(0)) ? ch : /\s/.test(ch) ? ' ' : '?').join('');
+  const OK = new Set(F.r.getCharacterSet()), nfc = s => String(s).normalize('NFC').replace(/[\u00ad\u200b-\u200d\u2060\ufe0e\ufe0f\ufeff]/g, ''), U = {};
+  if ([...nfc(JSON.stringify(D.map(x => [x.cite, x.pdfs])))].some(ch => !OK.has(ch.codePointAt(0)))) {   // la fuente solo se carga si hace falta
+    for (const [k, f] of [['r', 'Regular'], ['b', 'Bold'], ['i', 'Italic']]) U[k] = await pdfTtf(PL, doc, `LiberationSans-${f}.ttf`).catch(() => null);
+    U.s = await doc.embedFont(StandardFonts.Symbol); U.sOk = new Set(U.s.getCharacterSet()); }
+  const std = f => ({width: (t, z) => f.widthOfTextAtSize(t, z), draw: (p, t, x, y, z, c) => p.drawText(t, {x, y, size: z, font: f, color: rgb(c, c, c)})}), Q = {r: std(F.r), b: std(F.b), i: std(F.i), s: U.s && std(U.s)};
+  const split = (t, k) => {   // «σ ≥ 5» → [{t, q}]: cada trozo con la letra que lo tiene
+    const out = []; for (let ch of t) { const c = ch.codePointAt(0); let q = Q[k]; if (/\s/.test(ch)) ch = ' '; else if (!OK.has(c)) { if (U[k]?.has(c)) q = U[k]; else if (U.sOk?.has(c)) q = Q.s; else { bad.add(ch); ch = '?'; } }
+      const l = out.at(-1); if (l && l.q === q) l.t += ch; else out.push({t: ch, q}); } return out; };
   const W = 595.28, H = 841.89, M = 64; let pg = null, y = 0;
   const newPage = () => { pg = doc.addPage([W, H]); y = H - M; };
   const runs = (s, f = 'r') => String(s).replace(/\\\*/g, '\u0001').split(/(\*\*.+?\*\*|\*.+?\*)/).filter(Boolean).map(part => { const b = /^\*\*.+\*\*$/.test(part), i = !b && /^\*.+\*$/.test(part); return {t: (b ? part.slice(2, -2) : i ? part.slice(1, -1) : part).replace(/\u0001/g, '*'), f: b ? 'b' : i ? 'i' : f}; });
   const para = (R, {size = 11, left = 0, hang = 0, before = 0, after = 4, mark = null} = {}) => {   // R: [{t, f}]; hang: la primera línea empieza más a la izquierda
-    const words = []; for (const r of R) for (const w of clean(r.t).split(/(\s+)/)) if (w) words.push({w: /^\s+$/.test(w) ? ' ' : w, f: F[r.f]});
+    const words = []; for (const r of R) for (const w of nfc(r.t).split(/(\s+)/)) if (w) words.push({w: /^\s+$/.test(w) ? ' ' : w, P: split(/^\s+$/.test(w) ? ' ' : w, r.f)});
     const lines = []; let line = [], x = 0;
     for (const wd of words) {
-      const max = W - 2 * M - left + (lines.length ? 0 : hang), wl = wd.f.widthOfTextAtSize(wd.w, size);
+      const max = W - 2 * M - left + (lines.length ? 0 : hang), wl = wd.P.reduce((s, p) => s + p.q.width(p.t, size), 0);
       if (wd.w === ' ' && !line.length) continue;
       if (x + wl > max && line.length && wd.w !== ' ') { lines.push(line); line = []; x = 0; }
       if (wd.w === ' ' && !line.length) continue;
@@ -112,8 +149,8 @@ async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): 
       y -= size * 1.25; const x0 = M + left - (k ? 0 : hang);
       if (!k && mark) pg.drawRectangle({x: x0 - 12, y: y + 1, width: 7, height: 7, color: mark});
       while (L.length && L[L.length - 1].w === ' ') L.pop();
-      for (let j = 0; j < L.length;) { let k = j, t = ''; while (k < L.length && L[k].f === L[j].f) t += L[k++].w;   // cada trozo con la misma letra, de una vez (al copiar del PDF sale el texto seguido)
-        pg.drawText(t, {x: x0 + L[j].x, y, size, font: L[j].f, color: rgb(.1, .1, .1)}); j = k; }
+      const R1 = []; for (const w of L) { let x = w.x; for (const p of w.P) { const l = R1.at(-1); if (l && l.q === p.q) l.t += p.t; else R1.push({...p, x}); x += p.q.width(p.t, size); } }   // cada trozo con la misma letra, de una vez (al copiar del PDF sale el texto seguido)
+      for (const p of R1) p.q.draw(pg, p.t, x0 + p.x, y, size, .1);
     });
     y -= after;
   };
@@ -131,6 +168,7 @@ async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): 
       }
     }
   }
+  for (const k of 'rbi') U[k]?.end();
   doc.setTitle('Resumen de anotaciones'); doc.setCreator('GPaper');
   return await doc.save();
 }
@@ -207,7 +245,7 @@ function obsZip(L) {
 }
 function obsSave() {
   const L = exList(); if (!L.length) return say('No hay papers que exportar.');
-  download(obsZip(L), `GPaper ${pjCur().name} ${new Date().toISOString().slice(0, 10)} (Markdown).zip`.replace(/[\\/:*?"<>|]+/g, ' '), 'application/zip');
+  download(obsZip(L), `GPaper ${pjCur().name} ${dayISO()} (Markdown).zip`.replace(/[\\/:*?"<>|]+/g, ' '), 'application/zip');
   toast(`${L.length === 1 ? '1 paper exportado' : L.length + ' papers exportados'}: un .md por paper, listo para Obsidian, Logseq o Notion.`, [], 5000);
 }
 

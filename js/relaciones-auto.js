@@ -16,7 +16,7 @@
 const REL_O = {manual: ['✍', 'A mano'], pdf: ['📄', 'Desde el PDF'], oa: ['🌐', 'OpenAlex'], word: ['📝', 'Word'], sug: ['💡', 'Sugerencia']};
 const rmKey = (k, id) => (k === 'rel' ? 'r:' : 'c:') + id;
 const rmGet = (p, k, id) => p?.relMeta?.[rmKey(k, id)] || null;
-const rmToday = () => new Date().toISOString().slice(0, 10);
+const rmToday = () => dayISO();
 function rmSet(p, k, id, o) {   // o: campos que cambian (vacío = se quita); null = quita todo. «Relacionado» va en los dos papers
   const put = (x, y) => {
     if (!x) return; const key = rmKey(k, y), cur = x.relMeta?.[key] || {};
