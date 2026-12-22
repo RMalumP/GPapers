@@ -3,7 +3,7 @@
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '0.53.0';   // debe coincidir con la versión de sw.js
+const APP_V = '0.55.0';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
@@ -43,19 +43,12 @@ function toast(msg, acts = [], ms = 8000, tag = '') {   // tag: 'sy' = aviso de 
   t.dataset.tag = tag; t.onclick = e => { const b = e.target.closest('button'); if (!b) return; t.hidden = true; if (b.dataset.x == null) acts[+b.dataset.i].fn(); };   // un botón del aviso lo cierra
   if (ms) t.tm = setTimeout(() => t.hidden = true, ms);
 }
-async function forgetAppData() {
+async function forgetAppData() {   // todo lo de GPapers en este navegador: IndexedDB entera y los gp-* (también la sesión de Google Drive)
   const n = PJ.list.filter(p => !p.remote).length;
-  if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} (copias de trabajo) y el estado de la interfaz. Tus archivos JSON y tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`)) return;
-  BOOTED = false; clearTimeout(tSes); clearTimeout(tUi);
-  try {   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
-    const ks = await idb('readonly', st => st.getAllKeys());
-    await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session$|last$|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); });
-  } catch (e) {
-    console.warn('forgetAppData', e); BOOTED = true; sessionSoon(); uiSoon();
-    return toast(`No se pudieron borrar los datos de este navegador (${e?.name || e?.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000);
-  }
-  try { localStorage.removeItem('gp-kept'); } catch (e) {}
-  toast('Datos de este navegador borrados. La próxima vez la aplicación arrancará limpia.');   // en esta pestaña ya no se guarda nada más
+  if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} y todo lo demás de GPapers: PDF guardados aquí y su texto, copias de seguridad y ajustes.${syOn() ? ' También se cerrará la sesión de Google Drive.' : ''} Tus archivos JSON y lo que hay en tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`, {ok: 'Borrar los datos', danger: true})) return;
+  if (syAuto() && dirty && !SY.busy) await syRun(false);   // sube lo último antes de salir, como al cerrar la sesión
+  await pjIdle(); const e = await appWipe();   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
+  if (e) { console.warn('forgetAppData', e); toast(`No se pudieron borrar los datos de este navegador (${e.name || e.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000); }
 }
 const reloadApp = async () => { RELOADING = true; await sessionNow(); await uiNow(); location.reload(); };
 function checkUpdate() {

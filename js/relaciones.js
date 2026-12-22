@@ -245,7 +245,7 @@ function commit() {
   if (PEND.has(D.id)) idb('readwrite', st => st.put(PEND.get(D.id), 'img:' + D.id)).catch(() => {});
   for (const n of PDF_N) { const k = pdfKey(D.id, n);   // enlaces de los PDF en este navegador
     if (PEND_PDF.has(k)) idb('readwrite', st => st.put(PEND_PDF.get(k), 'pdf:' + k)).catch(() => {});
-    if (!D[pdfF(n)]) pdfForget(k); else if (old && old[pdfF(n)]?.name !== D[pdfF(n)].name) covForget(k); }   // otro PDF: su portada se vuelve a sacar
+    if (old && old[pdfF(n)]?.name !== D[pdfF(n)]?.name) { covForget(k); if (D[pdfF(n)] && !PEND_PDF.has(k)) idb('readwrite', st => st.delete('pdf:' + k)).catch(() => {}); } }   // otro PDF: su portada se vuelve a sacar, y sin el enlace del anterior. Quitarlo no borra el archivo: lo puede usar la copia del paper en otro proyecto, y «Deshacer» lo devuelve; lo que sobre lo limpia pdfGc
   syncRelated(old ? old.related : [], D); rmPrune(D);
   if (i < 0 && !D.bibIds) bibRulesApply([D]);   // un paper nuevo sin sección de bibliografía, por las reglas
   i < 0 ? db.papers.push(D) : db.papers[i] = D;

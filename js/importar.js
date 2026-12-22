@@ -1,8 +1,9 @@
 'use strict';
 /* ===== Importar referencias (BibTeX, RIS y DOI vía CrossRef) ===== */
-const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(/<[^>]+>/g, ''); return t.value.replace(/\s+/g, ' ').trim(); };
+const TAG_RX = /<\/?[a-z][\w:.-]*(\s+[\w:.-]+\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))*\s*\/?>|<!--[\s\S]*?-->|<!\[CDATA\[|\]\]>|<[!?][a-z][^<>]*>/gi;   // solo etiquetas de verdad (<jats:p>, <sub>, <i class="x">…): «p < 0.05 y r > 0.3» no lo es
+const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(TAG_RX, ''); return t.value.replace(/\s+/g, ' ').trim(); };
 /* ---- v40.59: el resumen y las palabras clave de lo importado, en una nota con la plantilla «Resumen y palabras clave» (t_abs) ---- */
-const absClean = s => String(s || '').replace(/<\/?(jats:)?(p|sec|title)\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' '}[m])).replace(/^\s*(abstract|resumen|summary)(\s*[:.]\s*|\s{2,})/i, '').replace(/\s+/g, ' ').trim().slice(0, 20000);   // sin etiquetas (JATS de CrossRef) ni «Abstract» delante; también en el worker (sin document)
+const absClean = s => String(s || '').replace(/<\/?(jats:)?(p|sec|title)\b[^>]*>/gi, ' ').replace(TAG_RX, '').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' '}[m])).replace(/^\s*(abstract|resumen|summary)(\s*[:.]\s*|\s{2,})/i, '').replace(/\s+/g, ' ').trim().slice(0, 20000);   // sin etiquetas (JATS de CrossRef) ni «Abstract» delante; también en el worker (sin document)
 function kwList(...vals) {   // palabras clave de uno o varios campos («a; b», «a, b» o una por línea) → lista sin repetidas
   const out = [], seen = new Set();
   for (const v of vals.flat()) { const s = String(v || '').replace(/[{}]/g, '').trim(); if (!s) continue;

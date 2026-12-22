@@ -53,24 +53,27 @@ async function imgGc() {   // borra las imágenes que ya no usa ninguna copia de
   await idb('readwrite', st => { gone.forEach(k => st.delete(k)); return null; }).catch(() => {});
 }
 /* Lo que este navegador guarda de los PDF y de las imágenes enlazadas (copia del PDF «pdfb:», enlace al archivo «pdf:», portada «pdft:», enlace de la imagen «img:»
-   y las marcas de subida a Drive «pdfUp:» y «pdfVis:») solo se borraba al quitar el PDF en la ficha. Un paper que caduca en la papelera, un PDF quitado de la bandeja
+   y las marcas de subida a Drive «pdfUp:» y «pdfVis:», el texto reconocido «pdfocr:», las bibliografías «lcbib:», las capturas «shotb:» y lo de proyectos compartidos) solo se borraba al quitar el PDF en la ficha. Un paper que caduca en la papelera, un PDF quitado de la bandeja
    o un proyecto borrado dejaban ahí su copia (hasta 100 MB cada una) para siempre. Aquí se borra lo que ya no usa ningún proyecto ni ninguna copia de seguridad.
    Ante cualquier duda (una copia que no se puede leer) no se borra nada. */
 async function pdfGc() {
   try {
     const keys = (await idb('readonly', st => st.getAllKeys())).filter(k => typeof k === 'string');
-    const mine = keys.filter(k => /^(pdf|pdfb|pdft|pdftx|img|pdfUp|pdfVis):/.test(k)); if (!mine.length) return 0;
-    const used = new Set(), pids = new Set(), byPj = new Map();
+    const mine = keys.filter(k => /^(pdf|pdfb|pdft|pdftx|pdfocr|lcbib|img|shotb|shCache|shHist|pdfUp|pdfVis):/.test(k)); if (!mine.length) return 0;
+    const used = new Set(), pids = new Set(), shots = new Set(), byPj = new Map();
     const take = (d, pj) => { if (!d || typeof d !== 'object') throw Error('copia ilegible'); const S = byPj.get(pj) || byPj.set(pj, new Set()).get(pj);
-      pdfSlots(d, true).forEach(({key, pf}) => { for (const k of pf.from ? [key, pf.from] : [key]) { used.add(k); S.add(k); } }); syPapersOf(d).forEach(p => pids.add(String(p.id))); };
+      pdfSlots(d, true).forEach(({key, pf}) => { for (const k of pf.from ? [key, pf.from] : [key]) { used.add(k); S.add(k); } }); syPapersOf(d).forEach(p => { pids.add(String(p.id)); for (const s of [p.shot, ...(Array.isArray(p.shots) ? p.shots : [])]) if (s?.key) shots.add(s.key); }); };
     for (const k of keys.filter(k => /^(proj:|bkd:)/.test(k))) {
       const r = await idb('readonly', st => st.get(k)), pj = k.split(':')[1] || '';
       if (r != null) take(JSON.parse(r.json), pj);
     }
-    take(db, PJ.cur); if (D && D.id) PDF_N.forEach(n => used.add(pdfKey(D.id, n)));   // el proyecto abierto, aunque aún no se haya guardado, y la ficha abierta
+    take(db, PJ.cur); if (D && D.id) pids.add(String(D.id)), PDF_N.forEach(n => used.add(pdfKey(D.id, n)));   // el proyecto abierto, aunque aún no se haya guardado, y la ficha abierta
     const pjs = new Set(PJ.list.map(p => p.id));
     const gone = mine.filter(k => { const i = k.indexOf(':'), pre = k.slice(0, i), rest = k.slice(i + 1);
       if (pre === 'img') return !pids.has(rest);
+      if (pre === 'lcbib') return !pids.has(rest.replace(/~2$/, ''));   // la bibliografía leída sirve para las relaciones aunque ya no esté el PDF
+      if (pre === 'shotb') return !shots.has(rest.split('.')[0]);
+      if (pre === 'shCache' || pre === 'shHist') return !pjs.has(rest);
       if (pre === 'pdfUp' || pre === 'pdfVis') { const j = rest.indexOf(':'), pj = rest.slice(0, j); return !pjs.has(pj) || byPj.has(pj) && !byPj.get(pj).has(rest.slice(j + 1)); }
       return !used.has(rest); });
     if (gone.length) { await idb('readwrite', st => { gone.forEach(k => st.delete(k)); return null; }); keptMark(gone.filter(k => k.startsWith('pdfb:')).map(k => k.slice(5)), false); }
@@ -188,9 +191,20 @@ async function save(asNew) {
       await writeTo(handle, text); }
     else { path = pjFile(pjCur().name); download(text, path, 'application/json'); }
     if (DB_REV === rev) dirty = false;   // un cambio hecho mientras se escribía el archivo no está en él: sigue pendiente
-    else if (auto && handle) { clearTimeout(timer); timer = setTimeout(() => save(false), 1000); }
+    else if (auto && handle) { clearTimeout(timer); timer = setTimeout(saveAuto, 1000); }
     hdr(); sessionSoon();
   } catch (e) { if (e.name !== 'AbortError') say('Error al guardar: ' + e.message); }
+}
+/* El autoguardado sale de un temporizador, y Chrome solo deja pedir permiso para el archivo tras un clic: si lo ha retirado, no se pide aquí (daba error con cada
+   cambio); se avisa una vez, con un botón que lo pide, y los cambios siguen en la copia de trabajo. */
+let AUTO_WARN = false;
+async function saveAuto() {
+  if (!handle) return;
+  if (handle.queryPermission && await handle.queryPermission({mode: 'readwrite'}).catch(() => 'denied') !== 'granted') {
+    if (!AUTO_WARN) { AUTO_WARN = true; toast(`El autoguardado está en pausa: el navegador ha retirado el permiso para escribir en «${handle.name}».`, [{t: 'Dar permiso', fn: () => { AUTO_WARN = false; save(false); }}], 0); }
+    return;
+  }
+  AUTO_WARN = false; return save(false);
 }
 async function setAuto(c) {
   if (syOn()) {   // con Google Drive conectado la casilla manda sobre los dos: Drive y, si hay archivo con permiso, también el archivo
@@ -230,7 +244,7 @@ function record() {   // antes de cada cambio guarda el estado anterior; los cam
   if (!(Date.now() - lastRecAt < 1500 && UNDO.length)) { UNDO.push(lastSnap); if (UNDO.length > MAXU) UNDO.shift(); }
   lastRecAt = Date.now(); REDO.length = 0; lastSnap = cur;
 }
-function touch() { DB_REV++; SNAP_SES = null; CITED = null; if (TAB.passive) return; hdr(); sessionSoon(); clearTimeout(timer); if (auto && handle) timer = setTimeout(() => save(false), 1000); if (!SY.applying && syAuto()) sySoon(); }   // con Google Drive conectado, el cambio se sube a los 3 s
+function touch() { DB_REV++; SNAP_SES = null; CITED = null; if (TAB.passive) return; hdr(); sessionSoon(); clearTimeout(timer); if (auto && handle) timer = setTimeout(saveAuto, 1000); if (!SY.applying && syAuto()) sySoon(); }   // con Google Drive conectado, el cambio se sube a los 3 s
 let TYPING = false;   // dentro de un data-oninput (se está escribiendo): la copia para deshacer se hace al parar, no en cada tecla (ver markDirty)
 /* Mientras se escribe en un campo (TYPING), la copia para deshacer no se hace en cada tecla (recorre toda la biblioteca: 20 ms con 2000 papers, 86 ms con 5000):
    se hace 0,4 s después de la última. Lo demás (aviso de cambios, copia de trabajo, Drive) sigue igual. Deshacer, o cualquier otro cambio, la hace antes de seguir. */

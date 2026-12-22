@@ -95,10 +95,13 @@ async function bkOpen() {
 }
 async function bkNow() { await bkTake('Manual', true); bkOpen(); }
 async function bkDownload(i) { const c = (await bkList())[i]; if (c) download(await bkJSON(c), `${pjCur().name} · copia ${c.at.slice(0, 10)}.json`, 'application/json'); }
-async function bkDelete(i) { const L = await bkList(); L.splice(i, 1); await bkPutList(PJ.cur, L); bkOpen(); }
+async function bkDelete(i) {
+  const c = (await bkList())[i]; if (!c || !await askOk(`¿Borrar la copia del ${bkFmt(c)} (${c.n} papers)? No se podrá recuperar.`, {ok: 'Borrar copia', danger: true})) return;
+  await bkPutList(PJ.cur, (await bkList()).filter(x => x.k !== c.k)); bkOpen();
+}
 async function bkRestore(i) {
   const c = (await bkList())[i]; if (!c) return;
-  if (!await askOk(`¿Restaurar la copia del ${bkFmt(c)} (${c.n} papers)?\nSe sustituye lo que hay ahora en «${pjCur().name}»; antes se guarda una copia del estado actual y puedes deshacerlo (${db.settings.shortcuts.undo}).`)) return;
+  if (!await askOk(`¿Restaurar la copia del ${bkFmt(c)} (${c.n} papers)?\nSe sustituye lo que hay ahora en «${pjCur().name}»; antes se guarda una copia del estado actual y puedes deshacerlo (${db.settings.shortcuts.undo}).`, {ok: 'Restaurar copia', danger: true})) return;
   let d; try { d = JSON.parse(await bkJSON(c)); d.settings = structuredClone(db.settings); d = validate(d); } catch (e) { return say('La copia no es válida: ' + e.message); } finally { syncTypes(db.settings.customTypes); syncStyles(db.settings.customStyles, db.settings.export); }
   await bkTake('Antes de restaurar', true);
   recFlush(); const hist = new Map(db.papers.map(p => [p.id, p.history])); db = d; db.papers.forEach(p => p.history = hist.get(p.id) || []);
@@ -198,7 +201,7 @@ async function pjDel() {
   ctxClose(); const p = pjCur();
   if (PJ.list.length < 2) return say('Es el único proyecto: crea otro antes de borrar este.');
   if (p.sh) { if (!await shLeave(p)) return; }   // compartido: quien lo creó borra también su archivo; quien se unió, sale (js/compartir.js)
-  else if (!await askOk(`¿Borrar el proyecto «${p.name}» de este navegador${syOn() ? ' y de tu Google Drive' : ''}?\nSus papers, notas, secciones y etiquetas desaparecen de la aplicación.${path ? `\nTu archivo «${path}» no se toca.` : '\nNo tiene archivo JSON: si quieres conservarlo, antes pulsa «Guardar como».'}`)) return;
+  else if (!await askOk(`¿Borrar el proyecto «${p.name}» de este navegador${syOn() ? ' y de tu Google Drive' : ''}?\nSus papers, notas, secciones y etiquetas desaparecen de la aplicación.${path ? `\nTu archivo «${path}» no se toca.` : '\nNo tiene archivo JSON: si quieres conservarlo, antes pulsa «Guardar como».'}`, {ok: 'Borrar proyecto', danger: true})) return;
   clearTimeout(timer); await pjIdle(); clearTimeout(SY.tm); SY.tm = 0;
   const id = p.id; PJ.list = PJ.list.filter(x => x.id !== id); PJ.gone.push(id);
   await pjLoad(PJ.list[0].id); await pjDrop(id); pjSave(); pdfGc(); if (syAuto()) sySoon(300);
@@ -242,7 +245,7 @@ if (TAB.bc) TAB.bc.onmessage = async ({data: m}) => {
   if (m.t === 'hi' && !TAB.passive) { if (TAB.at < m.at || TAB.at === m.at && TAB.id < m.from) tabSend('here', {to: m.from}); else tabPause(false); }
   else if (m.t === 'here' && m.to === TAB.id && !TAB.passive) tabPause(false);
   else if (m.t === 'take' && !TAB.passive) {
-    try { clearTimeout(timer); if (auto && handle && dirty) await save(false); await sessionNow(); uiNow(); } catch (e) {}
+    try { clearTimeout(timer); if (auto && handle && dirty) await saveAuto(); await sessionNow(); uiNow(); } catch (e) {}
     tabPause(true); tabSend('given', {to: m.from});
   }
 };

@@ -431,7 +431,7 @@ function ctReset() { const c = ctCur(); c.fields = ctFieldsOf(c.like); ctTouch()
 function ctDup() { const c = structuredClone(ctCur()); c.id = uid(); c.name += ' (copia)'; db.settings.customTypes.push(c); CTS.id = c.id; ctTouch(); drawCfg(); }
 async function ctDel() {
   const c = ctCur(), k = 'ct_' + c.id, n = db.papers.filter(p => p.type === k).length;
-  if (!c || !await askOk(`¿Eliminar el tipo «${c.name}»?${n ? ` ${n} paper${n > 1 ? 's pasarán' : ' pasará'} a «${TYPES[c.like]}».` : ''}`)) return;
+  if (!c || !await askOk(`¿Eliminar el tipo «${c.name}»?${n ? ` ${n} paper${n > 1 ? 's pasarán' : ' pasará'} a «${TYPES[c.like]}».` : ''}`, {ok: 'Eliminar tipo', danger: true})) return;
   for (const p of db.papers.concat(db.trash.map(t => t.paper))) if (p.type === k) p.type = c.like;
   for (const s of db.settings.customStyles) delete s.tpl[k];
   db.settings.customTypes = db.settings.customTypes.filter(x => x.id !== c.id); CTS.id = ''; ctTouch(); syncStyles(db.settings.customStyles, db.settings.export); render(); drawCfg();
