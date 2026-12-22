@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.49.0: arreglo visual de la vista previa fijada
+
+- Arreglado: con la vista previa del PDF fijada con 📌, los títulos y textos de la ficha salían cortados por una línea al pasar por debajo. Ahora se desvanecen poco a poco, tanto con la vista previa arriba como abajo.
+
 ## v0.48.0: chincheta en la vista previa del PDF
 
 **📌 Fijar la vista previa** en el panel «▥ Ficha»: la chincheta de su esquina la deja quieta mientras se desplaza el resto de la ficha; otro clic la suelta. Funciona con la vista previa arriba (se fija debajo de la cabecera) o abajo (se fija al pie). Fijada, ocupa como mucho el 40 % del alto de la ventana, para dejar sitio a los datos. Se recuerda en cada navegador, como el ancho del panel.

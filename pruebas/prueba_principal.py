@@ -200,6 +200,7 @@ with sync_playwright() as pw:
     eq('vista previa sin fijar: se va con el desplazamiento', pg.evaluate(PV, 1500)['seen'], False)
     pg.evaluate("$('#rpIn').scrollTop = 0"); pg.click('#rpIn .rppin'); pg.wait_for_timeout(100)
     eq('📌 la fija arriba, sin abrir el PDF y dejando sitio a los datos', [pg.evaluate("[RP.pin, $('#rpIn .rppin').getAttribute('aria-pressed'), rpVwOn()]"), pg.evaluate(PV, 1500)], [[True, 'true', False], {'moved': False, 'seen': True, 'h': True, 'over': True}])
+    eq('v0.49: el texto se desvanece bajo la imagen fijada, sin una línea que lo corte', pg.evaluate("(e => [getComputedStyle(e, '::after').backgroundImage.startsWith('linear-gradient'), getComputedStyle(e, '::after').pointerEvents, getComputedStyle(e).borderBottomWidth])($('#rpIn .rpfx'))"), [True, 'none', '0px'])
     if shots: pg.screenshot(path=os.path.join(shots, 'chincheta_arriba.png'))
     eq('la cabecera de la ficha sigue encima, a la vista', pg.evaluate("Math.round($('#rpIn .rph').getBoundingClientRect().top - $('#rpIn').getBoundingClientRect().top)"), 0)
     eq('la chincheta se guarda con el estado del panel', pg.evaluate("uiState().rp.pin"), True)
