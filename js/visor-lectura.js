@@ -320,7 +320,7 @@ setInterval(lnPaceTick, 5000);
    para que se sumen los de todos tus dispositivos con Google Drive. Solo cuenta mientras lees de verdad (la misma regla que el ritmo de lectura).
    Se guarda cada 5 minutos, al cerrar el visor y al salir, sin crear pasos de deshacer. En el EPUB, una página son ~2000 letras. */
 const RL = {s: 0, p: 0, ids: new Set(), at: Date.now()}, RL_CH = 2000;
-const rlDay = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+const rlDay = dayISO;
 function rlTick() {
   if (!db.settings.rlLog) return;   // apagado (lo normal): no se guarda nada (v0.40.92: aparte de que se vea el botón)
   RL.s += 5; const src = VW.open ? VW.src : typeof EP !== 'undefined' && EP.open ? EP.src : null;

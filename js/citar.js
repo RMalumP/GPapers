@@ -99,7 +99,7 @@ async function citarAgain(full) {
 
 function citarMark(p) {   // el paper pasa a «citado» (fecha de la primera vez); en la ficha abierta, también en el borrador para que no se pierda al guardar
   const sat = typeof TAB !== 'undefined' && TAB.sat, P = db.papers.find(x => x.id === p.id); if (sat || !P || P.cited) return false;
-  P.cited = new Date().toISOString().slice(0, 10); if (D && D.id === P.id) D.cited = P.cited;
+  P.cited = dayISO(); if (D && D.id === P.id) D.cited = P.cited;
   logChange(P, 'Marcado como citado'); markDirty(); if (typeof renderPaper === 'function') renderPaper(P.id); return true;
 }
 

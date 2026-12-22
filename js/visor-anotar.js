@@ -81,9 +81,9 @@ function vwWordEdges(r) {
   if (b.nodeType === 3) { let o = r.endOffset; while (o > 0 && o < b.data.length && VW_WCH.test(b.data[o - 1]) && VW_WCH.test(b.data[o])) o++; if (o !== r.endOffset) r.setEnd(b, o); }
   return r;
 }
-function vwRangeText(r) {
+function vwRangeText(r, pg) {   // pg: solo lo de esa página (un subrayado que cruza dos se guarda en dos: cada uno con lo suyo)
   const root = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer;
-  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: t => r.intersectsNode(t) ? 1 : 2});
+  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: t => r.intersectsNode(t) && (pg == null || vwPageOf(t.parentElement)?.i === pg) ? 1 : 2});
   let out = '', prev = null;
   for (let t = W.currentNode.nodeType === 3 ? W.currentNode : W.nextNode(); t; t = W.nextNode()) {
     const s = t.data.slice(t === r.startContainer ? r.startOffset : 0, t === r.endContainer ? r.endOffset : t.data.length); if (!s) continue;
@@ -92,7 +92,7 @@ function vwRangeText(r) {
       if (prev.el !== el && (line || c.left - prev.right > h * .2) && !/\s$/.test(out) && !/^\s/.test(s)) out += ' '; }
     out += s; if (c && c.height) prev = {el, top: c.top, bottom: c.bottom, left: c.left, right: c.right, height: c.height};
   }
-  return vwClean(out || r.toString());
+  return vwClean(out || (pg == null ? r.toString() : ''));
 }
 /* Volver a recoger el texto de los subrayados que ya están hechos, desde el propio PDF (texto de cada página con PDF.js y los rectángulos
    guardados de cada subrayado). Solo se cambia si el texto nuevo tiene las mismas letras que el de antes (más, quizá, el resto de las palabras
@@ -133,9 +133,9 @@ async function annRecollect(P, n) {   // → cuántos subrayados han cambiado. P
   return k;
 }
 function vwFromSel(color, comment, style) {
-  const r = vwSelRange(); if (!r) return null; vwWordEdges(r); const parts = vwRangeAnn(r), t = vwRangeText(r).slice(0, 4000); if (!parts.length) return null;
+  const r = vwSelRange(); if (!r) return null; vwWordEdges(r); const parts = vwRangeAnn(r); if (!parts.length) return null; for (const x of parts) x.t = vwRangeText(r, x.p).slice(0, 4000);
   const X = lcFill(parts); getSelection().removeAllRanges(); $('#vwSel').hidden = true; const now = vwNow(), ids = [];
-  vwMut(l => { for (const x of parts) { const id = ids[parts.indexOf(x)] ||= uid(); l.push({id, k: 'hl', p: x.p, q: x.q, c: VW_COLORS[color][0], ...(style ? {s: style} : {}), ...(t ? {t} : {}), ...X(x), at: now, up: now}); } });
+  vwMut(l => { for (const x of parts) { const id = ids[parts.indexOf(x)] ||= uid(); l.push({id, k: 'hl', p: x.p, q: x.q, c: VW_COLORS[color][0], ...(style ? {s: style} : {}), ...(x.t ? {t: x.t} : {}), ...X(x), at: now, up: now}); } });
   if (comment) vwPopOpen(ids[0], true); else vwFlash(ids[0]);
   return ids[0];
 }
@@ -301,10 +301,10 @@ function vwHdMove(e) {
 }
 function vwHdUp(e) {
   const x = VW.ext; if (!x || x.pid !== e.pointerId) return; VW.ext = null; VW.drag = null; e.currentTarget.classList.remove('drag');
-  const r = e.type !== 'pointercancel' && vwSelRange(); if (r) vwWordEdges(r); const parts = r ? vwRangeAnn(r) : [], t = r ? vwRangeText(r).slice(0, 4000) : '';
+  const r = e.type !== 'pointercancel' && vwSelRange(); if (r) vwWordEdges(r); const parts = r ? vwRangeAnn(r) : []; for (const y of parts) y.t = vwRangeText(r, y.p).slice(0, 4000);
   getSelection().removeAllRanges(); $('#vwSel').hidden = true;
-  if (parts.length) { const now = vwNow(); vwMut(l => { const a = l.find(y => y.id === x.id); if (!a) return; const [p0, ...more] = parts; Object.assign(a, {p: p0.p, q: p0.q, up: now}); if (t) a.t = t;
-    for (const pp of more) l.push({id: uid(), k: 'hl', p: pp.p, q: pp.q, c: a.c, ...(t ? {t} : {}), at: now, up: now}); }); }
+  if (parts.length) { const now = vwNow(); vwMut(l => { const a = l.find(y => y.id === x.id); if (!a) return; const [p0, ...more] = parts; Object.assign(a, {p: p0.p, q: p0.q, up: now}); if (p0.t) a.t = p0.t;
+    for (const pp of more) l.push({id: uid(), k: 'hl', p: pp.p, q: pp.q, c: a.c, ...(pp.t ? {t: pp.t} : {}), at: now, up: now}); }); }
   vwPopOpen(x.id);
 }
 function vwDown(e) {

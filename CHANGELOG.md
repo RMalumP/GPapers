@@ -2,6 +2,28 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.57.0: citas sin restos, fórmulas en los EPUB y símbolos en el resumen en PDF
+
+**Citas**
+- **Chicago, notas al pie**: sin fecha ponen «s.f.» en vez de una doble coma («El País, s.f., https://…»), y un artículo sin revista ya no deja un hueco.
+- **Datos que faltan**: ninguna cita deja «Patent .», «En .» o «(, comunicación personal, )». Sin título, sale «[Sin título]».
+- **Webs**: si el año no coincide con el de la fecha completa, manda el año, también en la bibliografía (antes salía uno en la lista y otro en el texto).
+- **Estilos propios**: un editor que es una entidad ya no se cita como una persona («de Salamanca, U.»).
+
+**Visor, EPUB y resúmenes**
+- **Subrayado que cruza dos páginas**: cada página guarda solo su texto. Antes, las dos llevaban el texto entero y salía repetido en notas y resúmenes.
+- **EPUB**: se ven las fórmulas (MathML) y los dibujos SVG. Los subrayados que ya tenías siguen en su sitio.
+- **Resumen en PDF**: letras griegas y cirílicas, ő, ł, ≥, − y otros símbolos salen bien. Si queda algún carácter que no se puede escribir (chino, emojis), avisa y ofrece Word.
+- **Menús del visor**: se cierran al pulsar fuera también después de escribir en ellos.
+
+**Importar y exportar**
+- **BibTeX**: acentos y letras de LaTeX (`{\v r}`, `\o`, `\l`, `\aa`…), `\emph{…}`, `\%`, `~` y `--`. Los enlaces y los DOI se dejan como están.
+- **CSL-JSON**: lleva y recoge la abreviatura de las leyes y sentencias.
+- **Claves de cita nuevas**: se saltan «para», «sobre», «with» y otras palabras vacías. Las claves ya fijadas no cambian.
+- **De madrugada** se guarda la fecha de aquí, no la del día anterior.
+
+**Extensión del navegador 1.8.1**: con el motor de citas y de importar de esta versión.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

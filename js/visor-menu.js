@@ -12,12 +12,12 @@ function vwMore(e) {
 `);
 }
 const menuAnchor = sel => { const r = $(sel)?.getBoundingClientRect(); return r && r.width ? {right: r.right, bottom: r.bottom} : {right: innerWidth - 8, bottom: 52}; };   // dónde sale un menú del visor si no hay botón que lo abra
+const menuOut = m => document.addEventListener('pointerdown', ev => { if (!m.hidden && !m.contains(ev.target)) m.hidden = true; }, true);   // pulsar fuera cierra el menú; se pone una vez, al crearlo, y sigue valiendo aunque antes se pulse dentro
 function vwMenu(r, html) {   // menú desplegable dentro del visor (el de la aplicación queda debajo del visor)
-  let m = $('#vwMenu'); if (!m) { m = document.createElement('div'); m.id = 'vwMenu'; m.className = 'vwfloat vwmenu'; $('#vw').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); }   // data-keep: abre un submenú
+  let m = $('#vwMenu'); if (!m) { m = document.createElement('div'); m.id = 'vwMenu'; m.className = 'vwfloat vwmenu'; $('#vw').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }   // data-keep: abre un submenú
   r ||= VW.menuR = menuAnchor('#vwMoreB');   // abierto desde Ctrl+K (sin pasar por ⋯), debajo de ⋯ y no en la esquina
   m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';   // los menús largos (⚙ Ajustes) se desplazan
-  setTimeout(() => document.addEventListener('pointerdown', ev => { if (!m.contains(ev.target)) m.hidden = true; }, {once: true, capture: true}));
 }
 /* ---- Notas del paper al lado del PDF: el mismo editor de la ficha (#dlg), metido en el visor como panel.
    Ordenador y tablet: la mitad derecha (el PDF sigue a la izquierda y se puede leer y subrayar). Móvil: pantalla completa, con «📄 Ver el PDF» para ir y volver sin perder lo escrito. */

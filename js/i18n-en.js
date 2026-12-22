@@ -4886,6 +4886,7 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "# referencias · # ya en tu biblioteca · # citas en el texto":"# references · # already in your library · # citations in the text",
 "# referencias · # ya en tu biblioteca · # citas en el texto ·":"# references · # already in your library · # citations in the text ·",
 "Relaciones «cita a» desde el EPUB":"«Cites» relations from the EPUB",
-"Desde una cita del EPUB: «#»":"From a citation in the EPUB: «#»"
+"Desde una cita del EPUB: «#»":"From a citation in the EPUB: «#»",
+"El PDF no puede escribir estos caracteres y pone «?»: #. En Word salen bien.":"The PDF can't write these characters and shows «?» instead: #. In Word they come out right."
 });
 i18nStart();
