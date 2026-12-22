@@ -216,7 +216,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 /* ---- v40.9: enlaces a otras webs dentro de la app de Android (TWA)
    En la app, un enlace que se abría en una pestaña nueva (target=_blank o window.open), p. ej. el DOI de una tarjeta, dejaba la pantalla
    en negro y, al volver atrás, se cerraba la app. Ahí se abre en la misma ventana: Chrome lo enseña con su barra de pestaña (con ✕) y «Atrás»
-   vuelve a GPaper. Antes se guarda la copia de trabajo, que se recupera al volver. En el navegador y en la PWA instalada no cambia nada. */
+   vuelve a GPapers. Antes se guarda la copia de trabajo, que se recupera al volver. En el navegador y en la PWA instalada no cambia nada. */
 const TWA = (() => { try { if (document.referrer.startsWith('android-app://io.github.rmalump.gpapers')) sessionStorage.setItem('gp-twa', '1'); return sessionStorage.getItem('gp-twa') === '1'; } catch (e) { return document.referrer.startsWith('android-app://'); } })();
 const extUrl = u => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) && x.origin !== location.origin && x.hostname !== 'accounts.google.com' ? x.href : ''; } catch (e) { return ''; } };   // el inicio de sesión de Google (Drive) sigue en su ventana emergente
 function twaGo(u) {   // en la app de Android: abrir otra web en la misma ventana, sin el aviso de «¿Salir del sitio?» si no hay una ficha a medio editar

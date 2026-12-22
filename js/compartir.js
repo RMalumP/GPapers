@@ -116,7 +116,8 @@ function shScopeAsk(id) {   // en este dispositivo aún no se ha dado el permiso
     [{t: 'Dar permiso', fn: () => syGrantFile().then(() => { if (syP().fileScope && syAuto()) sySoon(300); })}], 0, 'sh');
 }
 async function shUnlink(id) {   // el proyecto deja de ser compartido: se queda como proyecto personal con lo que hay aquí
-  const p = shP(id); if (!p) return; p.sh = ''; delete p.shLost;   // '' (no borrado): así el índice lo quita también en tus otros dispositivos (ver syIdxApply) delete p.shWarned; delete p.shRo; delete p.shOwn;
+  const p = shP(id); if (!p) return; p.sh = ''; delete p.shLost;   // '' (no borrado): así el índice lo quita también en tus otros dispositivos (ver syIdxApply)
+  delete p.shWarned; delete p.shRo; delete p.shOwn;
   await idb('readwrite', st => { st.delete('shHist:' + id); st.delete('shCache:' + id); return st.count(); }).catch(() => {});
   await syBaseSet(syNames(id), null); pjSave(); pjShow(); if (syAuto()) sySoon(300);
   toast(`«${p.name}» es ahora un proyecto personal (solo tuyo).`, [], 5000);

@@ -1,6 +1,6 @@
 /* v40.49: mudanza a gpaper.es. Cada navegador guarda los datos de cada dirección por separado, así que en gpaper.es se empezaría vacío.
    En la dirección antigua (rmalump.github.io/GPapers) sale un aviso con «Llevar mis datos»: abre gpaper.es en una ventana nueva y le pasa,
-   por mensajes entre las dos ventanas (postMessage, solo entre estas dos direcciones), todo lo que GPaper guarda en este navegador:
+   por mensajes entre las dos ventanas (postMessage, solo entre estas dos direcciones), todo lo que GPapers guarda en este navegador:
    la base de datos «gestor-papers» (proyectos, copias de trabajo, PDF guardados, copias de seguridad…) y las preferencias «gp-…».
    Los PDF enlazados desde el ordenador (un permiso de archivo, que no se puede pasar a otra web) se copian si este navegador puede leerlos
    ahora sin preguntar; si no, en gpaper.es se vuelven a enlazar (o llegan por Google Drive). Las dos direcciones siguen funcionando. */
@@ -16,15 +16,15 @@ function mdRecibir() {   // true: esta página está recibiendo una mudanza (no 
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   const capa = document.createElement('div'); capa.id = 'mdCapa';
   capa.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#f7f8fa);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:16px system-ui,sans-serif';
-  capa.innerHTML = '<div><h2>📦 Trayendo tus datos…</h2><p id="mdTx">Esperando a la dirección antigua de GPaper.</p></div>';
+  capa.innerHTML = '<div><h2>📦 Trayendo tus datos…</h2><p id="mdTx">Esperando a la dirección antigua de GPapers.</p></div>';
   document.body.appendChild(capa);
   const tx = t => { const p = document.getElementById('mdTx'); if (p) p.textContent = t; };
   const abrir = () => location.replace(location.pathname);
-  const fallo = t => { capa.querySelector('div').innerHTML = `<h2>No se han podido traer los datos</h2><p>${esc(t)}</p><p><button class="pri" id="mdAbrir">Abrir GPaper</button></p>`; document.getElementById('mdAbrir').onclick = abrir; };
+  const fallo = t => { capa.querySelector('div').innerHTML = `<h2>No se han podido traer los datos</h2><p>${esc(t)}</p><p><button class="pri" id="mdAbrir">Abrir GPapers</button></p>`; document.getElementById('mdAbrir').onclick = abrir; };
   let llegó = false, n = 0;
   (async () => {
     const pj = await idb('readonly', st => st.get('projects')).catch(() => null);
-    if (pj && Array.isArray(pj.list) && pj.list.length && !confirm('En gpaper.es ya tienes datos en este navegador.\n¿Sustituirlos por los de la dirección antigua de GPaper?')) return abrir();
+    if (pj && Array.isArray(pj.list) && pj.list.length && !confirm('En gpaper.es ya tienes datos en este navegador.\n¿Sustituirlos por los de la dirección antigua de GPapers?')) return abrir();
     addEventListener('message', async e => {
       const m = e.data; if (e.origin !== MD.vieja || e.source !== window.opener || !m || m.gp !== 'mudanza') return;
       llegó = true;
@@ -33,7 +33,7 @@ function mdRecibir() {   // true: esta página está recibiendo una mudanza (no 
         else if (m.t === 'idb') { await idb('readwrite', st => st.put(m.v, m.k)); if (++n % 10 === 0) tx(`Recibidos ${n} elementos…`); }
         else if (m.t === 'ls') { for (const [k, v] of Object.entries(m.ls || {})) if (typeof k === 'string' && k.startsWith('gp-') && typeof v === 'string') localStorage.setItem(k, v); }
         e.source.postMessage({gp: 'mudanza', t: 'ok', id: m.id}, MD.vieja);
-        if (m.t === 'fin') { tx('¡Listo! Abriendo GPaper…'); setTimeout(abrir, 400); }
+        if (m.t === 'fin') { tx('¡Listo! Abriendo GPapers…'); setTimeout(abrir, 400); }
       } catch (err) { e.source.postMessage({gp: 'mudanza', t: 'error', id: m.id, msg: String(err?.name === 'QuotaExceededError' ? 'No queda espacio en este navegador.' : err?.message || err)}, MD.vieja); fallo('Se ha producido un error al guardarlos: ' + (err?.message || err)); }
     });
     window.opener.postMessage({gp: 'mudanza', t: 'listo'}, MD.vieja);

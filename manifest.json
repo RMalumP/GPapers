@@ -1,6 +1,6 @@
 {
-  "name": "Gestor de papers",
-  "short_name": "Papers",
+  "name": "GPapers",
+  "short_name": "GPapers",
   "description": "Gestor de papers académicos con citas, notas, secciones y etiquetas",
   "start_url": "./index.html",
   "scope": "./",

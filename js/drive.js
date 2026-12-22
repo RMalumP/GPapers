@@ -177,19 +177,19 @@ async function syUploadFile(tok, id, name, file) {   // siempre reanudable: el a
   if (!u.ok) throw await syHttpErr(u);
   return u.json();
 }
-async function pdfLocal(id) {   // id: clave del hueco (pdfKey). El PDF si este dispositivo puede leerlo ahora sin preguntar
+async function pdfLocal(id, name) {   // id: clave del hueco (pdfKey). El PDF si este dispositivo puede leerlo ahora sin preguntar
   try {
     if (PDF_FILES.has(id)) return PDF_FILES.get(id);
     const h = FSA && (PEND_PDF.get(id) || await idb('readonly', st => st.get('pdf:' + id)).catch(() => null));
     if (h && await h.queryPermission({mode: 'read'}) === 'granted') return await h.getFile();
-    return await pdfKept(id);   // la copia guardada en este navegador (móvil, o descargada de Drive)
+    return await pdfKept(id, name);   // la copia guardada en este navegador (móvil, o descargada de Drive)
   } catch (e) { return null; }
 }
 async function syPdfs(tok, files, m, N, pj = PJ.cur) {
   try {
     const have = new Map(files.filter(f => f.name.startsWith(N.pdf)).map(f => [f.name.slice(N.pdf.length), f])), old = Date.now() - 864e5;
-    if (m.settings.pdfDrive) for (const {key} of pdfSlots(m, false)) {
-      const file = await pdfLocal(key); if (!file || file.size > SY_CFG.pdfMax) continue;
+    if (m.settings.pdfDrive) for (const {key, pf} of pdfSlots(m, false)) {
+      const file = await pdfLocal(key, pf.name); if (!file || file.size > SY_CFG.pdfMax) continue;
       if (PJ.cur !== pj) return;   // cambiaste de proyecto: sigue la próxima vez
       const f = have.get(key), k = `pdfUp:${pj}:${key}`, sig = `${file.size}:${file.lastModified}`, rec = await idb('readonly', st => st.get(k)).catch(() => null);
       if (f && (rec === sig || !rec && +f.size === file.size)) { if (rec !== sig) idb('readwrite', st => st.put(sig, k)).catch(() => {}); continue; }   // ya está en Drive

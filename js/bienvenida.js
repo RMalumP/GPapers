@@ -44,7 +44,7 @@ async function bvRestore() {
   const cfg = $('#cfg'); if (cfg?.open) cfg.close();
   if (ex) { if (ex.id === PJ.cur) return toast(`«${ex.name}» ya está abierto.`); return pjOpen(ex.id); }
   const nid = await bvPrueba();
-  if (!nid || !PJ.list.some(p => p.id === nid)) return toast('No se pudo preparar el proyecto de prueba (hace falta conexión con la web de GPaper).');
+  if (!nid || !PJ.list.some(p => p.id === nid)) return toast('No se pudo preparar el proyecto de prueba (hace falta conexión con la web de GPapers).');
   pjShow(); sessionSoon(); await pjOpen(nid);
 }
 async function bvPrepare() {   // al final de bootApp, la primera vez
@@ -136,13 +136,13 @@ function bvDraw() {
   const d = $('#bv'); if (!d || !BV) return; const s = BV.step, dr = syAvail();
   d.classList.toggle('warn', s === 'error'); let h = '';
   if (s === 'hola') h = `<div class="bvlang" role="group" aria-label="Idioma · Language" translate="no">🌐 <button type="button" class="${UI_LANG === 'es' ? 'on' : ''}" aria-pressed="${UI_LANG === 'es'}" data-onclick="bvLang('es')" title="Español">ES</button> · <button type="button" class="${UI_LANG === 'en' ? 'on' : ''}" aria-pressed="${UI_LANG === 'en'}" data-onclick="bvLang('en')" title="English">EN</button></div>`
-    + bvDots() + bvHead('📚', 'Te damos la bienvenida a GPaper', 'GPaper es tu gestor de papers académicos: reúne lecturas, notas y citas en proyectos, sin cuenta y con tus datos siempre en tus manos.')
+    + bvDots() + bvHead('📚', 'Te damos la bienvenida a GPapers', 'GPapers es tu gestor de papers académicos: reúne lecturas, notas y citas en proyectos, sin cuenta y con tus datos siempre en tus manos.')
     + `<div class="bvrow"><div class="bvc bvi"><span class="bve" aria-hidden="true">🔎</span><b>Añade papers</b><span class="bvd">Por DOI, arXiv, PubMed, ISBN, título, PDF, EPUB, BibTeX o RIS.</span></div>
       <div class="bvc bvi"><span class="bve" aria-hidden="true">📝</span><b>Organiza y lee</b><span class="bvd">Secciones, etiquetas, notas, subrayados y visor de PDF integrado.</span></div>
       <div class="bvc bvi"><span class="bve" aria-hidden="true">❝</span><b>Cita en un clic</b><span class="bvd">APA, Vancouver, MLA, IEEE… y exporta a Word, BibTeX u Obsidian.</span></div></div>`
     + bvFoot(`<button type="button" class="bvlk" data-onclick="bvGo('abrir')">Ya tengo un archivo o una copia</button>`, `<button type="button" class="bvbtn" data-onclick="bvGo('guardar')">Empezar</button>`);
   else if (s === 'abrir') h = bvDots() + bvHead('📂', 'Abrir lo que ya tienes', 'Elige de dónde viene. Lo que abras se queda como un proyecto más.')
-    + `<div class="bvrow"><button type="button" class="bvc" data-onclick="bvOpenFile()"><span class="bve" aria-hidden="true">📂</span><b>Un archivo de GPaper</b><span class="bvd">El JSON de un proyecto (o una copia de seguridad descargada).</span></button>
+    + `<div class="bvrow"><button type="button" class="bvc" data-onclick="bvOpenFile()"><span class="bve" aria-hidden="true">📂</span><b>Un archivo de GPapers</b><span class="bvd">El JSON de un proyecto (o una copia de seguridad descargada).</span></button>
       <button type="button" class="bvc" data-onclick="bvImport()"><span class="bve" aria-hidden="true">📥</span><b>Referencias de otro gestor</b><span class="bvd">BibTeX, RIS, CSL-JSON o texto de ScienceDirect (Zotero, Mendeley…).</span></button>
       <button type="button" class="bvc" data-onclick="bvFromDrive()"${dr ? '' : ' disabled'}><span class="bve" aria-hidden="true">☁️</span><b>Mi copia de Google Drive</b><span class="bvd">Conecta tu cuenta y trae tus proyectos.</span></button></div>`
     + bvFoot(bvBackB(), '');
@@ -150,7 +150,7 @@ function bvDraw() {
     h = bvDots() + bvHead('', 'Guardar', 'Elige dónde se guardan tus proyectos. Lo más seguro es combinar archivo y Drive.')
     + `<div class="bvrow bvtop" role="radiogroup" aria-label="Dónde guardar">${bvOpt('store', 'file', BV.store, '💾', 'Archivo en este equipo', FSA ? 'Un JSON por proyecto con autoguardado (Chrome/Edge). Privacidad máxima.' : 'Un JSON por proyecto que descargas con 💾. Privacidad máxima.')}
       ${bvOpt('store', 'both', BV.store, '💾 + ☁️', 'Ambos', 'Archivo local como base y Drive como copia de respaldo y sincronización.', {tag: 'Recomendado', off})}
-      ${bvOpt('store', 'drive', BV.store, '☁️', 'Google Drive', 'Carpeta privada de la app. Para usarla en varios dispositivos y en el móvil.', {tag: 'Recomendado', off})}</div>`
+      ${bvOpt('store', 'drive', BV.store, '☁️', 'Google Drive', 'Carpeta privada de la app. Para usarla en varios dispositivos y en el móvil.', {off})}</div>`
     + bvFoot(bvBackB(), `<button type="button" class="bvlk" data-onclick="bvLater()">Decidir más tarde</button><button type="button" class="bvbtn" data-onclick="bvStoreNext()">Continuar</button>`); }
   else if (s === 'drive') h = bvDots() + bvHead('☁️', 'Conecta tu Google Drive', 'Se abrirá la ventana de Google para que autorices el acceso. Nunca vemos tu contraseña.')
     + `<ul class="bvck"><li>Solo se usa la carpeta privada de la app, no el resto de tu Drive</li><li>Se guarda sola tras cada cambio, en cualquier navegador</li><li>Los PDF en Drive son opcionales y se activan aparte</li><li>Puedes desconectar cuando quieras</li></ul>`
@@ -161,7 +161,7 @@ function bvDraw() {
     + (BV.det ? `<p class="bvdet" role="note">${esc(BV.err || 'Google no devolvió ningún detalle (la ventana se cerró o no llegó a abrirse).')}</p>` : '')
     + bvFoot(`<button type="button" class="bvlk" aria-expanded="${!!BV.det}" data-onclick="bvDet()">${BV.det ? 'Ocultar detalles' : 'Ver detalles'}</button>`, `<button type="button" class="bvbtn" data-onclick="bvFix()">${r ? 'Reintentar conexión' : 'Seguir con archivo local'}</button>`); }
   else if (s === 'proyecto') { const pr = PJ.list.find(p => p.id === BV.prueba), mn = PJ.list.find(p => p.id === BV.main) || pjCur(), cur = pr ? BV.proj : 'new';
-    h = bvDots() + bvHead('', 'Tu primer proyecto', 'Empieza con un proyecto nuevo o explora GPaper con uno de prueba.')
+    h = bvDots() + bvHead('', 'Tu primer proyecto', 'Empieza con un proyecto nuevo o explora GPapers con uno de prueba.')
     + `<div class="bvrow" role="radiogroup" aria-label="Proyecto">${bvOpt('proj', 'new', cur, '✨', 'Proyecto nuevo', 'Biblioteca vacía lista para tus papers. Podrás ponerle nombre arriba.')}
       ${bvOpt('proj', 'prueba', cur, '🧪', esc(pr ? pr.name : bvPrName()), `${pr?.n || 2} papers de ejemplo para probar etiquetas, notas y citas.`, {off: pr ? '' : 'No se pudo preparar (sin conexión)'})}</div>`
     + (pr ? `<div class="bvnote"><span aria-hidden="true">💡</span> <b>${esc(pr.name)}</b> seguirá apareciendo en la lista de proyectos aunque crees otros desde el menú ▾ de la cabecera.</div>` : '')
@@ -174,13 +174,13 @@ function bvDraw() {
       <div><span id="bvL1"><span aria-hidden="true">🌐</span> Idioma</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL1">${bvChip('cfg.lang', 'es', c.lang, 'Español', 1)}${bvChip('cfg.lang', 'en', c.lang, 'English', 1)}${bvChip('cfg.lang', 'auto', c.lang, 'Automático')}</span></div>
       <div><span id="bvL2"><span aria-hidden="true">🎨</span> Tema</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL2">${bvChip('cfg.theme', 'light', c.theme, '☀️ Claro')}${bvChip('cfg.theme', 'dark', c.theme, '🌙 Oscuro')}${bvChip('cfg.theme', 'auto', c.theme, 'Auto')}</span></div>
       <div><label for="bvSty"><span aria-hidden="true">❝</span> Estilo de cita</label><select id="bvSty" class="bvch on" data-onchange="bvPick('cfg.style',this.value)">${styOpts(c.style)}</select></div>
-      <div><span id="bvL4"><span aria-hidden="true">🗂️</span> Vista de la lista</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL4">${bvChip('cfg.view', 'table', c.view, 'Tabla')}${bvChip('cfg.view', 'cards', c.view, 'Tarjetas')}${bvChip('cfg.view', 'list', c.view, 'Lista')}</span></div>
+      <div><span id="bvL4"><span aria-hidden="true">🗂️</span> Vista de la lista</span><span class="bvchs" role="radiogroup" aria-labelledby="bvL4">${viewsOn().map(([k, , t]) => bvChip('cfg.view', k, c.view, t)).join('')}</span></div>
       <div><span id="bvL5"><span aria-hidden="true">💾</span> Autoguardado</span><button type="button" class="bvsw${c.auto ? ' on' : ''}" role="switch" aria-checked="${!!c.auto}" aria-labelledby="bvL5" data-onclick="bvPick('cfg.auto',${!c.auto})"${can ? '' : ' disabled title="Solo en Chrome o Edge de escritorio, o con Google Drive"'}>${c.auto ? 'Activado' : 'Desactivado'}</button></div></div>`
     + bvFoot(bvBackB(), `<button type="button" class="bvlk" data-onclick="bvGo('listo')">Omitir</button><button type="button" class="bvbtn" data-onclick="bvCfgApply()"${BV.busy ? ' disabled' : ''}>Terminar</button>`); }
   else if (s === 'listo') { const on = auto || syAuto(), where = syOn() ? (BV.store === 'drive' && !handle ? 'Google Drive' : 'Equipo + Google Drive') : 'Este equipo';
     const p = pjCur(), pk = PJ.cur === BV.prueba ? 'ejemplo' : BV.fromDrive && db.papers.length ? 'de Google Drive' : !db.papers.length ? 'nuevo' : '';
-    h = bvDots() + bvHead('✅', '¡Todo listo!', on ? 'GPaper guardará tus cambios automáticamente.' : 'Guarda tus cambios con 💾 (Ctrl+S).')
-    + `<div class="bvsum bvres"><div><span>Guardado en</span><em>${where}</em></div>${handle && path ? `<div><span>Archivo</span><em translate="no">${esc(path)}</em></div>` : ''}<div><span>Proyecto</span><em><span translate="no">${esc(p.name)}</span>${pk ? ` (${pk})` : ''}</em></div><div><span>Autoguardado</span><em>${on ? 'Activado' : 'Desactivado'}</em></div><div><span>Idioma · tema</span><em>${UI_LANG === 'en' ? 'English' : 'Español'} · ${{auto: 'Auto', light: 'Claro', dark: 'Oscuro'}[themeGet()]}</em></div></div>`
+    h = bvDots() + bvHead('✅', '¡Todo listo!', on ? 'GPapers guardará tus cambios automáticamente.' : 'Guarda tus cambios con 💾 (Ctrl+S).')
+    + `<div class="bvsum bvres"><div><span>Guardado en</span><em>${where}</em></div>${handle && path ? `<div><span>Archivo</span><em translate="no">${esc(path)}</em></div>` : ''}<div><span>Proyecto</span><em><span translate="no">${esc(p.name)}</span>${pk ? ` (${pk})` : ''}</em></div><div><span>Autoguardado</span><em>${on ? 'Activado' : 'Desactivado'}</em></div>${BV.noFile && !handle && !on ? '<p class="bvdet" role="note">No elegiste ningún archivo, y el autoguardado necesita uno. <button type="button" class="bvlk" data-onclick="bvPickFile()">Elegir archivo</button></p>' : ''}<div><span>Idioma · tema</span><em>${UI_LANG === 'en' ? 'English' : 'Español'} · ${{auto: 'Auto', light: 'Claro', dark: 'Oscuro'}[themeGet()]}</em></div></div>`
     + bvFoot(`<button type="button" class="bvlk" data-onclick="bvHelp()">Ver ayuda rápida</button>`, `<button type="button" class="bvbtn" data-onclick="bvAdd()">Añadir mi primer paper</button>`); }
   d.innerHTML = `<button type="button" class="bvx" data-onclick="bvLater()" title="Decidir más tarde" aria-label="Cerrar: decidir más tarde">✕</button><div class="bvm">${h}</div>`;
 }
@@ -210,11 +210,14 @@ async function bvProj() {
   bvGo('ajustes');
 }
 const bvCfg0 = () => ({lang: langPref(), theme: themeGet(), style: mainSty(), view: viewOf(), auto: syOn() || FSA});
+async function bvPickFile() {   // se canceló la ventana del archivo: elegirlo ahora y activar el autoguardado
+  await save(true); if (handle) { auto = true; BV.noFile = false; $('#auto').checked = true; } bvDraw();
+}
 async function bvCfgApply() {   // «Terminar»: los ajustes de verdad; el idioma, el último (recarga y sigue en «¡Todo listo!»)
-  const c = BV.cfg ||= bvCfg0(); if (BV.busy) return; BV.busy = true; bvDraw();
+  const c = BV.cfg ||= bvCfg0(); if (BV.busy) return; BV.busy = true; BV.noFile = false; bvDraw();
   try {
     if (c.auto) {
-      if (FSA && BV.store !== 'drive' && !handle) { await save(true); if (handle) auto = true; }   // el archivo de este proyecto (pide dónde guardarlo: hace falta el clic)
+      if (FSA && BV.store !== 'drive' && !handle) { await save(true); if (handle) auto = true; else BV.noFile = true; }   // el archivo de este proyecto (pide dónde guardarlo: hace falta el clic)
       else if (handle) auto = true;
       if (syOn()) syAutoSet(true);
     } else { auto = false; clearTimeout(timer); if (syOn()) syAutoSet(false); }

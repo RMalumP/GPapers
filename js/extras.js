@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Instalar: la aplicación (PWA), el complemento de Word, GPaper para Typst y la extensión del navegador =====
+/* ===== Instalar: la aplicación (PWA), el complemento de Word, GPapers para Typst y la extensión del navegador =====
    «Instalar» (Información, en la barra lateral) se ve siempre que la aplicación se abre desde la web, salvo que se oculte en Configuración
    (ajuste «hideInstall», que va en el JSON). Abre una ventana con las dos instalaciones: la aplicación (Chrome y Edge la ofrecen con
    beforeinstallprompt; en los demás navegadores se explica cómo) y GPaper para Word (un .zip con el manifiesto e instalar.cmd). */
@@ -17,12 +17,12 @@ function appInstall() {
     <ol><li>Descarga el archivo <b>.apk</b> desde la página de descargas.</li><li>Ábrelo en el móvil. Si Android avisa, permite «Instalar apps de origen desconocido» para tu navegador.</li></ol>
     <div class="row"><button class="pri" data-onclick="apkBaja()">⬇️ Descargar la app para Android (.apk)</button></div>
     <h4>📄 GPaper para Word (Windows)</h4><p>Un panel en Word para citar desde tu biblioteca, con bibliografía, subrayados y notas. Lee tus datos de Google Drive, así que necesita la sincronización activada.</p>
-    <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: aparece la pestaña <b>GPaper</b> en la cinta (y el botón GPaper en Inicio). Si ya lo tenías, vuelve a ejecutar <b>instalar.cmd</b> para ver la pestaña nueva.</li></ol>
+    <ol><li>Descarga el zip y descomprímelo (clic derecho → «Extraer todo»).</li><li>Doble clic en <b>instalar.cmd</b>. Si Windows avisa, «Más información» → «Ejecutar de todas formas».</li><li>Cierra Word y vuelve a abrirlo: aparece la pestaña <b>GPapers</b> en la cinta (y el botón GPapers en Inicio). Si ya lo tenías, vuelve a ejecutar <b>instalar.cmd</b> para ver la pestaña nueva.</li></ol>
     <div class="row"><button class="pri" data-onclick="wordZip()">⬇️ Descargar el complemento (.zip)</button></div>
     <p><small>Necesita Word de Microsoft 365, 2016 o posterior. Para quitarlo, <b>desinstalar.cmd</b>.</small></p>
-    <h4>🧩 GPaper para el navegador (Chrome, Edge, Brave y Firefox)</h4><p>Como el conector de Zotero: guarda con un clic el paper de la página que lees (sus datos, el DOI y el PDF si lo encuentra) y busca en Google Scholar sin salir de la página. Lo guardado llega a GPaper al sincronizar con Google Drive.</p>
+    <h4>🧩 GPaper para el navegador (Chrome, Edge, Brave y Firefox)</h4><p>Como el conector de Zotero: guarda con un clic el paper de la página que lees (sus datos, el DOI y el PDF si lo encuentra) y busca en Google Scholar sin salir de la página. Lo guardado llega a GPapers al sincronizar con Google Drive.</p>
     <ol><li><b>Chrome, Edge o Brave</b>: descarga el zip y descomprímelo en una carpeta que no vayas a borrar. Abre <code>chrome://extensions</code>, activa «Modo de desarrollador» (arriba a la derecha), pulsa «Cargar descomprimida» y elige esa carpeta.</li>
-      <li><b>Firefox</b>: descarga el .xpi. Mientras no esté firmado por Mozilla, se carga en <code>about:debugging</code> → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).</li><li>Fija el icono de GPaper en la barra (🧩 → 📌). La primera vez te pedirá entrar con tu cuenta de Google.</li></ol>
+      <li><b>Firefox</b>: descarga el .xpi. Mientras no esté firmado por Mozilla, se carga en <code>about:debugging</code> → «Este Firefox» → «Cargar complemento temporal…» (se quita al cerrar Firefox).</li><li>Fija el icono de GPapers en la barra (🧩 → 📌). La primera vez te pedirá entrar con tu cuenta de Google.</li></ol>
     <div class="row"><label>Navegador y archivo <select id="extSel" aria-label="Qué archivo de la extensión descargar">
       <option value="chrome.zip">Chrome, Edge, Brave u Opera (.zip, para «Cargar descomprimida»)</option>
       <option value="chrome-crx.zip">Chrome firmado (.crx dentro de un .zip, solo con política de empresa)</option>
@@ -30,7 +30,7 @@ function appInstall() {
       <button class="pri" data-onclick="extBaja()">⬇️ Descargar</button></div>
     <p>📒 <b>Registro de consultas</b>: la extensión apunta, con fecha y hora, lo que guardas, lo que buscas y las páginas que marcas con «Solo apuntar». <button data-onclick="regBaja()">⬇️ Descargar el registro (.txt)</button><br><small>Si copias los PDF a tu Drive normal, también está en la carpeta «GPapers» como «Registro de consultas web.txt».</small></p>
     <p><small>Más detalles en <a href="https://github.com/rmalump/gpapers/blob/main/navegador/LEEME.md" target="_blank" rel="noopener">navegador/LEEME.md</a>.</small></p>
-    <h4>📐 GPaper para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
+    <h4>📐 GPapers para Typst (VS Code)</h4><p>Maqueta tu documento de Word con Typst (plantillas de tesis y artículo), en vivo: guardas en Word y la vista previa se rehace. Y para escribir en Typst, tus referencias al escribir @.</p>
     <ol><li>Descarga el zip y descomprímelo.</li><li>Doble clic en <b>instalar.cmd</b>: instala el paquete de Typst y, si tienes VS Code, sus extensiones.</li><li>Sigue los pasos de <b>LEEME.txt</b> (también para typst.app, Mac y Linux).</li></ol>
     <div class="row"><button class="pri" data-onclick="typstZip()">⬇️ Descargar para Typst (.zip)</button></div>
     <p><small>Puedes ocultar el botón «Instalar» en Configuración → General; desde ahí se sigue abriendo esta ventana.</small></p>`, [['Cerrar', null, false]]);
@@ -44,9 +44,9 @@ async function wordZip() {   // el complemento de Word en un .zip, con los archi
   try {
     const N = ['manifest.xml', 'manifest-basico.xml', 'instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'];
     const T = await Promise.all(N.map(async n => { const r = await fetch('word/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return r.text(); }));
-    const z = zipStore(N.map((n, i) => ['GPapersWord/' + n, T[i]]));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPapersWord.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast('Descargado GPapersWord.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
+    const z = zipStore(N.map((n, i) => ['GPaperWord/' + n, T[i]]));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPaperWord.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Descargado GPaperWord.zip:descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
   } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
 }
 async function typstZip() {   // el paquete gpapers de Typst, la extensión de VS Code (.vsix, montada aquí) y el instalador, tal como están publicados
@@ -80,6 +80,7 @@ function privHTML() {
     <h4>Qué datos se tratan y dónde</h4><p>Tus proyectos (papers, notas, secciones, etiquetas y papelera) y tus ajustes se guardan <b>en tu navegador</b> (copia de trabajo de cada proyecto en el almacenamiento de la aplicación) y en los <b>archivos JSON</b> que tú eliges. No se envían a ningún servidor de quien mantiene la aplicación: no hay cuentas, ni analíticas, ni publicidad, ni cookies de seguimiento.</p>
     <h4>Cuándo sale algo a internet</h4><ul><li><b>Buscar por DOI, ISBN, arXiv, PMID o título</b>: se envía el DOI o el título a CrossRef (api.crossref.org); si CrossRef no conoce el DOI (arXiv, Zenodo…), a doi.org, que lo pasa a su agencia (DataCite, mEDRA…); el PMID a PubMed (api.ncbi.nlm.nih.gov) y el ISBN a Open Library (openlibrary.org), para traer los datos.</li><li><b>Completar con OpenAlex</b> (botones «OpenAlex» y «Parecidos» en Datos): se envía el DOI o el título a OpenAlex (api.openalex.org) para traer el resumen, las citas, el enlace al PDF en abierto, si está retractado y papers parecidos.</li><li><b>Relaciones y retractados con OpenAlex</b> (botón «Buscar relaciones con OpenAlex» en Relaciones, y «Comprobar si algún paper está retractado» en Configuración): se envían a OpenAlex los DOI de los papers del proyecto, solo al pulsarlos.</li>
     <li><b>Imágenes por URL</b>: tu navegador las descarga de la web donde están.</li>
+    <li><b>Texto elegido en el visor</b>, solo al pulsar esa orden: se abre en otra pestaña el Traductor de Google (translate.google.com), el diccionario de la RAE (dle.rae.es), Cambridge (dictionary.cambridge.org) o Google Académico (scholar.google.com) con el texto seleccionado.</li>
     <li><b>Sincronización con Google Drive</b>, solo si la activas (abajo).</li></ul>
     <h4>Sincronización con Google Drive (opcional)</h4><p>Si pulsas 🔄 y das permiso, la aplicación guarda una copia de tus proyectos (archivos <code>gpapers-…</code>: la lista de proyectos con los ajustes, cada proyecto, los cambios de cada autoguardado y las imágenes incrustadas) en una <b>carpeta privada y oculta de tu propio Google Drive</b>. Usa el permiso <code>drive.appdata</code>, que solo deja ver, crear y borrar esa carpeta concreta: la aplicación <b>no puede leer ni modificar ningún otro archivo de tu Drive</b>.</p>
     <ul><li>La conexión va directamente de tu navegador a Google. Quien mantiene la aplicación no tiene acceso a tu cuenta ni a tus datos; no se usan para publicidad, ni se venden ni se comparten con terceros.</li>

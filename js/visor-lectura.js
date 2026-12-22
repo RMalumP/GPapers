@@ -115,7 +115,7 @@ async function lnPrev(t, R) {   // la vista previa del destino: el trozo de la p
     await p.proxy.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp, pageColors: vwPC()}).promise;
     if (gen !== VW.gen || LN.t !== t) return; box.replaceChildren(cv); lnPlace(pp, R, $('#vw'));
   } catch (e) { if (LN.t === t) pp.querySelector('.lncv').innerHTML = '<p class="empty">No se pudo pintar la vista previa.</p>'; }
-  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // «➕ Añadir a GPaper» o «✓ Ya en tu biblioteca»
+  if (LN.t === t && !pp.hidden) vxRefInfo(t, pp, R);   // «➕ Añadir a GPapers» o «✓ Ya en tu biblioteca»
 }
 async function lnCol(p, t) {   // qué trozo enseñar: desde el destino hacia abajo y, en un PDF a dos columnas, solo su columna (si no, la letra sale diminuta)
   const v = vwVp(p), c = vwCropOn(), L = c ? c.l : 0, Rr = p.w - (c ? c.r : 0), y0 = Math.max(0, t.y - 6);
@@ -276,7 +276,7 @@ function lnSelMore(ep) {
     <div class="vwhint">Lo de fuera se abre en una pestaña nueva y envía solo el texto elegido.</div>`)}`);
 }
 const LN_WEB = {rae: t => 'https://dle.rae.es/' + encodeURIComponent(t.toLowerCase()), cam: t => 'https://dictionary.cambridge.org/dictionary/english/' + encodeURIComponent(t.toLowerCase()),
-  tr: t => 'https://translate.google.com/?sl=auto&tl=es&op=translate&text=' + encodeURIComponent(t.slice(0, 1500)), sch: t => 'https://scholar.google.com/scholar?q=' + encodeURIComponent(t.slice(0, 300))};
+  tr: t => 'https://translate.google.com/?sl=auto&tl=' + UI_LANG + '&op=translate&text=' + encodeURIComponent(t.slice(0, 1500)), sch: t => 'https://scholar.google.com/scholar?q=' + encodeURIComponent(t.slice(0, 300))};
 function lnSelWeb(k) { const s = LN.sel, f = LN_WEB[k]; if (!s?.t || !f) return; window.open(f(s.t.replace(/[«»"“”]/g, '').trim()), '_blank', 'noopener'); }
 
 /* ---- Sepia en el PDF ---- */
@@ -411,9 +411,14 @@ const SAY_K = 'gp-vw-say', SAY_RATES = [.8, 1, 1.2, 1.4, 1.7, 2];
 const SAY = {on: false, ep: false, list: [], k: 0, at: 0, paused: false, gen: 0, lang: 'es-ES'};
 const sayCan = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
 function sayRate() { try { const r = +JSON.parse(localStorage.getItem(SAY_K) || '{}').r; return SAY_RATES.includes(r) ? r : 1; } catch (e) { return 1; } }
-function sayRateStep() { const r = SAY_RATES[(SAY_RATES.indexOf(sayRate()) + 1) % SAY_RATES.length]; try { localStorage.setItem(SAY_K, JSON.stringify({r})); } catch (e) {} if (SAY.on && !SAY.paused) sayAgain(); sayBar(); }
+function sayRateStep() { const r = SAY_RATES[(SAY_RATES.indexOf(sayRate()) + 1) % SAY_RATES.length]; sayCfgPut({r}); if (SAY.on && !SAY.paused) sayAgain(); sayBar(); }
 function sayLang(t) { const s = ' ' + String(t).toLowerCase().slice(0, 4000) + ' ', c = rx => (s.match(rx) || []).length; return c(/ (the|of|and|to|is|that|for|with|are|this) /g) > c(/ (el|la|los|las|de|que|y|en|por|con|para|una|del|se) /g) ? 'en-US' : 'es-ES'; }
-function sayVoice(lang) { const V = speechSynthesis.getVoices?.() || [], l = lang.slice(0, 2); return V.find(v => v.lang === lang && v.localService) || V.find(v => v.lang === lang) || V.find(v => v.lang?.slice(0, 2) === l) || null; }
+const sayCfg = () => { try { return JSON.parse(localStorage.getItem(SAY_K) || '{}') || {}; } catch (e) { return {}; } };
+const sayCfgPut = o => { try { localStorage.setItem(SAY_K, JSON.stringify({...sayCfg(), ...o})); } catch (e) {} };
+const sayVoices = () => speechSynthesis.getVoices?.() || [];
+function sayVoiceSet(name) { sayCfgPut({v: name}); if (SAY.on && !SAY.paused) sayAgain(); else sayBar(); }
+function sayVoice(lang) { const V = sayVoices(), l = lang.slice(0, 2), own = V.find(v => v.name === sayCfg().v); if (own) return own;   // la voz elegida manda sobre el idioma detectado
+  return V.find(v => v.lang === lang && v.localService) || V.find(v => v.lang === lang) || V.find(v => v.lang?.slice(0, 2) === l) || null; }
 function saySplit(s, base = 0, out = []) {   // frases [inicio, fin) de un texto; las muy largas, en trozos (en las comas)
   const one = (x, y) => { while (x < y && /\s/.test(s[x])) x++; while (y > x && /\s/.test(s[y - 1])) y--; if (y > x && /[\p{L}\p{N}]/u.test(s.slice(x, y))) out.push([base + x, base + y]); };
   const add = (x, y) => { while (y - x > 280) { let c = s.lastIndexOf(', ', x + 250); if (c <= x + 60) c = s.lastIndexOf(' ', x + 250); if (c <= x) c = x + 250; one(x, c + 1); x = c + 1; } one(x, y); };
@@ -478,7 +483,7 @@ function sayEpRange(sec, a, b) {
 function saySpeak() {
   const c = SAY.list[SAY.k]; if (!SAY.on) return; if (!c) return sayMore(1);
   const g = ++SAY.gen; SAY.paused = false; sayMark(c); sayBar();
-  const u = new SpeechSynthesisUtterance(c.t), v = sayVoice(SAY.lang); u.lang = SAY.lang; u.rate = sayRate(); if (v) u.voice = v;
+  const u = new SpeechSynthesisUtterance(c.t), v = sayVoice(SAY.lang); u.lang = v?.lang || SAY.lang; u.rate = sayRate(); if (v) u.voice = v;
   u.onend = () => { if (g !== SAY.gen || !SAY.on || SAY.paused) return; SAY.k++; saySpeak(); };
   u.onerror = e => { if (g !== SAY.gen || /interrupted|canceled/.test(e.error)) return; sayStop(); toast('No se pudo leer en voz alta' + (e.error ? ` (${e.error})` : '') + '.', [], 4000); };
   SAY.u = u; try { speechSynthesis.cancel(); } catch (e) {} speechSynthesis.speak(u); wlSync();
@@ -517,7 +522,7 @@ function sayBar() {
   const host = $(SAY.ep ? '#ep' : '#vw'); if (!host || !SAY.on) return; let b = host.querySelector('.lnsayb');
   if (!b) { b = document.createElement('div'); b.className = 'vwfloat lnsayb'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Lectura en voz alta'); host.append(b); }
   const c = SAY.list[SAY.k], r = sayRate();
-  b.innerHTML = `<span class="lnsayi" aria-hidden="true">🔊</span><small>${c ? (SAY.ep ? 'cap. ' : 'p. ') + (c.p + 1) : ''}</small><button data-onclick="sayStep(-1)" title="La frase anterior" aria-label="La frase anterior">⏮</button><button class="lnsayp" data-onclick="sayToggle()" title="${SAY.paused ? 'Seguir' : 'Pausa'}" aria-label="${SAY.paused ? 'Seguir' : 'Pausa'}">${SAY.paused ? '▶' : '⏸'}</button><button data-onclick="sayStep(1)" title="La frase siguiente" aria-label="La frase siguiente">⏭</button><button class="lnsayr" data-onclick="sayRateStep()" title="Velocidad">${String(r).replace('.', ',')}×</button><button data-onclick="sayStop()" title="Parar" aria-label="Parar">✕</button>`;
+  b.innerHTML = `<span class="lnsayi" aria-hidden="true">🔊</span><small>${c ? (SAY.ep ? 'cap. ' : 'p. ') + (c.p + 1) : ''}</small><button data-onclick="sayStep(-1)" title="La frase anterior" aria-label="La frase anterior">⏮</button><button class="lnsayp" data-onclick="sayToggle()" title="${SAY.paused ? 'Seguir' : 'Pausa'}" aria-label="${SAY.paused ? 'Seguir' : 'Pausa'}">${SAY.paused ? '▶' : '⏸'}</button><button data-onclick="sayStep(1)" title="La frase siguiente" aria-label="La frase siguiente">⏭</button><button class="lnsayr" data-onclick="sayRateStep()" title="Velocidad">${String(r).replace('.', ',')}×</button>${sayVoices().length > 1 ? `<select class="lnsayv" data-onchange="sayVoiceSet(this.value)" title="Voz" aria-label="Voz"><option value="">Voz automática</option>${sayVoices().map(v => `<option value="${esc(v.name)}" translate="no" ${v.name === sayCfg().v ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>` : ''}<button data-onclick="sayStop()" title="Parar" aria-label="Parar">✕</button>`;
 }
 function saySel(ep) { const s = LN.sel; if (!s) return; getSelection().removeAllRanges(); $(ep ? '#epSel' : '#vwSel').hidden = true; sayStart(ep, {p: s.pg, t: s.t}); }
 const sayMenuBtn = ep => sayCan() && vfOn('say') ? `<button data-onclick="${SAY.on && SAY.ep === !!ep ? 'sayStop()' : `sayStart(${!!ep})`}">${SAY.on && SAY.ep === !!ep ? '⏹ Dejar de leer en voz alta' : '🔊 Leer en voz alta desde aquí'}</button>` : '';

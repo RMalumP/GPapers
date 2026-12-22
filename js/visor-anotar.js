@@ -156,7 +156,7 @@ async function vwSelCopy() { const r = vwSelRange(); if (!r) return; await clipT
 /* ===== Selección propia en táctil (PDF y EPUB) =====
    En Android, la pulsación larga abría el menú de Chrome (Volver, Descargar, Imprimir, Compartir, QR…) y, sobre el texto, su barra
    Copiar/Compartir/Seleccionar todo, que no se pueden quitar mientras se use la selección del navegador. En táctil el texto no se
-   selecciona con el sistema (user-select:none, clase tsel) y la pulsación larga la hace GPaper: selecciona la palabra, al arrastrar sin
+   selecciona con el sistema (user-select:none, clase tsel) y la pulsación larga la hace GPapers: selecciona la palabra, al arrastrar sin
    soltar se alarga por palabras, dos tiradores la ajustan, y sale nuestra barra (colores, 💬, 📋). La selección sigue siendo la del
    documento (addRange), así que el resto del código no cambia; solo que el navegador ya no la pinta y la pinta TS (tsDraw). */
 const TS = {just: 0, all: []};
@@ -528,7 +528,7 @@ async function vwForeign(gen) {
 const vwSeenK = () => VW.src ? 'gp-vw-fseen:' + vwSrcKey(VW.src) : '';
 const vwSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(vwSeenK()) || '[]')); } catch (e) { return new Set(); } };
 function vwSeenAdd(ids) { const S = vwSeen(); ids.forEach(i => S.add(String(i))); try { localStorage.setItem(vwSeenK(), JSON.stringify([...S].slice(-500))); } catch (e) {} }
-function vwForeignNew() {   // las que hizo otro programa (Acrobat, Foxit…) y aún no se trajeron ni se descartaron; las que escribió GPaper no cuentan
+function vwForeignNew() {   // las que hizo otro programa (Acrobat, Foxit…) y aún no se trajeron ni se descartaron; las que escribió GPapers no cuentan
   const mine = vwAnns(), S = vwSeen();
   return (VW.foreign || []).filter(f => !f.dup && f.who !== VW_AUTHOR && !mine.some(a => a.src === f.id) && !S.has(String(f.id)));
 }
@@ -536,7 +536,7 @@ function vwForeignAsk() {
   const L = vwForeignNew(), n = L.length; if (!n) return; const ids = L.map(f => f.id);
   toast(`${n === 1 ? 'Hay 1 anotación nueva hecha' : `Hay ${n} anotaciones nuevas hechas`} en otro programa (Acrobat, Foxit…): ¿traerla${n === 1 ? '' : 's'}?`, [{t: 'Traer', fn: () => { vwImport(ids); vwSeenAdd(ids); }}, {t: 'Ahora no', fn: () => vwSeenAdd(ids)}], 0);
 }
-function vwHideDups() {   // las ya importadas, y las que escribió GPaper en un PDF anotado que vuelve a abrirse, no se pintan dos veces
+function vwHideDups() {   // las ya importadas, y las que escribió GPapers en un PDF anotado que vuelve a abrirse, no se pintan dos veces
   if (!VW.doc || !VW.foreign) return; const mine = vwAnns(), st = VW.doc.annotationStorage, near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) < 1.5);
   const bbox = q => { let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (let k = 0; k + 3 < q.length; k += 4) { x1 = Math.min(x1, q[k]); y1 = Math.min(y1, q[k + 1]); x2 = Math.max(x2, q[k + 2]); y2 = Math.max(y2, q[k + 3]); } return [x1, y1, x2, y2]; };
   let ch = false;

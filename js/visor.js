@@ -151,9 +151,9 @@ async function vwOpen(src, file) {
     $('#vwPages').innerHTML = VW.pages.map(p => `<div class="vwp" data-i="${p.i}"><div class="vwa"></div></div>`).join('');
     VW.pages.forEach(p => { p.el = $('#vwPages').children[p.i]; vwSize(p); });
     VW.cur = 0; vwFlipShow(); VW.fit = true; vwFitW(true);
-    const pf = vwHolders()[0], forced = VW.goPage || 0, start = Math.min(doc.numPages, Math.max(1, forced || pdfPage(pf?.page) || 1)) - 1; VW.startPage = start; VW.goPage = 0;
+    const pf = vwHolders()[0], forced = VW.goPage || 0, start = Math.min(doc.numPages, Math.max(1, forced || pdfPage(pf?.page) || 1)) - 1; VW.startPage = start; VW.goPage = 0; const word = VW.fromWord; VW.fromWord = false;
     if (start) vwGo(start, true); if (!forced) vwPosRestore(start); vwObserve(); vwDrawAnn(); vwBmDraw(); vwOnScroll();
-    if (forced) toast(`Página ${start + 1}, la citada en Word.`, [], 3000); else if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
+    if (forced) { if (word) toast(`Página ${start + 1}, la citada en Word.`, [], 3000); } else if (start) toast(`Sigues en la página ${start + 1}, donde lo dejaste.`, [{t: '⏮ Ir al principio', fn: () => vwGo(0)}], 3500);
     if (!VW.szOk) vwSizes(gen); vwIdle(() => vwForeign(gen));   // las anotaciones de otros programas, cuando el visor está quieto
     vxOnOpen(gen);   // columna a columna, marcas, regla y texto reconocido (OCR)
     rbAfterOpen(gen); lcCitesSoon();   // v0.41: la bibliografía del PDF y las «cita a» que faltan (js/relaciones-auto.js)

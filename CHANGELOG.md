@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.61.0: detalles sueltos y contraste
+
+- **Un solo nombre:** la app se llama «GPapers» en la cabecera, la pestaña, la app instalada y sus textos.
+- **Visor y anotaciones:** «la citada en Word» solo sale al venir de Word; los tachados y las líneas se exportan con su nombre; «Traducir» va al idioma de la app y en voz alta se puede elegir la voz; en el Markdown de Obsidian, el subrayado de las notas sale como `<u>`.
+- **Arreglado:** capturas (imagen y PDF por separado), restos al dejar de compartir, EPUB subido a Drive como PDF, descargas grandes en Safari, texto en chino o japonés al buscar en los PDF y la privacidad, que ya nombra las webs que abre el visor.
+- **Ayuda y nombres:** el tema «Añadir, leer y buscar» sale en el índice; la pestaña se llama «Clasificar»; «APA 7» sin «Variante 1».
+- **Ventanas:** «Cerrar ✕» arriba en Relaciones de…, Papelera, Notas del paper e Importar; la explicación del gráfico, en una columna; barras de avance con fondo; atajos como «Alt+Mayús+↑»; asistente con la opción elegida sin desteñir, un solo «Recomendado» y las cuatro vistas.
+- **Contraste:** etiquetas, avisos y textos secundarios más legibles, sobre todo en oscuro.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

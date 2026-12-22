@@ -30,9 +30,9 @@ with sync_playwright() as pw:
     # ---- En local
     cA, A = device(FSAFAKE)
     eq('cabecera: nombre de la app / nombre del proyecto ▾', A.evaluate("[$('#appName').textContent, $('#appName').nextElementSibling.querySelector('#pjName').value, $('#pjBtn').textContent]"), ['Papers', 'Ejemplo', '▾'])
-    eq('primera vez: un proyecto con el ejemplo', A.evaluate("[PJ.list.length, PJ.cur, db.papers.length > 0, document.title]"), [1, 'main', True, 'Ejemplo · Gestor de papers'])
+    eq('primera vez: un proyecto con el ejemplo', A.evaluate("[PJ.list.length, PJ.cur, db.papers.length > 0, document.title]"), [1, 'main', True, 'Ejemplo · GPapers'])
     A.fill('#pjName', 'Tesis'); A.press('#pjName', 'Enter'); A.wait_for_timeout(300)
-    eq('el nombre se escribe en la cabecera', A.evaluate("[pjCur().name, document.title, document.activeElement.id]"), ['Tesis', 'Tesis · Gestor de papers', ''])
+    eq('el nombre se escribe en la cabecera', A.evaluate("[pjCur().name, document.title, document.activeElement.id]"), ['Tesis', 'Tesis · GPapers', ''])
     A.fill('#pjName', 'otra cosa'); A.press('#pjName', 'Escape')
     eq('Esc deja el nombre como estaba', A.evaluate("[pjCur().name, $('#pjName').value]"), ['Tesis', 'Tesis'])
     nTesis = A.evaluate("db.papers.length")

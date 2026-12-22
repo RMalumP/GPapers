@@ -49,7 +49,7 @@ const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustitu
   {id: 't_ide', name: 'Idea propia', text: '**Idea:** \n**Relación con mi tema:** \n**Siguiente paso:** '}, TPL_ABS()];
 function TPL_ABS() { const en = typeof isEn === 'function' && isEn(); return en ? {id: 't_abs', name: 'Abstract and keywords', text: '**Abstract:** \n**Keywords:** '} : {id: 't_abs', name: 'Resumen y palabras clave', text: '**Resumen:** \n**Palabras clave:** '}; }   // v40.59: la rellenan Importar y la extensión
 const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // formato de «Copiar como cita» (js/citar.js)
-const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', citePg: true, bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
+const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', citePg: true, bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'GPapers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
 let db = {version: 1, sections: [], tags: [], papers: [], trash: [], inbox: [], settings: defSettings()}, path = null, dirty = false, auto = false, D, tab = 'data', MG, timer;
 const F = {norel: false, cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), ntags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
 const SEL = new Set();   // ids de papers seleccionados
@@ -298,8 +298,8 @@ const VF = [
   ['fwd', 'nv', '↪ Adelante, además de ↩ Volver', 0, 'Alt+→ y los botones del ratón'],
   ['map', 'nv', '▮ Marcas junto a la barra de desplazamiento', 0, 'Subrayados, marcadores y resultados'],
   ['fig', 'nv', '🖼 Pestaña Figuras', 0, 'Las figuras y tablas del PDF'],
-  ['card', 'nv', '🪪 Tarjeta de la referencia al pasar el ratón por una cita', 0, 'Título, autores, resumen y ➕ Añadir a GPaper'],
-  ['refs', 'nv', '📚 Pestaña Referencias', 0, 'La bibliografía del PDF, para añadirla a GPaper'],
+  ['card', 'nv', '🪪 Tarjeta de la referencia al pasar el ratón por una cita', 0, 'Título, autores, resumen y ➕ Añadir a GPapers'],
+  ['refs', 'nv', '📚 Pestaña Referencias', 0, 'La bibliografía del PDF, para añadirla a GPapers'],
   ['cites', 'nv', '🔗 Citas del texto como enlaces', 0, 'Números volados, [n], (n) y (Autor, año): clic para ir a la referencia, clic derecho para verla'],
   ['relpdf', 'nv', '🔗 Relaciones «cita a» desde la bibliografía del PDF', 0, 'Propone enlazar los papers de tu biblioteca que cita el PDF'],
   ['tocgen', 'nv', '📑 Índice sacado del texto', 0, 'En los PDF que no traen índice'],
@@ -308,7 +308,7 @@ const VF = [
   ['cite', 'sl', '❝ Copiar con su cita', 1, 'Botón ❝ de la barra de la selección (tecla Q): «texto» (autor, año, página), o citado en otro'],
   ['web', 'sl', '📖 Definición, traducir y Google Académico', 0, '⋯ de la barra de la selección'],
   ['acr', 'sl', '🔤 Siglas', 0, 'Qué significa una sigla seleccionada'],
-  ['refadd', 'sl', '➕ Añadir a GPaper desde una cita', 0, 'En la vista previa de una referencia'],
+  ['refadd', 'sl', '➕ Añadir a GPapers desde una cita', 0, 'En la vista previa de una referencia'],
   ['p2', 'tl', '⧉ Ver el PDF 2 al lado', 0, 'Si el paper tiene dos PDF'],
   ['diff', 'tl', '≠ Diferencias entre PDF 1 y PDF 2', 0, ''],
   ['ocr', 'tl', '🔠 Reconocer el texto (OCR)', 0, 'PDF escaneados'],

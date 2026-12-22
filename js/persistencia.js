@@ -179,7 +179,7 @@ async function pjReload() {   // vuelve a leer el archivo del proyecto (Chrome p
   } catch (e) { say('No se pudo leer el archivo: ' + e.message); }
 }
 async function writeTo(h, text) { const w = await h.createWritable(); await w.write(text); await w.close(); }   // el archivo solo cambia al cerrar: escritura segura
-function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 async function save(asNew) {
   const text = dbJSON(), rev = DB_REV;
   try {

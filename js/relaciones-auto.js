@@ -180,7 +180,7 @@ async function rbScanAll() {   // «Buscar en tus PDF»: la bibliografía de tod
     const file = await pdfKept(x.key, x.pf.name).catch(() => null) || (x.pf.from && await pdfKept(x.pf.from, x.pf.name).catch(() => null)) || PDF_FILES.get(x.key);
     if (!file) { miss++; continue; }
     try {
-      lib ||= await vwLib(); const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableXfa: false}).promise;
+      lib ||= await vwLib(); const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false, enableXfa: false}).promise;
       try { const refs = await rbFromDoc(doc); if (refs.length) rbCalls(refs, await rbPagesOf(x.key, x.pf.name, doc), Math.min(...refs.map(r => r.i)));
         refs.forEach(r => { if (r.cp) r.pg = [...new Set([...(r.pg || []), ...r.cp])].sort((a, b) => a - b); });
         await rbPut({kind: 'paper', id: x.p.id, n: x.n}, x.pf.name, doc.fingerprints?.[0], refs); } finally { doc.destroy(); }
@@ -209,7 +209,7 @@ async function relMissPdf() {
 }
 let RMISS = [];
 function rmissDraw() {
-  $('#imp').innerHTML = `<h2>Lo que te falta, según tus PDF</h2><p class="empty" style="margin-top:0">Obras que citan dos o más de tus PDF y aún no están en tu biblioteca. Sale de las bibliografías leídas en este navegador, sin consultar internet.</p>`
+  $('#imp').innerHTML = `<div class="dh"><h2>Lo que te falta, según tus PDF</h2><div class="dbtn"><button data-onclick="$('#imp').close()">Cerrar ✕</button></div></div><p class="empty" style="margin-top:0">Obras que citan dos o más de tus PDF y aún no están en tu biblioteca. Sale de las bibliografías leídas en este navegador, sin consultar internet.</p>`
     + (RMISS.length ? `<div class="ilist">${RMISS.map((g, i) => `<div class="irow rmiss"><span><small>Citada por ${g.by.size} de tus papers</small><br>${esc(g.s.length > 320 ? g.s.slice(0, 320) + '…' : g.s)}</span><button class="sm" style="margin-left:auto" data-onclick="rmissAdd(${i})" title="Buscarla en CrossRef y añadirla; quedará como citada por esos papers">➕</button></div>`).join('')}</div>`
       : '<p>Ninguna obra la citan dos o más de tus PDF sin estar ya en la biblioteca.</p>')
     + `<div class="row" style="margin-top:12px"><button style="margin-left:auto" data-onclick="$('#imp').close()">Cerrar</button></div>`;
@@ -293,7 +293,7 @@ function prpOpen(L, title, intro) { PRP = {title, intro, no: true, L: L.map(x =>
 function prpDraw() {
   const t = id => esc(shortTxt((x => x ? x.alias || x.title : '?')(db.papers.find(p => p.id === id)))), on = PRP.L.filter(x => x.on).length;
   const typ = (x, i) => x.k === 'rel' ? `<select class="rptype" aria-label="Tipo" data-onchange="prpType(${i},this.value)">${Object.entries(REL_TR).map(([k, v]) => `<option value="${k}" ${(x.t || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : '';
-  $('#imp').innerHTML = `<h2>${esc(PRP.title)}</h2><p class="empty" style="margin-top:0">${esc(PRP.intro)}</p>
+  $('#imp').innerHTML = `<div class="dh"><h2>${esc(PRP.title)}</h2><div class="dbtn"><button data-onclick="$('#imp').close()">Cerrar ✕</button></div></div><p class="empty" style="margin-top:0">${esc(PRP.intro)}</p>
     <div class="row" style="gap:6px;margin-bottom:6px"><button class="sm" data-onclick="prpAll(true)">Marcar todas</button><button class="sm" data-onclick="prpAll(false)">Ninguna</button><small style="margin-left:auto">${PRP.L.length} propuestas</small></div>
     <div class="ilist rplist">${PRP.L.map((x, i) => `<label class="irow rprow${x.cf === 'media' ? ' rpdud' : ''}"><input type="checkbox" ${x.on ? 'checked' : ''} data-onchange="prpOn(${i},this.checked)"><span>«${t(x.a)}» <b>${x.k === 'ref' ? 'cita a' : 'y'}</b> «${t(x.b)}»${x.k === 'rel' ? ' <b>relacionados</b>' : ''}
       <br><small>${REL_O[x.o]?.[0] || ''} ${x.cf === 'media' ? '<b class="rpq">dudosa</b> · ' : ''}${esc(x.why || '')}${x.pg?.length ? ` · lo cita en p. ${x.pg.slice(0, 8).join(', ')}${x.pg.length > 8 ? '…' : ''}` : ''}</small>${x.s ? `<small class="rps" title="${esc(x.s)}">${esc(x.s.length > 160 ? x.s.slice(0, 160) + '…' : x.s)}</small>` : ''}</span>${typ(x, i)}</label>`).join('')}</div>

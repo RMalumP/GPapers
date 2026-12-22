@@ -464,7 +464,7 @@ const XNOTE = {   // avisos concretos adicionales (estilo → tipo)
   chicago_nb: {personal: 'Chicago no incluye las comunicaciones personales en la bibliografía: se omiten al exportar.', redsocial: 'Chicago omite las redes sociales de la bibliografía (basta citarlas en el texto o en nota): se omiten al exportar.', ia: 'Chicago no cita la IA en la bibliografía salvo que haya un enlace público: se omite si no lo hay.', patente: 'El ejemplo de patente de la guía está truncado (sin fecha de solicitud). Verificar.', legislacion: 'Chicago no cubre la legislación. Verificar.'},
   mla: {legislacion: 'MLA no cubre documentos jurídicos: es una adaptación. Verificar.'}, une_nf: {legislacion: 'UNE solo trae un ejemplo de legislación. Verificar.'}, une_num: {legislacion: 'UNE solo trae un ejemplo de legislación. Verificar.'}};
 XNOTE.apa2 = XNOTE.apa;
-const xWarn = (st, ty) => { const s = STYLES[st]; if (!s) return ''; return [XCOVER[ty]?.includes(st) ? '' : `${s.name}: la guía no trae plantilla de ${TYPES[ty].toLowerCase()}; se usa una genérica. Verificar.`, XNOTE[st]?.[ty]].filter(Boolean).join(' · '); };
+const xWarn = (st, ty) => { const s = STYLES[st]; if (!s) return ''; return [XCOVER[ty]?.includes(st) ? '' : `${styName(st)}: la guía no trae plantilla de ${TYPES[ty].toLowerCase()}; se usa una genérica. Verificar.`, XNOTE[st]?.[ty]].filter(Boolean).join(' · '); };
 /* ---- Derecho y jurisprudencia: un solo estilo que une las guías de la UAM (Facultad de Derecho), la UMA (BUMA), la UC3M y la UCM.
    Legislación y jurisprudencia van en anexos ordenados de la más antigua a la más reciente (nunca en la bibliografía) y se citan en el texto con
    abreviaturas; la doctrina (libros, artículos…) se cita con las plantillas de APA 7, como recomiendan la UAM y la UCM.
@@ -638,7 +638,7 @@ const TYPE_WARN = {
     ieee: 'IEEE: la guía no trae plantilla de blog; se usa la de Internet. Verificar.', une_nf: 'UNE-ISO 690: la guía no trae plantilla de blog; se usa la de sitio web con «Entrada de blog.» tras el título. Verificar.', une_num: 'UNE-ISO 690: la guía no trae plantilla de blog; se usa la de sitio web con «Entrada de blog.» tras el título. Verificar.'}};
 const typeWarn = (style, type) => { const t = baseT(type); if (STYLES[style]?.custom) return '';
   if (style === 'derecho') return LAW_T.has(t) ? '' : typeWarn('apa', type);   // la doctrina se cita en APA: sus mismos avisos
-  if (t === 'jurisprudencia') return `${STYLES[style]?.name}: ningún estilo general trae plantilla de jurisprudencia; se usa la del estilo Derecho y jurisprudencia (las guías la recomiendan sea cual sea el estilo).`;
+  if (t === 'jurisprudencia') return `${styName(style)}: ningún estilo general trae plantilla de jurisprudencia; se usa la del estilo Derecho y jurisprudencia (las guías la recomiendan sea cual sea el estilo).`;
   return TYPE_WARN[t]?.[style] || (XTYPES.has(t) ? xWarn(style, t) : ''); };
 // estilo con numeración propia (IEEE, UNE numérico…): numbered: true · idioma fijo: fixedLang: 'en' · aviso en Exportar: note
 const BASADO = 'Basado en: Chicago 18.ª (y 17.ª) ed., MLA 9.ª, APA 7.ª, UNE-ISO 690:2024, IEEE (guía fuente), Vancouver (variante con nombre completo); Derecho y jurisprudencia: guías de la UAM, la UMA, la UC3M y la UCM.';

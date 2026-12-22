@@ -70,7 +70,7 @@ function citarCard(R) {
 function citarOut(e) { if (CT.el && !CT.el.contains(e.target)) citarClose(); }
 function citarClose() { clearTimeout(CT.t); clearTimeout(CT.tw); document.removeEventListener('pointerdown', citarOut, true); CT.el?.remove(); CT.el = null; }
 function citarDraw() {
-  const c = CT.c, el = CT.el; if (!el) return; const B = c.bib?.() || [], st = (STYLES[mainSty()]?.name || '').replace(/ · Variante 1$/, ''), man = c.man || c.on && !c.ins.length && !c.sec && !B.length;
+  const c = CT.c, el = CT.el; if (!el) return; const B = c.bib?.() || [], st = styName(mainSty()), man = c.man || c.on && !c.ins.length && !c.sec && !B.length;
   const opt = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(shortTxt(t, 80))}</option>`, cur = c.sec, bk = cur && !c.ins.includes(cur) && !c.man ? B.findIndex(r => r === cur.ref) : -1, own = cur && !c.ins.includes(cur) && bk < 0 && !c.man;
   el.innerHTML = `<div class="vwpoph"><span class="vwk">${c.ok ? '✓ Copiado con su cita' : '⚠ No se pudo copiar'}</span><button class="vwib" data-onclick="citarClose()" aria-label="Cerrar">✕</button></div>
     <div class="citpv" aria-live="polite">${citarPv(c)}</div>

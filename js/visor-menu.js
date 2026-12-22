@@ -8,7 +8,7 @@ function vwMore(e) {
     ${vwCanShare() ? `<button data-onclick="vwOther(false)">📲 Abrir en otra app…</button>${vwAnns().length ? '<button data-onclick="vwOther(true)">📲 Abrir en otra app, con las anotaciones…</button>' : ''}` : ''}
     <button data-onclick="vwNative()">↗ Abrir con el visor del navegador</button>${vwAnns().length && !vwCanShare() ? '<button data-onclick="vwOther(true)">↗ Abrir con el visor del navegador, con las anotaciones</button>' : ''}
     ${P && !$('#dlg').open ? '<button data-onclick="vwFicha()">📝 Ficha del paper</button>' : ''}${VW.src?.kind === 'inbox' ? '<button data-onclick="vwCite()">＋ Crear la cita de este PDF</button>' : ''}
-    ${vfH('cmdk', `<hr><button data-onclick="cmdOpen(true)">🔎 Buscar una orden… <small class="vwsub">${esc(db.settings.shortcuts.palette || '')}</small></button>`)}
+    ${vfH('cmdk', `<hr><button data-onclick="cmdOpen(true)">🔎 Buscar una orden… <small class="vwsub">${esc(scTxt(db.settings.shortcuts.palette))}</small></button>`)}
 `);
 }
 const menuAnchor = sel => { const r = $(sel)?.getBoundingClientRect(); return r && r.width ? {right: r.right, bottom: r.bottom} : {right: innerWidth - 8, bottom: 52}; };   // dónde sale un menú del visor si no hay botón que lo abra
@@ -76,7 +76,7 @@ function vwVis() {
 function vwMd() {   // resumen en Markdown
   const L = [...vwAnns()].sort((a, b) => a.p - b.p || vwTop(a) - vwTop(b)), name = new Proxy({}, {get: (_, c) => annColName(c)});
   const p = vwPaper(), head = p ? `# ${vwTitle()}\n\n${p.authors?.length ? p.authors.join('; ') + (p.year ? ` (${p.year})` : '') + '\n\n' : ''}` : `# ${vwTitle()}\n\n`;
-  const md = head + L.map(a => `- **p. ${a.p + 1}** · ${a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado'} (${name[a.c] || a.c})${a.t ? `\n  > ${a.t.replace(/\n/g, ' ')}` : ''}${a.m ? `\n  ${a.m.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n';
+  const md = head + L.map(a => `- **p. ${a.p + 1}** · ${annKind(a)} (${name[a.c] || a.c})${a.t ? `\n  > ${a.t.replace(/\n/g, ' ')}` : ''}${a.m ? `\n  ${a.m.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n';
   download(md, (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown');
 }
 async function vwOut() {   // el PDF con las anotaciones dentro, para Acrobat, Foxit o enviarlo
@@ -89,16 +89,16 @@ async function vwOut() {   // el PDF con las anotaciones dentro, para Acrobat, F
 /* ---- El PDF anotado: las anotaciones como anotaciones estándar del PDF ----
    Subrayados y zonas: Highlight con QuadPoints (una por línea), su color y su aspecto dibujado (/AP, en modo multiplicar: el texto se sigue leyendo),
    el comentario en /Contents y una ventana /Popup, como las que hace Acrobat. Notas: Text (nota adhesiva) con su icono.
-   Cada una lleva /NM «gpapers-<id>»: al volver a escribirlo se cambian solo las de GPaper y se respetan las que ya traía el PDF. */
+   Cada una lleva /NM «gpapers-<id>»: al volver a escribirlo se cambian solo las de GPapers y se respetan las que ya traía el PDF. */
 const VW_AUTHOR = 'GPapers';
 async function vwPdfOut(file, anns) {
   const L = await vwPdfLib(), {PDFDocument, PDFName, PDFHexString, PDFString, PDFArray} = L;
   let doc; try { doc = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()), {updateMetadata: false}); }
-  catch (e) { throw Error(/encrypt/i.test(e.message) ? 'Este PDF está protegido (cifrado) y no se le pueden añadir las anotaciones. Siguen guardadas en GPaper.' : 'No se pudo preparar el PDF: ' + e.message); }
+  catch (e) { throw Error(/encrypt/i.test(e.message) ? 'Este PDF está protegido (cifrado) y no se le pueden añadir las anotaciones. Siguen guardadas en GPapers.' : 'No se pudo preparar el PDF: ' + e.message); }
   const ctx = doc.context, pages = doc.getPages(), N = n => PDFName.of(n), T = s => PDFHexString.fromText(String(s));
   const pdfDate = iso => { const d = iso ? new Date(iso) : new Date(), z = n => String(n).padStart(2, '0'); return PDFString.of(`D:${d.getUTCFullYear()}${z(d.getUTCMonth() + 1)}${z(d.getUTCDate())}${z(d.getUTCHours())}${z(d.getUTCMinutes())}${z(d.getUTCSeconds())}Z`); };
   const nm = d => { const v = d?.get?.(N('NM')); try { return v ? v.decodeText() : ''; } catch (e) { return ''; } };
-  for (const pg of pages) {   // fuera las que escribió GPaper la vez anterior (y sus ventanas)
+  for (const pg of pages) {   // fuera las que escribió GPapers la vez anterior (y sus ventanas)
     const arr = pg.node.lookup(N('Annots')); if (!(arr instanceof PDFArray)) continue;
     for (let k = arr.size() - 1; k >= 0; k--) { const d = ctx.lookup(arr.get(k)); if (/^gpapers-/.test(nm(d)) || /^gpapers-/.test(nm(ctx.lookup(d?.get?.(N('Parent')))))) arr.remove(k); }
   }
@@ -196,7 +196,7 @@ async function vwSatBoot() {   // arranque de la pestaña del visor
   let file = main ? await new Promise(ok => { VWB.wait.set('f', ok); vwBc({t: 'need', pj: PJ.cur, src}); setTimeout(() => ok(null), 4000); }) : null; VWB.wait.delete('f');
   if (!file) file = await pdfFile(vwSrcKey(src), pf, false).catch(() => null);
   if (!file) return toast(`Elige el archivo «${pf.name}» para abrirlo.`, [{t: 'Elegir el PDF…', fn: async () => { const f = await pdfFile(vwSrcKey(src), pf).catch(() => null); if (f) vwOpen(src, f); }}], 0);
-  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; vwOpen(src, file);   // pg = la página citada en Word
+  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; VW.fromWord = !!VW_TAB.pg; vwOpen(src, file);   // pg = la página citada en Word
 }
 function vwSatClose() {   // al cerrar el visor de la pestaña aparte: se cierra la pestaña
   vwSatPush(); vwBc({t: 'gone'});

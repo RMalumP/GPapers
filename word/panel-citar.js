@@ -275,7 +275,7 @@ function drawPrev() {   // «Se insertará: (García, 2021, p. 45)», con la for
 function drawFirst() {   // los primeros pasos, la primera vez que se usa en un documento
   const f = $('#first'), show = GPW.lib && !DS.get('gp_ok') && !Object.keys(docCites()).length; f.hidden = !show; if (!show) return;
   const pj = GPW.idx?.projects?.find(p => p.id === GPW.pj)?.name || 'Proyecto principal';
-  f.innerHTML = `<b>✔ Conectado.</b> Este documento usa el proyecto <b>${esc(pj)}</b> y el estilo <b>${esc(STYLES[docStyle()]?.name || '')}</b> (cámbialo arriba).<ol><li>Pon el cursor en Word donde va la cita.</li><li>Busca el paper aquí y haz clic, o escribe <b>@</b> y el autor en el texto.</li><li>La bibliografía se hace sola al final (o donde pongas 📍 en Documento).</li></ol><button class="pri" id="bOk">Entendido</button> <button class="lnk" id="bOkH">Ver la ayuda</button>`;
+  f.innerHTML = `<b>✔ Conectado.</b> Este documento usa el proyecto <b>${esc(pj)}</b> y el estilo <b>${esc(styName(docStyle()))}</b> (cámbialo arriba).<ol><li>Pon el cursor en Word donde va la cita.</li><li>Busca el paper aquí y haz clic, o escribe <b>@</b> y el autor en el texto.</li><li>La bibliografía se hace sola al final (o donde pongas 📍 en Documento).</li></ol><button class="pri" id="bOk">Entendido</button> <button class="lnk" id="bOkH">Ver la ayuda</button>`;
   $('#bOk').onclick = () => { DS.put('gp_ok', true); f.hidden = true; }; $('#bOkH').onclick = () => helpShow(true);
 }
 function drawGroup() {

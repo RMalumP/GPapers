@@ -27,7 +27,7 @@ function detPut(k, v) { const D = docDet(); if (k) { D[k] = v; if (so(docOptsGp(
 const docOptsGp = () => ({...defSettings().export, ...db.settings.export});
 async function setStyle(v) {   // el estilo del documento, desde la barra de arriba, Ajustes o la cinta
   DS.put('gp_style', v); drawSty(); $('#cFn').checked = fnMode(); drawCite(); stInfo();
-  await updateAll().catch(() => {}); toast('Estilo: ' + (STYLES[v]?.name || v) + '. Citas y bibliografía rehechas.');
+  await updateAll().catch(() => {}); toast('Estilo: ' + (styName(v) || v) + '. Citas y bibliografía rehechas.');
 }
 function drawFilters() {
   $('#fSec').innerHTML = '<option value="">Todas las secciones</option>' + secOpts();   // en árbol: una sección incluye sus subsecciones

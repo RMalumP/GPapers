@@ -1,7 +1,7 @@
 /* ===== Resumen de anotaciones (Exportar → «🖍 Resumen de anotaciones…») =====
    Para los papers del alcance de Exportar (seleccionados, los visibles con los filtros o todos), en su orden: la cita completa
    en el estilo elegido y debajo sus subrayados, zonas y notas, por página y de arriba abajo. Se descarga en Word (.docx), PDF o Markdown. */
-const SUM_KIND = a => a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado';
+const annKind = a => a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : a.s === 'x' ? 'Tachado' : a.s === 'u' ? 'Línea' : 'Subrayado';   // el nombre de cada anotación, para todo lo que se exporta
 function sumData() {
   const o = ex(), L = exList();
   return L.map(p => ({p, cite: cite(p, o), pdfs: PDF_N.map(n => p[pdfF(n)]).filter(pf => pf && Array.isArray(pf.ann) && pf.ann.length).map(pf => ({name: pf.name || 'PDF', ep: isEpub(pf.name), L: annSorted(pf.ann)}))}))
@@ -16,11 +16,11 @@ function sumOpen() {
 function sumDraw() {
   const d = $('#sum'), o = ex(), D = sumData(), n = D.reduce((s, x) => s + x.pdfs.reduce((t, f) => t + f.L.length, 0), 0), all = exList().length;
   d.innerHTML = `<div class="dh"><h2>🖍 Resumen de anotaciones</h2><div class="dbtn"><button data-onclick="$('#sum').close()">Cerrar ✕</button></div></div>
-    <p>La cita completa de cada paper (${esc(STYLES[o.style]?.name || o.style)}, el estilo de Exportar) y debajo sus subrayados, comentarios y notas, por página.</p>
+    <p>La cita completa de cada paper (${esc(styName(o.style) || o.style)}, el estilo de Exportar) y debajo sus subrayados, comentarios y notas, por página.</p>
     <label>Papers <select data-onchange="exsSet(this.value); sumDraw()"><option value="sel" ${EXS === 'sel' ? 'selected' : ''} ${SEL.size ? '' : 'disabled'}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <p class="sumn">${D.length ? `<b>${D.length}</b> ${D.length === 1 ? 'paper' : 'papers'} con anotaciones (${n} en total)${all > D.length ? `; los otros ${all - D.length} no tienen y no salen` : ''}.` : 'Ninguno de estos papers tiene anotaciones en sus PDF.'}</p>
     <div class="row"><button class="pri" data-onclick="sumSave('docx')" ${D.length ? '' : 'disabled'}>⬇ Word (.docx)</button><button data-onclick="sumSave('pdf')" ${D.length ? '' : 'disabled'}>⬇ PDF</button><button data-onclick="sumSave('md')" ${D.length ? '' : 'disabled'}>⬇ Markdown (.md)</button></div>
-    <h3>📝 Borrador para escribir</h3><p>Un Word para empezar a escribir encima: un apartado por paper con cada subrayado entre comillas y su cita en el texto (${esc(STYLES[mainSty()]?.name || '')}, el estilo principal) y la página, tus comentarios y las notas del paper debajo, y la bibliografía al final.</p>
+    <h3>📝 Borrador para escribir</h3><p>Un Word para empezar a escribir encima: un apartado por paper con cada subrayado entre comillas y su cita en el texto (${esc(styName(mainSty()))}, el estilo principal) y la página, tus comentarios y las notas del paper debajo, y la bibliografía al final.</p>
     <div class="row"><button class="pri" data-onclick="drSave()" ${drData().length ? '' : 'disabled'}>⬇ Borrador en Word (.docx)</button><small>${drData().length} ${drData().length === 1 ? 'paper' : 'papers'} con subrayados o notas</small></div>`;
 }
 async function sumSave(fmt) {
@@ -38,7 +38,7 @@ function sumMd(D) {
     for (const f of x.pdfs) {
       if (x.pdfs.length > 1) out.push('', `### ${f.name}`);
       out.push('');
-      for (const a of f.L) out.push(`- **${annPg(a, f.ep)}** · ${SUM_KIND(a)}${a.t ? `: «${sumOne(a.t)}»` : ''}${a.m ? `\n  ${a.k === 'note' ? '' : '*Comentario:* '}${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`);
+      for (const a of f.L) out.push(`- **${annPg(a, f.ep)}** · ${annKind(a)}${a.t ? `: «${sumOne(a.t)}»` : ''}${a.m ? `\n  ${a.k === 'note' ? '' : '*Comentario:* '}${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`);
     }
   }
   return out.join('\n') + '\n';
@@ -52,7 +52,7 @@ function sumDocx(D) {
       if (x.pdfs.length > 1) body.push(P(R(f.name, '<w:b/><w:sz w:val="20"/>'), '<w:keepNext/><w:spacing w:before="80" w:after="40"/><w:ind w:left="360"/>'));
       for (const a of f.L) {
         const col = /^#[0-9a-f]{6}$/i.test(a.c) ? a.c.slice(1) : 'FFD400';
-        body.push(P(R('■ ', `<w:color w:val="${col}"/><w:sz w:val="20"/>`) + R(`${annPg(a, f.ep)}  `, '<w:b/><w:sz w:val="22"/>') + (a.t ? R(`«${sumOne(a.t)}»`, '<w:sz w:val="22"/>') : R(SUM_KIND(a), '<w:i/><w:sz w:val="22"/>')), '<w:spacing w:after="40"/><w:ind w:left="360"/>'));
+        body.push(P(R('■ ', `<w:color w:val="${col}"/><w:sz w:val="20"/>`) + R(`${annPg(a, f.ep)}  `, '<w:b/><w:sz w:val="22"/>') + (a.t ? R(`«${sumOne(a.t)}»`, '<w:sz w:val="22"/>') : R(annKind(a), '<w:i/><w:sz w:val="22"/>')), '<w:spacing w:after="40"/><w:ind w:left="360"/>'));
         if (a.m) a.m.trim().split('\n').forEach(l => body.push(P(R(l, '<w:i/><w:sz w:val="21"/>'), '<w:spacing w:after="40"/><w:ind w:left="720"/>')));
       }
     }
@@ -72,7 +72,7 @@ function drQuote(p, a, ep) {   // [texto, cita, bloque]: «subrayado» (Autor, a
 function drSave() {
   const X = drData(); if (!X.length) return;
   const P = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`, R = (t, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
-  const o = ex(), st = mainSty(), body = [P(R('Borrador'), '<w:pStyle w:val="Heading1"/>'), P(R(`${X.length} ${X.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')} · citas en ${STYLES[st]?.name || st}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
+  const o = ex(), st = mainSty(), body = [P(R('Borrador'), '<w:pStyle w:val="Heading1"/>'), P(R(`${X.length} ${X.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')} · citas en ${styName(st) || st}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
   for (const x of X) {
     const head = STYLES[st].inText(x.p, o, '').slice(-1)[0]?.t || '';   // la forma narrativa (García y López (2021)) como título del apartado
     body.push(P(R(citeTxt(head) + ' · ') + docxRuns(x.p.alias || x.p.title), '<w:pStyle w:val="Heading2"/>'));
@@ -126,12 +126,12 @@ async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): 
     for (const f of x.pdfs) {
       if (x.pdfs.length > 1) para([{t: f.name, f: 'b'}], {size: 10, left: 18, before: 4, after: 2});
       for (const a of f.L) {
-        para([{t: `${annPg(a, f.ep)}  `, f: 'b'}, a.t ? {t: `«${sumOne(a.t)}»`, f: 'r'} : {t: SUM_KIND(a), f: 'i'}], {size: 11, left: 36, after: a.m ? 1 : 4, mark: hex(a.c)});
+        para([{t: `${annPg(a, f.ep)}  `, f: 'b'}, a.t ? {t: `«${sumOne(a.t)}»`, f: 'r'} : {t: annKind(a), f: 'i'}], {size: 11, left: 36, after: a.m ? 1 : 4, mark: hex(a.c)});
         if (a.m) para([{t: sumOne(a.m), f: 'i'}], {size: 10.5, left: 54, after: 4});
       }
     }
   }
-  doc.setTitle('Resumen de anotaciones'); doc.setCreator('GPaper');
+  doc.setTitle('Resumen de anotaciones'); doc.setCreator('GPapers');
   return await doc.save();
 }
 /* ---- Repaso de subrayados (F7): cada día unos pocos subrayados al azar, para no olvidar lo leído ----
@@ -188,17 +188,18 @@ async function docAt(id, n, annId) {   // abrir el PDF o EPUB de un paper en una
 /* ---- Exportar a Obsidian, Logseq o Notion (F8): un .md por paper (metadatos en YAML, clave de cita, notas y subrayados por página) en un ZIP ---- */
 const obsName = p => (((p.authors[0] || '').split(',')[0].trim() + ' ' + (p.year || '')).trim() + ' - ' + (p.alias || p.title)).replace(/[\\/:*?"<>|#^[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'paper';
 const yq = v => JSON.stringify(String(v ?? ''));   // cadena YAML segura (JSON es YAML)
+const obsU = s => plainLinks(s).replace(/(^|[^\w\\_])__([^\s_](?:[^_\n]*?[^\s_\\])?)__(?![\w_])/g, '$1<u>$2</u>');   // en Markdown «__x__» es negrita
 function obsMd(p, o) {
   const tags = p.tagIds.map(tagById).filter(Boolean).map(t => t.name), secs = p.sectionIds.map(secById).filter(Boolean).map(s => s.name);
   const y = ['---', `title: ${yq(p.title)}`, p.alias && `alias: ${yq(p.alias)}`, `authors: [${p.authors.map(yq).join(', ')}]`, p.year && `year: ${+p.year || yq(p.year)}`, p.venue && `venue: ${yq(p.venue)}`,
     p.doi && `doi: ${yq(normDoi(p.doi))}`, p.url && `url: ${yq(p.url)}`, `citekey: ${yq(p.key || keyNew(p))}`, `type: ${yq(TYPES[p.type] || p.type)}`, `reading: ${yq(READ[p.reading] || p.reading)}`, p.rating && `rating: ${p.rating}`,
     tags.length && `tags: [${tags.map(t => yq(t.replace(/\s+/g, '-'))).join(', ')}]`, secs.length && `sections: [${secs.map(yq).join(', ')}]`, p.retracted && 'retracted: true', '---'].filter(Boolean);
   const out = [...y, '', `# ${p.alias || p.title}`, '', `> ${cite(p, o).replace(/\n/g, ' ')}`];
-  if (String(p.general || '').trim()) out.push('', '## Notas', '', plainLinks(p.general.trim()));
-  for (const n of p.notes) if (String(n.content || '').trim()) out.push('', `### ${noteLabel(n)}`, '', plainLinks(n.content.trim()));
+  if (String(p.general || '').trim()) out.push('', '## Notas', '', obsU(p.general.trim()));
+  for (const n of p.notes) if (String(n.content || '').trim()) out.push('', `### ${noteLabel(n)}`, '', obsU(n.content.trim()));
   for (const k of pdfsOf(p)) { const pf = p[pdfF(k)], ep = isEpub(pf.name), L = annSorted(pf.ann || []); if (!L.length) continue;
     out.push('', `## Anotaciones${pdfsOf(p).length > 1 ? ' · ' + pf.name : ''}`, '');
-    for (const a of L) out.push(`- **${annPg(a, ep)}**${annLbl(a.c) ? ` · ${annLbl(a.c)}` : ''} · ${SUM_KIND(a)}${a.t ? `: «${sumOne(a.t)}»` : ''}${a.m ? `\n  ${a.k === 'note' ? '' : '*Comentario:* '}${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`); }
+    for (const a of L) out.push(`- **${annPg(a, ep)}**${annLbl(a.c) ? ` · ${annLbl(a.c)}` : ''} · ${annKind(a)}${a.t ? `: «${sumOne(a.t)}»` : ''}${a.m ? `\n  ${a.k === 'note' ? '' : '*Comentario:* '}${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`); }
   return out.join('\n') + '\n';
 }
 function obsZip(L) {
@@ -207,7 +208,7 @@ function obsZip(L) {
 }
 function obsSave() {
   const L = exList(); if (!L.length) return say('No hay papers que exportar.');
-  download(obsZip(L), `GPaper ${pjCur().name} ${new Date().toISOString().slice(0, 10)} (Markdown).zip`.replace(/[\\/:*?"<>|]+/g, ' '), 'application/zip');
+  download(obsZip(L), `GPapers ${pjCur().name} ${new Date().toISOString().slice(0, 10)} (Markdown).zip`.replace(/[\\/:*?"<>|]+/g, ' '), 'application/zip');
   toast(`${L.length === 1 ? '1 paper exportado' : L.length + ' papers exportados'}: un .md por paper, listo para Obsidian, Logseq o Notion.`, [], 5000);
 }
 
@@ -248,7 +249,7 @@ function rlDraw() {
     return `<div title="${esc(lb)}: ${v} ${v === 1 ? 'paper' : 'papers'}"><span>${esc(lb)}</span><i style="width:${v / mMax * 100}%"></i><b>${v}</b></div>`; }).join('')}</div>`;
   const secs = secTreeV(0).map(x => x.s).map(sc => {   // v40.59: cada sección con sus subsecciones
     const D2 = new Set(secDesc(sc.id)), L = db.papers.filter(p => p.sectionIds.some(i => D2.has(i))); return [sc, L.length, L.filter(p => p.reading === 'leido').length]; }).filter(x => x[1]);
-  const prog = secs.length ? `<h3 class="rlh">Avance por sección (papers leídos)</h3><div class="rlm">${secs.map(([sc, n, r]) => `<div title="${esc(secPath(sc.id))}: ${r} de ${n} leídos"><span>${secDepth(sc.id) ? '↳ ' : ''}${esc(shortTxt(sc.name))}</span><i style="width:${r / n * 100}%"></i><b>${r}/${n}</b></div>`).join('')}</div>` : '';
+  const prog = secs.length ? `<h3 class="rlh">Avance por sección (papers leídos)</h3><div class="rlm rlp2">${secs.map(([sc, n, r]) => `<div title="${esc(secPath(sc.id))}: ${r} de ${n} leídos"><span>${secDepth(sc.id) ? '↳ ' : ''}${esc(shortTxt(sc.name))}</span><s><i style="width:${r / n * 100}%"></i></s><b>${r}/${n}</b></div>`).join('')}</div>` : '';
   d.innerHTML = `<div class="dh"><h2>📊 Estadísticas de lectura</h2><div class="dbtn"><button data-onclick="$('#rl').close()">Cerrar ✕</button></div></div>
     ${db.settings.rlLog ? '' : `<p class="hint rloff">⏸ Ahora no se guarda lo que lees. <button class="sm" data-onclick="setCfg('rlLog',true);rlDraw()">⏱ Empezar a guardar</button></p>`}
     ${empty ? '<p class="hint">Aún no hay lectura guardada. Cuenta el tiempo que lees PDF y EPUB en el visor de la app (de todos tus dispositivos, si usas Google Drive).</p>' + prog : `

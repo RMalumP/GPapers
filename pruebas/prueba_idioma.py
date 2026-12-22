@@ -19,12 +19,12 @@ with sync_playwright() as pw:
     HEAD = "[document.documentElement.lang, UI_LANG, langPref(), $('main .pri').textContent.trim(), $('[data-onclick=\"save(false)\"]').title, $('#q').placeholder, document.title]"
     # ---- sistema en español: todo igual que siempre
     cE, E = page('es-ES')
-    eq('sistema en español: la interfaz en español', E.evaluate(HEAD), ['es', 'es', 'auto', '+ Nuevo paper', 'Guardar (Ctrl+S)', 'Palabras, autor:, año:, #etiqueta', 'Ejemplo · Gestor de papers'])
+    eq('sistema en español: la interfaz en español', E.evaluate(HEAD), ['es', 'es', 'auto', '+ Nuevo paper', 'Guardar (Ctrl+S)', 'Palabras, autor:, año:, #etiqueta', 'Ejemplo · GPapers'])
     eq('en español no se carga el diccionario', E.evaluate("[!!document.querySelector('script[src*=\"i18n-en\"]'), I18N.D]"), [False, None])
     eq('el ejemplo, en español', E.evaluate("db.papers[0].title"), 'Ejemplo de título de paper')
     # ---- sistema en inglés: interfaz en inglés
     cI, I = page('en-US')
-    eq('sistema en inglés: la interfaz en inglés', I.evaluate(HEAD), ['en', 'en', 'auto', '+ New paper', 'Save (Ctrl+S)', 'Words, author:, year:, #tag', 'Example · Paper manager'])
+    eq('sistema en inglés: la interfaz en inglés', I.evaluate(HEAD), ['en', 'en', 'auto', '+ New paper', 'Save (Ctrl+S)', 'Words, author:, year:, #tag', 'Example · GPapers'])
     eq('el ejemplo, en inglés (y las citas en inglés por defecto)', I.evaluate("[db.papers[0].title, pjCur().name, db.settings.export.lang]"), ['Example paper title', 'Example', 'en'])
     I.evaluate("openCfg('ge')"); I.wait_for_timeout(300)
     eq('Configuración en inglés, con el ajuste de idioma', I.evaluate("[$('#cfg h2').textContent, [...document.querySelectorAll('#cfg .ctabs .cft')].map(b => b.textContent), [...$('#cfgLang').options].map(o => [o.value, o.textContent, o.selected])]"),

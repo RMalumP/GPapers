@@ -2,7 +2,7 @@
 /* ===== Visor de PDF como lector de papers (solo en el visor completo, de serie apagadas en el sencillo) =====
    1 · 🪪 Tarjeta de la referencia al pasar el ratón por una cita: «[12]», «[3, 5]» o un enlace a la bibliografía. Enseña la referencia y, si
        OpenAlex la reconoce (por su DOI o porque su título está en la referencia), el título, los autores, el año, la revista, las veces que se ha
-       citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPaper»; «➜ Ir» lleva a la bibliografía.
+       citado y el principio del resumen. «✓ Ya en tu biblioteca» con «📝 Abrir», o «➕ Añadir a GPapers»; «➜ Ir» lleva a la bibliografía.
    2 · 📑 Índice sacado del texto: si el PDF no trae índice, se arma con los títulos de sección (numerados, más grandes o los de siempre:
        Introducción, Métodos, Resultados…). Tocar uno lleva a su sitio.
    3 · 📚 Pestaña Referencias: la bibliografía del PDF, una a una, con «✓» si ya está en tu biblioteca y «➕» para añadirla.
@@ -122,7 +122,7 @@ function lcShow(s, go, R, lbl) {
   const body = `<p class="lcraw">${esc(s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</p>`;
   c.innerHTML = `<div class="vwpoph"><span class="vwk">❝ Referencia ${esc(lbl)}</span><button class="vwib" data-onclick="lcHide()" aria-label="Cerrar">✕</button></div>
     <div class="lcb">${body}</div><div class="row vwpopb">${have ? `<span class="vxrefok" title="${esc(have.title || '')}">✓ Ya en tu biblioteca</span><button data-onclick="lcOpen()">📝 Abrir</button>`
-      : vfOn('refadd') ? `<button data-onclick="lcAdd()">➕ Añadir a GPaper</button>` : ''}<button data-onclick="lcGo()" title="Ir a la referencia en la bibliografía">➜ Ir</button></div>
+      : vfOn('refadd') ? `<button data-onclick="lcAdd()">➕ Añadir a GPapers</button>` : ''}<button data-onclick="lcGo()" title="Ir a la referencia en la bibliografía">➜ Ir</button></div>
     <div class="row vwpopb lcweb"><span>🔎</span>${lcWebHtml('lcCardWeb')}${vxDoiIn(s) ? `<button data-onclick="lcCardWeb('doi')">↗ DOI</button>` : ''}<button data-onclick="lcCardWeb('copy')" title="Copiar la referencia">📋</button></div>`;
   c.hidden = false; lnPlace(c, R, lcHost());
   lcMeta(s).then(m => {
@@ -189,7 +189,7 @@ async function lcRefsDraw(s, head) {
     return `<div class="vwi lcref" data-k="${k}" style="--c:${h ? h.cf === 'alta' ? '#5fd068' : '#e0b400' : 'var(--bd)'}">
       <button class="lcrt" data-onclick="lcRefGo(${k})" title="Ir a la referencia"><small>${r.n != null ? `[${r.n}] · ` : ''}${ep ? 'cap.' : 'p.'} ${r.i + 1}${r.pg?.length ? ` · citada en ${ep ? 'cap.' : 'p.'} ${r.pg.slice(0, 6).join(', ')}${r.pg.length > 6 ? '…' : ''}` : ''}</small><span class="vwit">${esc(r.s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</span></button>
       <div class="lcrb">${v?.length ? `<span class="lcsteps"><button class="lcra" data-onclick="lcCiteStep(${k},-1)" title="Cita anterior en el texto" aria-label="Cita anterior">‹</button><small class="lcst" title="Veces que se cita en el texto">${v.length}×</small><button class="lcra" data-onclick="lcCiteStep(${k},1)" title="Siguiente cita en el texto" aria-label="Siguiente cita">›</button></span>` : ''}<button class="lcra" data-onclick="lcRefWeb(event,${k})" title="Búsqueda rápida: Google Académico, PubMed, Google, CrossRef…" aria-label="Buscar la referencia">🔎</button>
-      ${h ? `<button class="lcra ok" data-onclick="lcRefOpen(${k})" title="${esc(h.p.title || '')}${h.cf === 'media' ? ` · emparejamiento dudoso (${esc(h.why)})` : ''}">✓${h.cf === 'media' ? '?' : ''} Abrir</button>${can(h) ? `<button class="lcra lcl${lk(h) ? ' on' : ''}" aria-pressed="${lk(h)}" data-onclick="lcLink(${k})" title="${lk(h) ? 'Enlazado: este paper «cita a» ese. Pulsa para quitarlo' : 'Enlazar: este paper «cita a» ese (Relaciones)'}">🔗</button>` : ''}` : vfOn('refadd') ? `<button class="lcra" data-onclick="lcRefAdd(${k})" title="Buscarla y añadirla a GPaper">➕</button>` : ''}</div></div>`; }).join('');
+      ${h ? `<button class="lcra ok" data-onclick="lcRefOpen(${k})" title="${esc(h.p.title || '')}${h.cf === 'media' ? ` · emparejamiento dudoso (${esc(h.why)})` : ''}">✓${h.cf === 'media' ? '?' : ''} Abrir</button>${can(h) ? `<button class="lcra lcl${lk(h) ? ' on' : ''}" aria-pressed="${lk(h)}" data-onclick="lcLink(${k})" title="${lk(h) ? 'Enlazado: este paper «cita a» ese. Pulsa para quitarlo' : 'Enlazar: este paper «cita a» ese (Relaciones)'}">🔗</button>` : ''}` : vfOn('refadd') ? `<button class="lcra" data-onclick="lcRefAdd(${k})" title="Buscarla y añadirla a GPapers">➕</button>` : ''}</div></div>`; }).join('');
   if (LC.q) lcRefQ(LC.q);
 }
 function lcLink(k) {   // enlazar o quitar «cita a» desde la pestaña Referencias (lo quitado no se vuelve a proponer)

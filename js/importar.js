@@ -331,7 +331,7 @@ async function impDoi() {   // un DOI, un ISBN o un título (este da varios resu
 function impPick(i) { const r = IMP.refs[i]; if (!r) return; r.on = !r.bad; IMP = {mode: 'prev', refs: [r], from: IMP.from, fromMany: IMP.fromMany, intro: IMP.intro}; impDraw(); }   // from: desde una cita del visor; fromMany: desde «Lo que te falta» de tus PDF
 function impDraw() {
   const m = IMP.mode, close = `<button data-onclick="$('#imp').close()">Cancelar</button>`;
-  let h = `<h2>${m === 'fill' ? 'Datos de CrossRef' : m === 'oa' ? 'Datos de OpenAlex' : 'Importar referencias'}</h2>`;
+  let h = `<div class="dh"><h2>${m === 'fill' ? 'Datos de CrossRef' : m === 'oa' ? 'Datos de OpenAlex' : 'Importar referencias'}</h2><div class="dbtn"><button data-onclick="$('#imp').close()">Cerrar ✕</button></div></div>`;
   if (m === 'oa') { const o = IMP.oa, row = (id, on, t, v) => `<label class="irow"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span><b>${t}</b><br><small>${v}</small></span></label>`;
     const L = [o.abstract && row('oa_abs', !/resumen/i.test(D.general || ''), 'Resumen → a las notas generales', esc(o.abstract.length > 400 ? o.abstract.slice(0, 400) + '…' : o.abstract)),
       o.cites != null && row('oa_cit', false, 'Número de citas → a las notas generales', `Citado ${o.cites} ${o.cites === 1 ? 'vez' : 'veces'} según OpenAlex`),
@@ -341,9 +341,9 @@ function impDraw() {
       + (L.length ? '<p>Marca lo que quieras añadir:</p>' + L.join('') : '<p>OpenAlex no tiene resumen, citas ni PDF en abierto de este trabajo.</p>')
       + `<div class="row" style="margin-top:12px">${L.length || o.retracted ? `<button class="pri" data-onclick="oaGo()">${L.length ? 'Añadir' : 'Marcar como retractado'}</button>` : ''}<button data-onclick="$('#imp').close()">Cancelar</button></div>`;
     $('#imp').innerHTML = h; return; }
-  if (m === 'text') h += `<textarea id="iTxt" style="min-height:220px" placeholder="Pega aquí BibTeX, RIS, el texto de ScienceDirect o citas de Google Scholar (una por línea, en APA, MLA, Chicago, Harvard o Vancouver)"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-onclick="impText($('#iTxt').value)">Analizar</button>${close}</div>`;
+  if (m === 'text') h += `<textarea id="iTxt" autofocus style="min-height:220px" placeholder="Pega aquí BibTeX, RIS, el texto de ScienceDirect o citas de Google Scholar (una por línea, en APA, MLA, Chicago, Harvard o Vancouver)"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-onclick="impText($('#iTxt').value)">Analizar</button>${close}</div>`;
   else if (m === 'pick') h += `<p>Resultados de CrossRef para «${esc(IMP.q)}». Elige el que buscas:</p><div class="ilist">${IMP.refs.map((r, i) => `<div class="irow"><span><b>${esc(r.title)}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}<br><small>${esc(r.authors.slice(0, 3).join('; '))}${r.authors.length > 3 ? ' et al.' : ''}${r.year ? ' (' + esc(r.year) + ')' : ''}${r.venue ? ' · ' + esc(r.venue) : ''}</small></span><button class="sm" style="margin-left:auto" data-onclick="impPick(${i})">Elegir</button></div>`).join('')}</div><div class="row" style="margin-top:10px"><button data-onclick="openImport('doi')">← Buscar otra cosa</button>${close}</div>`;
-  else if (m === 'doi') h += `<p class="empty" style="margin-top:0">Escribe un DOI (de cualquier agencia: CrossRef, DataCite, Zenodo…), un identificador de arXiv (2401.12345), un PMID (PMID 12345678), un ISBN (libros, en Open Library) o el título (CrossRef te propone varios resultados).</p><div class="row"><input id="iDoi" style="flex:1" placeholder="DOI, arXiv, PMID, ISBN o título" aria-label="DOI, arXiv, PMID, ISBN o título" data-onkeydown="onEnter(event,impDoi)"><button class="pri" data-onclick="impDoi()">Buscar</button></div><p id="iMsg" class="empty"></p>${close}`;
+  else if (m === 'doi') h += `<p class="empty" style="margin-top:0">Escribe un DOI (de cualquier agencia: CrossRef, DataCite, Zenodo…), un identificador de arXiv (2401.12345), un PMID (PMID 12345678), un ISBN (libros, en Open Library) o el título (CrossRef te propone varios resultados).</p><div class="row"><input id="iDoi" autofocus style="flex:1" placeholder="DOI, arXiv, PMID, ISBN o título" aria-label="DOI, arXiv, PMID, ISBN o título" data-onkeydown="onEnter(event,impDoi)"><button class="pri" data-onclick="impDoi()">Buscar</button></div><p id="iMsg" class="empty"></p>${close}`;
   else if (m === 'fill') {
     const j = v => Array.isArray(v) ? v.join('; ') : String(v ?? ''), r = IMP.ref, cur = k => j(D[k]), nw = k => j(r[k]), L = FLD.filter(([k]) => nw(k) && nw(k) !== cur(k) && (!FLD_T[k] || shows(k, r.type)));
     h += (L.length ? '<p>Marca los datos que quieras aplicar (por defecto, solo los campos vacíos):</p>' + L.map(([k, t]) => `<label class="irow"><input type="checkbox" id="f_${k}" ${cur(k) ? '' : 'checked'}><span><b>${t}</b><br><small>Ahora: ${esc(cur(k)) || '—'}</small><br><small>CrossRef: ${esc(nw(k))}</small></span></label>`).join('') : '<p>CrossRef no aporta datos nuevos.</p>')
@@ -423,7 +423,7 @@ async function relFind() {
 }
 function relDraw() {
   const R = REL, t = id => esc(shortTxt((x => x ? x.alias || x.title : '')(db.papers.find(p => p.id === id)))), on = R.props.filter(x => x.on).length;
-  $('#imp').innerHTML = `<h2>Relaciones con OpenAlex</h2><p class="empty" style="margin-top:0">${R.found} de tus ${R.n} papers con DOI están en OpenAlex. Se comparan sus listas de referencias entre sí.</p>
+  $('#imp').innerHTML = `<div class="dh"><h2>Relaciones con OpenAlex</h2><div class="dbtn"><button data-onclick="$('#imp').close()">Cerrar ✕</button></div></div><p class="empty" style="margin-top:0">${R.found} de tus ${R.n} papers con DOI están en OpenAlex. Se comparan sus listas de referencias entre sí.</p>
     <h3>«Cita a» entre tus papers</h3>${R.props.length ? `<div class="ilist">${R.props.map((x, i) => `<label class="irow"><input type="checkbox" ${x.on ? 'checked' : ''} data-onchange="relOn(${i},this.checked)"><span>«${t(x.a)}» <b>cita a</b> «${t(x.b)}»</span></label>`).join('')}</div>
       <div class="row" style="margin-top:8px"><button class="pri" data-onclick="relGo()" ${on ? '' : 'disabled'}>Añadir ${on === 1 ? '1 relación' : on + ' relaciones'}</button></div>` : '<p>No hay relaciones nuevas: las que OpenAlex conoce ya están puestas (o tus papers no se citan entre sí).</p>'}
     <h3>Lo que te falta</h3>${R.miss.length ? `<p>Obras que citan al menos dos de tus papers y aún no tienes (${R.miss.length}).</p><div class="row"><button data-onclick="relMiss()">Ver cuáles son y elegir…</button></div>` : '<p>Ninguna obra la citan dos o más de tus papers sin estar en la biblioteca.</p>'}
@@ -491,7 +491,7 @@ function fillGo() {
   D.doi = r.doi; $('#imp').close(); drawD();
 }
 function openMenu(e) { ctxShow(e, `<div class="ctxh">Importar referencias</div><button data-onclick="openImport('file')">📄 Desde archivo (.bib, .ris, .txt o CSL-JSON)</button><button data-onclick="openImport('text')">📋 Pegar BibTeX, RIS o citas de Google Scholar</button><button data-onclick="openImport('doi')">🔎 Buscar por DOI, ISBN o título</button><button data-onclick="ctxClose();inboxPick()">🗃️ PDF o EPUB sin cita (bandeja «PDF por citar»)</button>`); }
-/* ---- Compartir con GPaper (Android: «Compartir» desde el navegador o la app de la revista; ver share_target en manifest.json) ----
+/* ---- Compartir con GPapers (Android: «Compartir» desde el navegador o la app de la revista; ver share_target en manifest.json) ----
    Llega como index.html?title=…&text=…&url=…: se busca un DOI (o un ISBN) en lo compartido y, si no hay, el título de la página. */
 const DOI_RE = /\b10\.\d{4,9}\/[^\s"<>]+/;
 function shareIn() {
@@ -528,7 +528,7 @@ function appAction(a) {
   if (a === 'leer') { contRead(); return true; }
   return false;
 }
-/* Abrir con GPaper (ordenador: manifest.json → file_handlers): PDF y EPUB a la bandeja, .bib y .ris a Importar, .json como proyecto */
+/* Abrir con GPapers (ordenador: manifest.json → file_handlers): PDF y EPUB a la bandeja, .bib y .ris a Importar, .json como proyecto */
 if ('launchQueue' in window) launchQueue.setConsumer(async lp => {
   if (!lp.files?.length) return;
   const docs = [], other = [];
