@@ -13,10 +13,10 @@ const pdWarn = () => okDate(D.pubDate) && D.year && D.pubDate.slice(0, 4) !== St
 function pubSync() {   // fecha de publicación → rellena «Año» si está vacío y avisa si no coinciden (sin redibujar el formulario)
   if (okDate(D.pubDate) && !D.year) { D.year = +D.pubDate.slice(0, 4); const y = $('#dlg input[data-k="year"]'); if (y) y.value = D.year; }
   const w = $('#pdWarn'); if (w) w.textContent = pdWarn(); }
-const TAB_SHORT = {all: 'Todo', cls: 'Clasificar'};
+const TAB_SHORT = {all: 'Todo'};
 function drawD() {
   if (!TYPES[D.type]) D.type = 'articulo';
-  const T = {all: 'Ver todo', data: 'Datos', cite: 'Cita', notes: 'Notas', cls: 'Secciones, etiquetas y relacionados', ...uiSimple() ? {} : {hist: 'Historial'}}; if (!T[tab] && tab !== 'notes') tab = 'all';   // en el modo Sencillo de la app no hay Historial
+  const T = {all: 'Ver todo', data: 'Datos', cite: 'Cita', notes: 'Notas', cls: 'Clasificar', ...uiSimple() ? {} : {hist: 'Historial'}}; if (!T[tab] && tab !== 'notes') tab = 'all';   // en el modo Sencillo de la app no hay Historial
   const blk = (id, t, body, always) => tab === 'all' || tab === 'cls' ? `<details class="cs" ${ALL_FOLD.has(id) ? '' : 'open'} data-ontoggle="setHas(ALL_FOLD,'${id}',!this.open)"><summary>${t}</summary><div class="csb">${body}</div></details>`   // en «Ver todo» cada bloque lleva su título y se pliega
     : (always ? `<h2 class="grp">${t}</h2>` : '') + body;
   const dock = $('#dlg').classList.contains('vwdock');   // al lado del PDF o en el panel derecho: una cabecera corta que cabe en un sitio estrecho y las pestañas en una fila de iconos (v40.61: ya no solo las notas)
@@ -97,7 +97,7 @@ function dPrevPaint() {   // vista previa de la cita en el estilo principal, al 
 $('#dlg').addEventListener('input', () => { clearTimeout(dPrevT); dPrevT = setTimeout(dPrevPaint, 120); });
 $('#dlg').addEventListener('change', () => { clearTimeout(dPrevT); dPrevT = setTimeout(dPrevPaint, 120); });
 function dataHTML() {
-  const R = relFields(D), M = mainSty(), SN = esc(STYLES[M].name), has = k => Array.isArray(D[k]) ? D[k].length > 0 : D[k] != null && D[k] !== '';
+  const R = relFields(D), M = mainSty(), SN = esc(styName(M)), has = k => Array.isArray(D[k]) ? D[k].length > 0 : D[k] != null && D[k] !== '';
   const G = Object.fromEntries(DGRP.map(([g]) => [g, {on: [], off: []}]));
   const add = (g, k, on, html) => html && G[g][on ? 'on' : 'off'].push([k, html]);
   const rel = (g, k) => add(g, k, R.has(k) || has(k), ALWAYS_F.includes(k) || shows(k, D.type) || (has(k) && k.startsWith('conference')) ? fh(k) : '');
@@ -154,7 +154,7 @@ function dataHTML() {
     <div><small>Valoración</small><div class="stars">${[1, 2, 3, 4, 5].map(n => `<button class="${D.rating >= n ? 'on' : ''}" aria-label="Valorar con ${n} de 5" data-onclick="dRate(${n})">★</button>`).join('')}</div></div></div>`;
   const idOff = G.id.off; G.id.off = DATA_ALL || DATA_GRP.has('id') ? [] : idOff; G.id.on = [];   // el título personalizado va en la columna del título
   const auto = `<div class="w dauto"><label>${lt('DOI', 'Pega el DOI (sin https://doi.org/) y pulsa «Rellenar» para traer los datos de CrossRef.')}<span class="row" style="flex-wrap:nowrap"><input style="flex:1;min-width:0" value="${esc(D.doi)}" placeholder="p. ej. 10.1038/nature14539" data-oninput="put(D,'doi',this.value)"><button class="pri" data-onclick="doiFill()" title="Rellenar con los datos de CrossRef">Rellenar</button><button data-onclick="oaFill()" title="OpenAlex: resumen, número de citas y PDF en abierto (por el DOI o, sin DOI, por el título)">OpenAlex</button><button data-onclick="oaRelated()" title="Papers parecidos según OpenAlex, para importar los que quieras">Parecidos</button></span></label></div>`;
-  const mode = `<div class="dmode"><div class="seg" role="group" aria-label="Campos que se ven"><button class="${DATA_ALL ? '' : 'on'}" aria-pressed="${!DATA_ALL}" data-onclick="dataAllSet(false)">Sencillo</button><button class="${DATA_ALL ? 'on' : ''}" aria-pressed="${DATA_ALL}" data-onclick="dataAllSet(true)">Avanzado</button></div><small>${DATA_ALL ? 'Todos los campos, cada uno en su bloque.' : `Los campos que usa <b>${SN}</b> y los que tienen datos.`}${hlp(`Sencillo muestra lo básico, los campos que usa tu estilo de cita principal (${STYLES[M].name}, se cambia en Configuración → Notas y citas) para este tipo y los que ya tienen datos; los demás se abren desde cada bloque. Avanzado muestra todos los campos. La app recuerda tu elección.`)}</small></div>`;
+  const mode = `<div class="dmode"><div class="seg" role="group" aria-label="Campos que se ven"><button class="${DATA_ALL ? '' : 'on'}" aria-pressed="${!DATA_ALL}" data-onclick="dataAllSet(false)">Sencillo</button><button class="${DATA_ALL ? 'on' : ''}" aria-pressed="${DATA_ALL}" data-onclick="dataAllSet(true)">Avanzado</button></div><small>${DATA_ALL ? 'Todos los campos, cada uno en su bloque.' : `Los campos que usa <b>${SN}</b> y los que tienen datos.`}${hlp(`Sencillo muestra lo básico, los campos que usa tu estilo de cita principal (${styName(M)}, se cambia en Configuración → Notas y citas) para este tipo y los que ya tienen datos; los demás se abren desde cada bloque. Avanzado muestra todos los campos. La app recuerda tu elección.`)}</small></div>`;
   const top = !!db.settings.citeTop, prev = `<div class="dprev${top ? ' top' : ''}"><div class="dprevh"><small>Así queda la cita en <b>${SN}</b>${D.cites[M] != null ? ' (editada a mano en «Cita»)' : ''}</small><button class="lnk" data-onclick="citeTopSet(${!top})" title="${top ? 'Llevar la cita al final de la ficha' : 'Ver la cita arriba de la ficha, lista para copiar'}">${top ? '📌 Abajo' : '📌 Arriba'}</button><button class="lnk" data-onclick="tabSet('cite')">Ver todas las citas →</button></div><div id="dPrev" class="dprevc"></div></div>`;
   const ord = dgOrd(), blocks = ord.map(g => g === 'id' ? grp('id', 'Identificación', idHead) : grp(g, DGRP.find(x => x[0] === g)[1])).join('');   // apartados en el orden que elijas (▲▼)
   return (top ? prev : '') + mode + auto + blocks + (top ? '' : prev);

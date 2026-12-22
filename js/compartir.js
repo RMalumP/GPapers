@@ -64,7 +64,7 @@ async function shBase(id, R) {   // base de la fusión: la última versión de a
   return e ? {d: e.d, name: e.name} : null;
 }
 async function shUpload(tok, fid, body, name, parent) {   // sin fid: lo crea (en la carpeta parent); name: también cambia el nombre del archivo
-  const meta = fid ? (name ? {name} : {}) : {name, parents: [parent], mimeType: SH_MIME, description: 'Proyecto compartido de GPapers. Ábrelo desde la aplicación; no lo edites a mano.'};
+  const meta = fid ? (name ? {name} : {}) : {name, parents: [parent], mimeType: SH_MIME, description: 'Proyecto compartido de GPaper. Ábrelo desde la aplicación; no lo edites a mano.'};
   const r = await syDrive(tok, `/upload/drive/v3/files${fid ? '/' + encodeURIComponent(fid) : ''}?uploadType=resumable&supportsAllDrives=true&fields=id,md5Checksum,modifiedTime,size,version`, {method: fid ? 'PATCH' : 'POST',
     headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': SH_MIME}, body: JSON.stringify(meta)});
   const loc = r.headers.get('Location'); if (!loc) throw Error('reanudable');
@@ -116,7 +116,8 @@ function shScopeAsk(id) {   // en este dispositivo aún no se ha dado el permiso
     [{t: 'Dar permiso', fn: () => syGrantFile().then(() => { if (syP().fileScope && syAuto()) sySoon(300); })}], 0, 'sh');
 }
 async function shUnlink(id) {   // el proyecto deja de ser compartido: se queda como proyecto personal con lo que hay aquí
-  const p = shP(id); if (!p) return; p.sh = ''; delete p.shLost;   // '' (no borrado): así el índice lo quita también en tus otros dispositivos (ver syIdxApply) delete p.shWarned; delete p.shRo; delete p.shOwn;
+  const p = shP(id); if (!p) return; p.sh = ''; delete p.shLost;   // '' (no borrado): así el índice lo quita también en tus otros dispositivos (ver syIdxApply)
+  delete p.shWarned; delete p.shRo; delete p.shOwn;
   await idb('readwrite', st => { st.delete('shHist:' + id); st.delete('shCache:' + id); return st.count(); }).catch(() => {});
   await syBaseSet(syNames(id), null); pjSave(); pjShow(); if (syAuto()) sySoon(300);
   toast(`«${p.name}» es ahora un proyecto personal (solo tuyo).`, [], 5000);
@@ -256,7 +257,7 @@ function shAddKey(e) { if (e.key === 'Enter') { e.preventDefault(); shAdd(); } }
 async function shAdd() {
   const p = pjCur(), em = ($('#shEmail')?.value || '').trim(), role = $('#shRole')?.value === 'reader' ? 'reader' : 'writer';
   if (!p?.sh) return; if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return toast('Escribe un correo válido.', [], 3000);
-  const msg = isEn() ? `I'm sharing the GPapers project «${p.name}» with you. To open it: ${shLink(p.sh)}` : `Te comparto el proyecto «${p.name}» de GPapers. Para abrirlo: ${shLink(p.sh)}`;
+  const msg = isEn() ? `I'm sharing the GPaper project «${p.name}» with you. To open it: ${shLink(p.sh)}` : `Te comparto el proyecto «${p.name}» de GPaper. Para abrirlo: ${shLink(p.sh)}`;
   try { const tok = await syToken(false);
     await syDrive(tok, `/drive/v3/files/${encodeURIComponent(p.sh)}/permissions?supportsAllDrives=true&sendNotificationEmail=true&emailMessage=${encodeURIComponent(msg)}&fields=id`, {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({type: 'user', role, emailAddress: em})});
     toast(role === 'reader' ? `Compartido con ${em} (solo lectura).` : `Compartido con ${em}.`, [], 4000); shDlg();
@@ -300,7 +301,7 @@ async function shPick(fid) {
   // setAuthUser (sin documentar; solo si existe) le dice cuál usar
   if (syP().who && typeof B.setAuthUser === 'function') try { B.setAuthUser(syP().who); } catch (e) {}
   B.setOAuthToken(tok).setDeveloperKey(SY_CFG.pickerKey).setAppId(SY_CFG.appId).setLocale(isEn() ? 'en' : 'es').addView(v)
-    .setTitle(isEn() ? 'Choose the shared project (GPapers)' : 'Elige el proyecto compartido (GPapers)')
+    .setTitle(isEn() ? 'Choose the shared project (GPaper)' : 'Elige el proyecto compartido (GPaper)')
     .setCallback(r => { if (r[P.Response.ACTION] === P.Action.PICKED && r[P.Response.DOCUMENTS]?.[0]) shJoin(r[P.Response.DOCUMENTS][0][P.Document.ID]); })
     .build().setVisible(true);
 }
@@ -310,8 +311,8 @@ async function shJoin(fid) {
   // Recién elegido en el selector, Google puede tardar unos segundos en dar a la app acceso al archivo (mientras, responde «no existe»): se reintenta
   let R; try { const tok = await syToken(false);
     for (const w of [0, ...SH_JOIN_WAIT]) { if (w) { if (w === SH_JOIN_WAIT[0]) toast('Esperando a que Google dé acceso al archivo…', [], 4000); await new Promise(r => setTimeout(r, w)); } R = await shRemote(tok, null, fid); if (!R.lost) break; }
-  } catch (e) { return say(/formato/.test(e.message) ? 'Ese archivo no es un proyecto compartido de GPapers.' : syErr(e)); }
-  if (R.lost) return say(`Google no ha dado a la app acceso a ese archivo. Comprueba que está compartido con la cuenta con la que usas GPapers${syP().who ? ` (${syP().who})` : ''} y vuelve a intentarlo.`);
+  } catch (e) { return say(/formato/.test(e.message) ? 'Ese archivo no es un proyecto compartido de GPaper.' : syErr(e)); }
+  if (R.lost) return say(`Google no ha dado a la app acceso a ese archivo. Comprueba que está compartido con la cuenta con la que usas GPaper${syP().who ? ` (${syP().who})` : ''} y vuelve a intentarlo.`);
   const id = R.j.pid, old = PJ.list.find(x => x.id === id);
   if (old) Object.assign(old, {sh: fid}); else PJ.list.push({id, name: pjUnique(R.name || (isEn() ? 'Shared project' : 'Proyecto compartido')), created: new Date().toISOString(), sh: fid});
   await idb('readwrite', st => st.put({ver: R.ver, j: R.j}, 'shCache:' + id)).catch(() => {});

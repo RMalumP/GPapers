@@ -490,7 +490,8 @@ const SHOT_MT = {png: 'image/png', pdf: 'application/pdf', html: 'text/html'};
 function shotMenu(e, id) {
   const p = db.papers.find(x => x.id === id); if (!p?.shots?.length) return;
   ctxShow(e, `<div class="ctxh">🖼 Capturas de páginas web</div>` + p.shots.map((s, i) => `<div class="ctxh" style="font-weight:normal">${esc(s.name)}</div>`
-    + (shotF(s).includes('png') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>` : '')
+    + (shotF(s).includes('png') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button>` : '')
+    + (shotF(s).includes('pdf') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>` : '')
     + (shotF(s).includes('html') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'html')" title="La página tal como la guardaste, con sus estilos e imágenes y sin scripts">🌐 Abrir el HTML guardado</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'html',1)">⬇ Descargar el HTML</button>` : '')
     + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
     + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
@@ -779,7 +780,7 @@ function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotacio
 function annText1(p, L, fmt, ep) {
   const name = new Proxy({}, {get: (_, c) => typeof annColName === 'function' ? annColName(c) : c}), one = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
   L = annSorted(L);
-  if (fmt === 'md') return L.map(a => `- **${annPg(a, ep)}** · ${a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado'} (${name[a.c] || a.c})${a.t ? `\n  > ${one(a.t)}` : ''}${a.m ? `\n  ${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`).join('\n');
+  if (fmt === 'md') return L.map(a => `- **${annPg(a, ep)}** · ${annKind(a)} (${name[a.c] || a.c})${a.t ? `\n  > ${one(a.t)}` : ''}${a.m ? `\n  ${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`).join('\n');
   return L.map(a => { const ref = fmt === 'cite' && p ? annCite(p, a, ep) : `(${annPg(a, ep)})`;
     return (a.t ? `«${one(a.t)}» ${ref}` : ref) + (a.m ? '\n' + a.m.trim() : ''); }).join('\n\n');
 }

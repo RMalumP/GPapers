@@ -299,7 +299,7 @@ document.addEventListener('click', e => {
 });
 function showNotes(id, hl) {   // visor de notas de un paper (clic derecho en «Notas» o enlace a una nota)
   const p = db.papers.find(x => x.id === id); if (!p) return;
-  $('#nv').innerHTML = `<h2>${esc(p.alias || p.title)}</h2>${notesHTML(p, hl)}<div class="row" style="margin-top:12px"><button data-onclick="$('#nv').close()">Cerrar</button></div>`;
+  $('#nv').innerHTML = `<div class="dh"><h2>${esc(p.alias || p.title)}</h2><div class="dbtn"><button data-onclick="$('#nv').close()">Cerrar ✕</button></div></div>${notesHTML(p, hl)}<div class="row" style="margin-top:12px"><button data-onclick="$('#nv').close()">Cerrar</button></div>`;
   if (!$('#nv').open) $('#nv').showModal();
   $('#nv .hl')?.scrollIntoView({block: 'center'});
 }

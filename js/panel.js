@@ -230,7 +230,7 @@ function rpTagT(id) {
 function rpCite(p) {
   const s = mainSty(); let c = ''; try { c = cite(p, {...ex(), style: s}) || ''; } catch (e) {}
   return (c ? `<div class="rpct" translate="no">${citeHtml(c)}</div>` : '<small class="empty">Este estilo no da una cita para este paper.</small>')
-    + `<small class="rpcs"><span translate="no">${esc(STYLES[s].name)}</span>${p.cites[s] != null ? ' <span>(editada a mano)</span>' : ''}</small><div class="rpgb">${c ? `<button class="sm" data-onclick="rpCopy('cite')" title="Copiar la cita, con cursiva al pegar en Word">Copiar cita</button>` : ''}${p.doi ? `<button class="sm" data-onclick="rpCopy('doi')" title="Copiar el DOI como enlace">Copiar DOI</button>` : ''}<button class="sm" data-onclick="rpCopy('key')" title="Copiar la clave de cita (LaTeX, Typst, Pandoc). Si aún no tiene, se crea y queda fija">Copiar clave</button></div>`;
+    + `<small class="rpcs"><span translate="no">${esc(styName(s))}</span>${p.cites[s] != null ? ' <span>(editada a mano)</span>' : ''}</small><div class="rpgb">${c ? `<button class="sm" data-onclick="rpCopy('cite')" title="Copiar la cita, con cursiva al pegar en Word">Copiar cita</button>` : ''}${p.doi ? `<button class="sm" data-onclick="rpCopy('doi')" title="Copiar el DOI como enlace">Copiar DOI</button>` : ''}<button class="sm" data-onclick="rpCopy('key')" title="Copiar la clave de cita (LaTeX, Typst, Pandoc). Si aún no tiene, se crea y queda fija">Copiar clave</button></div>`;
 }
 async function rpCopy(k) {
   rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p) return;

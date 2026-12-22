@@ -1,5 +1,5 @@
 /* Bienvenida: asistente de la primera carga (js/bienvenida.js). Solo se carga si sale. Colores de la app (--pri, --bg, --fg, --card, --bd), claro y oscuro. */
-dialog#bv{--bvm:color-mix(in srgb,var(--fg) 62%,var(--card));--bvs:color-mix(in srgb,var(--pri) 9%,var(--card));--bvw:#e08a1e;
+dialog#bv{--bvm:color-mix(in srgb,var(--fg) 64%,var(--card));--bvs:color-mix(in srgb,var(--pri) 9%,var(--card));--bvw:#e08a1e;
   width:min(660px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--bd);border-radius:18px;background:var(--card);color:var(--fg);box-shadow:0 20px 60px #0004;overflow:auto;font-family:Inter,system-ui,"Segoe UI",sans-serif}
 dialog#bv::backdrop{background:rgba(22,26,34,.22)}
 :root[data-theme=dark] dialog#bv::backdrop{background:rgba(0,0,0,.45)}
@@ -19,7 +19,7 @@ dialog#bv:focus{outline:none}
 #bv .bvrow{display:flex;gap:14px}#bv .bvrow.bvtop{margin-top:6px}
 #bv .bvc{flex:1 1 0;min-width:0;border:2px solid var(--bd);border-radius:14px;padding:18px 16px;position:relative;background:var(--card);color:var(--fg);display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;line-height:1.35}
 #bv button.bvc{cursor:pointer}#bv button.bvc:hover:not(:disabled){border-color:color-mix(in srgb,var(--pri) 50%,var(--bd))}
-#bv .bvc.sel{border-color:var(--pri);background:var(--bvs)}
+#bv .bvc.sel{border-color:var(--pri);background:var(--bvs);opacity:1}
 #bv .bvc:disabled{opacity:.55;cursor:default}
 #bv .bvc .bve{font-size:calc(28px * var(--fz,1));line-height:1.25}#bv .bvc b{font-size:calc(15.5px * var(--fz,1))}#bv .bvc .bvd{font-size:calc(13px * var(--fz,1));color:var(--bvm);line-height:1.4}
 #bv .bvc .bvoff{font-size:calc(12px * var(--fz,1));color:var(--bvm);font-style:italic}
@@ -49,12 +49,12 @@ dialog#bv:focus{outline:none}
 #bv .bvmini li{padding:9px 14px;border-bottom:1px solid color-mix(in srgb,var(--bd) 50%,var(--card));display:flex;justify-content:space-between;gap:10px}
 #bv .bvmini li:last-child{border:0}#bv .bvmini li.nw{color:var(--pri)}#bv .bvmini li.a{background:var(--bvs);font-weight:600}
 #bv .bvlang{position:absolute;left:20px;top:16px;font-size:calc(12px * var(--fz,1));color:var(--bvm);border:1px solid color-mix(in srgb,var(--bd) 60%,var(--card));border-radius:12px;padding:1px 6px 1px 10px;display:flex;align-items:center;gap:2px}
-#bv .bvlang button{border:0;background:none;color:inherit;padding:2px 4px;font-size:inherit;opacity:.7;cursor:pointer}#bv .bvlang button.on{opacity:1;font-weight:600;color:var(--fg)}
+#bv .bvlang button{border:0;background:none;color:inherit;padding:2px 4px;font-size:inherit;cursor:pointer}#bv .bvlang button.on{opacity:1;font-weight:600;color:var(--fg)}
 #bv .bvdet{font-size:calc(13px * var(--fz,1));color:var(--bvm);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:14px 0 0}
 /* Error de Drive (pantalla 07) */
 dialog#bv.warn{background:color-mix(in srgb,var(--bvw) 8%,var(--card));border-color:color-mix(in srgb,var(--bvw) 45%,var(--bd))}
 #bv.warn .bvc.sel{border-color:var(--bvw);background:var(--card)}
-#bv.warn .bvbtn{background:var(--bvw);border-color:var(--bvw);color:#fff}
+#bv.warn .bvbtn{background:#a35d0d;border-color:#a35d0d;color:#fff}
 /* Ventana estrecha (y móvil): las opciones, una debajo de otra */
 @media(max-width:640px){
   #bv .bvm{padding:22px 18px 18px}#bv .bvrow{flex-direction:column;gap:12px}#bv .bvrow .bvc{flex:none}

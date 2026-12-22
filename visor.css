@@ -99,7 +99,7 @@ html.mv #vwSel{position:fixed;gap:8px}html.mv #vwSel .vwc{width:32px;height:32px
 .ibpl{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:60vh;overflow:auto}.ibpl button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}.ibpl small{opacity:.7}
 html.mv #inbox{margin:6px 0}html.mv .ibt{width:72px;height:96px}html.mv .ibb button{flex:1 1 auto}
 .vwsh .vwpk{margin-left:auto;font-size:calc(12px * var(--fz,1));padding:3px 8px}.vwsh .vwpk.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}.vwsh .vwpk+.vwib{margin-left:4px}
-.vwexp{align-items:center}.vwexp small{color:var(--mut,#666)}.vwexp select{font-size:calc(13px * var(--fz,1));padding:3px 4px;max-width:150px}
+.vwexp{align-items:center}.vwexp small{color:inherit;opacity:.8}.vwexp select{font-size:calc(13px * var(--fz,1));padding:3px 4px;max-width:150px}
 
 /* v39.2 */
 html.mv :is(#vwSide,#epSide){transform:none;visibility:visible;width:auto!important;padding-left:0;overflow:hidden;transition:none}   /* es un <aside>: no le aplica el panel lateral del móvil */
@@ -479,3 +479,4 @@ html.mv #vw.fs .vwtb .vwm small{display:none}html.mv #vw.fs .vwtb .vwm{flex:1 1 
 .citcard .citpg{display:flex;align-items:center;gap:8px}.citcard .citpg input[type=text]{width:92px}.citcard .citpg small{margin-left:auto;opacity:.6;text-align:right}
 .citcard.cfix{position:fixed;left:50%;bottom:24px;transform:translateX(-50%)}
 html.mv .citcard{font-size:calc(15px * var(--fz,1))}html.mv .citcard .citck{min-height:36px}html.mv .citcard.cfix{transform:none;bottom:0}
+.lnsayb .lnsayv{width:auto;max-width:130px;font-size:calc(12px * var(--fz,1));padding:3px 2px}

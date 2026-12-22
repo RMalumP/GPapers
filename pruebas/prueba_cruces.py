@@ -1,6 +1,7 @@
 # Pruebas de los cruces entre funciones (Chromium): el editor abierto mientras se cambia lo mismo desde la ficha, los duplicados, el gestor,
 # «Completar datos» o la tabla de revisión; y los textos con «<» y «>» en todas las salidas.
 import sys, json, os, pathlib
+from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.').resolve()
 n = fail = 0
@@ -68,5 +69,10 @@ with sync_playwright() as pw:
     ev("clipText = CT0; clipHtml = CH0; localStorage.setItem('gp-vw-sz', JSON.stringify({[pdfKey('a1', 3)]: {n: 30}}))"); ev(f"{P}.pdf3.page = 12; rpDraw(true)")
     eq('tercer PDF en la ficha: por dónde vas y «Seguir»', ev("(t => [t.includes('p. 12 de 30'), t.includes('Seguir')])($('#rpIn .rpdcs').textContent)"), [True, True])
     eq('cita de la tarjeta en otro estilo: la función compartida sigue bien', ev("(async () => { let r; const o = clipHtml; clipHtml = async (h, t) => (r = t, true); await copyCardCite('a1', null, 'ieee'); clipHtml = o; return r === citeTxt(cite(db.papers.find(p => p.id === 'a1'), {...ex(), style: 'ieee'})); })()"), True)
+    # ---- el PDF en una pestaña nueva: el tercero y la página
+    seed(); ev("window.URLS = []; window.OP0 = window.open; window.open = u => (URLS.push(JSON.parse(new URL(u, 'https://x.y/').searchParams.get('vw'))), true); 0"); ev("(async () => { VW.pgNext = 7; await vwTabOpen({kind: 'paper', id: 'a1', n: 3}, new File(['x'], 'c.pdf')); })()")
+    u = ev("URLS[0]"); q = ctx.new_page(); lee = lambda o: (q.goto('file://' + str(folder / 'index.html') + '?vw=' + quote(json.dumps(o))), q.evaluate("[VW_TAB.n, VW_TAB.pg, VW_TAB.app]"))[1]
+    eq('pestaña nueva desde la app: el tercer PDF, su página y no «citada en Word»', lee(u), [3, 7, True]); del u['app']
+    eq('… y desde Word sí', lee(u), [3, 7, False]); q.close(); ev("window.open = OP0")
     eq('sin errores de JavaScript', errs, []); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

@@ -177,19 +177,19 @@ async function syUploadFile(tok, id, name, file) {   // siempre reanudable: el a
   if (!u.ok) throw await syHttpErr(u);
   return u.json();
 }
-async function pdfLocal(id) {   // id: clave del hueco (pdfKey). El PDF si este dispositivo puede leerlo ahora sin preguntar
+async function pdfLocal(id, name) {   // id: clave del hueco (pdfKey). El PDF si este dispositivo puede leerlo ahora sin preguntar
   try {
     if (PDF_FILES.has(id)) return PDF_FILES.get(id);
     const h = FSA && (PEND_PDF.get(id) || await idb('readonly', st => st.get('pdf:' + id)).catch(() => null));
     if (h && await h.queryPermission({mode: 'read'}) === 'granted') return await h.getFile();
-    return await pdfKept(id);   // la copia guardada en este navegador (móvil, o descargada de Drive)
+    return await pdfKept(id, name);   // la copia guardada en este navegador (móvil, o descargada de Drive)
   } catch (e) { return null; }
 }
 async function syPdfs(tok, files, m, N, pj = PJ.cur) {
   try {
     const have = new Map(files.filter(f => f.name.startsWith(N.pdf)).map(f => [f.name.slice(N.pdf.length), f])), old = Date.now() - 864e5;
-    if (m.settings.pdfDrive) for (const {key} of pdfSlots(m, false)) {
-      const file = await pdfLocal(key); if (!file || file.size > SY_CFG.pdfMax) continue;
+    if (m.settings.pdfDrive) for (const {key, pf} of pdfSlots(m, false)) {
+      const file = await pdfLocal(key, pf.name); if (!file || file.size > SY_CFG.pdfMax) continue;
       if (PJ.cur !== pj) return;   // cambiaste de proyecto: sigue la próxima vez
       const f = have.get(key), k = `pdfUp:${pj}:${key}`, sig = `${file.size}:${file.lastModified}`, rec = await idb('readonly', st => st.get(k)).catch(() => null);
       if (f && (rec === sig || !rec && +f.size === file.size)) { if (rec !== sig) idb('readwrite', st => st.put(sig, k)).catch(() => {}); continue; }   // ya está en Drive
@@ -743,11 +743,11 @@ async function syLogout(quiet) {
   if (!quiet) toast('Sesión de Google Drive cerrada. Tus datos siguen en este dispositivo y en tu Drive.', [], 5000);
 }
 /* Cerrar sesión y borrar este dispositivo (ordenadores que no son tuyos): primero sube lo pendiente; si no puede, no borra nada.
-   Después cierra la sesión y vacía todo lo de GPapers en este navegador (IndexedDB y los gp-* de localStorage). Tu Google Drive no se toca. */
+   Después cierra la sesión y vacía todo lo de GPaper en este navegador (IndexedDB y los gp-* de localStorage). Tu Google Drive no se toca. */
 async function syLeaveWipe() {
   if (!syOn() || TAB.passive) return;
   const pdf = !db.settings.pdfDrive;
-  if (!await askOk(`Se subirán a Google Drive los cambios pendientes, se cerrará la sesión y se borrará de este navegador todo lo de GPapers: proyectos, ${pdf ? 'PDF guardados aquí (no se suben a tu Drive), ' : ''}copias de seguridad y ajustes. Lo que hay en tu Google Drive no se toca.\nPensado para un ordenador que no es tuyo.`, {ok: 'Cerrar sesión y borrar', danger: true})) return;
+  if (!await askOk(`Se subirán a Google Drive los cambios pendientes, se cerrará la sesión y se borrará de este navegador todo lo de GPaper: proyectos, ${pdf ? 'PDF guardados aquí (no se suben a tu Drive), ' : ''}copias de seguridad y ajustes. Lo que hay en tu Google Drive no se toca.\nPensado para un ordenador que no es tuyo.`, {ok: 'Cerrar sesión y borrar', danger: true})) return;
   toast('Subiendo a Google Drive lo pendiente…', [], 0, 'sy');
   try { await syRun(true, true); await syStoredAll(); }
   catch (e) { syToastOff(); return say('No se ha borrado nada: no se pudo subir lo pendiente a Google Drive. ' + syErr(e)); }
@@ -757,7 +757,7 @@ async function syLeaveWipe() {
   await syLogout(true);
   const e = await appWipe(); if (e) say(`Se ha cerrado la sesión, pero no se pudieron borrar los datos de este navegador (${e.name || 'IndexedDB'}). Bórralos desde los ajustes del navegador.`);
 }
-async function appWipe() {   // vacía todo lo de GPapers en este navegador y vuelve a empezar; si no puede, devuelve el error y no borra nada
+async function appWipe() {   // vacía todo lo de GPaper en este navegador y vuelve a empezar; si no puede, devuelve el error y no borra nada
   const was = dirty; BOOTED = false; RELOADING = true; clearTimeout(tSes); clearTimeout(tUi); clearTimeout(timer); clearTimeout(SY.tm); clearTimeout(SY.exp);   // a partir de aquí no se guarda nada más
   try { await idb('readwrite', st => st.clear()); }
   catch (e) { BOOTED = true; RELOADING = false; dirty = was; sessionSoon(); uiSoon(); return e || Error('IndexedDB'); }

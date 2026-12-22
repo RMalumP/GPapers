@@ -139,6 +139,7 @@ function validate(d) {
   [...d.tags, ...d.sections].forEach(x => { if (x.rk == null) return; x.rk = x.rk && typeof x.rk === 'object' && !Array.isArray(x.rk) ? Object.fromEntries(Object.entries(x.rk).filter(([, v]) => typeof v === 'string' && v).map(([k, v]) => [idFix(k), v])) : {}; if (!Object.keys(x.rk).length) delete x.rk; });
   const sIn = d.settings && typeof d.settings === 'object' ? d.settings : {};
   d.settings = {...defSettings(), ...sIn, shortcuts: {...SC_DEF}};
+  if (['Papers', 'GPapers'].includes(d.settings.appName)) d.settings.appName = 'GPaper';   // v0.66: los nombres de serie anteriores
   d.settings.export = {...defSettings().export, ...(sIn.export && typeof sIn.export === 'object' ? sIn.export : {})};
   setFix(d.settings.export, EX_SPEC);
   if (typeof sIn.rlLog !== 'boolean') d.settings.rlLog = !!sIn.showStats;   // v0.40.92: guardar lo que se lee va aparte del botón; antes iban juntos
@@ -183,7 +184,7 @@ async function pjReload() {   // vuelve a leer el archivo del proyecto (Chrome p
   } catch (e) { say('No se pudo leer el archivo: ' + e.message); }
 }
 async function writeTo(h, text) { const w = await h.createWritable(); await w.write(text); await w.close(); }   // el archivo solo cambia al cerrar: escritura segura
-function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 /* CSV para hojas de cálculo: con BOM (tildes en Excel) y «;» donde el decimal es la coma. Lo que Excel tomaría por una fórmula lleva un apóstrofo delante. */
 const csvText = (rows, sep = (1.5).toLocaleString().includes(',') ? ';' : ',') => '\ufeff' + rows.map(r => r.map(v => { let s = String(v ?? '').replace(/\r\n?/g, '\n'); if (/^[=+\-@\t]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";,\n\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(sep)).join('\r\n') + '\r\n';
 async function save(asNew) {

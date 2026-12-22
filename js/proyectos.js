@@ -38,10 +38,10 @@ async function psGo(tid) {
     const fix = t => [...idMap].reduce((s, [a, b]) => a === b ? s : s.split(`[[p:${a}]]`).join(`[[p:${b}]]`), String(t ?? '')); p.general = fix(p.general); p.notes.forEach(n => n.content = fix(n.content));
     for (const n of PDF_N) { const pf = p[pdfF(n)]; if (!pf) continue; const ok = pdfKey(old, n), nk = pdfKey(p.id, n);   // el PDF, también en el otro proyecto
       if (nk !== ok) delete pf.vid;   // copia: su propia copia en el Drive normal
-      const f = await pdfLocal(ok) || await pdfFromDrive(ok, pf.name, true); if (!f) continue;
+      const f = await pdfLocal(ok, pf.name) || await pdfFromDrive(ok, pf.name, true); if (!f) continue;
       const h = FSA && await idb('readonly', st => st.get('pdf:' + ok)).catch(() => null);
       if (nk !== ok) { PDF_FILES.set(nk, f); if (h) await idb('readwrite', st => st.put(h, 'pdf:' + nk)).catch(() => {}); }
-      if (!h && !await pdfKept(nk)) pdfKeep(nk, f); }   // copia en el navegador: el otro proyecto la sube a su carpeta de Drive
+      if (!h && !await pdfKept(nk, pf.name)) pdfKeep(nk, f); }   // copia en el navegador: el otro proyecto la sube a su carpeta de Drive
     d.papers.push(p);
   }
   await bkTake('Antes de ' + (mode === 'move' ? 'mover' : 'copiar') + ' papers a «' + tp.name + '»', true);
@@ -137,7 +137,7 @@ const pjDrop = id => { const N = syNames(id); return idb('readwrite', st => { ['
 function pjShow() {
   instShow();   // el botón Instalar depende del ajuste de cada proyecto
   const p = pjCur(), i = $('#pjName'); if (!p || !i) return;
-  if (document.activeElement !== i) i.value = p.name; i.size = Math.max(6, i.value.length + 1); document.title = p.name + ' · Gestor de papers';
+  if (document.activeElement !== i) i.value = p.name; i.size = Math.max(6, i.value.length + 1); document.title = p.name + ' · GPaper';
 }
 const pjIdle = () => new Promise(ok => { const t = () => SY.busy ? setTimeout(t, 100) : ok(); t(); });   // espera a que termine la sincronización en curso
 async function pjLeave() {   // antes de cambiar de proyecto: lo pendiente se guarda en su archivo (con autoguardado), se sube a Drive y queda su copia de trabajo

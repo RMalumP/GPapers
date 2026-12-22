@@ -44,9 +44,9 @@ function toast(msg, acts = [], ms = 8000, tag = '') {   // tag: 'sy' = aviso de 
   t.dataset.tag = tag; t.onclick = e => { const b = e.target.closest('button'); if (!b) return; t.hidden = true; if (b.dataset.x == null) acts[+b.dataset.i].fn(); };   // un botón del aviso lo cierra
   if (ms) t.tm = setTimeout(() => t.hidden = true, ms);
 }
-async function forgetAppData() {   // todo lo de GPapers en este navegador: IndexedDB entera y los gp-* (también la sesión de Google Drive)
+async function forgetAppData() {   // todo lo de GPaper en este navegador: IndexedDB entera y los gp-* (también la sesión de Google Drive)
   const n = PJ.list.filter(p => !p.remote).length;
-  if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} y todo lo demás de GPapers: PDF guardados aquí y su texto, copias de seguridad y ajustes.${syOn() ? ' También se cerrará la sesión de Google Drive.' : ''} Tus archivos JSON y lo que hay en tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`, {ok: 'Borrar los datos', danger: true})) return;
+  if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} y todo lo demás de GPaper: PDF guardados aquí y su texto, copias de seguridad y ajustes.${syOn() ? ' También se cerrará la sesión de Google Drive.' : ''} Tus archivos JSON y lo que hay en tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`, {ok: 'Borrar los datos', danger: true})) return;
   if (syAuto() && dirty && !SY.busy) await syRun(false);   // sube lo último antes de salir, como al cerrar la sesión
   await pjIdle(); const e = await appWipe();   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
   if (e) { console.warn('forgetAppData', e); toast(`No se pudieron borrar los datos de este navegador (${e.name || e.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000); }
