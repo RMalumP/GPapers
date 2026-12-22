@@ -154,6 +154,7 @@ function cfgBodies() {
     + cChk(c.showStats, "rlCfgShow(this.checked)", '📊 Botón de estadísticas de lectura', 'En la barra lateral (y en ⋯ de la barra en modo Carpetas). Solo enseña lo guardado.')
     + cChk(c.rlLog, "setCfg('rlLog', this.checked)", '⏱ Guardar el tiempo y las páginas que lees', 'Se puede guardar aunque el botón esté oculto. Apagado, no se guarda nada mientras lees.')),
     no: cfgBlk('cite', 'Citas', sel('Estilo de cita principal', 'También es el de «Exportar» al elegirlo aquí, y decide qué campos salen en el modo Sencillo de «Datos».', 'setMainStyle(this.value)', [], '').replace('</select>', styOpts(mainSty()) + '</select>')
+    + ci(detUI(mainSty(), 'cfg'))
     + sel('Formato de «❝ Como cita»', 'Al copiar un subrayado del visor o una nota como cita: el texto entre comillas con la cita en el texto del estilo principal y la página. Para LaTeX, Typst y Markdown se usa la clave de cita (se fija al copiar).', "setCfg('citeFmt', this.value)", CITE_FMTS.map(([k, t]) => [k, esc(t)]), c.citeFmt)
     + cChk(c.citeOnlyMain, "setCfg('citeOnlyMain', this.checked)", 'En «Cita», solo el estilo principal', 'Si no, salen todos, con el principal primero.')
     + cChk(c.export.inText, 'setInText(this.checked)', 'En «Cita», también la cita en el texto y las notas (Chicago)')
@@ -435,9 +436,14 @@ async function ctDel() {
   for (const s of db.settings.customStyles) delete s.tpl[k];
   db.settings.customTypes = db.settings.customTypes.filter(x => x.id !== c.id); CTS.id = ''; ctTouch(); syncStyles(db.settings.customStyles, db.settings.export); render(); drawCfg();
 }
+const TY_KEEP = {id: '', venue: ''};   // el título del libro, por si se vuelve de «Libro» a «Capítulo»
+function typeMove(a, b) {   // «venue» es la editorial en un libro y el título del libro en un capítulo: al cambiar de tipo, cada dato va a su campo
+  const part = t => t === 'capitulo' || t === 'congreso';
+  if (a === 'libro' && part(b) && D.venue && !D.publisher) { D.publisher = D.venue; D.venue = TY_KEEP.id === D.id ? TY_KEEP.venue : ''; }
+  else if (part(a) && b === 'libro' && D.publisher) { TY_KEEP.id = D.id; TY_KEEP.venue = D.venue; D.venue = D.publisher; D.publisher = ''; } }
 function typeChange(v) {   // desplegable «Tipo» del paper; la última opción crea un tipo propio al vuelo
   if (v === '__new') { const c = ctNew(); D.type = 'ct_' + c.id; CFG_OPEN.add('ct'); drawD(); openCfg('no'); return; }
-  D.type = v; drawD();
+  typeMove(baseT(D.type), baseT(v)); D.type = v; drawD();
 }
 $('#cfg').addEventListener('close', () => { if ($('#dlg').open) drawD(); });   // al volver del editor de tipos, el formulario se pone al día
 const CFG_OPEN = new Set();   // apartados de Configuración desplegados (se conservan al redibujar)

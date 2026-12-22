@@ -2,6 +2,24 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.44.0: repaso completo de los estilos de cita y submenú «Detalles»
+
+**🎛 Detalles**: un desplegable con lo que se puede poner, quitar o cambiar en cada estilo. Está en la pestaña Cita (debajo de cada cita), en Exportar y en Configuración, y vale también para Word. «Volver a lo de serie» lo deja como estaba. Las variantes de un estilo (APA, Vancouver, Chicago, UNE) salen aquí: en los selectores, cada estilo sale una sola vez.
+
+- **APA 7**: fecha completa «(2020, 4 de marzo)» o «(4 de marzo de 2020)», «y» o «&», la palabra «Artículo» antes del número de artículo. Congresos con todos sus días, ponencias en actas como capítulo, y sin repetir la editorial o el sitio cuando es la propia autora.
+- **Chicago**: 18.ª edición de serie (sin lugar de edición; con más de 6 autores, 3 y «et al.»). La 17.ª se elige en Detalles.
+- **IEEE**: «doi: …», meses abreviados, «Art. no.» y fecha de acceso en las webs.
+- **Vancouver**: mes de los artículos, sin espacio entre la fecha y el volumen, congresos con sus fechas.
+- **MLA**: enlace y fecha en la legislación, versión y repositorio en los conjuntos de datos, patentes con su país.
+- **UNE-ISO 690**: según la guía de la Universidade da Coruña. ISBN e ISSN, preprints, vídeos en línea con su distribuidor, traductor, editores, volumen y director de la tesis; el volumen, sin negrita.
+- **Autores**: persona o entidad, autor por autor, con un clic en la ficha. Entidades con comas en el nombre («Ministerio de Sanidad, Consumo y Bienestar Social»), sufijos Jr. y III, y libros editados con los editores en el lugar del autor (en la lista, en el texto y al ordenar).
+- **Tipos nuevos**: preprint, artículo de magacín, reseña y entrevista publicada. **Campos nuevos**: traductores, editores en libros y congresos, edición y volumen en capítulos, colección en libros, número de artículo, último día del congreso, director de la tesis y estado («en prensa», «publicado antes en línea»).
+- Citas en inglés: tipo de tesis y designaciones traducidos; comillas dentro de un título entre comillas, simples.
+- Avisos: qué dato importante falta para el estilo elegido; en Exportar, los de tipos poco cubiertos van plegados.
+- Al pasar de «Libro» a «Capítulo» (o al revés), la editorial va a su campo.
+- BibTeX, RIS, CSL-JSON y CrossRef traen y llevan los campos y tipos nuevos.
+- Las citas editadas a mano no cambian.
+
 ## v0.43.0: más rápida con bibliotecas grandes y repaso visual
 
 **Velocidad** (medido con 1000 papers de prueba, en un ordenador y en un móvil simulado con el procesador 4 veces más lento):

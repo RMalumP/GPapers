@@ -763,7 +763,7 @@ const PART = /^((de|del|la|las|los|van|von|der|den|di|da|du|le|el)\s+)+/i;   // 
 let EXS = 'vis';   // alcance elegido: sel | vis | all
 function sortKeyOf(p, particles) {   // clave de orden: la manual del paper o, si no hay, el primer apellido (sin partículas si se pide)
   const k = p.sortKey?.trim(); if (k) return k;
-  const a = pAuth(p.authors.slice(0, 1), p.authorType)[0]?.l || (OWN(p) ? noAbbr(p.venue) : '') || p.title;   // una entidad se ordena por su nombre completo
+  const a = pAuthP(p)[0]?.l || (OWN(p) ? noAbbr(p.venue) : '') || p.title;   // una entidad se ordena por su nombre completo
   return particles ? a.replace(PART, '') : a;
 }
 const citOpt = () => { const n = db.papers.filter(p => p.cited).length; if (!n && EXS === 'cit') EXS = 'vis'; return n ? `<option value="cit" ${EXS === 'cit' ? 'selected' : ''}>❝ Solo los citados (${n})</option>` : ''; };   // v40.12
@@ -833,21 +833,24 @@ function docxPack(bodyXml) {   // paquete .docx mínimo con el cuerpo dado (Time
 }
 const wordDoc = (L, o) => `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Bibliografía</title></head><body>${exHtml(L, o)}</body></html>`;
 /* ---- CSL-JSON (el formato de Zotero, Mendeley, Pandoc y citeproc) ---- */
-const CSLT = {articulo: 'article-journal', libro: 'book', capitulo: 'chapter', congreso: 'paper-conference', tesis: 'thesis', web: 'webpage', prensa: 'article-newspaper', blog: 'post-weblog', informe: 'report',
+const CSLT = {preprint: 'article', magacin: 'article-magazine', resena: 'review', entrevista: 'interview', articulo: 'article-journal', libro: 'book', capitulo: 'chapter', congreso: 'paper-conference', tesis: 'thesis', web: 'webpage', prensa: 'article-newspaper', blog: 'post-weblog', informe: 'report',
   norma: 'standard', patente: 'patent', mapa: 'map', dataset: 'dataset', software: 'software', basedatos: 'dataset', audiovisual: 'motion_picture', audio: 'song', redsocial: 'post', ia: 'software',
   diccionario: 'entry-dictionary', presentacion: 'speech', personal: 'personal_communication', legislacion: 'legislation', jurisprudencia: 'legal_case'};
-const CSL_PUB = new Set(['libro', 'tesis', 'informe', 'norma', 'patente', 'mapa', 'software', 'ia', 'presentacion']);   // en estos, «Revista / editorial» es la editorial o institución
-const cslName = (p, a) => p.authorType === 'entidad' || !String(a).includes(',') ? {literal: a} : {family: a.split(',')[0].trim(), given: a.split(',').slice(1).join(',').trim()};
+const CSL_PUB = new Set(['libro', 'tesis', 'informe', 'norma', 'patente', 'mapa', 'software', 'ia', 'presentacion', 'preprint']);   // en estos, «Revista / editorial» es la editorial o institución
+const cslName = (p, a) => { if (isEnt(a, p.authorType, p.auKind)) return {literal: a}; const n = parse([a])[0]; return n.g ? {family: n.l, given: n.g, ...n.s ? {suffix: n.s} : {}} : {literal: a}; };
 const cslDate = (y, d) => okDate(d) ? {'date-parts': [d.split('-').map(Number)]} : +y ? {'date-parts': [[+y]]} : undefined;
 function cslItem(p) {
   p = effP(p); const ty = p.type, o = {id: p.id, type: CSLT[ty] || 'document', title: p.title};
   const au = p.authorType === 'sin_autor' ? [] : p.authors; if (au.length) o.author = au.map(a => cslName(p, a));
-  if (p.editors?.length) o.editor = p.editors.map(a => cslName({}, a));
+  if (p.editors?.length) o.editor = p.editors.map(a => cslName({}, a)); if (p.translators?.length) o.translator = p.translators.map(a => cslName({}, a));
   const is = cslDate(p.year, p.pubDate); if (is) o.issued = is; if (/^\d{1,4}$/.test(String(p.origYear || '').trim())) o['original-date'] = {'date-parts': [[+p.origYear]]}; if (okDate(p.accessed)) o.accessed = cslDate(0, p.accessed);
   if (p.venue) o[CSL_PUB.has(ty) ? 'publisher' : 'container-title'] = p.venue;
   if (p.publisher && !o.publisher) o.publisher = p.publisher;
   const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', ecli: 'authority', shorthand: 'title-short'};
   for (const [k, c] of Object.entries(f)) if (p[k]) o[c] = String(p[k]);
+  if (p.articleNum && ty === 'articulo') o.number = String(p.articleNum); if (p.series) o['collection-title'] = p.series; if (p.seriesNumber) o['collection-number'] = String(p.seriesNumber);
+  if (p.status) o.status = p.status === 'prensa' ? 'in press' : 'advance online publication'; if (ty === 'resena' && p.about) o['reviewed-title'] = p.about; if (ty === 'entrevista' && p.about) o.interviewer = [cslName({}, p.about)];
+  if (ty === 'congreso' && okDate(p.dateEnd) && okDate(p.pubDate)) o['event-date'] = {'date-parts': [p.pubDate, p.dateEnd].map(d => d.split('-').map(Number))};
   if (p.doi) o.DOI = p.doi; if (/^https?:/i.test(p.url || '')) o.URL = p.url;
   return o;
 }
@@ -863,13 +866,13 @@ function keysFix() {
   for (const [id, k] of BIB_KEYS) { const p = db.papers.find(q => q.id === id); if (p && !p.key && KEY_RX.test(k) && !used.has(k.toLowerCase())) { p.key = k; used.add(k.toLowerCase()); n++; } }
   if (n) markDirty(); return n;
 }
-const RISK = {articulo: 'JOUR', libro: 'BOOK', capitulo: 'CHAP', congreso: 'CONF', tesis: 'THES', web: 'ELEC', prensa: 'NEWS', blog: 'BLOG', informe: 'RPRT', norma: 'STAND', patente: 'PAT', mapa: 'MAP', dataset: 'DATA', software: 'COMP', basedatos: 'DBASE', audiovisual: 'VIDEO', audio: 'SOUND', redsocial: 'GEN', ia: 'GEN', diccionario: 'DICT', presentacion: 'SLIDE', personal: 'PCOMM', legislacion: 'STAT', jurisprudencia: 'CASE'};
-const RISV = {libro: 'PB', tesis: 'PB', capitulo: 'T2', congreso: 'T2', web: 'T2', blog: 'T2', diccionario: 'T2', informe: 'PB', norma: 'PB', patente: 'PB', mapa: 'PB', dataset: 'PB', software: 'PB', basedatos: 'PB', audiovisual: 'PB', audio: 'PB', redsocial: 'PB', ia: 'PB', presentacion: 'PB', personal: 'PB', legislacion: 'PB', jurisprudencia: 'PB'};   // etiqueta RIS donde va «venue» (por defecto JO)
+const RISK = {preprint: 'UNPB', magacin: 'MGZN', resena: 'JOUR', entrevista: 'JOUR', articulo: 'JOUR', libro: 'BOOK', capitulo: 'CHAP', congreso: 'CONF', tesis: 'THES', web: 'ELEC', prensa: 'NEWS', blog: 'BLOG', informe: 'RPRT', norma: 'STAND', patente: 'PAT', mapa: 'MAP', dataset: 'DATA', software: 'COMP', basedatos: 'DBASE', audiovisual: 'VIDEO', audio: 'SOUND', redsocial: 'GEN', ia: 'GEN', diccionario: 'DICT', presentacion: 'SLIDE', personal: 'PCOMM', legislacion: 'STAT', jurisprudencia: 'CASE'};
+const RISV = {preprint: 'PB', libro: 'PB', tesis: 'PB', capitulo: 'T2', congreso: 'T2', web: 'T2', blog: 'T2', diccionario: 'T2', informe: 'PB', norma: 'PB', patente: 'PB', mapa: 'PB', dataset: 'PB', software: 'PB', basedatos: 'PB', audiovisual: 'PB', audio: 'PB', redsocial: 'PB', ia: 'PB', presentacion: 'PB', personal: 'PB', legislacion: 'PB', jurisprudencia: 'PB'};   // etiqueta RIS donde va «venue» (por defecto JO)
 const ris = L => L.map(effP).map(p => { const ty = p.type, pg = /^(.+?)\s*[-–—]\s*(.+)$/.exec(String(p.pages || '')) || [0, p.pages || ''], dd = d => d.replace(/-/g, '/') + '/';
-  return ['TY  - ' + (RISK[ty] || 'GEN'), ...(p.authorType === 'sin_autor' ? [] : p.authors.map(a => 'AU  - ' + a)), ...(p.editors || []).map(e => 'A2  - ' + e), 'TI  - ' + p.title, p.year && 'PY  - ' + p.year, /^\d{1,4}$/.test(String(p.origYear || '').trim()) && 'OP  - ' + String(p.origYear).trim(), okDate(p.pubDate) && 'DA  - ' + dd(p.pubDate),
-    p.venue && `${RISV[ty] || 'JO'}  - ${p.venue}`, ['capitulo', 'congreso'].includes(ty) && p.publisher && 'PB  - ' + p.publisher, ty === 'jurisprudencia' && p.publisher && 'DB  - ' + p.publisher, ty === 'articulo' && p.volume && 'VL  - ' + p.volume, ty === 'articulo' && p.issue && 'IS  - ' + p.issue,
+  return ['TY  - ' + (ty === 'articulo' && p.status === 'prensa' ? 'INPR' : RISK[ty] || 'GEN'), ...(p.authorType === 'sin_autor' ? [] : p.authors.map(a => 'AU  - ' + a)), ...(p.editors || []).map(e => 'A2  - ' + e), ...(p.translators || []).map(e => 'A4  - ' + e), shows('advisor', ty) && p.advisor && 'A3  - ' + p.advisor, 'TI  - ' + p.title, p.year && 'PY  - ' + p.year, /^\d{1,4}$/.test(String(p.origYear || '').trim()) && 'OP  - ' + String(p.origYear).trim(), okDate(p.pubDate) && 'DA  - ' + dd(p.pubDate),
+    p.venue && `${RISV[ty] || 'JO'}  - ${p.venue}`, ['capitulo', 'congreso'].includes(ty) && p.publisher && 'PB  - ' + p.publisher, ty === 'jurisprudencia' && p.publisher && 'DB  - ' + p.publisher, shows('volume', ty) && p.volume && 'VL  - ' + p.volume, shows('issue', ty) && p.issue && 'IS  - ' + p.issue, shows('articleNum', ty) && p.articleNum && 'C7  - ' + p.articleNum, shows('about', ty) && p.about && 'C4  - ' + p.about, shows('dateEnd', ty) && okDate(p.dateEnd) && 'C5  - ' + p.dateEnd,
     shows('pages', ty) && pg[1] && 'SP  - ' + pg[1], shows('pages', ty) && pg[2] && 'EP  - ' + pg[2], shows('place', ty) && p.place && 'CY  - ' + p.place,
-    shows('edition', ty) && p.edition && 'ET  - ' + p.edition, shows('subtype', ty) && p.subtype && 'M3  - ' + p.subtype, shows('authorRole', ty) && p.authorRole && 'C1  - ' + p.authorRole, shows('userHandle', ty) && p.userHandle && 'C2  - ' + p.userHandle, shows('docNumber', ty) && p.docNumber && 'M1  - ' + p.docNumber, shows('abbr', ty) && p.abbr && 'J2  - ' + p.abbr, shows('ecli', ty) && p.ecli && 'C3  - ' + p.ecli, ty === 'legislacion' && p.issue && 'IS  - ' + p.issue, ['redsocial', 'ia'].includes(ty) && 'N1  - gestor:' + ty, ty === 'tesis' && p.thesisType && 'M3  - ' + p.thesisType, shows('isbn', ty) && p.isbn && 'SN  - ' + p.isbn, shows('issn', ty) && p.issn && 'SN  - ' + p.issn, shows('series', ty) && p.series && 'T3  - ' + p.series, shows('seriesNumber', ty) && p.seriesNumber && 'IS  - ' + p.seriesNumber, shows('conferencePlace', ty) && p.conferencePlace && 'AD  - ' + p.conferencePlace,
+    shows('edition', ty) && p.edition && 'ET  - ' + p.edition, shows('subtype', ty) && p.subtype && 'M3  - ' + p.subtype, shows('authorRole', ty) && p.authorRole && 'C1  - ' + p.authorRole, shows('userHandle', ty) && p.userHandle && 'C2  - ' + p.userHandle, shows('docNumber', ty) && p.docNumber && 'M1  - ' + p.docNumber, shows('abbr', ty) && p.abbr && 'J2  - ' + p.abbr, shows('ecli', ty) && p.ecli && 'C3  - ' + p.ecli, ['redsocial', 'ia', 'resena', 'entrevista'].includes(ty) && 'N1  - gestor:' + ty, ty === 'tesis' && p.thesisType && 'M3  - ' + p.thesisType, shows('isbn', ty) && p.isbn && 'SN  - ' + p.isbn, shows('issn', ty) && p.issn && 'SN  - ' + p.issn, shows('series', ty) && p.series && 'T3  - ' + p.series, shows('seriesNumber', ty) && p.seriesNumber && 'IS  - ' + p.seriesNumber, shows('conferencePlace', ty) && p.conferencePlace && 'AD  - ' + p.conferencePlace,
     p.doi && 'DO  - ' + normDoi(p.doi), p.url && 'UR  - ' + p.url, p.accessed && 'Y2  - ' + dd(p.accessed), 'ER  - '].filter(Boolean).join('\r\n'); }).join('\r\n\r\n');
 function openEx() {   // ventana emergente de exportación; se cierra con un clic fuera
   const o = ex(); if (!STYLES[o.style]) o.style = 'apa'; if (!EXF[o.fmt]) o.fmt = 'txt'; if (!EXO[o.order]) o.order = 'auto';
@@ -888,7 +891,6 @@ function exSet(k, v, quiet) {   // las opciones se recuerdan en el JSON (sin cre
 const dfOpts = () => { const t = new Date(), d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;   // formatos de la fecha de consulta, con la fecha de hoy de ejemplo (antes, una fija que parecía la de verdad)
   return {long: `Larga (${fdate(d, {dateFmt: 'long', lang: 'es'})})`, dmy: `Corta (${fdate(d, {dateFmt: 'dmy'})})`, iso: `ISO (${d})`}; };
 const DF_NAME = {long: 'larga', dmy: 'corta', iso: 'ISO'};
-const exVan = s => /^vancouver/.test(s) || !!STYLES[s]?.custom, exApa = s => /^apa|^derecho$/.test(s) || !!STYLES[s]?.custom;
 function exUI() {
   const o = ex(), tl = isTl(o.fmt), St = STYLES[o.style] || {};
   const sel = (k, opts, cur) => `<select data-onchange="exSet('${k}',this.value)">${Object.entries(opts).map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -901,13 +903,13 @@ function exUI() {
       ${tl ? `<label>Idioma de los conectores${St.fixedLang ? `<select disabled><option>${St.fixedLang === 'en' ? 'English (fijo en este estilo)' : 'Español (fijo en este estilo)'}</option></select>` : sel('lang', LG, o.lang)}</label><label>Fecha de consulta${sel('dateFmt', DF, o.dateFmt)}</label>` : ''}
       ${tl && isNum(o) ? `<label>Formato de la numeración${sel('numFmt', {auto: 'Según el estilo', dot: '1.', br: '[1]', par: '(1)'}, o.numFmt)}</label>` : ''}
       ${tl ? `<label>Título del documento<input value="${esc(o.title)}" placeholder="Referencias" data-oninput="exSet('title',this.value,1)"></label>` : ''}
-      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (exVan(o.style) ? chk('vanAll', 'Listar todos los autores', 'Vancouver: por defecto, los 6 primeros y «et al.».') : '') + (exApa(o.style) ? chk('ppChap', '«pp.» antes de las páginas de un capítulo', 'APA: «En J. Pérez (Ed.), Título (pp. 73-98)».') : '') + (St.dis ? chk('disamb', 'Distinguir obras del mismo autor y año (2020a, 2020b)') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
+      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
   $('#exOpts').innerHTML = `<div class="grid exmain">
     <label>Papers<select data-onchange="exsSet(this.value)"><option value="sel" ${EXS === 'sel' ? 'selected' : ''}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <label>Formato${sel('fmt', Object.fromEntries(Object.entries(EXF).map(([k, v]) => [k, v[0]])), o.fmt)}</label>
-    ${tl ? `<label class="w"><span class="lt">Estilo de cita${hlp((St.note ? St.note + ' ' : '') + BASADO)}</span><select data-onchange="exSet('style',this.value)">${styOpts(o.style)}</select></label>` : ''}
-    ${warns.length ? `<small class="w exwarn">${warns.map(w => '⚠ ' + esc(w)).join('<br>')}</small>` : ''}</div>
-    <details class="cs exmore" ${CFG_OPEN.has('exmore') ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'exmore',this.open)"><summary>Más opciones <small class="exsum">${esc(sum)}</small></summary><div class="csb">${more}</div></details>`;
+    ${tl ? `<label class="w"><span class="lt">Estilo de cita${hlp((St.note ? St.note + ' · ' : '') + BASADO)}</span><select data-onchange="exSet('style',this.value)">${styOpts(o.style)}</select></label>` : ''}
+    ${(W => warns.length > 2 ? `<details class="w exwarn" ${CFG_OPEN.has('exwarn') ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'exwarn',this.open)"><summary><small>⚠ Conviene revisar ${warns.length} tipos de documento que la guía de este estilo no detalla</small></summary><small>${W}</small></details>` : warns.length ? `<small class="w exwarn">${W}</small>` : '')(warns.map(w => '⚠ ' + esc(w)).join('<br>'))}</div>
+    <details class="cs exmore" ${CFG_OPEN.has('exmore') ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'exmore',this.open)"><summary>Más opciones <small class="exsum">${esc(sum)}</small></summary><div class="csb">${more}</div></details>${tl ? detUI(o.style, 'ex') : ''}`;
 }
 function drawEx() {
   const o = ex(), L = exList();

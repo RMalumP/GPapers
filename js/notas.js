@@ -158,14 +158,14 @@ let CITE_SEL = '';   // estilo de cita mostrado en «Ver todo»
 const mainSty = () => STYLES[db.settings.mainStyle] ? db.settings.mainStyle : 'apa';   // estilo de cita principal (Configuración); si se borró un estilo propio, APA
 const citeSel = () => STYLES[CITE_SEL] ? CITE_SEL : mainSty();
 const ALWAYS_F = ['url', 'venue', 'doi', 'accessed'];   // campos de «Datos» que salen en todos los tipos (los demás, según shows)
-const PROBE_V = {url: 'https://ejemplo.org/a', doi: '10.1234/abc', accessed: '2024-05-06', pubDate: '2020-03-04', editors: ['Gómez, Luis'], thesisType: THESIS[0], pages: '11-22', volume: '7', issue: '3', edition: '2.ª', place: 'Madrid', conferenceDates: '1-3 de junio'};
+const PROBE_V = {url: 'https://ejemplo.org/a', doi: '10.1234/abc', accessed: '2024-05-06', pubDate: '2020-03-04', dateEnd: '2020-03-06', status: 'online', editors: ['Gómez, Luis'], translators: ['Sanz, Leo'], thesisType: THESIS[0], pages: '11-22', volume: '7', issue: '3', edition: '2.ª', place: 'Madrid', conferenceDates: '1-3 de junio'};
 function relFields(p, st = mainSty()) {   // campos que el estilo usa para el tipo de p: se prueba la cita vaciando cada uno en un paper completo y rellenándolo en uno mínimo
-  const S = STYLES[st], F = [...ALWAYS_F, ...STR_F, 'editors'].filter(k => k !== 'origYear' && (ALWAYS_F.includes(k) || shows(k, p.type)));   // el año original sale en todos los estilos: se queda en «Mostrar todos los campos» salvo que tenga datos
-  const val = k => PROBE_V[k] ?? 'Zq' + k, nil = k => k === 'editors' ? [] : '';
+  const S = STYLES[st], F = [...ALWAYS_F, ...STR_F, 'editors', 'translators'].filter(k => k !== 'origYear' && (ALWAYS_F.includes(k) || shows(k, p.type)));   // el año original sale en todos los estilos: se queda en «Mostrar todos los campos» salvo que tenga datos
+  const val = k => PROBE_V[k] ?? 'Zq' + k, nil = k => k === 'editors' || k === 'translators' ? [] : '';
   const cite = x => { try { return (S.fn(x, ex()) || '') + JSON.stringify(S.inText?.(x, ex(), '') || []); } catch { return ''; } };   // también la cita en el texto (abreviaturas)
   const min = {...p, cites: {}, linkMode: 'auto', hideAccessed: false, authorType: 'auto', title: 'Título de prueba', authors: ['Pérez, Ana'], year: 2020, ...Object.fromEntries(F.map(k => [k, nil(k)]))};
   const full = {...min, ...Object.fromEntries(F.map(k => [k, val(k)]))}, c0 = cite(min), c1 = cite(full);
-  const R = new Set(F.filter(k => cite({...full, [k]: nil(k)}) !== c1 || cite({...min, [k]: val(k)}) !== c0));
+  const R = new Set(F.filter(k => cite({...full, [k]: nil(k)}) !== c1 || cite({...min, [k]: val(k)}) !== c0 || (k === 'dateEnd' && cite({...min, pubDate: '2020-03-04', dateEnd: '2020-03-06'}) !== cite({...min, pubDate: '2020-03-04'}))));
   return R.size ? R : new Set(F);   // si el estilo no da cita para este tipo, se ve todo
 }
 const CITE_OPEN = new Set();   // secciones de estilos abiertas en la pestaña Cita
@@ -195,6 +195,24 @@ function citeCmd(cmd) {   // Cursiva o negrita en la cita con el foco (o en la p
   if (!el.contains(getSelection().anchorNode)) el.focus();
   document.execCommand('styleWithCSS', false, false); document.execCommand(cmd); el.dispatchEvent(new Event('input'));
 }
+/* ---- «Detalles»: lo que se puede poner, quitar o cambiar en cada estilo (STY_OPT, en js/citas.js). El mismo desplegable en la pestaña Cita (debajo de cada estilo),
+   en Exportar › Más opciones y en Configuración; los cambios valen para toda la biblioteca y también para Word. w: dónde está ('cite', 'ex' o 'cfg') ---- */
+const detN = (st, o = ex()) => styOptsOf(st, o).filter(x => so({ppChap: true, ...o}, x.k) !== detDef(x)).length;   // cuántas se han cambiado
+const detDef = x => x.k === 'ppChap' ? true : x.t === 'b' ? false : x.t === 't' ? true : Object.keys(x.t)[0];
+function detRows(st, w, variants = true) {
+  const o = ex(), A = styOptsOf(st, o), V = variants && styVar(st), n = detN(st, o), own = A.filter(x => !x.k.startsWith('opt')), gen = A.filter(x => x.k.startsWith('opt'));
+  const row = x => typeof x.t === 'string' ? `<label class="detr"><input type="checkbox" ${so({ppChap: true, ...o}, x.k) ? 'checked' : ''} data-onchange="detSet('${x.k}',this.checked,'${w}')"><span class="ckt">${x.l}${x.h ? hlpB(x.h) : ''}</span>${x.h ? hlpT(x.h) : ''}</label>`
+    : `<label class="detr dets"><span>${x.l}</span><select data-onchange="detSet('${x.k}',this.value,'${w}')">${Object.entries(x.t).map(([v, t]) => `<option value="${v}" ${v === so(o, x.k) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  return `<div class="det">${V ? `<label class="detr dets"><span>Variante</span><select data-onchange="detVar(this.value,'${w}')">${Object.entries(V[1]).map(([k, t]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}${own.map(row).join('')}${gen.length ? `<div class="deth">En todos los estilos</div>${gen.map(row).join('')}` : ''}
+    <div class="row detf"><button class="sm" ${n ? '' : 'disabled'} data-onclick="detReset('${st}','${w}')">↺ Volver a lo de serie</button><small>Se aplica a todas las citas de este estilo, también en Word.</small></div></div>`; }
+const detSum = st => { const n = detN(st); return n ? (n === 1 ? '1 cambio' : `${n} cambios`) : 'como viene de serie'; };
+const detUI = (st, w) => `<details class="cs cdet" ${CFG_OPEN.has('det_' + w) ? 'open' : ''} data-ontoggle="setHas(CFG_OPEN,'det_${w}',this.open)"><summary>🎛 Detalles de ${esc(styName(st))} <small class="exsum">${detSum(st)}</small></summary><div class="csb">${detRows(st, w)}</div></details>`;
+function detDone(w) { foldSnap(); dirty = true; touch(); if (w === 'ex') { exUI(); drawEx(); } else if (w === 'cfg') drawCfg(); else drawD(); }
+function detSet(k, v, w) { const x = STY_OK.get(k); if (!x) return; ex()[k] = v; detDone(w); }
+function detVar(v, w) { if (!STYLES[v]) return; if (w === 'ex') return exSet('style', v); if (w === 'cite' && citeSel() !== mainSty()) CITE_SEL = v; else setMainStyle(v); w === 'cfg' ? drawCfg() : drawD(); }
+function detReset(st, w) { const o = ex(); for (const x of styOptsOf(st, o)) o[x.k] = detDef(x); detDone(w); }
+const DET_OPEN = new Set();   // estilos con los detalles abiertos en la pestaña Cita
+function detTog(k) { setHas(DET_OPEN, k, !DET_OPEN.has(k)); drawD(); }
 function citeOpt(k, v) { CFG_OPEN.add('citeopt'); ex()[k] = v; foldSnap(); dirty = true; touch(); drawD(); }   // mismo ajuste que en Exportar (sin pasos de deshacer)
 const tplText = t => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString('es-ES')).replace(/\{paper\}/g, D?.title || '');
 function tplMenu(e, key) {

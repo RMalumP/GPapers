@@ -110,14 +110,15 @@ const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).l
   return lblSplit(raw).l.replace(/\s\*$/, ''); };
 const rpType = p => CTYPES.has(p.type) ? CTYPES.get(p.type).name : TYPES[p.type] || p.type || '';
 const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(isEn() ? 'en-GB' : 'es-ES', {dateStyle: 'short', timeStyle: 'short'}) : ''; };
-const RP_F = ['volume', 'issue', 'pages', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'isbn', 'issn', 'ecli'];
+const RP_F = ['volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
 function rpRows(p) {   // [etiqueta, html] de lo que tiene datos, en el orden de la ficha
   const R = [], add = (l, h) => { if (h) R.push([l, h]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;
   add('Tipo', esc(rpType(p)));
   add('Título', tx(p.title)); if (p.alias) add('Título personalizado', tx(p.alias));
   add(p.authors.length > 1 ? 'Autores' : 'Autor', p.authors.length ? `<span translate="no">${p.authors.map(a => esc(a)).join('<br>')}</span>` : '');
   if (p.editors?.length) add('Editores', `<span translate="no">${(Array.isArray(p.editors) ? p.editors : [p.editors]).map(a => esc(a)).join('<br>')}</span>`);
-  add('Año', tx(p.year)); if (p.pubDate) add(rpLbl(p, 'pubDate'), tx(p.pubDate));
+  if (p.translators?.length) add('Traductores', `<span translate="no">${p.translators.map(a => esc(a)).join('<br>')}</span>`);
+  add('Año', tx(p.year)); if (p.status) add('Estado', esc(STATUS[p.status] || '')); if (p.pubDate) add(rpLbl(p, 'pubDate'), tx(p.pubDate));
   add(rpLbl(p, 'venue'), tx(p.venue));
   for (const k of RP_F) add(rpLbl(p, k), tx(p[k]));
   if (p.doi) add('DOI', `<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.doi)}</a>`);

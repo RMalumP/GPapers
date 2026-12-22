@@ -282,7 +282,7 @@ function stInfo(extra = '') {
 
 /* ---- Textos de las citas ---- */
 const pName = p => { const a = (p.authors || [])[0]; return a ? String(a).split(',')[0].trim() : (p.alias || p.title || ''); };
-const sortK = p => p.sortKey?.trim() || pAuth((p.authors || []).slice(0, 1), p.authorType)[0]?.l || p.title || '';
+const sortK = p => p.sortKey?.trim() || pAuthP(p)[0]?.l || p.title || '';
 const COLLW = new Intl.Collator('es');
 function citeCtx(C) {   // lo que hace falta para escribir todas las citas: estilo, letras 2020a/2020b y números por orden de primera cita
   const o = docOpts(), seen = [], cited = new Set();
