@@ -4929,6 +4929,22 @@ i18nLoad({"Nombre del proyecto":"Project name",
 "# papers · 1 relación ·":"# papers · 1 relation ·",
 "# papers · 1 relación (# sin relaciones, aparte) ·":"# papers · 1 relation (# without relations, set apart) ·",
 "# paper · # relaciones ·":"# paper · # relations ·",
-"El PDF no puede escribir estos caracteres y pone «?»: #. En Word salen bien.":"The PDF can't write these characters and shows «?» instead: #. In Word they come out right."
+"El PDF no puede escribir estos caracteres y pone «?»: #. En Word salen bien.":"The PDF can't write these characters and shows «?» instead: #. In Word they come out right.",
+"Tabla de revisión":"Review table",
+"▦ Tabla de revisión":"▦ Review table",
+"▦ Tabla de revisión…":"▦ Review table…",
+"▦ Tabla de revisión (Word o CSV)":"▦ Review table (Word or CSV)",
+"Una fila por paper y una columna por sección o etiqueta de nota, para Word o una hoja de cálculo (CSV)":"One row per paper and one column per section or note tag, for Word or a spreadsheet (CSV)",
+"Secciones de las notas":"Note sections",
+"Etiquetas de las notas":"Note tags",
+"Elegir columnas":"Choose columns",
+"Incluir los papers sin notas en estas columnas":"Include papers with no notes in these columns",
+"Marca alguna columna para ver la tabla.":"Tick a column to see the table.",
+"No hay notas que poner en la tabla. Se escriben en «📝 Notas» de cada paper.":"There are no notes to put in the table. Write them in «📝 Notes» of each paper.",
+"Mostrar más papers":"Show more papers",
+"# sin notas":"# without notes",
+"Para Excel, Hojas de cálculo de Google o LibreOffice":"For Excel, Google Sheets or LibreOffice",
+"En Word, las columnas se reparten en varias tablas de #.":"In Word, the columns are split into several tables of #.",
+": en Exportar, o en «Exportar» de todas las notas. Una fila por paper y una columna por sección o etiqueta de nota, con las columnas que elijas; en Word (apaisado) o CSV para una hoja de cálculo.":": in Export, or in «Export» of all the notes. One row per paper and one column per section or note tag, with the columns you choose; in Word (landscape) or CSV for a spreadsheet."
 });
 i18nStart();

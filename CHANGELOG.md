@@ -2,6 +2,14 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.64.0: tabla de revisión bibliográfica
+
+- **Tabla de revisión**: una fila por paper y una columna por sección o por etiqueta de nota, con lo que ya tienes escrito en las notas. Está en «Exportar citas», en «Exportar ▾» de todas las notas y con Ctrl+K.
+- Se elige qué papers entran (seleccionados, visibles, todos o citados), el orden, las columnas, si van tus notas, las del PDF o todas, y si salen los papers sin notas. Lo elegido se recuerda.
+- **Word (.docx)**: en apaisado, con la cabecera repetida en cada página y el formato de las notas. Con más de 6 columnas, se reparten en varias tablas.
+- **CSV**: autores, año, título, revista, DOI y una columna por sección o etiqueta, para Excel, Hojas de cálculo de Google o LibreOffice.
+- ✎ en cada nota de la tabla abre el editor en esa nota.
+
 ## v0.59.0: arreglos del panel derecho y del móvil
 
 **Panel derecho**

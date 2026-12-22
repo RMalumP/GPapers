@@ -294,7 +294,7 @@ const plainLinks = s => s.replace(LINK_RX, (_, t, id) => '[' + (linkInfo(t, id)?
 document.addEventListener('click', e => {
   const a = e.target.closest?.('a.nl[data-id]'); if (!a) return;
   e.preventDefault(); if (a.closest('#dlg')) return;   // en la edición no se navega: así no se pierde el borrador
-  ['nv', 'sv', 'rv'].forEach(d => { const el = $('#' + d); if (el.open) el.close(); });
+  ['nv', 'sv', 'rv', 'rvt', 'ex'].forEach(d => { const el = $('#' + d); if (el.open) el.close(); });
   if (a.dataset.t === 'p') openPaper(a.dataset.id); else showNotes(a.dataset.p, a.dataset.id);
 });
 function showNotes(id, hl) {   // visor de notas de un paper (clic derecho en «Notas» o enlace a una nota)
@@ -446,7 +446,7 @@ function svViewMenu(e) {   // Ver ▾: agrupar, orden, cómo se muestran y plega
     + `<hr><button data-onclick="ctxClose();svFoldAll(true)">▸ Plegar todo</button><button data-onclick="ctxClose();svFoldAll(false)">▾ Desplegar todo</button>`);
 }
 function svExpMenu(e) {
-  ctxShow(e, `<div class="ctxh">Lo que se ve, con su agrupación</div><button data-onclick="ctxClose();svCopy()">Copiar (Markdown)</button><button data-onclick="ctxClose();svCopyRich()">Copiar con formato (para Word o Docs)</button><button data-onclick="ctxClose();svSave()">Guardar .md</button>`);
+  ctxShow(e, `<div class="ctxh">Lo que se ve, con su agrupación</div><button data-onclick="ctxClose();svCopy()">Copiar (Markdown)</button><button data-onclick="ctxClose();svCopyRich()">Copiar con formato (para Word o Docs)</button><button data-onclick="ctxClose();svSave()">Guardar .md</button><hr><button data-onclick="ctxClose();rvtOpen('${SV.list ? 'vis' : 'all'}')">▦ Tabla de revisión…</button>`);
 }
 /* v0.40.83: cada paper o grupo se pliega (▸); cada nota lleva arriba sus chips y, al pasar el ratón, ✎ editar y 📋 copiar; las citas del PDF
    «…» (p. N) salen como lista y su página abre el PDF en ella; lo buscado se resalta. «Solo el principio»: dos líneas por nota (un clic la abre). */
