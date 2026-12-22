@@ -242,7 +242,7 @@ function matches(p, q) {
   if (!q) return true; const h = [p.title, p.alias, p.year, p.venue, p.key, ...(p.authors || []), ...p.tagIds.map(tagName)].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => h.includes(w));
 }
-/* v0.51: tras citar un paper, los que tienes relacionados con él en GPaper (relacionados, los que cita y los que lo citan) y aún no están en el documento */
+/* v0.53: tras citar un paper, los que tienes relacionados con él en GPaper (relacionados, los que cita y los que lo citan) y aún no están en el documento */
 function relDraw() {
   const p = GPW.lib.get(GPW.relOf), el = $('#relB'); if (!el) return;
   const L = p ? [...new Set([...(p.related || []), ...(p.refTo || []), ...db.papers.filter(q => (q.refTo || []).includes(p.id) || (q.related || []).includes(p.id)).map(q => q.id)])].filter(id => id !== p.id && GPW.lib.has(id) && !GPW.docIds.has(id)).slice(0, 6) : [];

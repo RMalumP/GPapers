@@ -140,7 +140,7 @@ button.danger{color:#b3261e}
 .bbt{display:block;margin:6px 0}.bbt select{width:100%}.blinfo{margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--line)}
 /* v40.38: orden, números y autor repetido */
 .bbd{margin:4px 0}.bbd summary{cursor:pointer;font-size:12px;color:var(--b)}.bbd select{width:100%}.cbo{margin:8px 0;padding:6px 8px;border:1px solid var(--bd);border-radius:6px}.cbo select{width:100%}
-/* v0.51: elegir varios subrayados, relacionados, datos del paper y Detalles */
+/* v0.53: elegir varios subrayados, relacionados, datos del paper y Detalles */
 .hlt{display:flex;align-items:center;gap:8px;margin:4px 0}.hlck{float:right;margin:0 0 4px 6px;pointer-events:none}.nk{font-weight:600;background:var(--chip);border-radius:3px;padding:0 4px}
 .relb{margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--line);font-size:12px}
 #ped .helpin{width:100%}#ped label{display:block;margin:6px 0;font-size:12px}#ped input,#ped textarea{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--bd);border-radius:4px;background:var(--card);color:var(--fg);font:inherit}#ped .falta input,#ped .falta textarea{border-color:#c77700}

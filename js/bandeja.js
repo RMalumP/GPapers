@@ -380,7 +380,7 @@ async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hech
     if (prev) { docs.push(prev); continue; }
     if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
     if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
-    if (/-word-e-/.test(f.name)) { eds.push(f); continue; }   // v0.51: datos de un paper corregidos desde Word
+    if (/-word-e-/.test(f.name)) { eds.push(f); continue; }   // v0.53: datos de un paper corregidos desde Word
     if (/-word-m-/.test(f.name)) continue;   // los que manda GPaper a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
     try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
   }
@@ -615,12 +615,12 @@ const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.
 function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
   return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
     papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf, ...(p.key ? {key: p.key} : {})})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name})),
-    cit: {mainStyle: mainSty(), export: db.settings.export, customStyles: db.settings.customStyles, customTypes: db.settings.customTypes, citeFmt: db.settings.citeFmt, citePg: db.settings.citePg}};   // v0.51: las citas de la extensión, con tu estilo y sus Detalles
+    cit: {mainStyle: mainSty(), export: db.settings.export, customStyles: db.settings.customStyles, customTypes: db.settings.customTypes, citeFmt: db.settings.citeFmt, citePg: db.settings.citePg}};   // v0.53: las citas de la extensión, con tu estilo y sus Detalles
 }
-/* v0.51: index.html?abre={"pj":…,"id":…} abre ese paper (desde el complemento de Word y VS Code) */
+/* v0.53: index.html?abre={"pj":…,"id":…} abre ese paper (desde el complemento de Word y VS Code) */
 addEventListener('load', () => { let o; try { const q = new URLSearchParams(location.search).get('abre'); if (!q) return; o = JSON.parse(q); history.replaceState(null, '', location.pathname); } catch (e) { return; }
   if (typeof o?.id !== 'string') return; const t = setInterval(() => { if (RENDER_HOLD) return; clearInterval(t); extAbre({pj: typeof o.pj === 'string' ? o.pj : 'main', id: o.id}).catch(() => {}); }, 200); });
-async function extAbre(m) {   // v0.51: «Abrir en GPaper» de la extensión: el paper, en su proyecto
+async function extAbre(m) {   // v0.53: «Abrir en GPaper» de la extensión: el paper, en su proyecto
   if (m.pj !== PJ.cur) await pjOpen(m.pj); if (m.pj !== PJ.cur || !db.papers.some(p => p.id === m.id)) { toast('Ese paper ya no está en este proyecto.', [], 4000); return false; }
   if (rpCan()) { if (!RP.on) rpToggle(true); rpPick(m.id); } else openPaper(m.id); return true;
 }
@@ -668,7 +668,7 @@ async function tyLoad(tok, pj = PJ.cur, ls) {
 }
 async function tyCache() { if (TY.pj !== PJ.cur) { TY.pj = PJ.cur; TY.docs = await idb('readonly', st => st.get('ty:' + PJ.cur)).catch(() => null) || []; } return TY.docs; }
 function tyDirH() { return idb('readonly', st => st.get('tyDir')).catch(() => null); }   // la carpeta elegida (función aparte: las pruebas le dan otra)
-/* v0.51: al lado de cada refs.bib, gpapers-lecturas.json: los subrayados y las notas de esos papers, la página de su PDF, si están retractados y lo que les falta. Lo lee la
+/* v0.53: al lado de cada refs.bib, gpapers-lecturas.json: los subrayados y las notas de esos papers, la página de su PDF, si están retractados y lo que les falta. Lo lee la
    extensión de VS Code (typst/vscode) para insertar un subrayado con su cita, abrir el PDF por la página citada y revisar el documento.
    Con «Toda la biblioteca» (por proyecto, en este dispositivo), también gpapers-biblioteca.bib y sus lecturas, sin pasar por Word ni por Google Drive. */
 function tyLect(P, keyOf) {

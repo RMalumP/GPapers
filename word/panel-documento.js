@@ -4,7 +4,7 @@
 /* ---- Pestaña Subrayados ---- */
 const annsOf = p => PDF_N.map(pdfF).flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
 const mdPlain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/^>\s?/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-/* v0.51: la nota «Anotaciones del PDF» (la hace GPaper con tus subrayados) no se repite aquí si ya salen los subrayados, uno a uno, con su cita */
+/* v0.53: la nota «Anotaciones del PDF» (la hace GPaper con tus subrayados) no se repite aquí si ya salen los subrayados, uno a uno, con su cita */
 const isAnnNote = n => /^annpdf\d/.test(n.id || '') || /^\W*Anotaciones del (PDF|EPUB)\b/.test(n.content || '');
 const notesOf = p => [...(String(p?.general || '').trim() ? [{id: 'gen', k: 'Tuya', t: mdPlain(p.general), s: 'Notas generales'}] : []), ...(p?.notes || []).filter(n => mdPlain(n.content) && !(isAnnNote(n) && annsOf(p).length)).map(n => ({id: n.id, k: isAnnNote(n) ? 'Del PDF' : 'Tuya', t: mdPlain(n.content), s: db.sections.find(x => x.id === n.sectionId)?.name || 'Sin sección'}))];
 function drawHl() {   // buscar en todos los subrayados y notas, filtrar por color, y los papers en un desplegable
@@ -194,7 +194,7 @@ async function review() {   // cada aviso lleva qué hacer (Ir a la cita, Insert
   const ok = [...by.keys()].filter(id => GPW.lib.has(id)).map(id => GPW.lib.get(id)), add = (t, L, k = 'w', a = '') => L.length && out.push({t: t + ': ' + L.join(', ') + '.', k, a});
   const lit = [...by.entries()].filter(([id]) => GPW.lib.has(id)).flatMap(([id, L]) => L.filter(x => !x.loc && /[»”"]\s?$/.test(x.pre)).map(x => ({x, p: GPW.lib.get(id)})));
   add('Cita literal (entre comillas) sin página', lit.map(({x, p}) => `${lb(p)}${x.h ? ' (' + x.h + ')' : ''}`), 'w', lit[0] ? 'go:' + lit[0].x.tag : '');
-  { const F = new Map(ok.map(p => [p, styMiss(p, docStyle()).filter(k => !['authors', 'year'].includes(k))]).filter(([, M]) => M.length));   // v0.51: lo que pide el estilo del documento
+  { const F = new Map(ok.map(p => [p, styMiss(p, docStyle()).filter(k => !['authors', 'year'].includes(k))]).filter(([, M]) => M.length));   // v0.53: lo que pide el estilo del documento
     for (const [p, M] of [...F].slice(0, 12)) out.push({t: `${lb(p)}: para ${styName(docStyle())} falta ${M.map(k => MISS_N[k] || k).join(', ')}.`, k: 'w', a: 'ed:' + p.id});
     if (F.size > 12) out.push({t: `Y otras ${F.size - 12} obras con datos que faltan: completa estas y vuelve a revisar.`, k: 'w', a: ''}); }
   add('Sin año', ok.filter(p => !String(p.year || '').trim()).map(lb), 'w', 'ed:' + ok.find(p => !String(p.year || '').trim())?.id);
@@ -213,7 +213,7 @@ async function review() {   // cada aviso lleva qué hacer (Ir a la cita, Insert
   GPW.rev = out; await drawDoc(); return out.map(x => x.t);
 }
 const MISS_N = {venue: 'revista, editorial o sitio', volume: 'volumen', pages: 'páginas', editors: 'editores', publisher: 'editorial del libro', place: 'lugar', url: 'URL', pubDate: 'fecha completa', docNumber: 'número de documento', thesisType: 'tipo de trabajo', about: 'obra reseñada o entrevistador'};
-/* v0.51: corregir los datos de un paper sin salir de Word */
+/* v0.53: corregir los datos de un paper sin salir de Word */
 function pedOpen(id) {
   const p = GPW.lib?.get(id); if (!p) return; GPW.ped = id; const M = new Set(styMiss(p, docStyle()));
   $('#ped').innerHTML = `<div class="helpin"><button class="ico x" data-ped="x" aria-label="Cerrar">✕</button><h3>Datos de ${esc(pName(p))} (${esc(p.year || 's. f.')})</h3>

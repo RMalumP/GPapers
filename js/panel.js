@@ -48,7 +48,7 @@ async function rpVwTab() {   // el PDF del panel, a una pestaña nueva del naveg
 }
 function rpAllNotes(sec) {   // «📝 Abrir todas las notas» de la ficha vacía: la vista de notas, en el panel
   if (!rpCan()) return svOpen(sec || '');
-  if (!RP.on) rpToggle(true); SV.sec = sec || ''; SV.dock = true; rpGo('sv'); svDraw(); rpShow();
+  if (!RP.on) rpToggle(true); if (!rpSvOn()) SV.fo = false; SV.sec = sec || ''; SV.dock = true; rpGo('sv'); svDraw(); rpShow();
 }
 function rpSvEnd() { if (!SV.dock) return; SV.dock = false; $('#rpSv').innerHTML = ''; rpBack(); rpShow(); rpDraw(true); }
 function svPop() { const sec = SV.sec; rpSvEnd(); svOpen(sec); }   // ⤢ de las notas del panel: a la ventana grande

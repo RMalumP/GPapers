@@ -14,8 +14,8 @@ function drawCfg() {
   $('#acct').innerHTML = GPW.tok ? '<p class="small"><span class="dot"></span>Conectado con Google Drive.</p>' : '<p class="small"><span class="dot off"></span>Sin conectar con Google. <button class="lnk" id="bConn2">Entrar con Google</button></p>';
   if ($('#bConn2')) $('#bConn2').onclick = () => connect(true);
 }
-function drawSty() { const O = styOpts(docStyle()); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O; drawDet(); }   // v0.51: los mismos grupos que en GPaper; las variantes (APA con nombre completo, Chicago notas…), en Detalles
-/* v0.51: 🎛 Detalles del estilo, como en GPaper, pero solo para este documento (gp_det); lo que no se toque sale como en GPaper */
+function drawSty() { const O = styOpts(docStyle()); $('#cSty').innerHTML = O; $('#tSty').innerHTML = O; drawDet(); }   // v0.53: los mismos grupos que en GPaper; las variantes (APA con nombre completo, Chicago notas…), en Detalles
+/* v0.53: 🎛 Detalles del estilo, como en GPaper, pero solo para este documento (gp_det); lo que no se toque sale como en GPaper */
 function drawDet() {
   const st = docStyle(), o = docOpts(), V = styVar(st), D = docDet(), n = Object.keys(D).length;
   $('#cDet').innerHTML = `<summary>🎛 Detalles de ${esc(styName(st))}${n ? ` <small>(${n} solo aquí)</small>` : ''}</summary>`
@@ -132,7 +132,7 @@ function wire() {
   $('#cPj').onchange = e => { DS.put('gp_pj', e.target.value); GPW.pj = e.target.value; connect(true); };
   $('#cSty').onchange = e => setStyle(e.target.value);
   $('#cAuto').onchange = e => DS.put('gp_auto', e.target.checked);
-  let sure = 0; $('#bUnlink').onclick = async () => {   // v0.51: se confirma con un segundo clic (Word no siempre deja abrir un aviso del navegador)
+  let sure = 0; $('#bUnlink').onclick = async () => {   // v0.53: se confirma con un segundo clic (Word no siempre deja abrir un aviso del navegador)
     const b = $('#bUnlink'), off = () => { clearTimeout(sure); sure = 0; b.textContent = 'Quitar el complemento de este documento…'; };
     if (!sure) { b.textContent = '¿Seguro? Todas las citas quedarán como texto. Pulsa otra vez para hacerlo'; sure = setTimeout(off, 8000); return; } off(); const n = await WD.unlink(); DS.put('gpc', {}); toast(`Listo: ${n || 'todas las'} citas quedan como texto.`, 4000); };
   try { Office.context.officeTheme && Office.context.document.addHandlerAsync?.(Office.EventType?.OfficeThemeChanged || 'officeThemeChanged', themeApply); } catch (e) {}

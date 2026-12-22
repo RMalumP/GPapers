@@ -1,4 +1,4 @@
-# v0.51: complemento de Word (word/panel.html) con un Word falso: revisar los datos que pide el estilo y corregirlos sin salir de Word (y que GPaper los aplique),
+# v0.53: complemento de Word (word/panel.html) con un Word falso: revisar los datos que pide el estilo y corregirlos sin salir de Word (y que GPaper los aplique),
 # Lecturas (nombres de color, sin usar, elegir varios, sin repetir «Anotaciones del PDF»), relacionados, Detalles del documento, citas en notas al pie y abrir un paper por su dirección.
 # Uso: python3 pruebas/prueba_word_datos.py .   (SHOTS=carpeta guarda capturas)
 import sys, json, os, pathlib, subprocess, time

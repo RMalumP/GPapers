@@ -15,7 +15,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '0.51', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '0.53', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -38,7 +38,7 @@ const BIB_RE = /^(referencias|bibliograf|references|bibliography|obras citadas|w
 const bibCfg = () => DS.get('gpb') || {};   // cada bibliografía (su etiqueta) → {h: título (sin h, el automático; '' = sin título), f: qué obras, ha: el título ya estaba en el documento}
 const bibHead = tag => { const c = bibCfg()[tag], h = c?.h; if (h == null && c?.sec) { const s = bibL().find(x => x.id === c.sec); if (s) return s.name; if (c.hn) return c.hn; } return h != null ? h : DS.get('gp_lang') === 'en' ? 'References' : 'Referencias'; };   // en español salvo que el documento esté en inglés
 const docStyle = () => { const s = DS.get('gp_style'); return STYLES[s] ? s : (STYLES[db.settings.mainStyle] ? db.settings.mainStyle : 'apa'); };
-const docDet = () => Object.fromEntries(Object.entries(DS.get('gp_det') || {}).filter(([k]) => STY_OK.has(k)));   // v0.51: 🎛 Detalles cambiados solo en este documento; lo demás, como en GPaper
+const docDet = () => Object.fromEntries(Object.entries(DS.get('gp_det') || {}).filter(([k]) => STY_OK.has(k)));   // v0.53: 🎛 Detalles cambiados solo en este documento; lo demás, como en GPaper
 const docOpts = () => ({...defSettings().export, ...db.settings.export, ...docDet(), style: docStyle(), ...(['es', 'en'].includes(DS.get('gp_lang')) ? {lang: DS.get('gp_lang')} : {})});   // idioma por documento
 function docId() { let d = DS.get('gp_doc'); if (!d) { d = uid(); DS.put('gp_doc', d); } return d; }
 
@@ -98,7 +98,7 @@ const WD = {
       const P = ctx.document.body.paragraphs; P.load('items/text,items/styleBuiltIn'); await ctx.sync();
       const CC = P.items.map(p => { const c = p.contentControls; c.load('items/tag,items/text'); return c; }); await ctx.sync();
       const out = [], H = [], NT = new Map(), esCita = c => /^gp:/.test(c.tag || '') && !isBibTag(c.tag) && !/^gp:(ghost|tok)$/.test(c.tag);
-      if (FN_OK()) try {   // v0.51: y las citas de las notas al pie y al final, con el capítulo del párrafo de su llamada
+      if (FN_OK()) try {   // v0.53: y las citas de las notas al pie y al final, con el capítulo del párrafo de su llamada
         const F = ctx.document.body.footnotes, E = ctx.document.body.endnotes; F.load('items'); E?.load?.('items'); await ctx.sync();
         if (F.items.length + (E?.items?.length || 0)) {
           const L = P.items.flatMap((p, i) => { const r = p.getRange('Whole'); return [r.footnotes, r.endnotes].filter(Boolean).map(n => { n.load('items'); return {i, n}; }); }); await ctx.sync();
@@ -544,7 +544,7 @@ async function secOrder(o) {   // una orden para GPaper (crear una sección de b
   try { await syUpload(GPW.tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordsec', v: 1, ...o, doc: docName(), at: new Date().toISOString()}), 'application/json'); return true; }
   catch (e) { console.debug('[sec]', e); toast('No se pudo mandar a GPaper: ' + (e.message || e), 5000); return false; }
 }
-/* v0.51: corregir los datos de un paper desde Word. Va a GPaper en un archivo (gpapers-word-e-<id>.json) que aplica al sincronizar; hasta entonces, aquí se ve ya
+/* v0.53: corregir los datos de un paper desde Word. Va a GPaper en un archivo (gpapers-word-e-<id>.json) que aplica al sincronizar; hasta entonces, aquí se ve ya
    corregido (edPend vuelve a aplicar los que siguen esperando). Con cada dato va el que había: si en GPaper se cambió entre medias, se queda el de GPaper. */
 const edPre = () => GPW.pj === 'main' ? 'gpapers-word-e-' : `gpapers-p-${GPW.pj}-word-e-`;
 const PED = [['title', 'Título'], ['authors', 'Autores, uno por línea (Apellidos, Nombre)'], ['year', 'Año'], ['pubDate', 'Fecha completa (2020-03-04)'], ['venue', 'Revista, editorial o sitio'], ['volume', 'Volumen'], ['issue', 'Número'], ['pages', 'Páginas'], ['editors', 'Editores, uno por línea'], ['publisher', 'Editorial del libro'], ['place', 'Lugar'], ['doi', 'DOI'], ['url', 'URL']];
