@@ -2,13 +2,13 @@
 /* ===== Panel derecho (ordenador): la ficha del paper elegido y, en el mismo sitio, el visor de PDF =====
    · Se abre y se cierra con «▥ Ficha» (fila de «Nuevo paper»). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones y enlaces)
      la elige, como ↑/↓ con el teclado (KCUR, js/lista.js): el panel sigue al paper elegido.
-   · La ficha: la vista previa de la primera página del PDF (arriba, abajo o sin ella: Configuración → Apariencia → Qué se ve, o ⋯ del panel),
+   · La ficha: la vista previa de la primera página del PDF (arriba, abajo o sin ella: Configuración → Apariencia → Qué se ve, o ⋯ del panel; con 📌 se queda fija al desplazar el resto),
      la información del paper (tipo, autores, revista, DOI…), lectura, valoración, secciones y etiquetas, el resumen o las notas generales y los adjuntos.
    · «📄 Ver aquí» (o un clic en la vista previa) abre el visor de PDF de siempre dentro del panel, con todas sus herramientas, sin tapar la lista
      (VW.dock, js/visor.js). «← Ficha» vuelve a la ficha; «⤢» lo pasa a toda la pantalla y «⇥», desde la pantalla completa, de vuelta al panel.
    · El ancho se cambia arrastrando el borde izquierdo (doble clic: el de siempre). Abierto o cerrado, el ancho y los bloques plegados se recuerdan
      con el estado de la interfaz (app.js → uiState). En el móvil no hay panel. */
-const RP = {on: false, w: 0, id: '', sig: '', gen: 0, fold: new Set(), tab: 'info', back: 'info', allN: ''};
+const RP = {on: false, w: 0, id: '', sig: '', gen: 0, fold: new Set(), tab: 'info', back: 'info', allN: '', pin: false};
 const RP_W0 = 380;   // ancho de serie
 const RP_PV = new Map();   // <clave>|<nombre> → vista previa grande (JPEG) de la primera página; solo en esta sesión
 let RP_Q = Promise.resolve();   // se pintan de una en una
@@ -141,7 +141,13 @@ function rpFold(id, isOpen, def) { setHas(RP.fold, id, isOpen !== def); uiSoon()
 function rpPrevHTML(p) {
   const c = covOf(p); if (!c || rpPrevPos() === 'off') return '';
   const ep = isEpub(c.pf.name), d = RP_PV.get(c.key + '|' + c.pf.name) || covCached(p);
-  return `<div class="rppv${ep ? ' ep' : ''}" data-pv="${p.id}" role="button" tabindex="0" data-onclick="rpPrevGo('${p.id}',${c.n})" title="${ep ? 'Abrir el EPUB' : 'Ver el PDF aquí, en el panel'}: ${esc(c.pf.name)}">${d ? `<img src="${d}" alt="">` : `<span class="rppv0">${ep ? '📘' : '📄'}</span>`}</div>`;
+  return `<div class="rppw"><div class="rppv${ep ? ' ep' : ''}" data-pv="${p.id}" role="button" tabindex="0" data-onclick="rpPrevGo('${p.id}',${c.n})" title="${ep ? 'Abrir el EPUB' : 'Ver el PDF aquí, en el panel'}: ${esc(c.pf.name)}">${d ? `<img src="${d}" alt="">` : `<span class="rppv0">${ep ? '📘' : '📄'}</span>`}</div><button class="sm pin rppin${RP.pin ? ' on' : ''}" aria-pressed="${RP.pin}" data-onclick="rpPinSet()" title="${rpPinT()}" aria-label="${rpPinT()}">📌</button></div>`;
+}
+const rpPinT = () => RP.pin ? 'Soltar la vista previa: se desplaza con la ficha' : 'Fijar la vista previa: no se mueve al desplazar la ficha';
+function rpPinSet(on) {   // v0.46: 📌 fija la vista previa (arriba, con la cabecera; o abajo). Sin volver a pintar la ficha: no se pierden ni el foco ni la posición
+  RP.pin = on == null ? !RP.pin : !!on; $('#rpIn .rpfx')?.classList.toggle('on', RP.pin);
+  const b = $('#rpIn .rppin'); if (b) { b.classList.toggle('on', RP.pin); b.setAttribute('aria-pressed', RP.pin); b.title = rpPinT(); b.setAttribute('aria-label', rpPinT()); }
+  uiSoon();
 }
 function rpDocs(p) {
   const L = pdfsOf(p).map(n => { const pf = p[pdfF(n)], ep = isEpub(pf.name), a = annN(pf);
@@ -158,7 +164,8 @@ function rpDraw(force) {
   const st = box.scrollTop, head = t => `<div class="rph">${p ? `<button class="sm rpbk" data-onclick="rpClear()" title="Soltar este paper y volver al resumen de la biblioteca (también Esc o un segundo clic en su tarjeta)" aria-label="Soltar el paper elegido">←</button>` : ''}<b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="rpEdit('${p.id}')" title="Editar el paper aquí, en el panel (todas las pestañas: datos, cita, notas…)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
   if (!p) { box.innerHTML = head('Tu biblioteca') + home; return; }
   const ab = rpAbs(p), rows = rpRows(p), nn = pNotes(p).length, pv = rpPrevHTML(p);
-  box.innerHTML = head('Ficha') + (pos === 'top' ? pv : '')
+  const fx = h => `<div class="rpfx ${pos}${RP.pin ? ' on' : ''}">${h}</div>`;   // lo que fija 📌: arriba, la cabecera y la vista previa; abajo, solo la vista previa
+  box.innerHTML = (pv && pos === 'top' ? fx(head('Ficha') + pv) : head('Ficha'))
     + `<h3 class="rptt" translate="no">${retrB(p)}${esc(p.alias || p.title) || '—'}</h3>`
     + `<div class="rprd">${rdHTML(p)}${bibTag(p)}</div>`
     + rpBlk('info', 'Información', `<dl class="rpdl">${rows.map(([l, h]) => `<dt>${esc(l)}</dt><dd>${h}</dd>`).join('')}</dl>`)
@@ -166,7 +173,7 @@ function rpDraw(force) {
     + (ab ? rpBlk('abs', ab.abs ? 'Resumen' : 'Notas generales', `<div class="ntx md rpab" translate="no">${md(ab.t)}</div>`) : '')
     + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p) || '<small class="empty">Sin PDF ni EPUB. Suelta uno sobre su tarjeta o enlázalo desde «Editar».</small>')
     + rpBlk('notes', `Notas (${nn})`, nn ? `<div class="rpnts${nn > 3 && RP.allN !== p.id ? ' cut' : ''}">${notesHTML(p)}</div><div class="rpntb">${nn > 3 ? `<button class="sm" data-onclick="rpAllN('${p.id}')">${RP.allN === p.id ? 'Ver solo las 3 primeras' : `Ver todas (${nn})`}</button>` : ''}<button class="sm" data-onclick="rpNotes('${p.id}')" title="Las notas del paper en el editor, aquí en el panel">📝 Editar las notas</button></div>` : '<small class="empty">Este paper no tiene notas.</small>', false)   // v0.40.84: las 3 primeras
-    + (pos === 'bottom' ? pv : '');
+    + (pv && pos === 'bottom' ? fx(pv) : '');
   box.scrollTop = st; hydrateImgs(); rpPrevFill(p);
 }
 /* v40.61: sin paper elegido, la ficha cuenta cómo va el proyecto y abre todas las notas */

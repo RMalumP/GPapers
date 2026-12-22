@@ -2,6 +2,10 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.46.0: chincheta en la vista previa del PDF
+
+**📌 Fijar la vista previa** en el panel «▥ Ficha»: la chincheta de su esquina la deja quieta mientras se desplaza el resto de la ficha; otro clic la suelta. Funciona con la vista previa arriba (se fija debajo de la cabecera) o abajo (se fija al pie). Fijada, ocupa como mucho el 40 % del alto de la ventana, para dejar sitio a los datos. Se recuerda en cada navegador, como el ancho del panel.
+
 ## v0.44.0: repaso completo de los estilos de cita y submenú «Detalles»
 
 **🎛 Detalles**: un desplegable con lo que se puede poner, quitar o cambiar en cada estilo. Está en la pestaña Cita (debajo de cada cita), en Exportar y en Configuración, y vale también para Word. «Volver a lo de serie» lo deja como estaba. Las variantes de un estilo (APA, Vancouver, Chicago, UNE) salen aquí: en los selectores, cada estilo sale una sola vez.

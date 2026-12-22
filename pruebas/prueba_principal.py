@@ -191,6 +191,24 @@ with sync_playwright() as pw:
       db.papers.find(p => p.id === 'j1').notes.push({id: 'nt3', content: 'Nota de la sentencia', sectionId: ''}); render(); rpToggle(true)""")
     pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(100)
     eq('un clic en la tarjeta la elige y la ficha tiene «←» para soltarla', pg.evaluate("[RP.id, !!$('#rpIn .rph .rpbk'), $('#rpIn .rpt').textContent]"), ['a1', True, 'Ficha'])
+    # v0.46: 📌 fija la vista previa del PDF mientras se desplaza la ficha, arriba o abajo, y se recuerda
+    PNG = 'data:image/svg+xml,' + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='850'%3E%3Crect width='600' height='850' fill='%23cde'/%3E%3C/svg%3E"
+    pg.evaluate("""img => { const p = db.papers.find(p => p.id === 'a1'); window.PF0 = p[pdfF(1)]; window.GEN0 = p.general; p[pdfF(1)] = {name: 'prueba.pdf', size: 1};
+      p.general = Array(80).fill('Párrafo de relleno').join('\\n\\n'); RP_PV.set(covOf(p).key + '|prueba.pdf', img); rpDraw(true); }""", PNG); pg.wait_for_timeout(200)
+    PV = """y => { const b = $('#rpIn'), r = () => { const q = $('#rpIn .rppv').getBoundingClientRect(), c = b.getBoundingClientRect(); return [Math.round(q.top - c.top), q.bottom > c.top && q.top < c.bottom, Math.round(q.bottom - c.bottom)]; };
+      b.scrollTop = 0; const a = r(); b.scrollTop = y; return {moved: r()[0] !== a[0], seen: r()[1], h: $('#rpIn .rppv').offsetHeight <= innerHeight * .4 + 1, over: r()[2] <= 0}; }"""
+    eq('vista previa sin fijar: se va con el desplazamiento', pg.evaluate(PV, 1500)['seen'], False)
+    pg.evaluate("$('#rpIn').scrollTop = 0"); pg.click('#rpIn .rppin'); pg.wait_for_timeout(100)
+    eq('📌 la fija arriba, sin abrir el PDF y dejando sitio a los datos', [pg.evaluate("[RP.pin, $('#rpIn .rppin').getAttribute('aria-pressed'), rpVwOn()]"), pg.evaluate(PV, 1500)], [[True, 'true', False], {'moved': False, 'seen': True, 'h': True, 'over': True}])
+    if shots: pg.screenshot(path=os.path.join(shots, 'chincheta_arriba.png'))
+    eq('la cabecera de la ficha sigue encima, a la vista', pg.evaluate("Math.round($('#rpIn .rph').getBoundingClientRect().top - $('#rpIn').getBoundingClientRect().top)"), 0)
+    eq('la chincheta se guarda con el estado del panel', pg.evaluate("uiState().rp.pin"), True)
+    pg.evaluate("rpPrevSet('bottom')"); pg.wait_for_timeout(100)
+    eq('con la vista previa abajo, se fija al pie', pg.evaluate(PV, 300), {'moved': False, 'seen': True, 'h': True, 'over': True})
+    if shots: pg.screenshot(path=os.path.join(shots, 'chincheta_abajo.png'))
+    pg.evaluate("rpPrevSet('top')"); pg.wait_for_timeout(100); pg.click('#rpIn .rppin'); pg.wait_for_timeout(100)
+    eq('otro clic en 📌 la suelta', [pg.evaluate("[RP.pin, uiState().rp.pin]"), pg.evaluate(PV, 1500)['seen']], [[False, False], False])
+    pg.evaluate("(p => { p[pdfF(1)] = window.PF0; p.general = window.GEN0; RP_PV.clear(); rpDraw(true); })(db.papers.find(p => p.id === 'a1'))")
     pg.click('#rpIn .rpbk'); pg.wait_for_timeout(100)
     eq('«←» la suelta y vuelve el resumen con «Abrir todas las notas»', pg.evaluate("[RP.id, KCUR, $('#rpIn .rpt').textContent, !!$('#rpIn .rphb2 .pri'), !!$('#rpIn .rpbk')]"), ['', '', 'Tu biblioteca', True, False])
     pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(400)
