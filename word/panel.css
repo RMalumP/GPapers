@@ -145,3 +145,5 @@ button.danger{color:#b3261e}
 .relb{margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--line);font-size:12px}
 #ped .helpin{width:100%}#ped label{display:block;margin:6px 0;font-size:12px}#ped input,#ped textarea{width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--bd);border-radius:4px;background:var(--card);color:var(--fg);font:inherit}#ped .falta input,#ped .falta textarea{border-color:#c77700}
 #cDet summary{cursor:pointer}#cDet label{display:block;margin:6px 0}
+.cols button.nom{width:auto;height:auto;border-radius:12px;padding:2px 8px 2px 6px;background:var(--card);color:var(--fg);font-size:11px;border:1px solid var(--bd);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cols button.nom::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:-1px}
+.hlt .chk{flex:1;min-width:0;margin:0}.hlt button{flex:none}.hlt .grow{display:none}

@@ -668,16 +668,36 @@ async function tyLoad(tok, pj = PJ.cur, ls) {
 }
 async function tyCache() { if (TY.pj !== PJ.cur) { TY.pj = PJ.cur; TY.docs = await idb('readonly', st => st.get('ty:' + PJ.cur)).catch(() => null) || []; } return TY.docs; }
 function tyDirH() { return idb('readonly', st => st.get('tyDir')).catch(() => null); }   // la carpeta elegida (función aparte: las pruebas le dan otra)
+/* v0.51: al lado de cada refs.bib, gpapers-lecturas.json: los subrayados y las notas de esos papers, la página de su PDF, si están retractados y lo que les falta. Lo lee la
+   extensión de VS Code (typst/vscode) para insertar un subrayado con su cita, abrir el PDF por la página citada y revisar el documento.
+   Con «Toda la biblioteca» (por proyecto, en este dispositivo), también gpapers-biblioteca.bib y sus lecturas, sin pasar por Word ni por Google Drive. */
+function tyLect(P, keyOf) {
+  const st = mainSty(), out = {};
+  for (const p of P) { const k = keyOf(p); if (!k) continue; const L = PDF_N.flatMap(n => (p[pdfF(n)]?.ann || []).filter(a => a.t).map(a => ({t: String(a.t).replace(/\s+/g, ' ').trim(), ...a.m ? {m: String(a.m)} : {}, pg: isEpub(p[pdfF(n)].name) && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), fp: a.p + 1, n, ...annLbl(a.c) ? {l: annLbl(a.c)} : {}})));
+    const N = p.notes.filter(x => String(x.content || '').trim() && !/^annpdf\d/.test(x.id || '')).map(x => ({s: db.sections.find(s => s.id === x.sectionId)?.name || '', t: mdPlain(x.content).trim().slice(0, 4000)}));
+    out[k] = {id: p.id, ...p.pdf ? {pdf: 1} : p.pdf2 ? {pdf: 2} : {}, ...p.retracted ? {ret: true} : {}, falta: styMiss(p, st), ann: L, notas: N}; }
+  return JSON.stringify({app: 'gpapers', kind: 'lecturas', v: 1, web: location.href.split(/[?#]/)[0], pj: PJ.cur, estilo: styName(st), papers: out}, null, 1);
+}
+const tyAllK = () => 'tyAll:' + PJ.cur, tyAll = () => idb('readonly', st => st.get(tyAllK())).then(v => !!v, () => false);
+async function tyAllSet(on) { await idb('readwrite', st => on ? st.put(true, tyAllK()) : st.delete(tyAllK())).catch(() => {}); if (on) await tyNow(); else tyDraw(); }
+const tyPut = async (dir, name, text) => { const w = await (await dir.getFileHandle(name, {create: true})).createWritable(); await w.write(text); await w.close(); };
+let TY_SIG = '';
+setInterval(async () => {   // sin Google Drive no hay sincronización que lo dispare: cada minuto, si algo ha cambiado
+  if (TAB.passive || !PJ.cur) return; const s = PJ.cur + db.papers.length + db.papers.reduce((a, p) => p.modified > a ? p.modified : a, ''); if (s === TY_SIG) return; TY_SIG = s;
+  if (await tyAll()) tyWrite(false).catch(e => console.debug('[typst]', e)); }, 60000);
 async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; ask: viene de un clic (puede pedir permiso al navegador)
   const h = await tyDirH(); if (!h) return 0;
   let perm = await h.queryPermission?.({mode: 'readwrite'}).catch(() => 'denied');
   if (perm !== 'granted' && ask) perm = await h.requestPermission?.({mode: 'readwrite'}).catch(() => 'denied');
   if (perm !== 'granted') { TY.note = 'Pulsa «Escribir ahora» para dar permiso a la carpeta.'; return 0; }
   let n = 0;
+  if (await tyAll()) { const text = bibtex(db.papers) + '\n', K = new Map(BIB_KEYS), lec = tyLect(db.papers, p => K.get(p.id)), sig = syHash(text + lec), k = 'tyW:' + PJ.cur + ':*:' + h.name;
+    if (ask || await idb('readonly', st => st.get(k)).catch(() => null) !== sig) try { await tyPut(h, 'gpapers-biblioteca.bib', text); await tyPut(h, 'gpapers-lecturas.json', lec); await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; }
+      catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; } }
   for (const d of await tyCache()) {
-    const text = tyBib(d), sig = syHash(text), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
+    const text = tyBib(d), lec = tyLect(d.ids.map(id => db.papers.find(p => p.id === id)).filter(Boolean), p => d.keys[p.id]), sig = syHash(text + lec), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
     if (!ask && await idb('readonly', st => st.get(k)).catch(() => null) === sig) continue;
-    try { const dir = await h.getFileHandle(d.name).then(() => h, () => h.getDirectoryHandle(d.dir, {create: true})), fh = await dir.getFileHandle('refs.bib', {create: true}), w = await fh.createWritable(); await w.write(text); await w.close();
+    try { const dir = await h.getFileHandle(d.name).then(() => h, () => h.getDirectoryHandle(d.dir, {create: true})); await tyPut(dir, 'refs.bib', text); if (dir !== h || !await tyAll()) await tyPut(dir, 'gpapers-lecturas.json', lec);
       await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; } catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; }
   }
   if (n) TY.note = ''; return n;
@@ -693,10 +713,11 @@ async function tyForget() { await idb('readwrite', st => st.delete('tyDir')).cat
 async function tyGet(id) { const d = (await tyCache()).find(x => x.id === id); if (d) download(tyBib(d), 'refs.bib', 'text/plain'); }
 async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
   const el = document.getElementById('tyCfg'); if (!el) return;
-  const D = await tyCache(), h = await tyDirH();
+  const D = await tyCache(), h = await tyDirH(), all = await tyAll();
   el.innerHTML = !D.length ? '<p class="cfgnote2"><small>Aún no hay documentos. En Word, «⬇ Exportar a Typst» (pestaña Documento) con Google conectado; aparecen aquí al sincronizar.</small></p>'
     : `<p class="cfgnote2"><small>El refs.bib de cada documento se rehace con tus datos al día (mismas claves de cita). Para <b>typst.app</b>, bájalo y súbelo al proyecto; para <b>VS Code</b>, elige la carpeta donde descomprimiste los zip y se escribe solo al sincronizar.</small></p>`
-    + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('')
+    + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('');
+  el.innerHTML += (h ? `<label class="row"><input type="checkbox" ${all ? 'checked' : ''} data-onchange="tyAllSet(this.checked)"> <span>Toda la biblioteca en la carpeta <small>(gpapers-biblioteca.bib y tus lecturas, para citar en VS Code sin pasar por Word)</small></span></label>` : '')
     + `<p class="row"><button data-onclick="tyPick()">📁 ${h ? 'Cambiar carpeta' : 'Carpeta para VS Code'}</button>${h ? `<span><small>«${esc(h.name)}»</small></span><button data-onclick="tyNow()">Escribir ahora</button><button title="Olvidar la carpeta" data-onclick="tyForget()">✕</button>` : ''}</p>`
     + (TY.note ? `<p class="cfgnote2"><small>${esc(TY.note)}</small></p>` : '');
 }
