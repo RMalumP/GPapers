@@ -12,7 +12,10 @@
                              voz, lápiz, los dos PDF a la vez, estadísticas, Ctrl+K y zonas para pasar de página
      js/visor-herramientas.js  herramientas del visor completo: añadir desde una cita, columnas, zona a imagen, atrás y adelante, marcas,
                              figuras, siglas, regla, texto adaptado, OCR, Anki y diferencias entre dos PDF
+     js/visor-citas.js       lee la bibliografía y las citas de un PDF, sin pantalla (también lo usan el EPUB, las relaciones y el complemento de Word)
      js/visor-lector.js      el visor como lector de papers: tarjeta de cita, índice sacado del texto y pestaña Referencias
+     js/epub-citas.js        lo mismo para el EPUB: sus citas, la tarjeta y la pestaña Referencias
+     js/citar.js             «❝ Copiar con su cita» y su tarjeta (se carga la primera vez que hace falta)
    Se abre dentro de la aplicación (una ventana a pantalla completa) con los botones 📄 de las tarjetas, la tabla, la ficha del paper y la bandeja
    «PDF por citar». PDF.js (lib/pdfjs, de Mozilla) solo se descarga la primera vez que se abre un PDF y queda en la caché del service worker:
    la lista de papers no carga nada más. Solo se pintan las páginas que se ven (y las de al lado) y se liberan las que quedan lejos.
@@ -99,7 +102,7 @@ function vwBuild() {
       <button class="vwm vwtbm" data-onclick="vwTbMenu(event)" title="Más herramientas y colores (también con el botón derecho del ratón sobre la barra)" aria-label="Más herramientas"><span>»</span><small>Más</small></button>
       <button class="vwm vwsb" data-onclick="vwPanel('ann')" title="Subrayados, notas y comentarios"><span>💬</span><small>Anotaciones</small><b id="vwAn"></b></button></div>
     <div class="vwwrap"><div class="vwbody"><div id="vwScroll" tabindex="0" aria-label="Páginas del PDF"><div id="vwPages"></div><p id="vwLoad" class="vwload">Abriendo el PDF…</p></div></div><div class="vwsgrip" role="separator" tabindex="0" aria-label="Tamaño del panel" title="Arrastra para cambiar el tamaño del panel · Doble clic: el de siempre" data-onpointerdown="vwSideGrip(event,this)" data-ondblclick="vwSideSzReset()" data-onkeydown="vwSideGripKey(event)"></div><aside id="vwSide" hidden></aside></div>
-    <div id="vwSel" class="vwfloat" hidden data-onmousedown="event.preventDefault()">${sw.replace(/vwColor/g, 'vwSelColor')}<button class="vwib" data-onclick="vwSelNote()" title="Subrayar y comentar" aria-label="Subrayar y comentar">💬</button><button class="vwib" data-onclick="vwSelCopy()" title="Copiar el texto" aria-label="Copiar">📋</button><button class="vwib vxacr" data-vf="acr" hidden data-onclick="vxAcr()" aria-label="¿Qué significa esta sigla?">🔤</button><button class="vwib vwselm" data-onclick="lnSelMore(false)" title="Más: copiar con la cita, definición, traducir…" aria-label="Más">⋯</button></div>
+    <div id="vwSel" class="vwfloat" hidden data-onmousedown="event.preventDefault()">${sw.replace(/vwColor/g, 'vwSelColor')}<button class="vwib" data-onclick="vwSelNote()" title="Subrayar y comentar" aria-label="Subrayar y comentar">💬</button><button class="vwib vwselc" data-vf="cite" data-onclick="copyAsCite('vws')" title="Copiar con su cita: «texto» (autor, año, página). Si el texto cita a otro autor, (ese autor, año, citado en…) · tecla Q" aria-label="Copiar con su cita">❝<small>Citar</small></button><button class="vwib" data-onclick="vwSelCopy()" title="Copiar solo el texto" aria-label="Copiar">📋</button><button class="vwib vxacr" data-vf="acr" hidden data-onclick="vxAcr()" aria-label="¿Qué significa esta sigla?">🔤</button><button class="vwib vwselm" data-onclick="lnSelMore(false)" title="Más: definición, traducir…" aria-label="Más">⋯</button></div>
     <div id="vwPop" class="vwfloat vwpop" hidden></div>
     <button id="vwTbTab" class="vwfloat" data-onclick="vwTbHide(false)" title="Sacar la barra de herramientas" aria-label="Sacar la barra">▾</button>
     <button id="vwLock" class="vwfloat vwlk" data-vf="lock" data-onclick="vwLockToggle()" title="Bloquear el tamaño (K)" aria-label="Bloquear el tamaño" aria-pressed="false">🔓</button>
@@ -262,6 +265,7 @@ async function vwOther(ann) {   // abrir en otra app: el menú «Compartir» del
 function vwEsc() {
   if (vwConcTap()) return;   // modo concentración: Esc saca las barras
   const m = $('#vwMenu'); if (m && !m.hidden) { m.hidden = true; return $('#vwMoreB').focus(); }   // un menú abierto: Esc lo cierra (no el visor)
+  if ($('#citCard')) return citarClose();
   if (lnShown()) return lnClose();
   if (!$('#vxAcrPop')?.hidden && $('#vxAcrPop')) return vxPopClose('vxAcrPop');
   if (vxFlowShown()) return vxFlowClose();   // del texto adaptado, al PDF
@@ -311,6 +315,7 @@ const VW_KEYS = {
   i: ['Índice y miniaturas', () => vwPanel('toc')], l: ['Lista de anotaciones', () => vwPanel('ann')], e: ['Notas del paper', () => { if (!vw$('.vwnb').hidden) vwNotes(); }],
   f: ['Pantalla completa (entrar o salir)', () => vwFs(!VW.fs)], d: ['Doble página (sí o no)', () => vwRdSet('two', !VW.two)], p: ['Página a página (sí o no)', () => vwRdSet('flip', !VW.flip)], k: ['Candado del tamaño, en página a página (sí o no)', () => vwLockSet(!VW.zLock)],
   a: ['Desplazamiento automático (empezar o parar)', () => VW.auto ? vwAutoStop() : vwAutoStart()], c: ['Modo concentración (sí o no)', () => vwConcSet(!vwConcOn())],
+  q: ['Copiar lo seleccionado con su cita', () => { if (vwSelRange()) copyAsCite('vws'); else if (VW.pop) copyAsCite('vw'); }],
   '?': ['Esta lista de atajos', () => vwKeysHelp()]
 };
 function vwKeysHelp() {

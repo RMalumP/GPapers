@@ -15,7 +15,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '40.43', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '0.45', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -180,14 +180,16 @@ const WD = {
       WD.fill(cc, t); if (stay && M.items.length) sel.select('End'); else cc.getRange('After').select(); await ctx.sync(); return M.items.length > 0; });
   },
   async replaceKeys(conv) {   // @claves y [@clave, p. 45] escritos en el texto → citas de GPaper. conv(texto, 'b' | 'a') → {tag, t} o nada
-    return Word.run(async ctx => {
+    const go = PK => Word.run(async ctx => {
       const out = [];
-      for (const [pat, kind] of [['\\[\\@*\\]', 'b'], ['\\[-\\@*\\]', 'b'], ['\\@[-A-Za-z0-9_:]{2,}', 'a']]) {
+      for (const [pat, kind] of PK) {
         const R = ctx.document.body.search(pat, {matchWildcards: true}); R.load('items/text'); await ctx.sync();
         for (const r of R.items) { const x = conv(r.text, kind); if (!x) continue; const cc = r.insertContentControl(); cc.tag = x.tag; cc.title = 'Cita de GPaper'; cc.appearance = 'BoundingBox'; WD.fill(cc, x.t); out.push({...x, orig: r.text}); }
         await ctx.sync();
       }
       return out; });
+    let L = []; try { L = await go([['\\[[!\\[\\]\\@]@ \\@*\\]', 's']]); } catch (e) { console.debug('[claves]', e); }   // v0.45: [Smith, 2010, citado en @clave, p. 45]; aparte, para que un fallo no pare lo demás
+    return L.concat(await go([['\\[\\@*\\]', 'b'], ['\\[-\\@*\\]', 'b'], ['\\@[-A-Za-z0-9_:]{2,}', 'a']]));
   },
   async typeUI(s, prev) {   // al escribir la clave: la clave en color (control «gp:tok») y la sugerencia en gris detrás del cursor (control «gp:ghost»)
     return Word.run(async ctx => {   // s = {tok, ghost, color} o null (quitarlo todo); prev = el gris que había, para no borrar lo que se haya escrito dentro
@@ -301,16 +303,22 @@ const affix = (t, pre, suf) => {   // prefijo y sufijo de una obra dentro de su 
   if (n) return (pre ? pre + ' ' : '') + n[1] + '(' + n[2] + (suf ? ', ' + suf : '') + ')';
   return (pre ? pre + ' ' : '') + t + (suf ? ', ' + suf : '');
 };
-const items = c => c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || '', pre: c.pre?.[i] || '', suf: c.suf?.[i] || ''}));
+const items = c => c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || '', pre: c.sec?.[i]?.w ? '' : c.pre?.[i] || '', suf: c.suf?.[i] || '', sec: c.sec?.[i]?.w ? c.sec[i] : null}));
+/* v0.45: cita de segunda mano: sec[i] = {w: 'Smith y Jones', y: '2010', r: su referencia}, el autor al que cita la obra i → (Smith y Jones, 2010, citado en García, 2020, p. 45), según el estilo (secCite, js/citas.js).
+   pre[i] lo escribe GPaper con lo mismo («Smith y Jones, 2010, citado en»), para el paquete de Typst y la exportación a Typst y LaTeX, que solo conocen el prefijo. */
+function secFix(c, o = docOpts()) {
+  if (!c.sec) return c; const n = c.ids.length, L = c.sec.map(x => x?.w ? x : 0).slice(0, n); if (!L.some(Boolean)) { delete c.sec; return c; }
+  c.sec = L; const pre = Array.from({length: n}, (_, i) => L[i] ? citeTxt(`${secLead(L[i], o, o.style)}${secFam(o.style) === 'mla' ? '' : ','} ${secPhr(o, o.style)}`) : c.pre?.[i] || ''); c.pre = pre; return c;
+}
 function noteText(c, X) {   // la cita dentro de una nota al pie: Chicago, completa la primera vez y abreviada después; los demás estilos, sin paréntesis
   const P = items(c); if (P.some(x => !x.p)) return '[paper que ya no está en GPaper].';
-  const prev = X.lastN; X.lastN = P.length === 1 ? P[0].p.id + '|' + (P[0].loc || '') : '';
-  if (X.o.style === 'chicago_nb' && ibidOn() && P.length === 1 && prev && prev.split('|')[0] === P[0].p.id && X.seen.has(P[0].p.id)) {   // Chicago: misma obra que la nota anterior
+  const prev = X.lastN; X.lastN = P.length === 1 && !P[0].sec ? P[0].p.id + '|' + (P[0].loc || '') : '';
+  if (X.o.style === 'chicago_nb' && ibidOn() && P.length === 1 && !P[0].sec && prev && prev.split('|')[0] === P[0].p.id && X.seen.has(P[0].p.id)) {   // Chicago: misma obra que la nota anterior
     const {loc, pre, suf} = P[0], same = (prev.split('|')[1] || '') === (loc || ''), t = (same || !loc ? 'Ibid' : `Ibid., ${locLbl(loc, true)}`).replace(/\.$/, '');
     return (pre ? pre + ' ' + t.toLowerCase() : t) + (suf ? ', ' + suf : '') + '.'; }
-  const T = P.map(({p, loc, pre, suf}) => { const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[X.o.style].inText(p, o, loc);
-    let t; if (X.o.style === 'chicago_nb') { t = (X.seen.has(p.id) ? V[1] || V[0] : V[0]).t; X.seen.add(p.id); }
-    else t = V[0].t.replace(/^\((.*)\)$/, '$1').replace(/^\[(.*)\]$/, '$1');
+  const T = P.map(({p, loc, pre, suf, sec}) => { const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[X.o.style].inText(p, o, loc);
+    let t; if (X.o.style === 'chicago_nb') { t = secCite((X.seen.has(p.id) ? V[1] || V[0] : V[0]).t, sec, o, X.o.style); X.seen.add(p.id); }
+    else t = secCite(V[0].t, sec, o, X.o.style).replace(/^\((.*)\)$/, '$1').replace(/^\[(.*)\]$/, '$1');
     t = t.replace(/\.\s*$/, ''); return (pre ? pre + ' ' : '') + t + (suf ? ', ' + suf : ''); });
   const out = T.join('; ') + '.'; return out[0] ? out[0].toUpperCase() + out.slice(1) : out;
 }
@@ -318,22 +326,22 @@ const lastIds = () => (DS.get('gp_last') || []).filter(id => GPW.lib?.has(id)); 
 const isIbid = q => { q = nrm(q).replace(/ /g, ''); return q.length >= 3 && 'ibid'.startsWith(q) && lastIds().length > 0; };
 const ibidOn = () => DS.get('gp_ibid') !== false;   // notas: «Ibid.» si la nota es de la misma obra que la anterior
 const keepSorted = () => DS.get('gp_sort') !== false;   // las obras de un grupo, ordenadas (APA 8.12); se puede apagar
-function citeText(c, X) {   // c = {ids, locs, m, fn, pre, suf}
+function citeText(c, X) {   // c = {ids, locs, m, fn, pre, suf, sec}
   if (c.fn) return noteText(c, X);
   const st = X.o.style, numSt = isNum(X.o) || STYLES[st].order === 'list';
   let P = items(c);
   if (P.some(x => !x.p)) return '[paper que ya no está en GPaper]';
   if (P.length > 1 && keepSorted()) P.sort(numSt ? (a, b) => X.num.get(a.p.id) - X.num.get(b.p.id) : (a, b) => COLLW.compare(sortK(a.p), sortK(b.p)) || (+a.p.year || 0) - (+b.p.year || 0));   // en un grupo: por orden alfabético (APA 8.12) o por número
-  const one = ({p, loc, pre, suf}) => {
+  const one = ({p, loc, pre, suf, sec}) => {
     const o = {...X.o, ys: X.sx.get(p.id) || ''}, V = STYLES[st].inText(p, o, loc);
     let t = c.m === 'n' ? (V.find(v => /Narrativa|Creador|mencionado/.test(v.k)) || V[0]).t : V[0].t;
-    if (c.m === 'y' && !numSt) t = `(${p.year || (o.lang === 'en' ? 'n.d.' : 's. f.')}${o.ys || ''}${loc ? ', ' + locLbl(loc) : ''})`;
-    return affix(t.replace(/([[(])n\b/, '$1' + X.num.get(p.id)).replace(/^ⁿ$/, String(X.num.get(p.id))), pre, suf);
+    if (c.m === 'y' && !numSt && !sec) t = `(${p.year || (o.lang === 'en' ? 'n.d.' : 's. f.')}${o.ys || ''}${loc ? ', ' + locLbl(loc) : ''})`;
+    return affix(secCite(t.replace(/([[(])n\b/, '$1' + X.num.get(p.id)).replace(/^ⁿ$/, String(X.num.get(p.id))), sec, o, st), pre, suf);
   };
   const T = P.map(one);
   if (T.length === 1) return T[0];
   if (c.m === 'n') return T.join('; ');
-  if (/^\[/.test(T[0])) return T.join(', ');   // IEEE: [1], [2]
+  if (/^\[/.test(T[0]) || numSt && P.some(x => x.sec)) return T.join(', ');   // IEEE: [1], [2]
   const inner = T.map(t => t.replace(/^\((.*)\)$/, '$1'));
   return '(' + inner.join(/^\d/.test(inner[0]) ? ',' : '; ') + ')';
 }
@@ -422,9 +430,9 @@ const bibMine = (tag, cur, html) => { const c = String(cur || '').replace(/\s+/g
 /* ---- Insertar y actualizar ---- */
 const manualUpd = () => !!DS.get('gp_man');
 const autoBib = () => DS.get('gp_autob') !== false;   // cada obra citada entra sola en la bibliografía (por defecto, sí)
-async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [...]}
-  const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {})};
-  C[cid] = blMark(fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af}); DS.set('gpc')(C);
+async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [...], sec: [...]}
+  const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {}), ...(ex.sec?.some(x => x?.w) ? {sec: ex.sec} : {})};
+  C[cid] = secFix(blMark(fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af})); DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([C[cid]]), X = citeCtx(all);
   if (fn) for (const o of all.slice(0, -1)) if (o.fn) noteText(o, X);   // las notas de antes: abreviada e «Ibid.» salen bien a la primera
   const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gp_last')(ids); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
@@ -445,7 +453,8 @@ async function updateAll(quiet, create, force) {   // no pisa las citas que camb
   if (!GPW.lib) return;
   const C = docCites(), L = await WD.list(), on = L.filter(x => !isBibTag(x.tag) && C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)]));
   const M = new Map(), mods = []; let dirty = false;
-  for (const x of on) { const c = C[x.tag.slice(3)], t = citeText(c, X), nt = citeTxt(t), cur = x.text ?? '';
+  for (const x of on) { const c = C[x.tag.slice(3)]; if (c.sec) { const a = JSON.stringify(c.pre); secFix(c, X.o); if (a !== JSON.stringify(c.pre)) dirty = true; }
+    const t = citeText(c, X), nt = citeTxt(t), cur = x.text ?? '';
     if (!force && (c.keep || (c.tx && cur !== c.tx && cur !== nt))) { if (!c.keep) mods.push({tag: x.tag, cur, nt}); continue; }   // tocada a mano
     if (nt !== cur) M.set(x.tag, t);
     if (c.tx !== nt || (force && c.keep)) { c.tx = nt; delete c.keep; dirty = true; } }
