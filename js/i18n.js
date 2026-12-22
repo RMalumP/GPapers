@@ -39,6 +39,7 @@ function i18nTr(s, deep) {
 function i18nCore(s, d) {   // el texto entero; si no, sin adornos (iconos delante, flechas o «:» detrás); si no, un patrón; si no, cada trozo entre « · »
   let t = I18N.D.get(s); if (t !== undefined) return t;
   const a = /^([^\p{L}\p{N}«"'(¿¡\[]*)(.*?)([\s:.…▲▼▸▾▴›‹→]*)$/u.exec(s), dec = a && (a[1] || a[3]) && a[2];
+  if (dec && a[1] && a[3]) { t = I18N.D.get(a[2] + a[3]); if (t !== undefined) return a[1] + t; }   // «⚠ … Verificar.»: la clave lleva su punto
   if (dec) { t = I18N.D.get(a[2]); if (t !== undefined) return a[1] + t + a[3];
     for (let i = 1; i < a[1].length; i++) if (a[1][i - 1] === ' ') { t = I18N.D.get(a[1].slice(i) + a[2]); if (t !== undefined) return a[1].slice(0, i) + t + a[3]; } }   // «✓ 🤏 Pellizcar…»: la clave lleva su icono
   t = i18nPat(s, d); if (t !== undefined) return t;

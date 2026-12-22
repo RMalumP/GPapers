@@ -25,13 +25,13 @@ const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
 const ACC = {"'": '\u0301', '`': '\u0300', '"': '\u0308', '^': '\u0302', '~': '\u0303'};
 const untex = s => s.replace(/\\(['`"^~])\s*\{?\\?([a-zA-Z])\}?/g, (_, a, c) => (c + ACC[a]).normalize('NFC')).replace(/\\c\s*\{?([cC])\}?/g, (_, c) => (c + '\u0327').normalize('NFC'))
   .replace(/\\ss\b/g, 'ß').replace(/\\&/g, '&').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
-const fixAuthor = a => { a = a.trim(); if (a.includes(',')) return a.replace(/\s*,\s*/, ', '); const w = a.split(/\s+/); return w.length > 1 ? `${w.at(-1)}, ${w.slice(0, -1).join(' ')}` : a; };   // → «Apellido, Nombre»
-const BIBT = {article: 'articulo', book: 'libro', incollection: 'capitulo', inbook: 'capitulo', inproceedings: 'congreso', conference: 'congreso', proceedings: 'congreso', phdthesis: 'tesis', mastersthesis: 'tesis', techreport: 'informe', report: 'informe', standard: 'norma', patent: 'patente', dataset: 'dataset', software: 'software', legislation: 'legislacion', jurisdiction: 'jurisprudencia', movie: 'audiovisual', video: 'audiovisual', music: 'audio', audio: 'audio', misc: 'web', online: 'web', electronic: 'web'};
-const RIST = {RPRT: 'informe', STAND: 'norma', PAT: 'patente', MAP: 'mapa', DATA: 'dataset', COMP: 'software', DBASE: 'basedatos', VIDEO: 'audiovisual', MPCT: 'audiovisual', ADVS: 'audiovisual', SOUND: 'audio', MUSIC: 'audio', PCOMM: 'personal', SLIDE: 'presentacion', DICT: 'diccionario', ENCYC: 'diccionario', STAT: 'legislacion', BILL: 'legislacion', LEGAL: 'legislacion', CASE: 'jurisprudencia', NEWS: 'prensa', MGZN: 'prensa', BLOG: 'blog', JOUR: 'articulo', BOOK: 'libro', CHAP: 'capitulo', CONF: 'congreso', CPAPER: 'congreso', THES: 'tesis', ELEC: 'web', WEB: 'web'};
-const CRT = {dataset: 'dataset', report: 'informe', 'report-component': 'informe', 'report-series': 'informe', standard: 'norma', 'journal-article': 'articulo', book: 'libro', monograph: 'libro', 'edited-book': 'libro', 'book-chapter': 'capitulo', 'reference-entry': 'capitulo', 'proceedings-article': 'congreso', dissertation: 'tesis'};
+const fixAuthor = a => { a = a.trim(); if (/,.*,/.test(a)) { const n = parse([a])[0]; if (n.s) return nameInv(a); } if (a.includes(',')) return a.replace(/\s*,\s*/, ', '); if (isOrg(a)) return a; const j = /^(\S+\s.*\S)\s+(jr\.?|sr\.?|iii|iv)$/i.exec(a); if (j) return `${fixAuthor(j[1])}, ${j[2]}`; const w = a.split(/\s+/); return w.length > 1 ? `${w.at(-1)}, ${w.slice(0, -1).join(' ')}` : a; };   // → «Apellido, Nombre»
+const BIBT = {unpublished: 'preprint', review: 'resena', suppperiodical: 'articulo', periodical: 'magacin', thesis: 'tesis', article: 'articulo', book: 'libro', incollection: 'capitulo', inbook: 'capitulo', inproceedings: 'congreso', conference: 'congreso', proceedings: 'congreso', phdthesis: 'tesis', mastersthesis: 'tesis', techreport: 'informe', report: 'informe', standard: 'norma', patent: 'patente', dataset: 'dataset', software: 'software', legislation: 'legislacion', jurisdiction: 'jurisprudencia', movie: 'audiovisual', video: 'audiovisual', music: 'audio', audio: 'audio', misc: 'web', online: 'web', electronic: 'web'};
+const RIST = {RPRT: 'informe', STAND: 'norma', PAT: 'patente', MAP: 'mapa', DATA: 'dataset', COMP: 'software', DBASE: 'basedatos', VIDEO: 'audiovisual', MPCT: 'audiovisual', ADVS: 'audiovisual', SOUND: 'audio', MUSIC: 'audio', PCOMM: 'personal', SLIDE: 'presentacion', DICT: 'diccionario', ENCYC: 'diccionario', STAT: 'legislacion', BILL: 'legislacion', LEGAL: 'legislacion', CASE: 'jurisprudencia', NEWS: 'prensa', MGZN: 'magacin', UNPB: 'preprint', INPR: 'articulo', EJOUR: 'articulo', EBOOK: 'libro', EDBOOK: 'libro', ECHAP: 'capitulo', BLOG: 'blog', JOUR: 'articulo', BOOK: 'libro', CHAP: 'capitulo', CONF: 'congreso', CPAPER: 'congreso', THES: 'tesis', ELEC: 'web', WEB: 'web'};
+const CRT = {'posted-content': 'preprint', dataset: 'dataset', report: 'informe', 'report-component': 'informe', 'report-series': 'informe', standard: 'norma', 'journal-article': 'articulo', book: 'libro', monograph: 'libro', 'edited-book': 'libro', 'book-chapter': 'capitulo', 'reference-entry': 'capitulo', 'proceedings-article': 'congreso', dissertation: 'tesis'};
 const P2_F = ['isbn', 'issn', 'series', 'seriesNumber', 'institution', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates'];
-const P3_F = ['subtype', 'authorRole', 'userHandle', 'abbr', 'ecli'];   // F3d–F3e · abreviatura y ECLI (Derecho)
-const IMP_F = ['volume', 'issue', 'pages', 'publisher', 'place', 'edition', 'pubDate', 'origYear', 'thesisType', ...P2_F, ...P3_F, 'editors', 'authorType', 'accessed'];   // campos que traen los importadores además de los básicos
+const P3_F = ['subtype', 'authorRole', 'userHandle', 'abbr', 'ecli', 'articleNum', 'advisor', 'about', 'status', 'dateEnd'];   // F3d–F3e · abreviatura y ECLI (Derecho)
+const IMP_F = ['volume', 'issue', 'pages', 'publisher', 'place', 'edition', 'pubDate', 'origYear', 'thesisType', ...P2_F, ...P3_F, 'editors', 'translators', 'authorType', 'auKind', 'accessed'];   // campos que traen los importadores además de los básicos
 const MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12, ene: 1, abr: 4, ago: 8, dic: 12};
 const monNum = m => { m = String(m ?? '').trim().toLowerCase(); return /^\d{1,2}$/.test(m) ? (+m >= 1 && +m <= 12 ? +m : 0) : MON[m.slice(0, 3)] || 0; };
 const isoDate = (y, m, d) => { y = String(y ?? '').match(/\d{4}/)?.[0]; m = monNum(m); d = +(String(d ?? '').match(/\d{1,2}/)?.[0] || 0);   // solo si hay año, mes y día
@@ -42,8 +42,10 @@ const thesisFrom = (kind, bib) => { const k = String(kind ?? '').toLowerCase(); 
   if (/doctor|ph\.?d|dissert/.test(k)) return 'Tesis doctoral'; if (/grado|bachelor|undergrad|tfg/.test(k)) return 'Trabajo fin de grado';
   if (/m[aá]ster|master|tfm/.test(k)) return 'Trabajo fin de máster'; if (/carrera|pfc/.test(k)) return 'Proyecto fin de carrera';
   return bib === 'phdthesis' ? 'Tesis doctoral' : bib === 'mastersthesis' ? 'Trabajo fin de máster' : ''; };
+const RXIV = /^(\w*rxiv)(?:\s+preprint)?[\s,]*(arxiv:\S+)?/i;   // «arXiv preprint arXiv:1706.03762» (así lo da Google Académico)
+const kindsOf = L => { const e = L.filter(([, org]) => org); return e.length && e.length < L.length ? Object.fromEntries(e.map(([n]) => [n, 'entidad'])) : null; };   // [[autor, ¿entidad?]…] mezclados → p.auKind
 const refFields = (ty, o) => {   // deja solo los campos que el tipo usa (FLD_T) y rellena el resto con valores vacíos
-  const r = {volume: '', issue: '', pages: '', publisher: '', place: '', edition: '', pubDate: '', origYear: '', thesisType: '', ...Object.fromEntries([...P2_F, ...P3_F].map(k => [k, ''])), editors: [], authorType: 'auto', accessed: ''};
+  const r = {volume: '', issue: '', pages: '', publisher: '', place: '', edition: '', pubDate: '', origYear: '', thesisType: '', ...Object.fromEntries([...P2_F, ...P3_F].map(k => [k, ''])), editors: [], translators: [], authorType: 'auto', accessed: ''};
   for (const k of IMP_F) if (o[k] != null && o[k] !== '' && (!FLD_T[k] || shows(k, ty))) r[k] = o[k];
   return r; };
 
@@ -67,11 +69,12 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
       f[mm[1].toLowerCase()] = v;
     }
     const g = key => untex(f[key] || ''), pick = (...ks) => ks.map(g).find(Boolean) || '', how = g('howpublished'), sub = g('entrysubtype').toLowerCase(), ty0 = BIBT[type] || 'articulo',
-      ty = Object.hasOwn(TYPES, sub) ? sub : ty0 === 'articulo' && /^(newspaper|magazine)$/.test(sub) ? 'prensa' : ty0 === 'web' && (sub === 'blog' || /^blog$/i.test(how.trim())) ? 'blog' : ty0;   // F3b: prensa = @article + entrysubtype newspaper/magazine; blog = @online/@misc + entrysubtype blog
+      ty = Object.hasOwn(TYPES, sub) ? sub : ty0 === 'articulo' && sub === 'magazine' ? 'magacin' : ty0 === 'articulo' && RXIV.test(g('journal')) ? 'preprint' : ty0 === 'articulo' && sub === 'newspaper' ? 'prensa' : ty0 === 'articulo' && /^review$/.test(sub) ? 'resena' : ty0 === 'articulo' && /^interview$/.test(sub) ? 'entrevista' : ty0 === 'web' && (sub === 'blog' || /^blog$/i.test(how.trim())) ? 'blog' : /^(web|preprint)$/.test(ty0) && (f.eprint || f.archiveprefix || /^10\.48550\//.test(normDoi(f.doi || ''))) ? 'preprint' : ty0 === 'preprint' && !/arxiv|rxiv|ssrn|preprint/i.test(how + g('publisher') + g('note') + g('url')) ? 'web' : ty0;   // F3b: prensa = @article + entrysubtype newspaper/magazine; blog = @online/@misc + entrysubtype blog
     const names = v => (v || '').split(/\s+and\s+/i).map(a => a.trim()).filter(a => a && !/^others$/i.test(a));
     const nm = a => /^\{.*\}$/.test(a) ? untex(a) : fixAuthor(untex(a)), raw = names(f.author);
     const GV = pick('organization', 'institution', 'publisher', 'journal', 'journaltitle', 'booktitle') || (/https?:|\\url|^(blog|norma|standard)$/i.test(how.trim()) ? '' : how);   // venue de los tipos F3c–F3e
-    const V = {prensa: pick('journal', 'journaltitle'), informe: pick('institution', 'publisher', 'organization'), norma: pick('organization', 'institution', 'publisher'), patente: GV, mapa: GV, dataset: GV, software: GV, basedatos: GV, audiovisual: GV, audio: GV, redsocial: GV, ia: GV, diccionario: GV, presentacion: GV, personal: GV, legislacion: GV, jurisprudencia: pick('institution', 'organization'),
+    const ax = ty === 'preprint' ? (g('archiveprefix') || g('eprinttype') || (/^10\.48550\//.test(normDoi(g('doi'))) ? 'arXiv' : '')) : '', rx = RXIV.exec(g('journal')) || [], axId = g('eprint') || rx[2] || '', ev = g('eventdate').split('/'), ps = g('pubstate').toLowerCase();
+    const V = {preprint: /^arxiv$/i.test(ax) ? 'arXiv' : ax || rx[1] || GV, magacin: pick('journal', 'journaltitle'), resena: pick('journal', 'journaltitle'), entrevista: pick('journal', 'journaltitle'), prensa: pick('journal', 'journaltitle'), informe: pick('institution', 'publisher', 'organization'), norma: pick('organization', 'institution', 'publisher'), patente: GV, mapa: GV, dataset: GV, software: GV, basedatos: GV, audiovisual: GV, audio: GV, redsocial: GV, ia: GV, diccionario: GV, presentacion: GV, personal: GV, legislacion: GV, jurisprudencia: pick('institution', 'organization'),
       blog: pick('journal', 'journaltitle', 'booktitle', 'organization', 'publisher') || (/https?:|\\url|^blog$/i.test(how.trim()) ? '' : how), articulo: pick('journal', 'journaltitle'), libro: pick('publisher'), capitulo: pick('booktitle'), congreso: pick('booktitle'), tesis: pick('school', 'institution'),
       web: pick('journal', 'booktitle', 'publisher', 'organization') || (/https?:|\\url/i.test(how) ? '' : how)}[ty];
     const venue = V || pick('journal', 'journaltitle', 'booktitle', 'publisher', 'school', 'institution');
@@ -79,9 +82,10 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
     const bkey = body.slice(0, body.indexOf(',')).trim();
     out.push({key: KEY_RX.test(bkey) ? bkey : '', title: g('title'), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(g('doi')), url: g('url'), type: ty, authors: raw.map(nm),
       ...refFields(ty, {volume: g('volume'), issue: pick('issue', 'number'), pages: normPages(g('pages')), publisher: pub && pub !== venue ? pub : '', place: pick('address', 'location'), edition: g('edition'),
-        pubDate: /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : isoDate(g('year'), g('month'), g('day')), origYear: origOf(g('origdate') || g('origyear')), thesisType: ty === 'tesis' ? thesisFrom(g('type'), type) : '', editors: names(f.editor).map(nm),
+        pubDate: ty === 'congreso' && okDate(ev[0]) ? ev[0] : /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : isoDate(g('year'), g('month'), g('day')), origYear: origOf(g('origdate') || g('origyear')), thesisType: ty === 'tesis' ? thesisFrom(g('type'), type) : '', editors: names(f.editor).map(nm), translators: names(f.translator).map(nm), auKind: kindsOf(raw.map(a => [nm(a), /^\{[^,]*\}$/.test(a)])),
         isbn: g('isbn'), issn: g('issn'), series: g('series'), seriesNumber: g('seriesnumber'), institution: g('institution') !== venue ? g('institution') : '',
-        docNumber: g('docnumber') || (ty === 'legislacion' ? '' : g('number')), subtype: g('type'), authorRole: g('authorrole'), userHandle: g('userhandle'), abbr: g('shorthand'), ecli: g('ecli'), conferenceName: ty === 'congreso' || ty === 'capitulo' ? '' : g('booktitle'), conferencePlace: '', conferenceDates: '',
+        docNumber: g('docnumber') || (ty === 'legislacion' ? '' : ty === 'preprint' && axId ? (/^arxiv$/i.test(ax) && !/^arxiv/i.test(axId) ? 'arXiv:' : '') + axId : g('number')),
+        articleNum: pick('eid', 'articleno', 'article-number'), advisor: g('advisor'), about: g('about'), status: /in\s?press|forthcoming/.test(ps) || (!ps && /^(in press|en prensa|forthcoming)$/i.test(g('note'))) ? 'prensa' : ps === 'prepublished' ? 'online' : '', dateEnd: ty === 'congreso' && okDate(ev[1]) ? ev[1] : '', subtype: g('type'), authorRole: g('authorrole'), userHandle: g('userhandle'), abbr: g('shorthand'), ecli: g('ecli'), conferenceName: ty === 'congreso' || ty === 'capitulo' ? '' : g('booktitle'), conferencePlace: '', conferenceDates: '',
         authorType: raw.length && raw.every(a => /^\{[^,]*\}$/.test(a)) ? 'entidad' : 'auto', accessed: /^\d{4}-\d{2}-\d{2}$/.test(g('urldate')) ? g('urldate') : ''}),
       abs: absClean(g('abstract')), kw: kwList(g('author_keywords'), g('keywords'), g('keywords-plus'), g('keywords_plus'))});   // v40.59: resumen y palabras clave (Scopus: author_keywords y keywords; WoS: Keywords y Keywords-Plus)
   }
@@ -90,24 +94,25 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
 function finRis(r) {   // convierte los campos RIS acumulados (r.raw) en una referencia de la app
   const R = r.raw, gk = /gestor:(\w+)/.exec(R.N1 || ''), ty = gk && Object.hasOwn(TYPES, gk[1]) ? gk[1] : r.type, f = (...ks) => ks.map(k => R[k]).find(Boolean) || '';
   const GV = f('PB', 'T2', 'JO');
-  const V = {informe: GV, norma: GV, patente: GV, mapa: GV, dataset: GV, software: GV, basedatos: GV, audiovisual: GV, audio: GV, redsocial: GV, ia: GV, presentacion: GV, personal: GV, legislacion: GV, jurisprudencia: GV, diccionario: f('T2', 'BT', 'PB'), prensa: f('JO', 'JF', 'J2', 'T2'), blog: f('T2', 'JO', 'PB'), articulo: f('JO', 'JF', 'J2', 'T2'), libro: f('PB', 'T2'), capitulo: f('T2', 'BT', 'JO'), congreso: f('T2', 'JO', 'BT'), tesis: f('PB', 'T2'), web: f('T2', 'JO', 'PB')}[ty];
+  const V = {preprint: GV, magacin: f('JO', 'JF', 'T2', 'J2'), resena: f('JO', 'JF', 'T2', 'J2'), entrevista: f('JO', 'JF', 'T2', 'J2'), informe: GV, norma: GV, patente: GV, mapa: GV, dataset: GV, software: GV, basedatos: GV, audiovisual: GV, audio: GV, redsocial: GV, ia: GV, presentacion: GV, personal: GV, legislacion: GV, jurisprudencia: GV, diccionario: f('T2', 'BT', 'PB'), prensa: f('JO', 'JF', 'J2', 'T2'), blog: f('T2', 'JO', 'PB'), articulo: f('JO', 'JF', 'J2', 'T2'), libro: f('PB', 'T2'), capitulo: f('T2', 'BT', 'JO'), congreso: f('T2', 'JO', 'BT'), tesis: f('PB', 'T2'), web: f('T2', 'JO', 'PB')}[ty];
   const venue = V || f('JO', 'JF', 'J2', 'T2', 'PB'), da = (R.DA || '').split('/'), y2 = (R.Y2 || '').split('/');
   const pages = R.SP && R.EP ? (R.SP === R.EP ? R.SP : `${R.SP}-${R.EP}`) : normPages(R.SP || '');
   return {title: f('TI', 'T1'), authors: r.authors, year: f('PY', 'Y1', 'DA').match(/\d{4}/)?.[0] || '', venue, doi: normDoi(R.DO || ''), url: R.UR || '', type: ty,
     ...refFields(ty, {volume: R.VL, issue: R.IS, pages, publisher: ty === 'jurisprudencia' ? R.DB : R.PB && R.PB !== venue ? R.PB : '', place: R.CY, edition: R.ET, pubDate: isoDate(...da), origYear: origOf(R.OP), thesisType: ty === 'tesis' ? thesisFrom(R.M3, '') : '',
-      editors: r.editors, accessed: isoDate(...y2),
-      isbn: ty === 'articulo' ? '' : R.SN, issn: ty === 'articulo' ? R.SN : '', series: R.T3, seriesNumber: ty === 'articulo' ? '' : R.IS, conferencePlace: R.AD, docNumber: R.M1, subtype: R.M3, authorRole: R.C1, userHandle: R.C2, abbr: R.J2, ecli: R.C3}), abs: absClean(R.AB || R.N2 || ''), kw: kwList(...(r.kw || []))};
+      editors: r.editors, translators: r.trs, accessed: isoDate(...y2), articleNum: ty === 'articulo' ? R.C7 : '', about: R.C4, dateEnd: okDate(R.C5) ? R.C5 : '', advisor: R.A3, status: r.press ? 'prensa' : '',
+      isbn: shows('issn', ty) ? '' : R.SN, issn: shows('issn', ty) ? R.SN : '', series: R.T3, seriesNumber: shows('issue', ty) ? '' : R.IS, conferencePlace: R.AD, docNumber: R.M1, subtype: R.M3, authorRole: R.C1, userHandle: R.C2, abbr: R.J2, ecli: R.C3}), abs: absClean(R.AB || R.N2 || ''), kw: kwList(...(r.kw || []))};
 }
 function parseRis(t) {
   const out = []; let r = null;
   for (const line of t.split(/\r?\n/)) {
     const m = /^([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line); if (!m) continue;
     const [, k, v] = m;
-    if (k === 'TY') { if (r) out.push(finRis(r)); r = {type: RIST[v.trim()] || 'articulo', authors: [], editors: [], raw: {}, kw: []}; }
+    if (k === 'TY') { if (r) out.push(finRis(r)); r = {type: RIST[v.trim()] || 'articulo', authors: [], editors: [], trs: [], press: /^INPR/.test(v.trim()), raw: {}, kw: []}; }
     else if (!r) continue;
     else if (k === 'ER') { out.push(finRis(r)); r = null; }
     else if (k === 'AU' || k === 'A1') r.authors.push(fixAuthor(v));
     else if (k === 'A2' || k === 'ED') r.editors.push(fixAuthor(v));
+    else if (k === 'A4') r.trs.push(fixAuthor(v));
     else if (k === 'KW' || k === 'DE' || k === 'ID') { if (v.trim()) r.kw.push(v.trim()); }   // v40.59: palabras clave (una por línea; DE e ID: las de Web of Science)
     else if (v.trim()) r.raw[k] ||= v.trim();
   }
@@ -115,11 +120,11 @@ function parseRis(t) {
   return out;
 }
 function fromCrossref(m, doi) {   // mensaje de la API de CrossRef → referencia de la app
-  const ty = CRT[m.type] || 'web', nm = a => a.family ? a.family + (a.given ? ', ' + a.given : '') : a.name || '', au = m.author || [], dp = m.issued?.['date-parts']?.[0] || [];
-  const venue = cleanText(m['container-title']?.[0] || (ty === 'tesis' && m.institution?.[0]?.name) || m.publisher), pub = cleanText(m.publisher);
+  const ty = CRT[m.type] || 'web', nm = a => a.family ? a.family + (a.given ? ', ' + a.given : '') + (a.suffix ? ', ' + a.suffix : '') : a.name || '', au = m.author || [], dp = m.issued?.['date-parts']?.[0] || [];
+  const venue = cleanText(m['container-title']?.[0] || (ty === 'tesis' && m.institution?.[0]?.name) || (ty === 'preprint' && (m.institution?.[0]?.name || m['group-title'])) || m.publisher), pub = cleanText(m.publisher);
   return {title: cleanText(m.title?.[0]), authors: au.map(nm).filter(Boolean), year: String(dp[0] || ''), venue, doi, url: 'https://doi.org/' + doi, type: ty,
     ...refFields(ty, {volume: cleanText(m.volume), issue: cleanText(m.issue), pages: normPages(m.page), publisher: pub !== venue ? pub : '', place: cleanText(m['publisher-location']),
-      edition: cleanText(m['edition-number']), pubDate: dp.length === 3 ? isoDate(...dp) : '', isbn: cleanText(m.ISBN?.[0]), issn: cleanText(m.ISSN?.[0]), editors: (m.editor || []).map(nm).filter(Boolean),
+      edition: cleanText(m['edition-number']), pubDate: dp.length === 3 ? isoDate(...dp) : '', isbn: cleanText(m.ISBN?.[0]), issn: cleanText(m.ISSN?.[0]), editors: (m.editor || []).map(nm).filter(Boolean), translators: (m.translator || []).map(nm).filter(Boolean), articleNum: cleanText(m['article-number']), auKind: kindsOf(au.map(a => [nm(a), !a.family && !!a.name])),
       authorType: au.length && au.every(a => !a.family && a.name) ? 'entidad' : 'auto'})};
 }
 /* DOI de cualquier agencia, arXiv y PubMed. CrossRef solo conoce sus DOI: los de DataCite (arXiv, Zenodo, Figshare…), mEDRA o JaLC daban 404.
@@ -164,19 +169,20 @@ async function fetchPmid(raw) {
   const r = fromCslOne(Array.isArray(j) ? j[0] : j, normDoi(j?.DOI)); r.url = r.url || 'https://pubmed.ncbi.nlm.nih.gov/' + id + '/'; return r;
 }
 /* ---- CSL-JSON (Zotero, Pandoc…) ---- */
-const CSLR = {'article-journal': 'articulo', article: 'articulo', 'article-magazine': 'articulo', book: 'libro', chapter: 'capitulo', 'paper-conference': 'congreso', thesis: 'tesis', webpage: 'web',
+const CSLR = {'article-journal': 'articulo', article: 'preprint', 'article-magazine': 'magacin', review: 'resena', 'review-book': 'resena', interview: 'entrevista', book: 'libro', chapter: 'capitulo', 'paper-conference': 'congreso', thesis: 'tesis', webpage: 'web',
   'article-newspaper': 'prensa', 'post-weblog': 'blog', report: 'informe', standard: 'norma', patent: 'patente', map: 'mapa', dataset: 'dataset', software: 'software', motion_picture: 'audiovisual', broadcast: 'audiovisual',
   song: 'audio', post: 'redsocial', 'entry-dictionary': 'diccionario', 'entry-encyclopedia': 'diccionario', speech: 'presentacion', personal_communication: 'personal', legislation: 'legislacion', bill: 'legislacion', legal_case: 'jurisprudencia'};
 const isCsl = t => { try { const j = JSON.parse(t); const a = Array.isArray(j) ? j : j && j.items; return Array.isArray(a) && a.length > 0 && a.every(x => x && typeof x === 'object' && typeof x.type === 'string' && 'title' in x); } catch (e) { return false; } };
 const str = v => v == null ? '' : cleanText(Array.isArray(v) ? v[0] : v);
 function parseCsl(t) {
-  const j = JSON.parse(t), a = Array.isArray(j) ? j : j.items, nm = n => n.literal || [n.family, n.given].filter(Boolean).join(', ') || n.given || '';
+  const j = JSON.parse(t), a = Array.isArray(j) ? j : j.items, nm = n => n.literal || [[n['non-dropping-particle'], n.family].filter(Boolean).join(' '), n.given, n.suffix].filter(Boolean).join(', ') || n.given || '';
   const dt = d => d?.['date-parts']?.[0] || (d?.raw ? String(d.raw).match(/\d+/g)?.map(Number) : null) || [];
-  return a.map(x => { const ty = CSLR[x.type] || 'articulo', is = dt(x.issued), ac = dt(x.accessed), ent = (x.author || []).length && x.author.every(n => n.literal);
+  return a.map(x => { const ty = x.type === 'article' && x['container-title'] && !/rxiv|preprint|ssrn/i.test(String(x['container-title'])) ? 'articulo' : CSLR[x.type] || 'articulo', ev = x['event-date']?.['date-parts'] || [], prs = String(x.status || ''), is = dt(x.issued), ac = dt(x.accessed), ent = (x.author || []).length && x.author.every(n => n.literal);
     const pub = CSL_PUB.has(ty);
     return {title: cleanText(x.title), authors: (x.author || []).map(nm).filter(Boolean), year: is[0] ? String(is[0]) : '', venue: cleanText(pub ? x.publisher || x['container-title'] : x['container-title'] || ''), doi: normDoi(x.DOI), url: x.URL || '', type: ty,
-      ...refFields(ty, {volume: str(x.volume), issue: str(x.issue), pages: normPages(x.page), publisher: pub ? '' : cleanText(x.publisher), place: str(x['publisher-place']), edition: str(x.edition), editors: (x.editor || []).map(nm).filter(Boolean),
-        pubDate: is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
+      ...refFields(ty, {volume: str(x.volume), issue: str(x.issue), pages: normPages(x.page), publisher: pub ? '' : cleanText(x.publisher), place: str(x['publisher-place']), edition: str(x.edition), editors: (x.editor || []).map(nm).filter(Boolean), translators: (x.translator || []).map(nm).filter(Boolean), auKind: kindsOf((x.author || []).map(n => [nm(n), !!n.literal])),
+        articleNum: str(x['article-number'] || (ty === 'articulo' ? x.number : '')), docNumber: str(x.number), series: str(x['collection-title']), seriesNumber: str(x['collection-number']), status: /press|forthcoming/i.test(prs) ? 'prensa' : /advance|ahead/i.test(prs) ? 'online' : '', about: str(x['reviewed-title']) || (x.interviewer || []).map(n => nm(n).split(', ').reverse().join(' ')).join(', '), thesisType: ty === 'tesis' ? thesisFrom(x.genre, '') : '', dateEnd: ev[1]?.length === 3 ? isoDate(...ev[1]) : '',
+        pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
       general: cleanText(x.abstract || ''), abs: absClean(x.abstract || ''), kw: kwList(...[].concat(x.keyword || [])), genAbs: true}; });   // genAbs: lo de general es el resumen (con la nota de la plantilla, no se repite)
 }
 /* ---- Buscar por ISBN (Open Library) o por título (CrossRef) ---- */
@@ -288,7 +294,7 @@ function impPrepare(refs) {   // marca duplicados (mismo DOI o mismo título) fr
     if (r.doi) dois.add(r.doi); if (t) { tits.add(t); nearKeys(t).forEach(k => { if (!idx.has(k)) idx.set(k, []); idx.get(k).push({t, y: r.year, p: r}); }); } });
   return refs;
 }
-const FLD = [['title', 'Título'], ['authors', 'Autores'], ['year', 'Año'], ['venue', 'Revista / editorial'], ['url', 'URL'], ['type', 'Tipo'], ['volume', 'Volumen'], ['issue', 'Número'], ['pages', 'Páginas'], ['publisher', 'Editorial'], ['place', 'Lugar'], ['edition', 'Edición'], ['editors', 'Editores'], ['pubDate', 'Fecha de publicación'], ['isbn', 'ISBN'], ['issn', 'ISSN']];
+const FLD = [['title', 'Título'], ['authors', 'Autores'], ['year', 'Año'], ['venue', 'Revista / editorial'], ['url', 'URL'], ['type', 'Tipo'], ['volume', 'Volumen'], ['issue', 'Número'], ['pages', 'Páginas'], ['publisher', 'Editorial'], ['place', 'Lugar'], ['edition', 'Edición'], ['articleNum', 'Número de artículo'], ['editors', 'Editores'], ['translators', 'Traductores'], ['pubDate', 'Fecha de publicación'], ['isbn', 'ISBN'], ['issn', 'ISSN']];
 let IMP = {mode: '', refs: []};
 function openImport(mode) {   // desde el menú del clic derecho en 📂 (o el atajo)
   ctxClose();
@@ -481,6 +487,7 @@ function fillGo() {
   const r = IMP.ref;
   for (const [k] of FLD) if ($('#f_' + k)?.checked) D[k] = k === 'year' ? +r.year || '' : r[k];
   if ($('#f_authors')?.checked && r.authorType === 'entidad' && D.authorType === 'auto') D.authorType = 'entidad';
+  if ($('#f_authors')?.checked && r.auKind) D.auKind = {...r.auKind};
   D.doi = r.doi; $('#imp').close(); drawD();
 }
 function openMenu(e) { ctxShow(e, `<div class="ctxh">Importar referencias</div><button data-onclick="openImport('file')">📄 Desde archivo (.bib, .ris, .txt o CSL-JSON)</button><button data-onclick="openImport('text')">📋 Pegar BibTeX, RIS o citas de Google Scholar</button><button data-onclick="openImport('doi')">🔎 Buscar por DOI, ISBN o título</button><button data-onclick="ctxClose();inboxPick()">🗃️ PDF o EPUB sin cita (bandeja «PDF por citar»)</button>`); }

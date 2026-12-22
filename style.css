@@ -837,3 +837,11 @@ html:not(.mv) #mg{width:min(980px,96vw)}#mg .mgr .mgn{text-overflow:ellipsis}#mg
 @media(hover:none){.cmdh{display:none}}
 /* - Panel de selección: sus filas no se encogen; si no cabe, se desplaza */
 #ctx.selm>*{flex:none}
+/* v0.44: «🎛 Detalles» de cada estilo de cita y persona/entidad por autor */
+.det{display:flex;flex-direction:column;gap:2px;margin:6px 0 4px;padding:8px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}.csb>.det{border:0;padding:0;margin:0;background:none}
+.det .detr{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;padding:5px 0;font-weight:400}.det .detr input{width:auto;margin:0;flex:none}.det .detr .ckt{flex:1 1 0;min-width:0}.det .detr small.hlpt{flex-basis:100%;margin-left:24px}
+.det .dets>span{flex:1 1 150px}.det .dets>select{flex:1 1 200px;width:auto;min-width:0;max-width:100%}.det .deth{font-size:calc(12px * var(--fz,1));font-weight:700;opacity:.75;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd)}
+.det .detf{align-items:center;margin-top:6px;gap:6px 10px}.det .detf small{flex:1 1 180px;opacity:.8}#ex .cdet{margin:10px 0 0}#cfg .cdet{margin:0}.cdet>summary .exsum{font-weight:400;opacity:.7}
+.cbtns .detb.on{border-color:var(--pri);color:var(--pri)}.cmiss{display:block;margin:2px 0}
+.auks{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}.auks:empty{display:none}.auks small{flex-basis:100%;opacity:.75}.auk{padding:2px 8px;border-radius:999px;font-size:calc(12px * var(--fz,1));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.auk.ent{border-color:var(--pri)}
+.exwarn>summary{cursor:pointer}#ex .cdet{margin:0 0 10px}#ex .cdet>summary{font-size:calc(14px * var(--fz,1));flex-wrap:wrap}

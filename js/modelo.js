@@ -126,35 +126,41 @@ const KEY = {created: p => p.created || '', modified: p => p.modified || p.creat
 function listKey(ids, L) { const n = ids.map(i => L.findIndex(x => x.id === i)).filter(i => i >= 0); return n.length ? n.sort((a, b) => a - b).map(i => String(i).padStart(5, '0')).join(' ') : null; }
 const TYPES = {articulo: 'Artículo de revista', libro: 'Libro', capitulo: 'Capítulo', congreso: 'Congreso', tesis: 'Tesis', web: 'Página web', prensa: 'Artículo de prensa', blog: 'Entrada de blog',
   informe: 'Informe', norma: 'Norma técnica', patente: 'Patente', mapa: 'Mapa', dataset: 'Conjunto de datos', software: 'Software o videojuego', basedatos: 'Base de datos', audiovisual: 'Audiovisual (película, serie, vídeo)',
-  audio: 'Audio (podcast, canción)', redsocial: 'Publicación en red social', ia: 'IA generativa', diccionario: 'Entrada de diccionario o enciclopedia', presentacion: 'Presentación', personal: 'Comunicación personal', legislacion: 'Legislación', jurisprudencia: 'Jurisprudencia (sentencia, auto…)'};
+  audio: 'Audio (podcast, canción)', redsocial: 'Publicación en red social', ia: 'IA generativa', diccionario: 'Entrada de diccionario o enciclopedia', presentacion: 'Presentación', personal: 'Comunicación personal', legislacion: 'Legislación', jurisprudencia: 'Jurisprudencia (sentencia, auto…)',
+  preprint: 'Preprint (arXiv, bioRxiv, SSRN…)', magacin: 'Artículo de magacín', resena: 'Reseña', entrevista: 'Entrevista publicada'};
 const LINK_MODES = {auto: 'Automático (DOI si hay; si no, URL)', doi: 'Solo DOI', url: 'Solo URL (Disponible en)', none: 'Ninguno'};   // enlace que se escribe en la cita
 const AUTH_T = {auto: 'Automático', persona: 'Persona', entidad: 'Entidad (organización)', sin_autor: 'Sin autor'};
 const THESIS = ['Tesis doctoral', 'Trabajo fin de grado', 'Trabajo fin de máster', 'Proyecto fin de carrera'];
 const STR_F = ['volume', 'issue', 'pages', 'publisher', 'place', 'edition', 'pubDate', 'origYear', 'thesisType',
-  'isbn', 'issn', 'series', 'seriesNumber', 'institution', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'subtype', 'authorRole', 'userHandle', 'abbr', 'ecli'];   // campos de texto (F1a y, desde F3a, los P2: aún sin plantilla de cita)
-const FLD_T = {volume: ['articulo'], issue: ['articulo', 'legislacion'], pages: ['articulo', 'capitulo', 'congreso', 'prensa', 'legislacion', 'diccionario'], publisher: ['capitulo', 'congreso', 'jurisprudencia'],
+  'isbn', 'issn', 'series', 'seriesNumber', 'institution', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'subtype', 'authorRole', 'userHandle', 'abbr', 'ecli', 'articleNum', 'advisor', 'about', 'status', 'dateEnd'];   // campos de texto (F1a y, desde F3a, los P2: aún sin plantilla de cita)
+const REV_T = ['magacin', 'resena', 'entrevista'];   // se citan como un artículo de revista
+const FLD_T = {volume: ['articulo', 'libro', 'capitulo', ...REV_T], issue: ['articulo', 'legislacion', ...REV_T], pages: ['articulo', 'capitulo', 'congreso', 'prensa', 'legislacion', 'diccionario', ...REV_T], publisher: ['capitulo', 'congreso', 'jurisprudencia'],
   place: ['libro', 'capitulo', 'congreso', 'tesis', 'web', 'informe', 'norma', 'patente', 'mapa', 'software', 'basedatos', 'audiovisual', 'legislacion', 'jurisprudencia'],
-  edition: ['libro', 'norma', 'mapa', 'dataset', 'software', 'ia', 'diccionario'], editors: ['capitulo'],
+  edition: ['libro', 'capitulo', 'norma', 'mapa', 'dataset', 'software', 'ia', 'diccionario', 'preprint'], editors: ['capitulo', 'libro', 'congreso'], translators: ['libro', 'capitulo'],
   origYear: Object.keys(TYPES).filter(t => !['personal', 'legislacion', 'jurisprudencia'].includes(t)),   // año de la publicación original: opcional, en todos los estilos
-  pubDate: ['articulo', 'web', 'prensa', 'blog', 'informe', 'norma', 'patente', 'dataset', 'software', 'audiovisual', 'audio', 'redsocial', 'ia', 'presentacion', 'personal', 'legislacion', 'jurisprudencia'], thesisType: ['tesis'],
-  isbn: ['libro'], issn: ['articulo'], institution: ['tesis'], series: ['informe', 'mapa', 'audiovisual', 'audio', 'ia', 'jurisprudencia'], seriesNumber: ['informe', 'mapa', 'audiovisual', 'audio', 'jurisprudencia'], docNumber: ['informe', 'norma', 'patente', 'mapa', 'legislacion', 'jurisprudencia'],
+  pubDate: ['articulo', 'congreso', 'web', 'prensa', 'blog', 'informe', 'norma', 'patente', 'dataset', 'software', 'audiovisual', 'audio', 'redsocial', 'ia', 'presentacion', 'personal', 'legislacion', 'jurisprudencia', 'preprint', ...REV_T], dateEnd: ['congreso'], thesisType: ['tesis'],
+  isbn: ['libro', 'capitulo', 'congreso'], issn: ['articulo', 'prensa', ...REV_T], institution: ['tesis'], advisor: ['tesis'], series: ['libro', 'informe', 'mapa', 'audiovisual', 'audio', 'ia', 'jurisprudencia'], seriesNumber: ['libro', 'informe', 'mapa', 'audiovisual', 'audio', 'jurisprudencia'],
+  docNumber: ['informe', 'norma', 'patente', 'mapa', 'legislacion', 'jurisprudencia', 'preprint', 'tesis'], articleNum: ['articulo'], about: ['resena', 'entrevista'], status: ['articulo', 'capitulo', 'libro'],
   conferenceName: [], conferencePlace: [], conferenceDates: [],
   subtype: ['mapa', 'dataset', 'software', 'audiovisual', 'audio', 'redsocial', 'ia', 'presentacion', 'personal', 'legislacion', 'jurisprudencia'], authorRole: ['audiovisual', 'audio'], userHandle: ['redsocial'],
-  abbr: ['legislacion', 'jurisprudencia'], ecli: ['jurisprudencia']};   // en qué tipos se muestra cada campo en el formulario (F3a–F3e)
+  abbr: ['legislacion', 'jurisprudencia'], ecli: ['jurisprudencia']};   // en qué tipos se muestra cada campo en el formulario
 // etiquetas del formulario según el tipo (si no hay entrada, se usa la genérica)
 const FLBL = {
-  venue: {capitulo: 'Título del libro (la obra completa en la que está el capítulo)', prensa: 'Periódico o medio', blog: 'Nombre del blog', informe: 'Institución o editorial', norma: 'Organismo de normalización (p. ej. International Organization for Standardization (ISO))', patente: 'Titular o solicitante', mapa: 'Editor o impresor', dataset: 'Repositorio o editor',
+  venue: {articulo: 'Revista', libro: 'Editorial', congreso: 'Congreso o libro de actas', tesis: 'Universidad', web: 'Sitio web', preprint: 'Repositorio (p. ej. arXiv)', magacin: 'Magacín', resena: 'Revista o periódico', entrevista: 'Revista o periódico', capitulo: 'Título del libro (la obra completa en la que está el capítulo)', prensa: 'Periódico o medio', blog: 'Nombre del blog', informe: 'Institución o editorial', norma: 'Organismo de normalización (p. ej. International Organization for Standardization (ISO))', patente: 'Titular o solicitante', mapa: 'Editor o impresor', dataset: 'Repositorio o editor',
     software: 'Empresa, editor o repositorio', basedatos: 'Editor o institución', audiovisual: 'Productora o distribuidora', audio: 'Discográfica, plataforma o productora', redsocial: 'Red social (Instagram, X, Facebook…)', ia: 'Empresa (OpenAI, Google…)',
     diccionario: 'Obra de referencia (diccionario o enciclopedia)', presentacion: 'Plataforma o repositorio', personal: 'Contexto (opcional)', legislacion: 'Publicación oficial (BOE, DOUE…)', jurisprudencia: 'Tribunal u órgano (p. ej. Tribunal Supremo)'},
   title: {capitulo: 'Título del capítulo *', legislacion: 'Título completo y exacto de la norma * (p. ej. Ley 40/2015, de 2 de octubre, de Régimen Jurídico del Sector Público)', jurisprudencia: 'Caso o partes * (p. ej. Rubio dos Amantes contra España; si no hay, la identificación: STS 1229/2017)'},
-  docNumber: {informe: 'Número o código del informe (p. ej. NIH Publication No. 18-2059)', norma: 'Código de la norma (p. ej. ISO 690:2010)', patente: 'Número de la patente', mapa: 'Escala (p. ej. 1:8.000.000)', legislacion: 'Código o referencia (p. ej. RCL 2018\\1629)', jurisprudencia: 'Número de la resolución (p. ej. 1229/2017)'},
-  edition: {norma: 'Edición o estado (p. ej. completa)', mapa: 'Edición o versión', dataset: 'Versión', software: 'Versión', ia: 'Versión (p. ej. versión del 13 de febrero)', diccionario: 'Edición (desde la 2.ª)'},
+  docNumber: {preprint: 'Identificador (p. ej. arXiv:1706.03762)', tesis: 'Número de publicación (ProQuest…)', informe: 'Número o código del informe (p. ej. NIH Publication No. 18-2059)', norma: 'Código de la norma (p. ej. ISO 690:2010)', patente: 'Número de la patente', mapa: 'Escala (p. ej. 1:8.000.000)', legislacion: 'Código o referencia (p. ej. RCL 2018\\1629)', jurisprudencia: 'Número de la resolución (p. ej. 1229/2017)'},
+  edition: {preprint: 'Versión', norma: 'Edición o estado (p. ej. completa)', mapa: 'Edición o versión', dataset: 'Versión', software: 'Versión', ia: 'Versión (p. ej. versión del 13 de febrero)', diccionario: 'Edición (desde la 2.ª)'},
   place: {patente: 'País (p. ej. US, ES)', legislacion: 'Ámbito territorial (p. ej. España, Extremadura, Unión Europea)', jurisprudencia: 'Ámbito (opcional; p. ej. España)'},
-  series: {informe: 'Serie (p. ej. Documentos de trabajo)', mapa: 'Serie del mapa', audiovisual: 'Serie o programa (si es un episodio)', audio: 'Disco o programa (podcast)', ia: 'Herramienta (p. ej. ChatGPT)', jurisprudencia: 'Sala y sección (p. ej. Sala de lo Penal, Sección 1.ª; Pleno)'},
-  seriesNumber: {informe: 'Número en la serie', mapa: 'Designación de la serie', audiovisual: 'Temporada y episodio (p. ej. Temporada 6, Episodio 5)', audio: 'Número del episodio', jurisprudencia: 'Asunto (p. ej. C-403/03; TJUE)'},
-  pubDate: {articulo: 'Fecha de publicación (se usa solo el mes: Chicago, IEEE)', norma: 'Fecha de aprobación', patente: 'Fecha de concesión', personal: 'Fecha exacta', legislacion: 'Fecha de publicación en el boletín', jurisprudencia: 'Fecha de la resolución'},
+  volume: {libro: 'Volumen o tomo', capitulo: 'Volumen o tomo del libro'},
+  editors: {libro: 'Editores o coordinadores', congreso: 'Editores de las actas'},
+  about: {resena: 'Obra reseñada (p. ej. el libro Sapiens, de Y. N. Harari)', entrevista: 'Entrevistador (p. ej. Juan Cruz)'},
+  series: {libro: 'Colección', informe: 'Serie (p. ej. Documentos de trabajo)', mapa: 'Serie del mapa', audiovisual: 'Serie o programa (si es un episodio)', audio: 'Disco o programa (podcast)', ia: 'Herramienta (p. ej. ChatGPT)', jurisprudencia: 'Sala y sección (p. ej. Sala de lo Penal, Sección 1.ª; Pleno)'},
+  seriesNumber: {libro: 'Número en la colección', informe: 'Número en la serie', mapa: 'Designación de la serie', audiovisual: 'Temporada y episodio (p. ej. Temporada 6, Episodio 5)', audio: 'Número del episodio', jurisprudencia: 'Asunto (p. ej. C-403/03; TJUE)'},
+  pubDate: {articulo: 'Fecha de publicación (se usa solo el mes: Chicago, IEEE, Vancouver)', congreso: 'Primer día del congreso', norma: 'Fecha de aprobación', patente: 'Fecha de concesión', personal: 'Fecha exacta', legislacion: 'Fecha de publicación en el boletín', jurisprudencia: 'Fecha de la resolución'},
   issue: {legislacion: 'Número del boletín (p. ej. 236; en el DOUE, L 94)'},
-  publisher: {jurisprudencia: 'Base de datos (opcional; p. ej. Aranzadi Instituciones, CENDOJ)'},
+  publisher: {capitulo: 'Editorial del libro', congreso: 'Editorial de las actas', jurisprudencia: 'Base de datos (opcional; p. ej. Aranzadi Instituciones, CENDOJ)'},
   subtype: {legislacion: 'Rango (opcional; se deduce del título)', jurisprudencia: 'Tipo de resolución (por defecto, Sentencia)'},
   abbr: {legislacion: 'Abreviatura (p. ej. CE, LOPJ, LRJSP)', jurisprudencia: 'Abreviatura propia (opcional; se deduce: STS, STC, STSJ Madrid…)'}};
 const FSUB = {mapa: ['Mapa'], dataset: ['Dataset', 'Conjunto de datos'], software: ['Software', 'Videojuego', 'Programa', 'Aplicación'], audiovisual: ['Película', 'Serie de TV', 'Capítulo de serie de televisión', 'Video'], audio: ['Audio podcast', 'Episodio de audio podcast', 'Canción'],
@@ -194,6 +200,9 @@ function relMetaClean(v) {
 function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, importados, papelera) sin tocar los existentes
   for (const k of STR_F) p[k] = typeof p[k] === 'string' ? p[k] : '';
   p.editors = Array.isArray(p.editors) ? p.editors.filter(x => typeof x === 'string' && x.trim()) : [];
+  p.translators = Array.isArray(p.translators) ? p.translators.filter(x => typeof x === 'string' && x.trim()) : [];
+  if (!Object.hasOwn(STATUS, p.status)) p.status = '';
+  { const K = p.auKind && typeof p.auKind === 'object' && !Array.isArray(p.auKind) ? Object.entries(p.auKind).filter(([a, k]) => ['persona', 'entidad'].includes(k) && (p.authors || []).some(x => typeof x === 'string' && x.trim() === a)) : []; if (K.length) p.auKind = Object.fromEntries(K); else delete p.auKind; }   // persona o entidad, marcado autor por autor
   p.authorType = Object.hasOwn(AUTH_T, p.authorType) ? p.authorType : 'auto';
   p.linkMode = Object.hasOwn(LINK_MODES, p.linkMode) ? p.linkMode : 'auto'; p.hideAccessed = !!p.hideAccessed; p.image = imgOk(p.image);
   for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)

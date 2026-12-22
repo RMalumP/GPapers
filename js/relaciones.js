@@ -39,12 +39,13 @@ function logChange(p, ...msgs) {
   msgs.filter(Boolean).forEach(s => p.history.push({t, s}));
   if (p.history.length > HMAX()) p.history.splice(0, p.history.length - HMAX());
 }
-const DIFF_F = {origYear: 'Año original', subtype: 'Designación', authorRole: 'Función del autor', userHandle: 'Usuario (@)', title: 'Título', alias: 'Título personalizado', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', url: 'URL', type: 'Tipo', accessed: 'Fecha de consulta', reading: 'Lectura', rating: 'Valoración', sortKey: 'Clave de orden', volume: 'Volumen', issue: 'Número', pages: 'Páginas', edition: 'Edición', publisher: 'Editorial', place: 'Lugar', pubDate: 'Fecha de publicación', thesisType: 'Tipo de trabajo', isbn: 'ISBN', issn: 'ISSN', series: 'Serie', seriesNumber: 'Número en la serie', institution: 'Institución', docNumber: 'Número de documento', conferenceName: 'Congreso', conferencePlace: 'Lugar del congreso', conferenceDates: 'Fechas del congreso', authorType: 'Tipo de autor', linkMode: 'Enlace en la cita'};
+const DIFF_F = {origYear: 'Año original', subtype: 'Designación', authorRole: 'Función del autor', userHandle: 'Usuario (@)', title: 'Título', alias: 'Título personalizado', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', url: 'URL', type: 'Tipo', accessed: 'Fecha de consulta', reading: 'Lectura', rating: 'Valoración', sortKey: 'Clave de orden', volume: 'Volumen', issue: 'Número', pages: 'Páginas', edition: 'Edición', publisher: 'Editorial', place: 'Lugar', pubDate: 'Fecha de publicación', thesisType: 'Tipo de trabajo', isbn: 'ISBN', issn: 'ISSN', series: 'Serie', seriesNumber: 'Número en la serie', institution: 'Institución', docNumber: 'Número de documento', conferenceName: 'Congreso', conferencePlace: 'Lugar del congreso', conferenceDates: 'Fechas del congreso', articleNum: 'Número de artículo', advisor: 'Director de la tesis', about: 'Obra reseñada o entrevistador', status: 'Estado de publicación', dateEnd: 'Último día del congreso', authorType: 'Tipo de autor', linkMode: 'Enlace en la cita'};
 function diffPaper(a, b) {   // a = versión guardada, b = borrador; solo guarda «antes → después» en campos cortos
-  const out = [], show = (k, v) => shortTxt(k === 'reading' ? READ[v] : k === 'type' ? TYPES[v] : k === 'authorType' ? AUTH_T[v] : k === 'linkMode' ? LINK_MODES[v] : v), same = k => JSON.stringify(a[k]) === JSON.stringify(b[k]);
+  const out = [], show = (k, v) => shortTxt(k === 'reading' ? READ[v] : k === 'type' ? TYPES[v] : k === 'authorType' ? AUTH_T[v] : k === 'linkMode' ? LINK_MODES[v] : k === 'status' ? STATUS[v || ''] : v), same = k => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   for (const [k, n] of Object.entries(DIFF_F)) if (String(a[k] ?? '') !== String(b[k] ?? '')) out.push(`${n}: ${show(k, a[k])} → ${show(k, b[k])}`);
   if (!same('authors')) out.push('Autores modificados');
   if (!same('editors')) out.push('Editores modificados');
+  if (JSON.stringify(a.translators || []) !== JSON.stringify(b.translators || [])) out.push('Traductores modificados');
   if (!!a.hideAccessed !== !!b.hideAccessed) out.push(`Fecha de consulta en la cita: ${b.hideAccessed ? 'omitida' : 'incluida'}`);
   if ((a.general || '') !== (b.general || '')) out.push('Notas generales modificadas');
   if (JSON.stringify(a.image || null) !== JSON.stringify(b.image || null)) out.push(b.image ? 'Imagen cambiada' : 'Imagen quitada');
@@ -224,9 +225,11 @@ function commit() {
   if (D.url && !/^https?:\/\//i.test(D.url)) return say('La URL debe empezar por http:// o https://');
   D.year = D.year ? +D.year : '';
   if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // sin secciones de bibliografía borradas mientras estaba abierta
-  const nameFix = x => { if (x.includes(',') || isOrg(x)) return x; const w = x.trim().split(/\s+/); return w.length < 2 ? x : `${w.slice(1).join(' ')}, ${w[0]}`; };   // «Nombre Apellidos» → «Apellidos, Nombre»
+  const nameFix = x => { x = x.trim(); if (x.includes(',') || isEnt(x, D.authorType, D.auKind)) return x; const y = nameInv(x); if (D.auKind?.[x]) { D.auKind[y] = D.auKind[x]; delete D.auKind[x]; } return y; };   // «Nombre Apellidos» → «Apellidos, Nombre»
   if (!['entidad', 'sin_autor'].includes(D.authorType || 'auto')) D.authors = D.authors.map(nameFix);
-  D.editors = (D.editors || []).map(nameFix);
+  const edFix = x => x.includes(',') || isOrg(x) ? x : nameInv(x);
+  D.editors = (D.editors || []).map(edFix); D.translators = (D.translators || []).map(edFix);
+  if (D.auKind) { for (const k of Object.keys(D.auKind)) if (!D.authors.includes(k)) delete D.auKind[k]; if (!Object.keys(D.auKind).length) delete D.auKind; }
   D.modified = new Date().toISOString();
   const i = db.papers.findIndex(p => p.id === D.id), old = i < 0 ? null : db.papers[i];
   logChange(D, ...(old ? diffPaper(old, D) : ['Creado']));

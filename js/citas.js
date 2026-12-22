@@ -3,9 +3,14 @@
    Cada fn(p, o) devuelve la cita con marcas: *cursiva* y **negrita** (igual que las notas); un asterisco literal
    se escribe \*. txt y vista previa quitan las marcas (citeTxt); Word y «Copiar con formato» las convierten (citeHtml).
    `o` son las opciones de exportación (settings.export): lang, dateFmt, vanAll… */
-const parse = a => a.map(x => { x = x.trim(); const i = x.indexOf(',');
-  if (i >= 0) return {l: x.slice(0, i).trim(), g: x.slice(i + 1).trim()};
-  const w = x.split(/\s+/).filter(Boolean); return w.length < 2 ? {l: x, g: ''} : {l: w.slice(1).join(' '), g: w[0]}; });   // sin coma: «Nombre Apellidos» (la primera palabra es el nombre)
+const SUF_RX = /^(jr|sr|ii|iii|iv)\.?$/i, sufN = s => /^[js]r/i.test(s) ? s[0].toUpperCase() + 'r.' : s.replace('.', '').toUpperCase();   // sufijo del nombre: Jr., Sr., III
+const parse = a => a.map(x => { x = x.trim(); const c = x.split(',').map(s => s.trim());
+  if (c.length > 1) {   // «Apellido, Nombre» · con sufijo: «Smith, John, Jr.», «Smith, Jr., John» o «Smith, John Jr.»
+    let g = c.slice(1), s = ''; const i = g.findIndex(y => SUF_RX.test(y)); if (g.length > 1 && i >= 0) s = g.splice(i, 1)[0];
+    g = g.join(', '); if (!s) { const m = /^(.+)\s(jr|sr|iii|iv)\.?$/i.exec(g); if (m) { g = m[1]; s = m[2]; } }
+    return s ? {l: c[0], g, s: sufN(s)} : {l: c[0], g}; }
+  const w = x.split(/\s+/).filter(Boolean); if (w.length > 2 && SUF_RX.test(w.at(-1)) && w.at(-1).length > 1) { const s = sufN(w.pop()); return {l: w.slice(1).join(' '), g: w[0], s}; }
+  return w.length < 2 ? {l: x, g: ''} : {l: w.slice(1).join(' '), g: w[0]}; });   // sin coma: «Nombre Apellidos» (la primera palabra es el nombre)
 // iniciales: con punto «N. G.» (guion: «S.-Y.»); sin punto «NG» (Vancouver). Acepta nombres ya abreviados («J.C.»)
 const ini = (g, dot) => g.replace(/(\p{Lu})\.(?=\p{L})/gu, '$1. ').split(/\s+/).filter(Boolean)
   .map(w => w.split('-').filter(x => /\p{L}/u.test(x)).map(x => x[0].toUpperCase() + (dot ? '.' : '')).join(dot ? '-' : '')).filter(Boolean).join(dot ? ' ' : '');
@@ -14,12 +19,50 @@ const it = s => s ? '*' + s + '*' : '';
 const endDot = s => !s || /[.?!…]\*?$/.test(s) ? s : s + '.';
 const citeTxt = s => String(s ?? '').replace(/\\\*/g, '\u0001').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/\u0001/g, '*');
 const citeHtml = s => esc(s).replace(/\\\*/g, '\u0001').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/\u0001/g, '*');
-// Autor entidad (provisional hasta tener el campo authorType): sin coma y con una palabra típica de organización, o siglas en mayúsculas
-const ORG_RX = /(?<!\p{L})(organi[sz]aci[oó]n|organi[sz]ation|asociaci[oó]n|association|academia|academy|instituto|institute|instituci[oó]n|universidad|university|ministerio|ministry|sociedad|society|agencia|agency|fundaci[oó]n|foundation|comisi[oó]n|commission|comit[eé]|committee|consejo|council|departamento|department|centro|center|centre|servicio|ayuntamiento|federaci[oó]n|federation|corporaci[oó]n|corporation|laboratorio|laboratory|hospital|naciones|nations|gobierno|government|banco|world|national|nacional|inc|ltd|llc|gmbh)(?!\p{L})/iu;
-const isOrg = s => !s.includes(',') && (ORG_RX.test(s) || /^[\p{Lu}0-9&.\-]{2,}$/u.test(s));
-const pAuth = (a, t = 'auto') => t === 'sin_autor' ? [] : a.map(x => { x = x.trim();   // t = authorType del paper
-  return t === 'entidad' || (t !== 'persona' && isOrg(x)) ? {l: x, g: '', org: true} : parse([x])[0]; });
-const pAuthP = p => pAuth(p.authors, p.authorType);
+/* ---- Detalles de cada estilo que se pueden cambiar (settings.export): salen en el desplegable «🎛 Detalles» de Exportar, de la pestaña Cita y de Configuración.
+   f: familias de estilos · t: 'b' (sí/no, de serie no), 't' (sí/no, de serie sí) o las opciones (de serie, la primera). ---- */
+const STY_OPT = [
+  {k: 'apaDate', f: ['apa'], es: 1, l: 'Fecha completa', t: {ymd: '(2020, 4 de marzo)', dmy: '(4 de marzo de 2020)'}},
+  {k: 'apaAnd', f: ['apa'], es: 1, l: 'Antes del último autor', t: {y: 'García, A. y Ruiz, E.', amp: 'García, A. & Ruiz, E.'}},
+  {k: 'ppChap', f: ['apa'], l: '«pp.» antes de las páginas de un capítulo', h: 'En J. Pérez (Ed.), Título (pp. 73-98).', t: 'b'},
+  {k: 'apaArt', f: ['apa'], l: 'La palabra «Artículo» antes del número de artículo', h: '12(3), Artículo e0123. Es lo que pide APA 7.', t: 't'},
+  {k: 'vanAll', f: ['vancouver'], l: 'Listar todos los autores', h: 'Vancouver: por defecto, los 6 primeros y «et al.».', t: 'b'},
+  {k: 'vanMonth', f: ['vancouver'], l: 'Mes de los artículos', h: '2020 jun;12(3):45-67. Sale si rellenas la fecha de publicación.', t: 't'},
+  {k: 'mlaHttps', f: ['mla'], l: '«https://» en las direcciones web', h: 'MLA recomienda quitarlo. En los DOI sale siempre.', t: 'b'},
+  {k: 'ieeeDoi', f: ['ieee'], l: 'DOI', t: {doi: 'doi: 10.1000/x', url: '[Online]. Available: https://doi.org/10.1000/x'}},
+  {k: 'ieeeMon', f: ['ieee'], l: 'Meses', t: {abbr: 'Abreviados (Jun. 2020)', full: 'Completos (June 2020)'}},
+  {k: 'chiEd', f: ['chicago'], l: 'Edición del manual', t: {v18: '18.ª (la vigente)', v17: '17.ª'}},
+  {k: 'chiPlace', f: ['chicago'], l: 'Lugar de edición', h: 'La 18.ª edición ya no lo pide; con la 17.ª sale siempre.', t: 'b'},
+  {k: 'chiPp', f: ['chicago'], l: 'Páginas de los capítulos', h: 'La 18.ª edición ya no las exige; con la 17.ª salen siempre.', t: 't'},
+  {k: 'uneIsbn', f: ['une'], l: 'ISBN e ISSN', t: 't'},
+  {k: 'uneOnl', f: ['une'], l: '«En línea» en los documentos con enlace', t: 't'},
+  {k: 'uneBold', f: ['une'], l: 'Volumen de las revistas en negrita', t: 'b'},
+  {k: 'uneEtal', f: ['une'], l: 'Con más de 3 autores', t: {etal: 'GARCÍA, Ana, et al.', otros: 'GARCÍA, Ana y otros'}},
+  {k: 'uneDir', f: ['une'], l: 'Director y facultad de la tesis', t: 't'},
+  {k: 'optLink', f: ['*'], l: 'Enlace (DOI o URL)', t: 't'},
+  {k: 'optAcc', f: ['*'], l: 'Fecha de consulta', h: 'Sale en los estilos y tipos que la usan, si está rellena.', t: 't'},
+  {k: 'optOrig', f: ['*'], l: 'Año de la publicación original', h: 'Entre corchetes, tras el año: (2018) [1995].', t: 't'},
+  {k: 'disamb', f: ['dis'], l: 'Distinguir obras del mismo autor y año (2020a, 2020b)', t: 't'}];
+const STY_OK = new Map(STY_OPT.map(x => [x.k, x]));
+const so = (o, k) => { const d = STY_OK.get(k), v = o?.[k]; return d.t === 'b' ? !!v : d.t === 't' ? v !== false : Object.hasOwn(d.t, v) ? String(v) : Object.keys(d.t)[0]; };   // valor de una opción (o el de serie)
+const styFam = st => st === 'derecho' ? 'apa' : String(st).replace(/2$/, '').replace(/^(chicago|une)_.*/, '$1');
+const nameInv = x => { const a = parse([x])[0]; return a.g ? `${a.l}, ${a.g}${a.s ? ', ' + a.s : ''}` : x; };   // «Nombre Apellidos» → «Apellidos, Nombre»
+const styOptsOf = (st, o) => STYLES[st]?.custom ? ['vanAll', 'optLink', 'optAcc', 'optOrig'].map(k => STY_OK.get(k)) : STY_OPT.filter(x => (x.f.includes(styFam(st)) || x.f.includes('*') || (x.f.includes('dis') && STYLES[st]?.dis)) && !(x.es && o?.lang === 'en') && !(['chiPlace', 'chiPp'].includes(x.k) && so(o, 'chiEd') === 'v17'));
+// Autor entidad: lo marcado a mano en cada autor (p.auKind), el tipo de autor del paper o, en automático, una palabra típica de organización o unas siglas en mayúsculas
+const ORG_RX = /(?<!\p{L})(organi[sz]aci[oó]n|organi[sz]ation|asociaci[oó]n|association|academia|academy|instituto|institute|instituci[oó]n|universidad|university|ministerio|ministry|sociedad|society|agencia|agency|fundaci[oó]n|foundation|comisi[oó]n|commission|comit[eé]|committee|consejo|council|departamento|department|centro|center|centre|servicio|ayuntamiento|federaci[oó]n|federation|corporaci[oó]n|corporation|laboratorio|laboratory|hospital|naciones|nations|gobierno|government|banco|world|national|nacional|inc|ltd|llc|gmbh|team|equipo|group|grupo|consorcio|consortium|collaboration|colaboraci[oó]n|network|project|proyecto)(?!\p{L})/iu;
+const isOrg = s => { const i = s.indexOf(','); if (i < 0) return ORG_RX.test(s) || /^[\p{Lu}0-9&.\-]{2,}$/u.test(s) || /^(canal|channel)\s/i.test(s);
+  const a = s.slice(0, i).trim(); return a.split(/\s+/).length > 2 && ORG_RX.test(a) && ORG_RX.exec(a).index === 0; };   // «Ministerio de Sanidad, Consumo y Bienestar Social»: la coma no separa el nombre
+const isEnt = (x, t = 'auto', kinds) => { const k = kinds && Object.hasOwn(kinds, x) ? kinds[x] : t; return k === 'entidad' || (k !== 'persona' && isOrg(x)); };
+const pAuth = (a, t = 'auto', kinds) => t === 'sin_autor' ? [] : a.map(x => { x = x.trim(); return isEnt(x, t, kinds) ? {l: x, g: '', org: true} : parse([x])[0]; });   // t = authorType del paper
+const pAuthR = p => pAuth(p.authors || [], p.authorType, p.auKind);
+const edAu = p => p.type === 'libro' && p.authorType !== 'sin_autor' && !(p.authors || []).length && (p.editors || []).length > 0;   // libro editado: los editores ocupan el lugar del autor
+const pAuthP = p => edAu(p) ? pAuth(p.editors) : pAuthR(p);
+const sfx = (a, sep) => a.s ? sep + ea(a.s) : '';
+const nInv = a => a.org || !a.g ? ea(a.l) : `${ea(a.l)}, ${ea(a.g)}${sfx(a, ', ')}`, nDir = a => a.org || !a.g ? ea(a.l) : `${ea(a.g)} ${ea(a.l)}${sfx(a, ' ')}`;   // «Apellido, Nombre» · «Nombre Apellido»
+const nIni = a => a.org || !a.g ? ea(a.l) : `${ini(a.g, 1)} ${ea(a.l)}${sfx(a, ' ')}`;   // «N. Apellido»
+const nVan = (a, full) => a.org || !a.g ? ea(a.l) : full ? nInv(a) : `${ea(a.l)} ${ini(a.g)}${a.s ? ' ' + ({II: '2nd', III: '3rd', IV: '4th'}[a.s] || a.s.replace('.', '')) : ''}`;   // «Gilstrap LC 3rd»
+const unUP = x => String(x).toLocaleUpperCase('es');
+const nUne = a => a.org || !a.g ? ea(unUP(a.l)) : `${ea(unUP(a.l))}, ${ea(a.g)}${sfx(a, ', ')}`, nUneD = a => a.org || !a.g ? ea(unUP(a.l)) : `${ea(a.g)} ${ea(unUP(a.l))}${sfx(a, ' ')}`;   // APELLIDO, Nombre · Nombre APELLIDO
 // enlace de la cita según p.linkMode (por defecto automático: DOI y, si no hay, URL)
 const citeLink = p => { const m = p.linkMode || 'auto', d = p.doi ? 'https://doi.org/' + normDoi(p.doi) : '', u = p.url || '';
   return m === 'none' ? '' : m === 'doi' ? d : m === 'url' ? u : d || u; };
@@ -31,216 +74,249 @@ function fdate(s, o) {   // fecha de consulta (aaaa-mm-dd) según la opción dat
   return o.lang === 'en' ? `${y} ${MES.en[i]} ${+d}` : `${+d} de ${MES.es[i]} de ${y}`;
 }
 const L10 = {   // conectores y etiquetas según la opción lang
-  es: {and: 'y', in: 'En', cons: 'consultado', avail: 'Disponible en', sd: 's.f.', conf: 'Comunicación en congreso', thesis: 'Tesis', thesisNet: 'Tesis en Internet', eds: ['editor', 'editores']},
-  en: {and: '&', in: 'In', cons: 'cited', avail: 'Available from', sd: 'n.d.', conf: 'Paper presentation', thesis: 'Thesis', thesisNet: 'Thesis on the Internet', eds: ['editor', 'editors']}};
+  es: {and: 'y', in: 'En', cons: 'consultado', avail: 'Disponible en', sd: 's.f.', conf: 'Comunicación en congreso', confAt: 'Comunicación presentada en', thesis: 'Tesis', thesisNet: 'Tesis en Internet', eds: ['editor', 'editores'], trs: ['traductor', 'traductores'], ed: ['Ed.', 'Eds.'], tr: ['Trad.', 'Trads.'],
+    edBy: 'editado por', trBy: 'traducido por', art: 'artículo', press: 'en prensa', ahead: 'publicación anticipada en línea', rev: 'Reseña', intv: 'Entrevista', pubNo: 'Publicación n.º'},
+  en: {and: '&', in: 'In', cons: 'cited', avail: 'Available from', sd: 'n.d.', conf: 'Paper presentation', confAt: 'Paper presented at', thesis: 'Thesis', thesisNet: 'Thesis on the Internet', eds: ['editor', 'editors'], trs: ['translator', 'translators'], ed: ['Ed.', 'Eds.'], tr: ['Trans.', 'Trans.'],
+    edBy: 'edited by', trBy: 'translated by', art: 'article', press: 'in press', ahead: 'advance online publication', rev: 'Review', intv: 'Interview', pubNo: 'Publication No.'}};
+const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const THESIS_EN = {'Tesis doctoral': 'Doctoral dissertation', 'Trabajo fin de grado': "Bachelor's thesis", 'Trabajo fin de máster': "Master's thesis", 'Proyecto fin de carrera': 'Final-year project'};
+const thKind = (p, en) => (en && THESIS_EN[p.thesisType]) || p.thesisType || '';   // tipo de trabajo en el idioma de la cita
+const SUB_EN = {'Mapa': 'Map', 'Conjunto de datos': 'Dataset', 'Videojuego': 'Video game', 'Programa': 'Computer software', 'Aplicación': 'Mobile app', 'Película': 'Film', 'Serie de TV': 'TV series', 'Capítulo de serie de televisión': 'TV series episode', 'Episodio de audio podcast': 'Audio podcast episode', 'Canción': 'Song', 'Post de X': 'Post on X', 'Fotografía': 'Photograph',
+  'Actualización de estado': 'Status update', 'Historia de Instagram': 'Instagram story', 'Modelo de lenguaje de gran tamaño': 'Large language model', 'Chat de IA generativa': 'Generative AI chat', 'Presentación de PowerPoint': 'PowerPoint presentation', 'Conferencia': 'Lecture', 'Correo electrónico': 'Email', 'Entrevista': 'Interview', 'Carta': 'Letter', 'Mensaje': 'Message', 'Llamada telefónica': 'Telephone call'};   // designaciones que propone la app
 const MESF = {es: MES.es, en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']};
 const okDate = s => /^(\d{4})-(\d{2})-(\d{2})$/.test(s || '') && +s.slice(5, 7) >= 1 && +s.slice(5, 7) <= 12;
-const NEWS = p => p.type === 'prensa' || p.type === 'blog';   // F3b: tipos con fecha completa (día, mes, año)
+const REVT = p => p.type === 'resena' || p.type === 'entrevista';
+const NEWS = p => p.type === 'prensa' || p.type === 'blog' || p.type === 'magacin' || (REVT(p) && !p.volume && !p.issue && fdOk(p));   // F3b: tipos con fecha completa (día, mes, año)
 const fdOk = p => okDate(p.pubDate) && (!p.year || p.pubDate.slice(0, 4) === String(p.year));   // fecha completa utilizable: si el año no coincide con «year», manda el año
-const apaDate = (s, o) => { const [y, m, d] = s.split('-'), mo = MESF[o.lang === 'en' ? 'en' : 'es'][+m - 1], Y = y + (o.ys || '');   // (24 de octubre, 2017) · (2017, October 24)
-  return o.lang === 'en' ? `${Y}, ${mo} ${+d}` : `${+d} de ${mo}, ${Y}`; };
+const apaDate = (s, o) => { const [y, m, d] = s.split('-'), mo = MESF[o.lang === 'en' ? 'en' : 'es'][+m - 1], Y = y + (o.ys || '');   // (2017, 24 de octubre) o (24 de octubre de 2017) · (2017, October 24)
+  return o.lang === 'en' ? `${Y}, ${mo} ${+d}` : so(o, 'apaDate') === 'dmy' ? `${+d} de ${mo} de ${Y}` : `${Y}, ${+d} de ${mo}`; };
+function rngDays(p, en, M, mdy) {   // días de un congreso, sin el año: «1-3 de junio», «30 de agosto-2 de septiembre», «June 1–3» (mdy) o «1-3 June»
+  if (!fdOk(p)) return ''; const a = p.pubDate, b = okDate(p.dateEnd) && p.dateEnd > a && p.dateEnd.slice(0, 4) === a.slice(0, 4) ? p.dateEnd : '';
+  const m = s => M[+s.slice(5, 7) - 1], d = s => +s.slice(8), same = b && a.slice(5, 7) === b.slice(5, 7);
+  if (mdy) return `${m(a)} ${d(a)}${b ? '–' + (same ? '' : m(b) + ' ') + d(b) : ''}`;
+  const s = en ? ' ' : ' de '; return same ? `${d(a)}-${d(b)}${s}${m(a)}` : `${d(a)}${s}${m(a)}${b ? `-${d(b)}${s}${m(b)}` : ''}`; }
+const rngLong = (p, en) => { const r = rngDays(p, en, MESF[en ? 'en' : 'es'], en), y = p.pubDate?.slice(0, 4); return r ? (en ? `${r}, ${y}` : `${r} de ${y}`) : ''; };   // June 1–3, 2020 · 1-3 de junio de 2020
 const edLbl = (e, lang) => { e = String(e ?? '').trim(); if (!e) return '';   // edición: «2» → «2.ª ed.» / «2nd ed.»; texto libre → se añade «ed.»
   if (/^\d+$/.test(e)) { const n = +e; return n < 2 ? '' : lang === 'en' ? `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : {1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'} ed.` : `${n}.ª ed.`; }
   return /\bed\.?$/i.test(e) ? e : e + ' ed.'; };
 const pgs = (s, pp) => { s = String(s ?? '').trim(); return !s ? '' : pp ? (/^\d+$|^[A-Za-z]?\d+$/.test(s) ? 'p. ' : 'pp. ') + s : s; };   // páginas con o sin «p.»/«pp.»
+const artN = p => String(p.articleNum ?? '').trim() || (/^e-?\d{3,}$/i.test(String(p.pages ?? '').trim()) ? String(p.pages).trim() : '');   // número de artículo: su campo o, si se escribió en «Páginas», «e0123»
+const volL = (p, c) => p.volume ? (c ? 'Vol. ' : 'vol. ') + ea(p.volume) : '';
+const aboutT = (p, L) => { if (!REVT(p)) return ''; const a = String(p.about ?? '').trim(), w = p.type === 'resena' ? L.rev : L.intv, en = L === L10.en;   // «Reseña del libro X, de Y» · «Entrevista realizada por X»
+  return ea(!a ? w : p.type === 'resena' ? (en ? `${w} of ${a}` : /^el\s/i.test(a) ? `${w} del ${a.slice(3)}` : `${w} de ${a}`) : en ? `${w} by ${a}` : `${w} realizada por ${a}`); };
+const STATUS = {'': 'Publicado', prensa: 'En prensa (aceptado, sin publicar)', online: 'Publicado antes en línea, aún sin volumen'};
 const yE = l => /^(i|hi(?!e))/i.test(noAcc(l)) ? ' e' : ' y';   // conjunción española: «e» ante i-/hi- (no hie-)
 const yD = a => yE(a.org || !a.g ? a.l : a.g);   // autor en orden directo («Nombre Apellido»): la palabra que sigue a la conjunción es el nombre de pila
-const apaJoin = (A, P, o) => {   // lista de autores/editores APA: «A», «A y B», «A, B y C» (en inglés «, &»)
+const qIn = s => s.replace(/“([^“”]*)”/g, '‘$1’').replace(/"([^"]*)"/g, '‘$1’');   // comillas dentro de un título que ya va entre comillas
+const joinD = (E, en) => E.length > 2 ? nDir(E[0]) + ' et al.' : E.length === 2 ? `${nDir(E[0])}${en ? ' and' : yD(E[1])} ${nDir(E[1])}` : E[0] ? nDir(E[0]) : '';   // «Ana Ruiz y Leo Sanz» (MLA)
+const apaJoin = (A, P, o, dir) => {   // lista de autores/editores APA: «A», «A y B», «A, B y C» (en inglés «, &»; dos nombres en orden directo, sin coma)
   if (A.length < 2) return A[0] || '';
-  const c = o.lang === 'en' ? ', &' : yE(P.at(-1).l);   // «e» ante i-/hi-
+  const c = o.lang === 'en' ? (dir && A.length === 2 ? ' &' : ', &') : so(o, 'apaAnd') === 'amp' ? ' &' : dir ? yD({...P.at(-1), g: '', l: A.at(-1)}) : yE(P.at(-1).l);   // «e» ante i-/hi-
   return A.slice(0, -1).join(', ') + c + ' ' + A.at(-1); };
 const hasFull = g => g.split(/\s+/).some(w => !/^(\p{Lu}\.?)(-?\p{Lu}\.?)*$/u.test(w));   // ¿el nombre tiene alguna palabra que no sea inicial?
+const apaRole = (E, o, w) => E.length ? `${apaJoin(E.map(nIni), E, o, 1)}, ${w[E.length > 1 ? 1 : 0]}` : '';   // «E. Ruiz y L. Sanz, Eds.»
+const sameOrg = (P, v) => P.length === 1 && !!P[0].org && String(P[0].l).trim().toLowerCase() === String(v ?? '').trim().toLowerCase();   // la entidad autora es también la editorial o el sitio
+const PROC = p => p.type === 'congreso' && !!(p.publisher || p.pages);   // ponencia publicada en actas (se cita como un capítulo)
 const apaFn = (p, o, full) => {   // full = variante 2: nombre completo entre corchetes tras las iniciales
-    const L = L10[o.lang] || L10.es, P = pAuthP(p);
-    const A = P.map(a => a.org ? ea(a.l) : a.g ? `${ea(a.l)}, ${ini(a.g, 1)}${full && hasFull(a.g) ? ` [${ea(a.g)}]` : ''}` : ea(a.l));
-    let au = A[0] || '';
-    if (A.length > 20) au = A.slice(0, 19).join(', ') + ', . . . ' + A.at(-1);
-    else au = apaJoin(A, P, o);
-    if (P.at(-1)?.org) au = endDot(au);
-    const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = citeLink(p);
-    const Y = (p.type === 'web' ? okDate(p.pubDate) : NEWS(p) && fdOk(p)) ? apaDate(p.pubDate, o) : p.year ? p.year + (o.ys || '') : L.sd + (o.ys ? '-' + o.ys : '');   // o.ys = letra de desambiguación (2020a)
-    let t = ['libro', 'tesis', 'web', 'congreso'].includes(p.type) ? it(T) : T, rest;   // título en cursiva en obras independientes
-    if (p.type === 'libro' && edLbl(p.edition, o.lang)) t += ` (${ea(edLbl(p.edition, o.lang))})`;
-    if (p.type === 'congreso') t += ` [${L.conf}]`;
-    if (p.type === 'tesis') { const tt = ea(p.thesisType || L.thesis); t += ` [${V ? tt + ', ' + V : tt}]`; }
-    if (p.type === 'libro' || p.type === 'web') rest = [endDot(V)];
-    else if (p.type === 'capitulo') {   // En I. Apellido (Ed.), *Libro* (pp. x-y). Editorial.
-      const E = pAuth(p.editors || []), eds = apaJoin(E.map(e => e.org || !e.g ? ea(e.l) : `${ini(e.g, 1)} ${ea(e.l)}`), E, o), pg = pgs(ea(p.pages), o.ppChap !== false);
-      rest = [V ? endDot(`${L.in} ${eds ? `${eds} (${E.length > 1 ? 'Eds.' : 'Ed.'}), ` : ''}${it(V)}${pg ? ` (${pg})` : ''}`) : '', endDot(ea(p.publisher || ''))]; }
-    else if (p.type === 'congreso') rest = [endDot([V, ea(p.place || '')].filter(Boolean).join(', '))];
+    const L = L10[o.lang] || L10.es, P = pAuthP(p), en = o.lang === 'en';
+    let au = XAU.apa(P, o, full);
+    if (edAu(p)) au = `${au} (${L.ed[P.length > 1 ? 1 : 0]}).`; else if (P.at(-1)?.org) au = endDot(au);
+    const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = citeLink(p), proc = PROC(p), talk = p.type === 'congreso' && !proc;
+    const ysd = p.year ? p.year + (o.ys || '') : L.sd + (o.ys ? '-' + o.ys : ''), rd = talk ? rngDays(p, en, MESF[en ? 'en' : 'es'], en) : '';   // o.ys = letra de desambiguación (2020a)
+    const Y = (p.type === 'web' ? okDate(p.pubDate) : NEWS(p) && fdOk(p)) ? apaDate(p.pubDate, o) : rd ? (!en && so(o, 'apaDate') === 'dmy' ? `${rd} de ${p.pubDate.slice(0, 4)}${o.ys || ''}` : `${p.pubDate.slice(0, 4)}${o.ys || ''}, ${rd}`) : ysd;
+    const TR = pAuth(p.translators || []), ED = pAuth(p.editors || []), ed = ea(edLbl(p.edition, o.lang));
+    let t = ['libro', 'tesis', 'web'].includes(p.type) || talk ? it(T) : T, rest;   // título en cursiva en obras independientes
+    if (p.type === 'libro') { const x = [edAu(p) ? '' : apaRole(ED, o, L.ed), apaRole(TR, o, L.tr), [ed, volL(p, 1)].filter(Boolean).join(', ')].filter(Boolean).join('; '); if (x) t += ` (${x})`; }
+    else if (TR.length && p.type === 'capitulo') t += ` (${apaRole(TR, o, L.tr)})`;
+    if (talk) t += ` [${L.conf}]`;
+    if (REVT(p)) t += ` [${aboutT(p, L)}]`;
+    if (p.type === 'tesis') { const tt = ea(thKind(p, en) || L.thesis); t += `${p.docNumber ? ` (${L.pubNo} ${ea(p.docNumber)})` : ''} [${V ? tt + ', ' + V : tt}]`; }
+    if (p.type === 'libro' || p.type === 'web') rest = [sameOrg(P, p.venue) ? '' : endDot(V)];
+    else if (p.type === 'capitulo' || proc) {   // En I. Apellido (Ed.), *Libro* (3.ª ed., Vol. 2, pp. x-y). Editorial.
+      const eds = apaJoin(ED.map(nIni), ED, o, 1), pg = pgs(ea(p.pages), so({ppChap: true, ...o}, 'ppChap')), x = [ed, volL(p, 1), pg].filter(Boolean).join(', ');
+      rest = [V ? endDot(`${L.in} ${eds ? `${eds} (${L.ed[ED.length > 1 ? 1 : 0]}), ` : ''}${it(V)}${x ? ` (${x})` : ''}`) : '', endDot(ea(p.publisher || ''))]; }
+    else if (talk) rest = [endDot([V, ea(p.place || '')].filter(Boolean).join(', '))];
     else if (p.type === 'tesis') rest = [];
     else if (p.type === 'prensa') rest = link ? [endDot(it(V))] : [endDot([V ? it(V) : '', ea(p.pages || '')].filter(Boolean).join(', '))];   // digital: *Periódico*. url · impresa (sin enlace): *Periódico*, B5.
     else if (p.type === 'blog') rest = [endDot(it(V))];   // título del post sin cursiva, blog en cursiva
     else {   // artículo (y tipo desconocido): *Revista*, *vol*(núm), pp-pp
-      const vi = [p.volume ? it(ea(p.volume)) : '', p.issue ? `(${ea(p.issue)})` : ''].join('');
-      rest = [endDot([V ? it(V) : '', vi, ea(p.pages || '')].filter(Boolean).join(', '))]; }
+      const vi = [p.volume ? it(ea(p.volume)) : '', p.issue ? `(${ea(p.issue)})` : ''].join(''), an = ea(artN(p));
+      rest = [endDot([V ? it(V) : '', vi, an ? (so(o, 'apaArt') ? cap1(L.art) + ' ' : '') + an : ea(p.pages || '')].filter(Boolean).join(', ')), p.status === 'online' ? cap1(L.ahead) + '.' : '']; }
     return [au ? `${au} (${Y}).` : `${endDot(t)} (${Y}).`, au ? endDot(t) : '', ...rest, p.type === 'prensa' && !link ? '' : link].filter(Boolean).join(' ').trim(); };
+const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const vanFn = (p, o, full) => {   // full = variante 2: «Apellido, Nombre» separados por «;»
-    const L = L10[o.lang] || L10.es;
-    const nm = a => a.org ? ea(a.l) : full ? `${ea(a.l)}${a.g ? ', ' + ea(a.g) : ''}` : `${ea(a.l)}${a.g ? ' ' + ini(a.g) : ''}`, sp = full ? '; ' : ', ';
-    const A = pAuthP(p).map(nm);
-    const au = !o.vanAll && A.length > 6 ? A.slice(0, 6).join(sp) + sp + 'et al' : A.join(sp);
+    const L = L10[o.lang] || L10.es, en = o.lang === 'en', nm = a => nVan(a, full), sp = full ? '; ' : ', ', who = (E, w) => E.length ? `${E.map(nm).join(sp)}, ${w[E.length > 1 ? 1 : 0]}` : '';
+    const P = pAuthP(p), au = edAu(p) ? who(P, L.eds) : XAU.van(P, o, full), TR = pAuth(p.translators || []), ED = pAuth(p.editors || []);
     const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = citeLink(p);
     const online = !!link || p.type === 'web' || p.type === 'blog', net = online ? ' [Internet]' : '';
-    const yr = (p.type === 'web' ? okDate(p.pubDate) : NEWS(p) && fdOk(p)) ? fdate(p.pubDate, o) : p.year;
+    const book = ['libro', 'capitulo', 'congreso', 'tesis', 'web'].includes(p.type), mon = !book && !NEWS(p) && fdOk(p) && so(o, 'vanMonth') ? ' ' + (en ? MES.en : MES3)[+p.pubDate.slice(5, 7) - 1] : '';   // «2020 Jun;12(3)»
+    const yr = (p.type === 'web' ? okDate(p.pubDate) : NEWS(p) && fdOk(p)) ? fdate(p.pubDate, o) : p.year ? p.year + mon : '';
     const cons = online && p.accessed && !p.hideAccessed ? `[${L.cons} ${fdate(p.accessed, o)}]` : '';
     const dat = [yr, cons].filter(Boolean).join(' ');   // «2021 [consultado …]»
     const ed = edLbl(p.edition, o.lang), plc = ea(p.place || ''), pb = ea(p.publisher || '');
     const join = (a, b, sep) => a && b ? a + sep + b : a || b;
     const pubOf = pubr => { const lp = join(plc, pubr, ': '); return join(lp, dat, '; '); };   // «Lugar: Editorial; año [consultado …]»
+    const eds2 = [ed && endDot(ea(ed)), p.volume && volL(p, 1) + '.'], tr = TR.length ? endDot(who(TR, L.trs)) : '', ser = p.series ? `(${ea(p.series)}${p.seriesNumber ? `; ${en ? 'no.' : 'n.º'} ${ea(p.seriesNumber)}` : ''}).` : '';
     let b;
-    if (p.type === 'libro' || p.type === 'web') b = [endDot(T + net), ed && p.type === 'libro' ? endDot(ea(ed)) : '', endDot(pubOf(V))];
-    else if (p.type === 'tesis') { const tt = p.thesisType ? p.thesisType[0].toLowerCase() + p.thesisType.slice(1) : '';
-      b = [endDot(`${T} [${tt ? ea(tt) + (online ? ' en Internet' : '') : online ? L.thesisNet : L.thesis}]`), endDot(pubOf(V))]; }
+    if (p.type === 'web') b = [endDot(T + net), endDot(pubOf(V))];
+    else if (p.type === 'libro') b = [endDot(T + net), ...eds2, tr, !edAu(p) && ED.length ? endDot(who(ED, L.eds)) : '', endDot(pubOf(V)), ser];
+    else if (p.type === 'tesis') { const k = thKind(p, en), tt = k ? k[0].toLowerCase() + k.slice(1) : '';
+      b = [endDot(`${T} [${tt ? ea(tt) + (online ? (en ? ' on the Internet' : ' en Internet') : '') : online ? L.thesisNet : L.thesis}]`), endDot(pubOf(V))]; }
     else if (p.type === 'blog') b = [endDot(T), dat ? endDot(dat) : '', V ? endDot(`${L.in}: ${V}${net}`) : ''];   // contribución: Autor. Título. fecha [consultado …]. En: Blog [Internet].
+    else if (p.type === 'congreso' && !PROC(p)) {   // ponencia: Comunicación presentada en: Congreso; 2020 Jun 1-3; Ciudad.
+      const r = rngDays(p, en, en ? MES.en : MES.es, en).replace('–', '-'), when = r ? (en ? `${p.pubDate.slice(0, 4)} ${r}` : `${r} de ${p.pubDate.slice(0, 4)}`) : p.year ? String(p.year) : '';
+      b = [endDot(T), V ? endDot(`${L.confAt}: ${[V + net, when, plc].filter(Boolean).join('; ')}${cons ? ' ' + cons : ''}`) : endDot([when, plc].filter(Boolean).join('; '))]; }
     else if (p.type === 'capitulo' || p.type === 'congreso') {
-      const E = pAuth(p.editors || []).map(nm), w = L.eds[E.length > 1 ? 1 : 0], pg = ea(p.pages || '');
-      const cont = V ? endDot(`${L.in}: ${E.length ? E.join(sp) + ', ' + w + '. ' : ''}${V}${net}`) : '';
-      b = [endDot(T), cont, endDot(pubOf(pb)), pg ? endDot(`p. ${pg}`) : '']; }
-    else {   // artículo: Revista [Internet]. año [consultado …]; vol(núm):pp-pp.
-      const vol = p.volume ? ea(p.volume) + (p.issue ? `(${ea(p.issue)})` : '') : p.issue ? `(${ea(p.issue)})` : '', vp = vol + (p.pages ? (vol ? ':' : '') + ea(p.pages) : '');   // sin volumen no hay «:» huérfano (prensa: 2017;B5)
-      const sep = cons ? '; ' : ';';
-      b = [endDot(T), V ? endDot(V + net) : '', endDot(vp ? (dat ? dat + sep + vp : vp) : dat)]; }
+      const pg = ea(p.pages || ''), cont = V ? endDot(`${L.in}: ${ED.length ? who(ED, L.eds) + '. ' : ''}${V}${net}`) : '';
+      b = [endDot(T), tr, cont, ...eds2, endDot(pubOf(pb)), pg ? endDot(`p. ${pg}`) : '']; }
+    else {   // artículo: Revista [Internet]. año mes [consultado …];vol(núm):pp-pp.
+      const vol = p.volume ? ea(p.volume) + (p.issue ? `(${ea(p.issue)})` : '') : p.issue ? `(${ea(p.issue)})` : '', pp = ea(artN(p) || p.pages || ''), vp = vol + (pp ? (vol ? ':' : '') + pp : ''), ab = aboutT(p, L);   // sin volumen no hay «:» huérfano (prensa: 2017;B5)
+      b = [endDot(T + (ab ? ` [${ab}]` : '')), V ? endDot(V + net) : '', endDot(vp ? (dat ? dat + ';' + vp : vp) : dat), p.status === 'online' ? (en ? 'Epub ahead of print.' : cap1(L.ahead) + '.') : '']; }
     return [endDot(au), ...b, link && `${L.avail}: ${link}`].filter(Boolean).join(' ').trim(); };
 
 // ---- MLA 8.ª/9.ª (F2a): Autor. Título. Contenedor, colaboradores, versión, número, editorial, fecha, localización.
 const MLA_M = {es: ['ene.', 'feb.', 'mar.', 'abr.', 'mayo', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'], en: ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.']};
-const mlaPub = (s, o) => { const [y, m, d] = s.split('-'); return `${+d} ${MLA_M[o.lang === 'en' ? 'en' : 'es'][+m - 1]} ${y}`; };   // 28 Nov. 2003 (meses abreviados; verificar en español)
+const mlaPub = (s, o) => { const [y, m, d] = s.split('-'); return `${+d} ${MLA_M[o.lang === 'en' ? 'en' : 'es'][+m - 1]} ${y}`; };   // 28 Nov. 2003 (meses abreviados)
 const mlaLong = (s, o) => o.lang === 'en' ? mlaPub(s, o) : `${+s.slice(8)} de ${MES.es[+s.slice(5, 7) - 1]} de ${s.slice(0, 4)}`;   // prensa y blog: «22 de octubre de 2020» (guía MLA-BLOG) / «22 Oct. 2020»
 const mlaAcc = (s, o) => okDate(s) && o.lang === 'en' && (o.dateFmt || 'long') === 'long' ? mlaPub(s, o) : fdate(s, o);   // fecha de consulta: 20 Oct. 2026 / 20 de octubre de 2026
-const mlaLink = p => { const l = citeLink(p); return /^https?:\/\/(dx\.)?doi\.org\//i.test(l) ? l : l.replace(/^https?:\/\//i, ''); };   // se quita https:// de las URL, no de los DOI
+const mlaLink = (p, o) => { const l = citeLink(p); return /^https?:\/\/(dx\.)?doi\.org\//i.test(l) || so(o, 'mlaHttps') ? l : l.replace(/^https?:\/\//i, ''); };   // se quita https:// de las URL, no de los DOI
+const qtOf = en => x => { x = qIn(x); return en ? `“${endDot(x)}”` : /[?!…]$/.test(x) ? `“${x}”` : `“${x}”.`; };   // español: punto fuera de las comillas (guía S5); inglés: dentro
 const mlaFn = (p, o) => {
-  const L = L10[o.lang] || L10.es, en = o.lang === 'en', norm = x => String(x ?? '').trim().toLowerCase();
-  const inv = a => a.org || !a.g ? ea(a.l) : `${ea(a.l)}, ${ea(a.g)}`, dir = a => a.org || !a.g ? ea(a.l) : `${ea(a.g)} ${ea(a.l)}`;
+  const L = L10[o.lang] || L10.es, en = o.lang === 'en';
   let A = pAuthP(p);
-  if ((p.type === 'libro' || p.type === 'web') && A.length === 1 && A[0].org && norm(A[0].l) === norm(p.venue)) A = [];   // entidad = editorial/sitio: se empieza por el título
-  const au = A.length === 1 ? inv(A[0]) : A.length === 2 ? `${inv(A[0])}${en ? ' and' : yD(A[1])} ${dir(A[1])}` : A.length > 2 ? inv(A[0]) + ', et al.' : '';
-  const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(mlaLink(p));
-  const qt = x => en ? `“${endDot(x)}”` : /[?!…]$/.test(x) ? `“${x}”` : `“${x}”.`;   // español: punto fuera de las comillas (guía S5); inglés: dentro
-  const cont = a => endDot(a.filter(Boolean).join(', '));
+  if ((p.type === 'libro' || p.type === 'web') && sameOrg(A, p.venue)) A = [];   // entidad = editorial/sitio: se empieza por el título
+  const au = XAU.mla(A, o) + (A.length && edAu(p) ? ', ' + L.eds[A.length > 1 ? 1 : 0] : '');
+  const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(mlaLink(p, o));
+  const qt = qtOf(en), cont = a => endDot(a.filter(Boolean).join(', '));
   const yr = p.type === 'web' && okDate(p.pubDate) ? mlaPub(p.pubDate, o) : NEWS(p) && fdOk(p) ? mlaLong(p.pubDate, o) : p.year ? String(p.year) : '';
   const acc = link && p.accessed && !p.hideAccessed ? `${en ? 'Accessed' : 'Consultado el'} ${mlaAcc(p.accessed, o)}.` : '';
-  const pg = pgs(ea(p.pages), true), ed = ea(edLbl(p.edition, o.lang));
+  const an = artN(p), pg = an ? `${L.art} ${ea(an)}` : pgs(ea(p.pages), true), ed = ea(edLbl(p.edition, o.lang));
+  const TR = pAuth(p.translators || []), ED = pAuth(p.editors || []), tr = TR.length ? `${L.trBy} ${joinD(TR, en)}` : '', eds = ED.length && !edAu(p) ? `${L.edBy} ${joinD(ED, en)}` : '';
   let ti, ct;
-  if (p.type === 'libro') { ti = endDot(it(T)); ct = cont([ed, V, yr, link]); }
-  else if (p.type === 'tesis') { ti = endDot(it(T)); ct = cont([ea(p.thesisType || L.thesis), V, yr, link]); }
+  if (p.type === 'libro') { ti = endDot(it(T)); ct = cap1(cont([tr, eds, ed, volL(p), V, yr, link])); if (p.series) ct += ' ' + endDot([ea(p.series), ea(p.seriesNumber)].filter(Boolean).join(' ')); }
+  else if (p.type === 'tesis') { ti = endDot(it(T)); ct = cont([ea(thKind(p, en) || L.thesis), V, yr, link]); }
   else if (p.type === 'web' || p.type === 'blog') { ti = qt(T); ct = cont([V ? it(V) : '', yr, link]); }
-  else if (p.type === 'capitulo' || (p.type === 'congreso' && (p.publisher || p.pages))) {   // actas publicadas = capítulo
-    const E = pAuth(p.editors || []).map(dir), eds = E.length > 2 ? E[0] + ' et al.' : E.length === 2 ? `${E[0]}${en ? ' and' : yD(pAuth(p.editors)[1])} ${E[1]}` : E[0] || '';
-    ti = qt(T); ct = cont([V ? it(V) : '', eds && `${en ? 'edited by' : 'editado por'} ${eds}`, ea(p.publisher || ''), yr, pg, link]); }
-  else if (p.type === 'congreso') { ti = qt(T); ct = cont([V, yr, ea(p.place || ''), link]); }   // conferencia no impresa: evento, fecha, lugar
-  else { ti = qt(T); ct = cont([V ? it(V) : '', p.volume ? `vol. ${ea(p.volume)}` : '', p.issue ? `${en ? 'no.' : 'núm.'} ${ea(p.issue)}` : '', yr, pg, link]); }   // artículo
+  else if (p.type === 'capitulo' || PROC(p)) { ti = qt(T); ct = cont([V ? it(V) : '', eds, tr, ed, volL(p), ea(p.publisher || ''), yr, pg, link]); }   // actas publicadas = capítulo
+  else if (p.type === 'congreso') { const r = rngDays(p, en, MESF[en ? 'en' : 'es']); ti = qt(T); ct = cont([V, r ? `${r}${en ? ' ' : ' de '}${p.pubDate.slice(0, 4)}` : yr, ea(p.place || ''), link]); }   // conferencia no impresa: evento, fechas, lugar
+  else { ti = qt(T) + (REVT(p) ? ' ' + endDot(aboutT(p, L)) : ''); ct = cont([V ? it(V) : '', p.volume ? volL(p) : '', p.issue ? `${en ? 'no.' : 'núm.'} ${ea(p.issue)}` : '', yr, pg, link]); }   // artículo
   return [au && endDot(au), ti, ct, acc].filter(Boolean).join(' ').trim();
 };
 
-// ---- IEEE (F2b): inglés fijo, numerado. [n] I. Apellido, “Título,” Contenedor, vol., no., pp., Mes Año.
+// ---- IEEE (F2b): inglés fijo, numerado. [n] I. Apellido, “Título,” Contenedor, vol., no., pp., Mes Año, doi.
+const IEEE_M = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.'], ieeeM = o => so(o, 'ieeeMon') === 'full' ? MESF.en : IEEE_M;
+const ieeeDate = (s, o) => `${ieeeM(o)[+s.slice(5, 7) - 1]} ${+s.slice(8)}, ${s.slice(0, 4)}`;   // Mar. 4, 2020
+const ieeeFin = x => /[.?!…][”*]*$/.test(x) ? x : x + '.';
+const ieeeEnd = (body, p, o) => {   // final de la referencia: «, doi: 10….» o «Accessed: Jan. 15, 2026. [Online]. Available: url»
+  const link = citeLink(p); body = ieeeFin(body); if (!link) return body;
+  if (p.doi && link.startsWith('https://doi.org/') && so(o, 'ieeeDoi') === 'doi') return /[”*?!…]$/.test(body) ? `${body} doi: ${ea(normDoi(p.doi))}.` : `${body.replace(/\.$/, '')}, doi: ${ea(normDoi(p.doi))}.`;
+  return `${body}${okDate(p.accessed) && !p.hideAccessed && !p.doi ? ` Accessed: ${ieeeDate(p.accessed, o)}.` : ''} [Online]. Available: ${ea(link)}`; };
+const ieeeQ = T => { T = qIn(T); return rest => rest ? (/[?!]$/.test(T) ? `“${T}” ` : `“${T},” `) + ieeeFin(rest) : `“${ieeeFin(T)}”`; };   // coma dentro de las comillas
 const ieeeThesis = t => { t = String(t ?? '').trim(); return !t ? 'Thesis' : /doctor|ph\.?\s?d/i.test(t) ? 'Ph.D. dissertation' : /m[aá]ster|master|\bm\.?\s?s\b/i.test(t) ? 'M.S. thesis' : /grado|bachelor|\bb\.?\s?s\b|carrera|licenciatura/i.test(t) ? 'B.S. thesis' : t; };
 const ieeeFn = (p, o) => {
-  const P = pAuthP(p), nm = a => a.org || !a.g ? ea(a.l) : `${ini(a.g, 1)} ${ea(a.l)}`;
-  const list = (E, et) => !E.length ? '' : et && E.length > 6 ? nm(E[0]) + ' et al.' : E.length === 1 ? nm(E[0]) : E.length === 2 ? `${nm(E[0])} and ${nm(E[1])}` : E.slice(0, -1).map(nm).join(', ') + ', and ' + nm(E.at(-1));
-  const au = list(P, true), lead = au ? au + ', ' : '';
-  const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(citeLink(p)), yr = p.year ? String(p.year) : '';
-  const my = okDate(p.pubDate) && (!yr || p.pubDate.slice(0, 4) === yr) ? `${MESF.en[+p.pubDate.slice(5, 7) - 1]} ${p.pubDate.slice(0, 4)}` : yr;   // «June 1997»
-  const dl = NEWS(p) && fdOk(p) ? `${MESF.en[+p.pubDate.slice(5, 7) - 1]} ${+p.pubDate.slice(8)}, ${p.pubDate.slice(0, 4)}` : my;   // prensa: «October 24, 2017»
-  const pg = pgs(ea(p.pages), true), plc = ea(p.place || ''), join = (a, b, sep) => a && b ? a + sep + b : a || b;
-  const fin = x => /[.?!…][”*]*$/.test(x) ? x : x + '.';
-  const quoted = rest => rest ? (/[?!]$/.test(T) ? `“${T}” ` : `“${T},” `) + fin(rest) : `“${fin(T)}”`;   // coma dentro de las comillas
-  const onl = link ? ` [Online]. Available: ${link}` : '';
+  const L = L10.en, P = pAuthP(p), list = E => XAU.ieee(E, true), au = XAU.ieee(P) + (edAu(p) ? `, ${L.ed[P.length > 1 ? 1 : 0]}` : ''), lead = au ? au + ', ' : '';
+  const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), yr = p.year ? String(p.year) : '';
+  const my = fdOk(p) ? `${ieeeM(o)[+p.pubDate.slice(5, 7) - 1]} ${p.pubDate.slice(0, 4)}` : yr;   // «Jun. 1997»
+  const dl = NEWS(p) && fdOk(p) ? ieeeDate(p.pubDate, o) : my;   // prensa: «Oct. 24, 2017»
+  const an = artN(p), pg = an ? `Art. no. ${ea(an)}` : pgs(ea(p.pages), true), plc = ea(p.place || ''), join = (a, b, sep) => a && b ? a + sep + b : a || b;
+  const quoted = ieeeQ(T), ED = pAuth(p.editors || []), TR = pAuth(p.translators || []), ed = ea(edLbl(p.edition, 'en'));
+  const eds = ED.length && !edAu(p) ? `${list(ED)}, ${L.ed[ED.length > 1 ? 1 : 0]}` : '', tr = TR.length ? `${list(TR)}, Trans.` : '';
   let body;
-  if (p.type === 'web' || p.type === 'blog') {   // guía: Autor. (año, Mes día). Título [Online]. Available: url (el sitio va tras el título: verificar; el blog usa la plantilla de Internet)
-    const m = (p.type === 'web' ? okDate(p.pubDate) : fdOk(p)) ? `${p.pubDate.slice(0, 4)}, ${MESF.en[+p.pubDate.slice(5, 7) - 1]} ${+p.pubDate.slice(8)}` : yr, dt = m ? `(${m}).` : '', ts = T + (V ? '. ' + V : '');
-    body = au ? [fin(au), dt, ts].filter(Boolean).join(' ') : [fin(T), dt, V].filter(Boolean).join(' ');
-    return link ? body.replace(/\.$/, '') + onl : fin(body); }
-  if (p.type === 'libro') {
-    const ed = ea(edLbl(p.edition, 'en')), tail = [join(plc, V, ': '), my].filter(Boolean).join(', ');
-    body = `${lead}${ed ? it(T) + ', ' + ed : endDot(it(T))}${tail ? ' ' + fin(tail) : ''}`; }
-  else if (p.type === 'tesis') body = lead + quoted([ea(ieeeThesis(p.thesisType)), V, plc, my].filter(Boolean).join(', '));
+  if (p.type === 'web' || p.type === 'blog') {   // Autor. “Título.” Sitio. Fecha. Accessed: … [Online]. Available: url
+    const d = okDate(p.pubDate) && (p.type === 'web' || fdOk(p)) ? ieeeDate(p.pubDate, o) : yr;
+    body = [au && ieeeFin(au), `“${ieeeFin(qIn(T))}”`, V && !sameOrg(P, p.venue) ? ieeeFin(V) : '', d && ieeeFin(d)].filter(Boolean).join(' '); }
+  else if (p.type === 'libro') {
+    const x = [ed, volL(p), eds, tr].filter(Boolean).join(', '), tail = [join(plc, V, ': '), my].filter(Boolean).join(', '), s = p.series ? ` (${[ea(p.series), p.seriesNumber && `no. ${ea(p.seriesNumber)}`].filter(Boolean).join(', ')})` : '';
+    body = `${lead}${x || s ? it(T) + s + (x ? ', ' + endDot(x) : '.') : endDot(it(T))}${tail ? ' ' + ieeeFin(tail) : ''}`; }
+  else if (p.type === 'tesis') body = lead + quoted([ea(ieeeThesis(p.thesisType)), ea(p.institution || ''), V, plc, my].filter(Boolean).join(', '));
   else if (p.type === 'capitulo') {
-    const E = pAuth(p.editors || []), eds = E.length ? `${list(E, false)}, ${E.length > 1 ? 'Eds.' : 'Ed.'}` : '', tail = [join(plc, ea(p.publisher || ''), ': '), my, pg].filter(Boolean).join(', ');
-    body = lead + quoted(V ? `in ${it(V)}${eds ? ', ' + eds + (tail ? ' ' + tail : '') : tail ? ', ' + tail : ''}` : tail); }
-  else if (p.type === 'congreso') {
-    body = lead + quoted(p.publisher || p.pages ? [V && `in ${V}`, plc, my, pg].filter(Boolean).join(', ') : [V && `presented at ${V}`, plc, my].filter(Boolean).join(', ')); }   // actas publicadas / ponencia no publicada
-  else if (p.type === 'prensa') body = lead + quoted([V ? it(V) : '', dl, pg].filter(Boolean).join(', '));   // «T,» *Periódico*, October 24, 2017, p. B5.
-  else body = lead + quoted([V ? it(V) : '', p.volume ? `vol. ${ea(p.volume)}` : '', p.issue ? `no. ${ea(p.issue)}` : '', pg, my].filter(Boolean).join(', '));   // artículo
-  return fin(body) + onl;
+    const x = [volL(p), ed, eds, tr].filter(Boolean).join(', '), tail = [join(plc, ea(p.publisher || ''), ': '), my, pg].filter(Boolean).join(', ');
+    body = lead + quoted(V ? `in ${it(V)}${x ? ', ' + x + (tail ? (x.endsWith('.') ? ' ' : '. ') + tail : '') : tail ? ', ' + tail : ''}` : tail); }
+  else if (p.type === 'congreso') { const r = rngDays(p, true, ieeeM(o), true), when = r ? `${r}, ${p.pubDate.slice(0, 4)}` : my;
+    body = lead + quoted(PROC(p) ? [V && `in ${it(V)}`, eds, plc, my, pg].filter(Boolean).join(', ') : [V && `presented at ${V}`, plc, when].filter(Boolean).join(', ')); }   // actas publicadas / ponencia no publicada
+  else if (p.type === 'prensa') body = lead + quoted([V ? it(V) : '', dl, pg].filter(Boolean).join(', '));   // «T,» *Periódico*, Oct. 24, 2017, p. B5.
+  else { const ab = aboutT(p, L);
+    body = lead + quoted([ab && ab[0].toLowerCase() + ab.slice(1), V ? it(V) : '', p.volume ? volL(p) : '', p.issue ? `no. ${ea(p.issue)}` : '', an ? '' : pg, p.status === 'prensa' ? 'to be published' : dl, an ? pg : '', p.status === 'online' ? 'early access' : ''].filter(Boolean).join(', ')); }   // artículo
+  return ieeeEnd(body, p, o);
 };
 
-// ---- Chicago 17.ª ed. (F2c autor-fecha, F2d notas y bibliografía: af=false): lista de referencias / bibliografía
+// ---- Chicago (F2c autor-fecha, F2d notas y bibliografía: af=false): lista de referencias / bibliografía. 18.ª ed. de serie; la 17.ª, en Detalles (chiEd)
 const chiAcc = (s, o) => okDate(s) && o.lang === 'en' && (o.dateFmt || 'long') === 'long' ? `${MESF.en[+s.slice(5, 7) - 1]} ${+s.slice(8)}, ${s.slice(0, 4)}` : fdate(s, o);   // May 1, 2017 / 1 de mayo de 2017
 const chiLong = (s, o) => o.lang === 'en' ? `${MESF.en[+s.slice(5, 7) - 1]} ${+s.slice(8)}, ${s.slice(0, 4)}` : `${+s.slice(8)} de ${MES.es[+s.slice(5, 7) - 1]} de ${s.slice(0, 4)}`;   // fecha larga de publicación (no depende de dateFmt)
+const chi17 = o => so(o, 'chiEd') === 'v17', chiPlc = (p, o, pub) => chi17(o) || so(o, 'chiPlace') || !pub ? ea(p.place || '') : '';   // la 18.ª ed. ya no pide el lugar de edición (sin editorial, se deja)
+const chList = (E, o, fst = nDir) => {   // 1.º invertido (autores) o todos directos (editores); más de 6 → 3 + et al. (17.ª ed.: más de 10 → 7); «y»/«e» en español, «, and» en inglés
+  const nm = (a, i) => i ? nDir(a) : fst(a), en = o.lang === 'en', [mx, sh] = chi17(o) ? [10, 7] : [6, 3];
+  if (!E.length) return ''; if (E.length > mx) return E.slice(0, sh).map(nm).join(', ') + ', et al.'; if (E.length === 1) return nm(E[0], 0);
+  const c = en ? (E.length === 2 && fst === nDir ? ' and' : ', and') : yD(E.at(-1));
+  return E.slice(0, -1).map(nm).join(', ') + c + ' ' + nm(E.at(-1), E.length - 1); };
 const chiFn = (p, o, af) => {
-  const L = L10[o.lang] || L10.es, en = o.lang === 'en', norm = x => String(x ?? '').trim().toLowerCase();
-  const P = pAuthP(p), inv = a => a.org || !a.g ? ea(a.l) : `${ea(a.l)}, ${ea(a.g)}`, dir = a => a.org || !a.g ? ea(a.l) : `${ea(a.g)} ${ea(a.l)}`;
-  const chList = (E, fst) => {   // 1.º invertido (autores) o todos directos (editores); >10 → 7 + et al.; «y»/«e» en español, «, and» en inglés
-    const nm = (a, i) => i ? dir(a) : fst(a);
-    if (!E.length) return ''; if (E.length > 10) return E.slice(0, 7).map(nm).join(', ') + ', et al.'; if (E.length === 1) return nm(E[0], 0);
-    const c = en ? (E.length === 2 && fst === dir ? ' and' : ', and') : yD(E.at(-1));
-    return E.slice(0, -1).map(nm).join(', ') + c + ' ' + nm(E.at(-1), E.length - 1); };
-  const au = chList(P, inv), T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(citeLink(p));
-  const yr = p.year ? String(p.year) : '', Y = yr ? yr + (o.ys || '') : 'n.d.' + (o.ys ? '-' + o.ys : ''), yn = af ? '' : yr;   // yn = año dentro de la entrada (notas-bibl.)
-  const qt = x => en ? `“${endDot(x)}”` : /[?!…]$/.test(x) ? `“${x}”` : `“${x}”.`, join = (a, b, sep) => a && b ? a + sep + b : a || b;
-  const plc = ea(p.place || ''), pb = ea(p.publisher || ''), pg = ea(p.pages || ''), cj = a => endDot(a.filter(Boolean).join(', '));
-  const mon = okDate(p.pubDate) && (!yr || p.pubDate.slice(0, 4) === yr) ? MESF[en ? 'en' : 'es'][+p.pubDate.slice(5, 7) - 1] : '';   // solo el mes (guía: «(April)»)
+  const L = L10[o.lang] || L10.es, en = o.lang === 'en';
+  const P = pAuthP(p), au = chList(P, o, nInv) + (edAu(p) ? `, ${L.ed[P.length > 1 ? 1 : 0].toLowerCase()}` : ''), T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(citeLink(p));
+  const yr = p.year ? String(p.year) : '', Y = yr ? yr + (o.ys || '') : L.sd + (o.ys ? '-' + o.ys : ''), yn = af ? '' : yr;   // yn = año dentro de la entrada (notas-bibl.)
+  const qt = qtOf(en), join = (a, b, sep) => a && b ? a + sep + b : a || b;
+  const pb = ea(p.publisher || ''), pg = ea(artN(p) || p.pages || ''), cj = a => endDot(a.filter(Boolean).join(', '));
+  const mon = fdOk(p) ? MESF[en ? 'en' : 'es'][+p.pubDate.slice(5, 7) - 1] : '';   // solo el mes (guía: «(April)»)
   const acc = !yr && link && p.accessed && !p.hideAccessed ? `${en ? 'Accessed' : 'Acceso el'} ${chiAcc(p.accessed, o)}.` : '';
+  const ED = pAuth(p.editors || []), TR = pAuth(p.translators || []), ed = ea(edLbl(p.edition, o.lang)), eds = ED.length && !edAu(p) ? `${L.edBy} ${chList(ED, o)}` : '', tr = TR.length ? `${L.trBy} ${chList(TR, o)}` : '';
   let ti, ct = [];
   const actas = () => {   // capítulo o ponencia publicada en actas: En *Libro*, editado por X, páginas. Lugar: Editorial[, año].
-    const E = pAuth(p.editors || []), eds = chList(E, dir);
-    if (V) ct.push(endDot(`${L.in} ${it(V)}${eds ? `, ${en ? 'edited by' : 'editado por'} ${eds}` : ''}${pg ? ', ' + pg : ''}`));
-    const tail = [join(plc, pb, ': '), yn].filter(Boolean).join(', '); if (tail) ct.push(endDot(tail)); };
+    if (tr) ct.push(endDot(cap1(tr)));
+    if (V) ct.push(endDot([`${L.in} ${it(V)}`, ed, volL(p), eds, chi17(o) || so(o, 'chiPp') ? pg : ''].filter(Boolean).join(', ')));
+    const tail = [join(chiPlc(p, o, pb), pb, ': '), yn].filter(Boolean).join(', '); if (tail) ct.push(endDot(tail)); };
   if (p.type === 'libro') {
-    ti = endDot(it(T)); const ed = ea(edLbl(p.edition, o.lang)); if (ed) ct.push(ed);
-    const tail = [join(plc, V, ': '), yn].filter(Boolean).join(', '); if (tail) ct.push(endDot(tail)); }
-  else if (p.type === 'tesis') { ti = qt(T); ct.push(cj([ea(p.thesisType || L.thesis), V, yn])); }
-  else if (p.type === 'web') { ti = qt(T); ct.push(cj([norm(V) === norm(P.length === 1 ? p.authors[0] : '') ? '' : V, yn])); }
+    ti = endDot(it(T)); if (tr) ct.push(endDot(cap1(tr))); if (eds) ct.push(endDot(cap1(eds))); if (ed) ct.push(endDot(ed)); if (p.volume) ct.push(volL(p, 1) + '.'); if (p.series) ct.push(endDot([ea(p.series), ea(p.seriesNumber)].filter(Boolean).join(' ')));
+    const tail = [join(chiPlc(p, o, V), V, ': '), yn].filter(Boolean).join(', '); if (tail) ct.push(endDot(tail)); }
+  else if (p.type === 'tesis') { ti = qt(T); ct.push(cj([ea(thKind(p, en) || L.thesis), V, yn])); }
+  else if (p.type === 'web') { ti = qt(T); ct.push(cj([sameOrg(P, p.venue) ? '' : V, okDate(p.pubDate) && !af ? chiLong(p.pubDate, o) : yn])); }
   else if (p.type === 'capitulo') { ti = qt(T); actas(); }
   else if (p.type === 'congreso') { ti = qt(T);
-    if (p.publisher || p.pages) actas(); else ct.push(cj([V && `${en ? 'Paper presented at' : 'Comunicación presentada en'} ${V}`, plc, yn])); }
+    if (PROC(p)) actas(); else { const r = rngDays(p, en, MESF[en ? 'en' : 'es'], en); ct.push(cj([V && `${L.confAt} ${V}`, ea(p.place || ''), r ? (af ? r : rngLong(p, en)) : yn])); } }
   else if (NEWS(p)) {   // prensa y blog: “T.” *Medio*, 8 de marzo de 2017. url. (páginas: solo en nota, se omiten)
-    ti = qt(T); const dl = fdOk(p) ? chiLong(p.pubDate, o) : af ? '' : yr; ct.push(cj([V ? it(V) : '', dl])); }
+    ti = qt(T); if (REVT(p)) ct.push(endDot(aboutT(p, L))); const dl = fdOk(p) ? chiLong(p.pubDate, o) : af ? '' : yr; ct.push(cj([V ? it(V) : '', dl])); }
   else {   // artículo: *Revista* 111, n.º 2 (abril): 165–76
-    ti = qt(T); const a1 = [V ? it(V) : '', p.volume ? ea(p.volume) : ''].filter(Boolean).join(' '), iss = p.issue ? `${a1 ? ', ' : ''}${en ? 'no.' : 'n.º'} ${ea(p.issue)}` : '';
-    const dt = [mon, yn].filter(Boolean).join(' ');
-    ct.push(endDot(`${a1}${iss}${dt ? ` (${dt})` : ''}${pg ? (a1 || iss || dt ? ': ' : '') + pg : ''}`)); }
+    ti = qt(T); if (REVT(p)) ct.push(endDot(aboutT(p, L))); const a1 = [V ? it(V) : '', p.volume ? ea(p.volume) : ''].filter(Boolean).join(' '), iss = p.issue ? `${a1 ? ', ' : ''}${en ? 'no.' : 'n.º'} ${ea(p.issue)}` : '';
+    const dt = [mon, yn].filter(Boolean).join(!en && mon && yn ? ' de ' : ' ');
+    ct.push(endDot(`${a1}${iss}${dt ? ` (${dt})` : ''}${pg ? (a1 || iss || dt ? ': ' : '') + pg : ''}`)); if (p.status === 'online') ct.push(en ? 'Ahead of print.' : cap1(L.ahead) + '.'); }
   const head = af ? (au ? [endDot(au), endDot(Y), ti] : [ti, endDot(Y)]) : [au && endDot(au), ti];
   return [...head, ...ct.filter(Boolean), acc, link && endDot(link)].filter(Boolean).join(' ').trim();
 };
-// ---- UNE-ISO 690:2024 (F2e). nf = true: nombre-fecha (año tras el creador); nf = false: numérico (año al final). Orden de elementos DERIVADO de los ejemplos de la guía (9.2–9.3): verificar
+// ---- UNE-ISO 690:2024 (F2e). nf = true: nombre-fecha (año tras el creador); nf = false: numérico (año al final). Según la guía de la Universidade da Coruña
 const uneFn = (p, o, nf) => {
-  const L = L10[o.lang] || L10.es, en = o.lang === 'en', norm = x => String(x ?? '').trim().toLowerCase(), UP = x => String(x).toLocaleUpperCase('es');
+  const L = L10[o.lang] || L10.es, en = o.lang === 'en';
   const du = x => fdate(x, {...o, dateFmt: o.dateFmt === 'iso' ? 'iso' : 'dmy'});   // UNE escribe dd-mm-aaaa (o ISO); la fecha larga no se usa
-  const inv = a => a.org || !a.g ? ea(UP(a.l)) : `${ea(UP(a.l))}, ${ea(a.g)}`, dir = a => a.org || !a.g ? ea(UP(a.l)) : `${ea(a.g)} ${ea(UP(a.l))}`;   // APELLIDO, Nombre · Nombre APELLIDO
-  const list = (E, fst) => {   // 1.º invertido (autores) o todos directos (editores); más de 3 → primero + et al.; «y»/«e» según el nombre de pila que sigue
-    const f = (a, i) => i ? dir(a) : fst(a);
-    if (!E.length) return ''; if (E.length > 3) return fst === dir ? `${dir(E[0])} et al.` : `${fst(E[0])}, et al.`; if (E.length === 1) return f(E[0], 0);
-    return E.slice(0, -1).map(f).join(', ') + (en ? ' and' : yD(E.at(-1))) + ' ' + f(E.at(-1), E.length - 1); };
-  const P = pAuthP(p), au = list(P, inv), T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(citeLink(p)), plc = ea(p.place || ''), pb = ea(p.publisher || '');
+  const etal = so(o, 'uneEtal') === 'otros' ? (en ? ' and others' : ' y otros') : ' et al.';
+  const dirs = E => !E.length ? '' : E.length > 3 ? nUneD(E[0]) + etal : E.length === 1 ? nUneD(E[0]) : E.slice(0, -1).map(nUneD).join(', ') + (en ? ' and' : yD(E.at(-1))) + ' ' + nUneD(E.at(-1));   // Nombre APELLIDO y Nombre APELLIDO
+  const P = pAuthP(p), au = XAU.une(P, o) + (edAu(p) ? (P.length > 1 ? ' (eds.)' : ' (ed.)') : ''), T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), link = ea(citeLink(p)), plc = ea(p.place || ''), pb = ea(p.publisher || '');
   const yr = p.year ? String(p.year) : '', Y = yr ? yr + (o.ys || '') : `[${L.sd}]` + (o.ys ? '-' + o.ys : ''), yEnd = !nf ? yr : '';   // yEnd = año al final (numérico)
-  const join = (a, b, sep) => a && b ? a + sep + b : a || b, on = link ? (en ? 'Online.' : 'En línea.') : '', pg = ea(pgs(p.pages, true));
+  const join = (a, b, sep) => a && b ? a + sep + b : a || b, on = link && so(o, 'uneOnl') ? (en ? 'Online.' : 'En línea.') : '', pg = ea(artN(p) || pgs(p.pages, true));
   const pub = (a, ...r) => endDot([a, ...r].filter(Boolean).join(', '));
+  const ED = pAuth(p.editors || []), TR = pAuth(p.translators || []), ed = ea(edLbl(p.edition, o.lang)), tr = TR.length ? `${dirs(TR)} (trad.).` : '', eds = ED.length && !edAu(p) ? `${dirs(ED)} (${ED.length > 1 ? 'eds.' : 'ed.'})` : '';
+  const ids = so(o, 'uneIsbn') ? [p.isbn && ['libro', 'capitulo', 'congreso'].includes(p.type) && `ISBN ${ea(p.isbn)}.`, p.issn && !['libro', 'capitulo', 'tesis', 'web', 'blog'].includes(p.type) && `ISSN ${ea(p.issn)}.`].filter(Boolean) : [];
   let ti, ct = [];
-  if (p.type === 'libro') { ti = endDot(it(T)); const ed = ea(edLbl(p.edition, o.lang)); if (ed) ct.push(ed); ct.push(pub(join(plc, V, ': '), yEnd)); }
-  else if (p.type === 'tesis') { ti = endDot(it(T)); ct.push(endDot(ea(p.thesisType || L.thesis)), pub(join(plc, V, ': '), yEnd)); }
+  if (p.type === 'libro') { ti = endDot(it(T)); ct.push(tr, eds && endDot(eds), endDot([ed, volL(p, !ed)].filter(Boolean).join(', ')), pub(join(plc, V, ': '), yEnd), p.series && endDot([ea(p.series), p.seriesNumber && `${en ? 'no.' : 'nº'} ${ea(p.seriesNumber)}`].filter(Boolean).join(', '))); }
+  else if (p.type === 'tesis') { const dr = so(o, 'uneDir'); ti = endDot(it(T)); ct.push(dr && p.advisor ? endDot(`${en ? 'Supervisor' : 'Director'}: ${ea(p.advisor.trim())}`) : '', endDot(ea(thKind(p, en) || L.thesis)), pub(join(plc, V, ': '), dr ? ea(p.institution || '') : '', yEnd)); }
+  else if (p.type === 'congreso' && !PROC(p)) {   // ponencia sin publicar: En: *Congreso* (Ciudad, 1-3 de junio de 2020).
+    ti = endDot(T); const w = [plc, rngLong(p, en) || yEnd].filter(Boolean).join(', '); if (V) ct.push(endDot(`${L.in}: ${it(V)}${w ? ` (${w})` : ''}`)); else if (w) ct.push(endDot(w)); }
   else if (p.type === 'capitulo' || p.type === 'congreso') {   // comunicación = parte de una monografía: En: Editor (ed.). *Obra*. Lugar: Editorial, año, pp. x-y.
-    ti = endDot(T); const E = pAuth(p.editors || []), eds = list(E, dir), er = E.length > 1 ? 'eds.' : 'ed.';
-    const inb = [eds && `${eds} (${er})`, V && it(V)].filter(Boolean); if (inb.length) ct.push(`${L.in}: ${inb.map(endDot).join(' ')}`);   // En: Editor (ed.). *Obra*.
+    ti = endDot(T); const bk = V && (ed ? `${endDot(it(V))} ${[ed, volL(p)].filter(Boolean).join(', ')}` : [it(V), volL(p)].filter(Boolean).join(', '));
+    const inb = [eds, bk].filter(Boolean); ct.push(tr); if (inb.length) ct.push(`${L.in}: ${inb.map(endDot).join(' ')}`);
     ct.push(pub(join(plc, pb, ': '), yEnd, pg)); }
   else if (p.type === 'web') {
-    ti = endDot(T); if (V && norm(V) !== norm(P.length === 1 ? p.authors[0] : '')) ct.push(endDot(V));
-    ct.push(on); const dt = okDate(p.pubDate) && (!yr || p.pubDate.slice(0, 4) === yr) ? du(p.pubDate) : yEnd; if (dt) ct.push(endDot(dt)); }
+    ti = endDot(T); if (V && !sameOrg(P, p.venue)) ct.push(endDot(V));
+    ct.push(on); const dt = fdOk(p) ? du(p.pubDate) : yEnd; if (dt) ct.push(endDot(dt)); }
   else if (NEWS(p)) {   // periódico: la fecha sustituye a volumen y número; blog: «Entrada de blog.» tras el título (designación de tipo, 9.2)
-    ti = endDot(T); if (p.type === 'blog') ct.push(en ? 'Blog post.' : 'Entrada de blog.'); ct.push(on, endDot(V ? it(V) : ''));
-    const tail = [fdOk(p) ? du(p.pubDate) : yEnd, p.type === 'prensa' ? pg : ''].filter(Boolean).join(', '); if (tail) ct.push(endDot(tail)); }
-  else {   // artículo: *Revista*, **vol**(núm), pp. x-y  (numérico: *Revista*. año, **vol**(núm), pp. x-y)
-    ti = endDot(T); const vi = [p.volume ? `**${ea(p.volume)}**` : '', p.issue ? (p.volume ? `(${ea(p.issue)})` : `${en ? 'no.' : 'n.º'} ${ea(p.issue)}`) : ''].join('');
-    ct.push(on); if (nf) ct.push(pub([V ? it(V) : '', vi].filter(Boolean).join(', '), pg)); else ct.push(endDot(V ? it(V) : ''), pub(yEnd, vi, pg)); }
-  if (p.type !== 'web' && p.type !== 'articulo' && !NEWS(p)) ct.unshift(on);
+    ti = endDot(T); if (p.type === 'blog') ct.push(en ? 'Blog post.' : 'Entrada de blog.'); if (REVT(p)) ct.push(endDot(aboutT(p, L))); ct.push(on, endDot(V ? it(V) : ''));
+    const vi = p.type === 'magacin' ? `${ea(p.volume || '')}${p.issue ? `(${ea(p.issue)})` : ''}` : '', tail = [fdOk(p) ? du(p.pubDate) : yEnd, vi, p.type !== 'blog' ? pg : ''].filter(Boolean).join(', '); if (tail) ct.push(endDot(tail)); }
+  else {   // artículo: *Revista*, vol(núm), pp. x-y  (numérico: *Revista*. año, vol(núm), pp. x-y)
+    ti = endDot(T); if (REVT(p)) ct.push(endDot(aboutT(p, L))); const b = so(o, 'uneBold') ? '**' : '', vi = [p.volume ? `${b}${ea(p.volume)}${b}` : '', p.issue ? (p.volume ? `(${ea(p.issue)})` : `${en ? 'no.' : 'n.º'} ${ea(p.issue)}`) : ''].join('');
+    ct.push(on); if (nf) ct.push(pub([V ? it(V) : '', vi].filter(Boolean).join(', '), pg)); else ct.push(endDot(V ? it(V) : ''), pub(yEnd, vi, pg)); if (p.status === 'online') ct.push(cap1(L.ahead) + '.'); }
+  if (['libro', 'tesis', 'capitulo', 'congreso'].includes(p.type)) ct.unshift(on);
   const lk = link ? endDot(`${L.avail}: ${link}`) : '', acc = link && p.accessed && !p.hideAccessed ? `[${en ? 'Viewed' : 'Consulta'}: ${du(p.accessed)}].` : '';
   const head = nf ? (au ? [`${au}, ${Y}.`, ti] : [ti, endDot(Y)]) : [au && endDot(au), ti];
-  return [...head, ...ct.filter(Boolean), lk, acc].filter(Boolean).join(' ').trim();
+  return [...head, ...ct.filter(Boolean), ...ids, lk, acc].filter(Boolean).join(' ').trim();
 };
-/* ---- F3c–F3e: tipos nuevos (informe, norma, patente, mapa, dataset, software, basedatos, audiovisual, audio, redsocial, ia, diccionario, presentacion, personal, legislacion).
+/* ---- F3c–F3e: tipos nuevos (informe, norma, patente, mapa, dataset, software, basedatos, audiovisual, audio, redsocial, ia, diccionario, presentacion, personal, legislacion, preprint).
    Un solo motor xFn(p, o, estilo): reutiliza el formato de autores de cada estilo (XAU) y aplica la plantilla de la guía donde la hay; el resto es genérica y se avisa (XCOVER/typeWarn). ---- */
-const XTYPES = new Set(['informe', 'norma', 'patente', 'mapa', 'dataset', 'software', 'basedatos', 'audiovisual', 'audio', 'redsocial', 'ia', 'diccionario', 'presentacion', 'personal', 'legislacion']);
+const XTYPES = new Set(['informe', 'norma', 'patente', 'mapa', 'dataset', 'software', 'basedatos', 'audiovisual', 'audio', 'redsocial', 'ia', 'diccionario', 'presentacion', 'personal', 'legislacion', 'preprint']);
 const XDEF = {mapa: ['Mapa', 'Map'], dataset: ['Conjunto de datos', 'Dataset'], software: ['Software', 'Software'], audiovisual: ['Película', 'Film'], audio: ['Audio podcast', 'Audio podcast'], redsocial: ['Publicación', 'Post'],
   ia: ['Modelo de lenguaje de gran tamaño', 'Large language model'], presentacion: ['Presentación de PowerPoint', 'PowerPoint presentation'], personal: ['Comunicación personal', 'Personal communication']};   // designación por defecto [es, en]
 const verLbl = (x, en) => !x ? '' : /^(v\d|vers|ver\b|edici|edition|release|ed\.)/i.test(x) ? x : (en ? 'Version ' : 'Versión ') + x;   // «2.1» → «Versión 2.1»; «Edición para empresas» y «v26» se dejan
@@ -248,17 +324,14 @@ const noAbbr = s => String(s ?? '').replace(/\s*\([^()]{1,12}\)\s*$/, '').trim()
 const abbrOf = s => (/\(([^()]{1,12})\)\s*$/.exec(String(s ?? '')) || [])[1] || '';   // siglas entre paréntesis al final
 const OWN = p => ['informe', 'norma', 'software', 'ia'].includes(p.type) && p.authorType !== 'sin_autor' && !pAuthP(p).length && String(p.venue ?? '').trim();   // sin autor: el organismo o la empresa ocupa su lugar
 const authP = p => OWN(p) ? [{l: noAbbr(p.venue), g: '', org: true}] : pAuthP(p);
-const XAU = {   // autores según el estilo (misma lógica que apaFn, vanFn, mlaFn, ieeeFn, chiFn y uneFn)
-  apa: (P, o, full) => { const A = P.map(a => a.org ? ea(a.l) : a.g ? `${ea(a.l)}, ${ini(a.g, 1)}${full && hasFull(a.g) ? ` [${ea(a.g)}]` : ''}` : ea(a.l)); return A.length > 20 ? A.slice(0, 19).join(', ') + ', . . . ' + A.at(-1) : apaJoin(A, P, o); },
-  van: (P, o, full) => { const nm = a => a.org ? ea(a.l) : full ? `${ea(a.l)}${a.g ? ', ' + ea(a.g) : ''}` : `${ea(a.l)}${a.g ? ' ' + ini(a.g) : ''}`, sp = full ? '; ' : ', ', A = P.map(nm); return !o.vanAll && A.length > 6 ? A.slice(0, 6).join(sp) + sp + 'et al' : A.join(sp); },
-  mla: (P, o) => { const en = o.lang === 'en', inv = a => a.org || !a.g ? ea(a.l) : `${ea(a.l)}, ${ea(a.g)}`, dir = a => a.org || !a.g ? ea(a.l) : `${ea(a.g)} ${ea(a.l)}`;
-    return P.length === 1 ? inv(P[0]) : P.length === 2 ? `${inv(P[0])}${en ? ' and' : yD(P[1])} ${dir(P[1])}` : P.length > 2 ? inv(P[0]) + ', et al.' : ''; },
-  ieee: P => { const nm = a => a.org || !a.g ? ea(a.l) : `${ini(a.g, 1)} ${ea(a.l)}`; return !P.length ? '' : P.length > 6 ? nm(P[0]) + ' et al.' : P.length === 1 ? nm(P[0]) : P.length === 2 ? `${nm(P[0])} and ${nm(P[1])}` : P.slice(0, -1).map(nm).join(', ') + ', and ' + nm(P.at(-1)); },
-  chi: (P, o) => { const en = o.lang === 'en', inv = a => a.org || !a.g ? ea(a.l) : `${ea(a.l)}, ${ea(a.g)}`, dir = a => a.org || !a.g ? ea(a.l) : `${ea(a.g)} ${ea(a.l)}`, nm = (a, i) => i ? dir(a) : inv(a);
-    if (!P.length) return ''; if (P.length > 10) return P.slice(0, 7).map(nm).join(', ') + ', et al.'; if (P.length === 1) return nm(P[0], 0);
-    return P.slice(0, -1).map(nm).join(', ') + (en ? ', and' : yD(P.at(-1))) + ' ' + nm(P.at(-1), P.length - 1); },
-  une: (P, o) => { const en = o.lang === 'en', UP = x => String(x).toLocaleUpperCase('es'), inv = a => a.org || !a.g ? ea(UP(a.l)) : `${ea(UP(a.l))}, ${ea(a.g)}`, dir = a => a.org || !a.g ? ea(UP(a.l)) : `${ea(a.g)} ${ea(UP(a.l))}`, f = (a, i) => i ? dir(a) : inv(a);
-    if (!P.length) return ''; if (P.length > 3) return `${inv(P[0])}, et al.`; if (P.length === 1) return f(P[0], 0);
+const XAU = {   // lista de autores de cada estilo (la usan todos los tipos de documento)
+  apa: (P, o, full) => { const A = P.map(a => a.org || !a.g ? ea(a.l) : `${ea(a.l)}, ${ini(a.g, 1)}${sfx(a, ', ')}${full && hasFull(a.g) ? ` [${ea(a.g)}]` : ''}`); return A.length > 20 ? A.slice(0, 19).join(', ') + ', . . . ' + A.at(-1) : apaJoin(A, P, o); },
+  van: (P, o, full) => { const sp = full ? '; ' : ', ', A = P.map(a => nVan(a, full)); return !o.vanAll && A.length > 6 ? A.slice(0, 6).join(sp) + sp + 'et al' : A.join(sp); },
+  mla: (P, o) => P.length === 1 ? nInv(P[0]) : P.length === 2 ? `${nInv(P[0])}${o.lang === 'en' ? ', and' : yD(P[1])} ${nDir(P[1])}` : P.length > 2 ? nInv(P[0]) + ', et al.' : '',
+  ieee: (P, all) => !P.length ? '' : P.length > 6 && !all ? nIni(P[0]) + ' et al.' : P.length === 1 ? nIni(P[0]) : P.length === 2 ? `${nIni(P[0])} and ${nIni(P[1])}` : P.slice(0, -1).map(nIni).join(', ') + ', and ' + nIni(P.at(-1)),
+  chi: (P, o) => chList(P, o, nInv),
+  une: (P, o) => { const en = o.lang === 'en', f = (a, i) => i ? nUneD(a) : nUne(a);
+    if (!P.length) return ''; if (P.length > 3) return so(o, 'uneEtal') === 'otros' ? `${nUne(P[0])}${en ? ' and others' : ' y otros'}` : `${nUne(P[0])}, et al.`; if (P.length === 1) return f(P[0], 0);
     return P.slice(0, -1).map(f).join(', ') + (en ? ' and' : yD(P.at(-1))) + ' ' + f(P.at(-1), P.length - 1); }};
 const xFn = (p, o, st) => {
   const ty = p.type, en = o.lang === 'en', L = L10[en ? 'en' : 'es'], norm = x => String(x ?? '').trim().toLowerCase();
@@ -268,30 +341,31 @@ const xFn = (p, o, st) => {
   const hand = ea(String(p.userHandle || '').replace(/^@/, '')), role = ea(p.authorRole || '');
   const kind = ty === 'audio' ? (/episod/i.test(p.subtype) ? 'ep' : /canci|song/i.test(p.subtype) ? 'song' : 'pod') : ty === 'audiovisual' ? (ser || /episod|cap[ií]tulo|episode/i.test(p.subtype) ? 'ep' : /v[ií]deo/i.test(p.subtype) ? 'vid' : 'film') : '';
   const DK = {ep: ty === 'audio' ? ['Episodio de audio podcast', 'Audio podcast episode'] : ['Capítulo de serie de televisión', 'TV series episode'], vid: ['Video', 'Video']}[kind] || XDEF[ty] || ['', ''];
-  const sub = ea(p.subtype || '') || DK[en ? 1 : 0] || '';
+  const sub = ea((en && SUB_EN[p.subtype]) || p.subtype || '') || DK[en ? 1 : 0] || '';
   const link = ea(citeLink(p)), yr = p.year ? String(p.year) : '', fd = fdOk(p) ? p.pubDate : '', accOk = link && p.accessed && !p.hideAccessed;
   const join = (a, b, sep) => a && b ? a + sep + b : a || b, serSn = join(ser, sn, ' '), docE = ty === 'norma' && ed && doc ? `${doc} (${ed})` : doc, code = ty === 'informe' ? [serSn, doc].filter(Boolean).join('; ') : docE;   // norma: la edición (completa…) va entre paréntesis tras el código
-  const qt = x => en ? `“${endDot(x)}”` : /[?!…]$/.test(x) ? `“${x}”` : `“${x}”.`, patN = `${plc ? plc + ' ' : ''}Patent ${doc}`.trim();
+  const qt = qtOf(en), patN = en || fam === 'ieee' ? `${plc ? plc + ' ' : ''}Patent ${doc}` : `Patente ${plc ? plc + ' ' : ''}${doc}`;
   const noInd = ['ep', 'song'].includes(kind) || ['personal', 'redsocial', 'legislacion', 'diccionario'].includes(ty);   // título sin cursiva
 
   if (fam === 'apa') {
-    const fullD = ['redsocial', 'audio', 'ia'].includes(ty) || kind === 'vid' || kind === 'ep';
+    const fullD = ['redsocial', 'audio', 'ia', 'preprint'].includes(ty) || kind === 'vid' || kind === 'ep';
     const Y = fullD && fd ? apaDate(fd, o) : yr ? yr + (o.ys || '') : L.sd + (o.ys ? '-' + o.ys : '');
     let au = XAU.apa(P, o, full); if (au && hand) au += ` [@${hand}]`; if (au && role) au += ` (${role})`;
     const hd = au && (hand || role || P.at(-1)?.org) ? endDot(au) : au, head = t => [hd ? `${hd} (${Y}).` : `${endDot(t)} (${Y}).`, hd ? endDot(t) : ''];
     if (ty === 'legislacion') { const dt = fd ? chiLong(fd, o) : yr; return [endDot(T + (doc ? ` (${doc})` : '')), V ? endDot([it(V), dt, iss, pg].filter(Boolean).join(', ')) : '', link].filter(Boolean).join(' ').trim(); }
     if (ty === 'diccionario') {
-      const paren = [edLbl(p.edition, o.lang) && ea(edLbl(p.edition, o.lang)), pg && pgs(pg, true)].filter(Boolean).join(', '), rd = p.accessed ? (en ? chiLong(p.accessed, o) : apaDate(p.accessed, {...o, ys: ''})) : '';
+      const paren = [edLbl(p.edition, o.lang) && ea(edLbl(p.edition, o.lang)), pg && pgs(pg, true)].filter(Boolean).join(', '), rd = p.accessed && !p.hideAccessed ? chiLong(p.accessed, o) : '';
       const rec = !yr && link && rd ? `${en ? 'Retrieved' : 'Recuperado el'} ${rd}, ${en ? 'from' : 'de'} ${link}` : link;
       return [...head(T), V ? endDot(`${L.in} ${it(V)}${paren ? ` (${paren})` : ''}`) : '', rec].filter(Boolean).join(' ').trim(); }
     let t = noInd ? T : it(T);
-    const par = ({informe: code, norma: doc, software: ed, dataset: ed, ia: ed, mapa: ed, patente: doc && patN})[ty] || (kind === 'ep' ? (ty === 'audio' && sn ? `${en ? 'No.' : 'Nº'} ${sn}` : sn) : '');
+    const par = ({informe: code, norma: doc, software: ed, dataset: ed, ia: ed, mapa: ed, patente: doc && patN, preprint: [doc, ed && verLbl(ed, en)].filter(Boolean).join('; ')})[ty] || (kind === 'ep' ? (ty === 'audio' && sn ? `${en ? 'No.' : 'Nº'} ${sn}` : sn) : '');
     if (par) t += ` (${par})`;
-    const des = ty === 'dataset' && !p.subtype ? 'Dataset' : ['informe', 'norma', 'basedatos', 'patente'].includes(ty) ? '' : sub; if (des) t += ` [${des}]`;
+    const des = ty === 'dataset' && !p.subtype ? 'Dataset' : ['informe', 'norma', 'basedatos', 'patente', 'preprint'].includes(ty) ? '' : sub; if (des) t += ` [${des}]`;
     const tail = ty === 'audiovisual' && kind === 'ep' ? [ser && `${L.in} ${it(ser)}`, V] : kind === 'ep' ? [it(ser)] : kind === 'song' ? [ser && `${L.in} ${it(ser)}`, V] : ty === 'ia' ? [ser, V] : [V];
     return [...head(t), ...tail.filter(Boolean).map(endDot), link].filter(Boolean).join(' ').trim(); }
 
   if (fam === 'vancouver') {
+    if (ty === 'preprint') { const c = link && p.accessed && !p.hideAccessed ? `[${L.cons} ${fdate(p.accessed, o)}]` : ''; return [endDot(XAU.van(P, o, full)), endDot(T), endDot(`${V0 ? V0 + ' ' : ''}[Preprint]`), endDot([fd ? fdate(fd, o) : yr, c].filter(Boolean).join(' ')), doc && endDot(doc), link && `${L.avail}: ${link}`].filter(Boolean).join(' ').trim(); }
     const online = !!link || ty === 'basedatos', yv = fd ? fdate(fd, o) : yr, cons = online && p.accessed && !p.hideAccessed ? `[${L.cons} ${fdate(p.accessed, o)}]` : '', dat = [yv, cons].filter(Boolean).join(' ');
     const bt = ['informe', 'norma', 'basedatos', 'patente', 'legislacion', 'diccionario', 'personal'].includes(ty) ? '' : sub, br = bt ? (online ? `${bt} ${en ? 'on the Internet' : 'en Internet'}` : bt) : online ? 'Internet' : '';
     const ver = ed && ty !== 'norma' ? (['software', 'dataset', 'ia', 'mapa'].includes(ty) ? verLbl(ed, en) : ea(edLbl(p.edition, o.lang))) : '';
@@ -300,15 +374,17 @@ const xFn = (p, o, st) => {
     return [endDot(XAU.van(P, o, full)), endDot(T + (br ? ` [${br}]` : '')), ver && endDot(ver), endDot(pubL), extra && endDot(extra), link && `${L.avail}: ${link}`].filter(Boolean).join(' ').trim(); }
 
   if (fam === 'mla') {
-    const dir = a => a.org || !a.g ? ea(a.l) : `${ea(a.g)} ${ea(a.l)}`, cont = a => endDot(a.filter(Boolean).join(', ')), lk = ea(mlaLink(p)), yrS = fd ? mlaLong(fd, o) : yr;
+    const dir = nDir, cont = a => endDot(a.filter(Boolean).join(', ')), lk = ea(mlaLink(p, o)), yrS = fd ? mlaLong(fd, o) : yr;
     let au = ownV || sameV ? '' : XAU.mla(P, o), ti, ct;
     const acc = lk && p.accessed && !p.hideAccessed ? `${en ? 'Accessed' : 'Consultado el'} ${mlaAcc(p.accessed, o)}.` : '';
-    if (ty === 'dataset') return [au && endDot(au), qt(T), endDot(yr), lk ? endDot(lk) : 'Web.'].filter(Boolean).join(' ');   // guía: Autor. “Título.” año. Web.
-    if (ty === 'redsocial') { au = hand ? `@${hand}` : au; ti = `“${endDot(T)}”`; ct = cont([V0, yrS, lk]); }   // el punto va dentro de las comillas (guía)
+    if (ty === 'dataset') { ti = qt(T); ct = cont([V0 && it(V0), ed && (v => v[0].toLowerCase() + v.slice(1))(verLbl(ed, en)), yrS, lk]); }   // Autor. “Título”. *Repositorio*, versión, año, enlace.
+    else if (ty === 'preprint') { ti = qt(T); ct = cont([V0 && it(V0), doc, yrS, lk]); }
+    else if (ty === 'redsocial') { au = hand ? `@${hand}` : au; ti = `“${endDot(T)}”`; ct = cont([V0, yrS, lk]); }   // el punto va dentro de las comillas (guía)
     else if (ty === 'audiovisual' && kind === 'film') { const dn = P.length > 2 ? dir(P[0]) + ' et al.' : P.map(dir).join(en ? ' and ' : ' y '); au = ''; ti = endDot(it(T)); ct = cont([dn && `${en ? 'Directed by' : 'Dirigida por'} ${dn}`, V0, yr, lk]); }
     else if (ty === 'audiovisual' && kind === 'ep') { au = ''; ti = qt(T); ct = cont([ser && it(ser), sn && sn[0].toLowerCase() + sn.slice(1), V0, yrS, lk]); }
     else if (ty === 'audiovisual') { ti = qt(T); ct = cont([V0 ? it(V0) : '', yrS, lk]); }   // vídeo en línea
-    else if (ty === 'legislacion') { au = plc; ti = endDot(T); ct = cont([V0 && it(V0), iss && `no. ${iss}`, yr, pg && pgs(pg, true)]); }
+    else if (ty === 'legislacion') { au = plc; ti = endDot(T); ct = cont([V0 && it(V0), iss && `${en ? 'no.' : 'núm.'} ${iss}`, fd ? mlaLong(fd, o) : yr, pg && pgs(pg, true), lk]); }
+    else if (ty === 'patente') { ti = endDot(it(T)); ct = cont([V0, doc && patN, yrS, lk]); }
     else if (ty === 'ia') { au = ''; if (ser) { ti = qt(T); ct = cont([it(ser), ed, V0, yrS, lk]); } else { ti = ''; ct = cont([it(T), ed, V0, yrS, lk]); } }
     else if (kind === 'ep' || kind === 'song') { ti = qt(T); ct = cont([ser && it(ser), V0, yrS, lk]); }
     else if (ty === 'personal') { ti = qt(T); ct = cont([sub, yrS]); }
@@ -317,22 +393,22 @@ const xFn = (p, o, st) => {
     return [au && endDot(au), ti, ct, acc].filter(Boolean).join(' ').trim(); }
 
   if (fam === 'ieee') {
-    const au = XAU.ieee(P), lead = au ? au + ', ' : '', fin = x => /[.?!…][”*]*$/.test(x) ? x : x + '.', quoted = rest => rest ? (/[?!]$/.test(T) ? `“${T}” ` : `“${T},” `) + fin(rest) : `“${fin(T)}”`;
-    const dEn = fd ? `${MESF.en[+fd.slice(5, 7) - 1]} ${+fd.slice(8)}, ${fd.slice(0, 4)}` : yr, onl = link ? ` [Online]. Available: ${link}` : '', j2 = a => a.filter(Boolean).join(', ');
+    const au = XAU.ieee(P), lead = au ? au + ', ' : '', fin = ieeeFin, quoted = ieeeQ(T), dEn = fd ? ieeeDate(fd, o) : yr, j2 = a => a.filter(Boolean).join(', ');
     if (ty === 'personal') return `${au ? au + ' ' : ''}(private communication)${yr ? ', ' + yr : ''}.`;   // I. Apellido (private communication), año.
     let body;
     if (ty === 'informe') body = lead + quoted(j2([V, plc, doc ? (/rep|publication|no\./i.test(doc) ? doc : `Tech. Rep. ${doc}`) : serSn, yr]));
     else if (ty === 'patente') body = lead + quoted(j2([patN, dEn]));
-    else if (ty === 'dataset') body = lead + `“${fin(T)}” ` + fin(j2([V, yr]));
+    else if (ty === 'preprint') body = lead + quoted(j2([dEn, doc && V0 && !doc.toLowerCase().startsWith(V0.toLowerCase()) ? `*${V0}*: ${doc}` : doc || (V0 && it(V0))]));
+    else if (ty === 'dataset') body = lead + `“${fin(qIn(T))}” ` + fin(j2([V, ed && verLbl(ed, true), yr]));
     else if (ty === 'norma') body = lead + it(T) + ', ' + fin(j2([docE, V, plc, yr]));
     else if (ty === 'legislacion') body = lead + quoted(j2([V, iss && `no. ${iss}`, pg && pgs(pg, true), dEn]));
     else if (['mapa', 'software', 'basedatos', 'presentacion', 'ia'].includes(ty) || kind === 'film' || kind === 'pod') { const r = j2([sub, ed, V, plc, dEn]); body = lead + it(T) + (r ? ', ' + r : ''); }
     else body = lead + quoted(j2([kind === 'ep' ? ser : '', sub, ty === 'diccionario' ? ea(edLbl(p.edition, 'en')) : ed, V, plc, pg && pgs(pg, true), dEn]));
-    return fin(body) + onl; }
+    return ieeeEnd(body, p, o); }
 
   if (fam === 'chi') {
     const abbr = abbrOf(p.venue), au = ty === 'norma' && ownV && abbr && af ? `${ea(abbr)} (${P[0].l})` : XAU.chi(P, o), cj = a => endDot(a.filter(Boolean).join(', '));
-    const Y = yr ? yr + (o.ys || '') : 'n.d.' + (o.ys ? '-' + o.ys : ''), yn = af ? '' : yr, dl = fd ? chiLong(fd, o) : yn;
+    const plc = chiPlc(p, o, V), Y = yr ? yr + (o.ys || '') : L.sd + (o.ys ? '-' + o.ys : ''), yn = af ? '' : yr, dl = fd ? chiLong(fd, o) : yn;
     const acc = !yr && link && p.accessed && !p.hideAccessed ? `${en ? 'Accessed' : 'Acceso el'} ${chiAcc(p.accessed, o)}.` : '';
     let ti, ct = [], A = au;
     if (ty === 'informe') { ti = qt(T); ct.push(cj([serSn, doc, V, plc, fd ? chiLong(fd, o) : yn])); }
@@ -344,43 +420,50 @@ const xFn = (p, o, st) => {
       ct.push(endDot([join(plc, V, ': '), yn].filter(Boolean).join(', '))); if (p.subtype) ct.push(endDot(sub)); }
     else if (ty === 'diccionario') { ti = qt(T); ct.push(cj([`${L.in} ${it(V0)}`, ed && ea(edLbl(p.edition, o.lang)), pg && pgs(pg, true), dl])); }
     else if (ty === 'legislacion') { ti = endDot(T); ct.push(cj([V0 && it(V0), iss, doc, dl, pg])); }
+    else if (ty === 'preprint') { ti = qt(T); ct.push(cj([V0 ? `Preprint, ${V0}` : 'Preprint', ed && verLbl(ed, en), dl])); }
     else { ti = ['dataset', 'software', 'basedatos', 'presentacion', 'ia'].includes(ty) || kind === 'pod' || kind === 'vid' ? endDot(it(T)) : qt(T);
       if (sub && !['basedatos', 'personal'].includes(ty)) ct.push(endDot(sub)); if (ed) ct.push(endDot(verLbl(ed, en))); ct.push(cj([join(plc, V, ': '), dl])); }
     const head = af ? (A ? [endDot(A), endDot(Y), ti] : [ti, endDot(Y)]) : [A && endDot(A), ti];
     return [...head, ...ct.filter(Boolean), acc, link && endDot(link)].filter(Boolean).join(' ').trim(); }
 
   // UNE-ISO 690:2024 (nombre-fecha / numérico)
-  const UP = x => String(x).toLocaleUpperCase('es'), du = x => fdate(x, {...o, dateFmt: o.dateFmt === 'iso' ? 'iso' : 'dmy'});
+  const UP = unUP, du = x => fdate(x, {...o, dateFmt: o.dateFmt === 'iso' ? 'iso' : 'dmy'});
   const Y = yr ? yr + (o.ys || '') : `[${L.sd}]` + (o.ys ? '-' + o.ys : ''), yEnd = !nf ? yr : '', pub = (...r) => endDot(r.filter(Boolean).join(', '));
   const lk = link ? endDot(`${L.avail}: ${link}`) : '', acc = accOk ? `[${en ? 'Viewed' : 'Consulta'}: ${du(p.accessed)}].` : '';
   let au = XAU.une(P, o); if (ty === 'norma' && ownV && abbrOf(p.venue)) au += ` (${ea(abbrOf(p.venue))})`; if (hand) au += ` [${V0 || 'Red'}: @${hand}]`; if (role) au += ` (${role.toLowerCase()})`;
   const head = ti => nf ? (au ? [`${au}, ${Y}.`, ti] : [ti, endDot(Y)]) : [au && endDot(au), ti], ind = ['mapa', 'software', 'basedatos', 'presentacion', 'ia'].includes(ty) || ['film', 'pod', 'vid'].includes(kind);
   if (ty === 'norma') return [endDot(au), endDot(`${doc ? `${doc}${ed ? ` (${ed})` : ''}, ` : ''}${T}`), !doc && yr ? endDot(yr) : '', lk, acc].filter(Boolean).join(' ').trim();
   if (ty === 'informe') { const ss = ser ? ser + (sn ? `, ${en ? 'no.' : 'nº'} ${sn}` : '') : sn ? `${en ? 'no.' : 'nº'} ${sn}` : '';
-    return [...head(endDot(it(T))), pub(join(plc, V, ': '), yEnd), ss && endDot(ss), doc && endDot(doc), lk, acc].filter(Boolean).join(' ').trim(); }
-  if (ty === 'patente') { const inv = P.map(a => a.org || !a.g ? ea(UP(a.l)) : `${ea(a.g)} ${ea(UP(a.l))}`), il = inv.length > 1 ? inv.slice(0, -1).join(', ') + (en ? ' and ' : yD(P.at(-1)) + ' ') + inv.at(-1) : inv[0] || '';
+    return [...head(endDot(it(T))), pub(join(plc, ownV ? '' : V0, ': '), yEnd), ss && endDot(ss), doc && endDot(doc), lk, acc].filter(Boolean).join(' ').trim(); }
+  if (ty === 'patente') { const inv = P.map(nUneD), il = inv.length > 1 ? inv.slice(0, -1).join(', ') + (en ? ' and ' : yD(P.at(-1)) + ' ') + inv.at(-1) : inv[0] || '';
     const tit = V0 ? ea(UP(V0)) + (plc ? ` (${plc})` : '') : XAU.une(P, o);
     return [endDot(tit), endDot(T), V0 && il && endDot(`${en ? 'Inventors' : 'Inventores'}: ${il}`), doc && endDot(`${plc ? plc + ' ' : ''}${en ? 'patent' : 'patente'} ${doc}`), fd && `Conc.: ${du(fd)}.`, lk, acc].filter(Boolean).join(' ').trim(); }
-  if (ty === 'redsocial') return [endDot(au), endDot(T), sub && endDot(sub), (fd || yr) && endDot(fd || yr), link && endDot(`${L.avail}: ${join(V0, link, ', ')}`), acc].filter(Boolean).join(' ').trim();   // fecha ISO (guía)
+  if (ty === 'redsocial') return [endDot(au), endDot(T), sub && endDot(sub), (fd || yr) && endDot(fd ? du(fd) : yr), link && endDot(`${L.avail}: ${join(V0, link, ', ')}`), acc].filter(Boolean).join(' ').trim();
   if (ty === 'personal') return [endDot(au), (fd ? du(fd) : yr) && endDot(fd ? du(fd) : yr), `[${T}].`, `[${(sub || '').toLowerCase()}].`].filter(Boolean).join(' ').trim();
   if (ty === 'legislacion') { const a2 = plc ? ea(UP(plc)) : au; return [endDot(a2), endDot(T), pub(V0 && it(V0), iss && `${en ? 'no.' : 'nº'} ${iss}`, fd ? du(fd) : yr, pg && pgs(pg, true)), doc && endDot(doc), lk, acc].filter(Boolean).join(' ').trim(); }
+  if (ty === 'preprint') return [...head(endDot(T)), 'Preprint.', ed && endDot(verLbl(ed, en)), V0 && endDot(V0), endDot(fd ? du(fd) : yEnd), !link && doc && endDot(doc), lk, acc].filter(Boolean).join(' ').trim();   // Título. Preprint. bioRxiv. 28-10-2015. Disponible en: …
+  if (kind === 'vid' && link) return [...head(endDot(it(T))), endDot(sub), so(o, 'uneOnl') && (en ? 'Online.' : 'En línea.'), endDot(fd ? du(fd) : yEnd), endDot(`${L.avail}: ${V0 ? V0 + (en ? ' (distributor), ' : ' (distribuidor), ') : ''}${link}`), acc].filter(Boolean).join(' ').trim();
   if (ty === 'dataset') return [...head(endDot(T)), sub && endDot(sub), ed && endDot(verLbl(ed, en)), pub(V, plc, yEnd), lk, acc].filter(Boolean).join(' ').trim();
   if (ty === 'diccionario') return [...head(endDot(T)), V0 && pub(`${L.in}: ${it(V0)}`, ed && ea(edLbl(p.edition, o.lang)), pg && pgs(pg, true), yEnd), lk, acc].filter(Boolean).join(' ').trim();
   const dsg = ty === 'software' && !p.subtype ? (en ? 'Software' : 'Programa') : sub;
   return [...head(endDot(ind ? it(T) : T)), dsg && !['basedatos', 'diccionario'].includes(ty) && endDot(dsg), ed && endDot(['software', 'ia', 'mapa'].includes(ty) ? verLbl(ed, en) : ea(edLbl(p.edition, o.lang))), kind === 'ep' && ser && endDot(`${L.in}: ${it(ser)}`), pub(join(plc, V, ': '), yEnd), code && ty !== 'informe' && endDot(code), lk, acc].filter(Boolean).join(' ').trim();
 };
+const optP = (p, o) => {   // aplica al paper las opciones generales (enlace, fecha de consulta, año original) y el estado «en prensa»
+  const q = {...p}; if (!so(o, 'optLink')) q.linkMode = 'none'; if (!so(o, 'optAcc')) q.hideAccessed = true; if (!so(o, 'optOrig')) q.origYear = '';
+  if (q.status === 'prensa' && shows('status', q.type)) { q.year = (L10[o.lang] || L10.es).press; q.pubDate = ''; } else if (!shows('status', q.type)) q.status = ''; return q; };
+const optO = (p, o) => p.status === 'prensa' && o.ys && !o.ys.startsWith('-') ? {...o, ys: '-' + o.ys} : o;   // (en prensa-a)
 const withX = (fn, st) => (p, o = ex()) => p.type === 'jurisprudencia' ? jurRef(p, o) : XTYPES.has(p.type) ? xFn(p, o, st) : fn(p, o);
 // estilos donde la guía trae plantilla propia para cada tipo nuevo (en los demás se usa la genérica y se avisa)
 const XCOVER = {informe: ['apa', 'apa2', 'chicago_nb', 'ieee', 'une_nf', 'une_num'], norma: ['apa', 'apa2', 'chicago_af', 'chicago_nb', 'une_nf', 'une_num'], patente: ['chicago_af', 'chicago_nb', 'ieee', 'une_nf', 'une_num'], mapa: ['chicago_af', 'chicago_nb', 'une_nf', 'une_num'],
   dataset: ['apa', 'apa2', 'mla', 'ieee', 'une_nf', 'une_num'], software: ['apa', 'apa2', 'une_nf', 'une_num'], basedatos: ['vancouver', 'vancouver2'], audiovisual: ['apa', 'apa2', 'chicago_af', 'chicago_nb', 'mla', 'une_nf', 'une_num'], audio: ['apa', 'apa2'],
-  redsocial: ['apa', 'apa2', 'mla', 'une_nf', 'une_num'], ia: ['apa', 'apa2', 'mla'], diccionario: ['apa', 'apa2'], presentacion: ['apa', 'apa2'], personal: ['ieee', 'une_nf', 'une_num'], legislacion: ['apa', 'apa2', 'mla', 'une_nf', 'une_num']};
+  redsocial: ['apa', 'apa2', 'mla', 'une_nf', 'une_num'], ia: ['apa', 'apa2', 'mla'], diccionario: ['apa', 'apa2'], presentacion: ['apa', 'apa2'], personal: ['ieee', 'une_nf', 'une_num'], legislacion: ['apa', 'apa2', 'mla', 'une_nf', 'une_num'], preprint: ['apa', 'apa2', 'vancouver', 'vancouver2', 'mla', 'ieee', 'chicago_af', 'chicago_nb', 'une_nf', 'une_num']};
 const XNOTE = {   // avisos concretos adicionales (estilo → tipo)
   apa: {personal: 'APA no incluye las comunicaciones personales en la lista de referencias (solo en el texto): se omiten al exportar.', legislacion: 'APA no cubre la legislación: es la adaptación española de la guía. Verificar.'},
-  chicago_af: {informe: 'La forma autor-fecha del informe es una extrapolación de la guía. Verificar.', personal: 'Chicago no incluye las comunicaciones personales en la bibliografía: se omiten al exportar.', ia: 'Chicago no cita la IA en la bibliografía salvo que haya un enlace público: se omite si no lo hay.', patente: 'El ejemplo de patente de la guía está truncado (sin fecha de solicitud). Verificar.', legislacion: 'Chicago 17.ª ed. no cubre la legislación. Verificar.'},
-  chicago_nb: {personal: 'Chicago no incluye las comunicaciones personales en la bibliografía: se omiten al exportar.', redsocial: 'Chicago omite las redes sociales de la bibliografía (basta citarlas en el texto o en nota): se omiten al exportar.', ia: 'Chicago no cita la IA en la bibliografía salvo que haya un enlace público: se omite si no lo hay.', patente: 'El ejemplo de patente de la guía está truncado (sin fecha de solicitud). Verificar.', legislacion: 'Chicago 17.ª ed. no cubre la legislación. Verificar.'},
+  chicago_af: {informe: 'La forma autor-fecha del informe es una extrapolación de la guía. Verificar.', personal: 'Chicago no incluye las comunicaciones personales en la bibliografía: se omiten al exportar.', ia: 'Chicago no cita la IA en la bibliografía salvo que haya un enlace público: se omite si no lo hay.', patente: 'El ejemplo de patente de la guía está truncado (sin fecha de solicitud). Verificar.', legislacion: 'Chicago no cubre la legislación. Verificar.'},
+  chicago_nb: {personal: 'Chicago no incluye las comunicaciones personales en la bibliografía: se omiten al exportar.', redsocial: 'Chicago omite las redes sociales de la bibliografía (basta citarlas en el texto o en nota): se omiten al exportar.', ia: 'Chicago no cita la IA en la bibliografía salvo que haya un enlace público: se omite si no lo hay.', patente: 'El ejemplo de patente de la guía está truncado (sin fecha de solicitud). Verificar.', legislacion: 'Chicago no cubre la legislación. Verificar.'},
   mla: {legislacion: 'MLA no cubre documentos jurídicos: es una adaptación. Verificar.'}, une_nf: {legislacion: 'UNE solo trae un ejemplo de legislación. Verificar.'}, une_num: {legislacion: 'UNE solo trae un ejemplo de legislación. Verificar.'}};
 XNOTE.apa2 = XNOTE.apa;
-const xWarn = (st, ty) => { const s = STYLES[st]; if (!s) return ''; return [XCOVER[ty]?.includes(st) ? '' : `${s.name}: la guía no trae plantilla de ${TYPES[ty].toLowerCase()}; se usa una genérica. Verificar.`, XNOTE[st]?.[ty]].filter(Boolean).join(' '); };
+const xWarn = (st, ty) => { const s = STYLES[st]; if (!s) return ''; return [XCOVER[ty]?.includes(st) ? '' : `${s.name}: la guía no trae plantilla de ${TYPES[ty].toLowerCase()}; se usa una genérica. Verificar.`, XNOTE[st]?.[ty]].filter(Boolean).join(' · '); };
 /* ---- Derecho y jurisprudencia: un solo estilo que une las guías de la UAM (Facultad de Derecho), la UMA (BUMA), la UC3M y la UCM.
    Legislación y jurisprudencia van en anexos ordenados de la más antigua a la más reciente (nunca en la bibliografía) y se citan en el texto con
    abreviaturas; la doctrina (libros, artículos…) se cita con las plantillas de APA 7, como recomiendan la UAM y la UCM.
@@ -460,12 +543,12 @@ const STYLES = {   // order: 'alpha' = bibliografía alfabética; 'list' = en el
   apa2: {name: 'APA 7 · Variante 2 (nombre completo)', order: 'alpha', dis: true, omit: p => p.type === 'personal', fn: withX((p, o) => apaFn(p, o, true), 'apa2')},
   vancouver: {name: 'Vancouver · Variante 1 (iniciales)', order: 'list', fn: withX((p, o) => vanFn(p, o, false), 'vancouver')},
   vancouver2: {name: 'Vancouver · Variante 2 (nombre completo)', order: 'list', fn: withX((p, o) => vanFn(p, o, true), 'vancouver2')},
-  mla: {name: 'MLA', order: 'alpha', fn: withX((p, o) => mlaFn(p, o), 'mla'), note: 'MLA 8.ª/9.ª. Sin autor, o con entidad igual a la editorial, empieza por el título. En español el punto va fuera de las comillas; en inglés, dentro. Meses abreviados en fechas completas (solo web): verificar.'},
-  ieee: {name: 'IEEE', order: 'list', numbered: true, numFmt: 'br', fixedLang: 'en', fn: withX((p, o) => ieeeFn(p, o), 'ieee'), note: 'IEEE: siempre en inglés y numerado [1]. El número sigue el orden de la lista (la cita [n] en el texto no existe hasta la fase F4). Sin fecha de consulta. Verificar: más de 6 autores (primero + et al.), tesis de grado, nombre del sitio en páginas web y mes completo.'},
-  chicago_af: {name: 'Chicago · Autor-fecha', order: 'alpha', dis: true, omit: p => p.type === 'personal' || (p.type === 'ia' && !citeLink(p)), fn: withX((p, o) => chiFn(p, o, true), 'chicago_af'), note: 'Chicago 17.ª ed., lista de referencias autor-fecha (la cita «(Autor año, pág)» en el texto llega en la fase F4). Más de 10 autores: 7 + et al. Sin año: n.d. y fecha de acceso. El mes del artículo sale solo si rellenas «Fecha de publicación» (se usa solo el mes). En español el punto va fuera de las comillas; en inglés, dentro. Verificar: congreso inédito, tesis y nombre del sitio web (la guía tiene puntuación inconsistente).'},
-  chicago_nb: {name: 'Chicago · Notas y bibliografía', order: 'alpha', omit: p => p.type === 'personal' || p.type === 'redsocial' || (p.type === 'ia' && !citeLink(p)), fn: withX((p, o) => chiFn(p, o, false), 'chicago_nb'), note: 'Chicago 17.ª ed., solo la bibliografía del sistema notas y bibliografía: año tras la editorial (Lugar: Editorial, Año). Las notas a pie (completas y abreviadas, ibid.) llegan en la fase F4; Chicago prefiere notas abreviadas. Más de 10 autores: 7 + et al. Sin año no se escribe n.d. y se añade la fecha de acceso. El mes del artículo sale solo si rellenas «Fecha de publicación» (las estaciones, p. ej. Spring 2017, no existen en la app). En español el punto va fuera de las comillas; en inglés, dentro. El congreso inédito lleva solo el año (la app no guarda las fechas del congreso). Verificar: congreso inédito, tesis y nombre del sitio web (la guía tiene puntuación inconsistente).'},
-  une_nf: {name: 'UNE-ISO 690 · Nombre-fecha', order: 'alpha', dis: true, fn: withX((p, o) => uneFn(p, o, true), 'une_nf'), note: 'UNE-ISO 690:2024, lista de referencias nombre-fecha: APELLIDO, Nombre, año. Título… Los apellidos van en mayúsculas y las entidades enteras en mayúsculas; el 2.º y siguientes autores en orden directo (PARKER, T. J. y W. A. HASWELL). Más de 3 autores: primero + et al. Sin año: [s.f.]. Fecha de consulta en dd-mm-aaaa (ISO aaaa-mm-dd si lo eliges; la fecha larga no se usa). TODO este estilo es «verificar»: el orden de los elementos está deducido de los ejemplos de la guía, porque las tablas oficiales de metadatos no se incluyeron. No hay ISBN/ISSN (fase F3) ni cita en el texto (fase F4). Capítulos y comunicaciones: páginas tras el año.'},
-  une_num: {name: 'UNE-ISO 690 · Numérico', order: 'list', numbered: true, numFmt: 'br', fn: withX((p, o) => uneFn(p, o, false), 'une_num'), note: 'UNE-ISO 690:2024, lista numérica: el año va al final (tras la editorial) y la lista se numera siempre; el formato [1] / 1. / (1) se elige abajo. La app no conoce las citas del texto (fase F4): el número sigue el orden de la lista que fijes a mano, no el de primera cita. Más de 3 autores: primero + et al. Fecha de consulta en dd-mm-aaaa (ISO si lo eliges). TODO este estilo es «verificar»: el orden de los elementos está deducido de los ejemplos de la guía (las tablas oficiales no se incluyeron). No hay ISBN/ISSN (fase F3).'},
+  mla: {name: 'MLA', order: 'alpha', fn: withX((p, o) => mlaFn(p, o), 'mla'), note: 'MLA 9.ª. Con 3 autores o más: el primero y «et al.». Si el autor es la propia editorial, empieza por el título.'},
+  ieee: {name: 'IEEE', order: 'list', numbered: true, numFmt: 'br', fixedLang: 'en', fn: withX((p, o) => ieeeFn(p, o), 'ieee'), note: 'IEEE: siempre en inglés y numerado [1]. Con más de 6 autores: el primero y «et al.».'},
+  chicago_af: {name: 'Chicago · Autor-fecha', order: 'alpha', dis: true, omit: p => p.type === 'personal' || (p.type === 'ia' && !citeLink(p)), fn: withX((p, o) => chiFn(p, o, true), 'chicago_af'), note: 'Chicago, autor-fecha. Con más de 6 autores: los 3 primeros y «et al.» (17.ª ed.: más de 10, los 7 primeros). La edición se elige en Detalles.'},
+  chicago_nb: {name: 'Chicago · Notas y bibliografía', order: 'alpha', omit: p => p.type === 'personal' || p.type === 'redsocial' || (p.type === 'ia' && !citeLink(p)), fn: withX((p, o) => chiFn(p, o, false), 'chicago_nb'), note: 'Chicago, bibliografía del sistema de notas; las notas al pie salen en «Cita». Con más de 6 autores: los 3 primeros y «et al.» (17.ª ed.: más de 10, los 7 primeros).'},
+  une_nf: {name: 'UNE-ISO 690 · Nombre-fecha', order: 'alpha', dis: true, fn: withX((p, o) => uneFn(p, o, true), 'une_nf'), note: 'UNE-ISO 690:2024, nombre y fecha, según la guía de la Universidade da Coruña. Con más de 3 autores: el primero y «et al.».'},
+  une_num: {name: 'UNE-ISO 690 · Numérico', order: 'list', numbered: true, numFmt: 'br', fn: withX((p, o) => uneFn(p, o, false), 'une_num'), note: 'UNE-ISO 690:2024, numérico, según la guía de la Universidade da Coruña. El número sigue el orden de la lista.'},
   derecho: {name: 'Derecho y jurisprudencia', group: 'law', order: 'alpha', dis: true, omit: p => p.type === 'personal', sections: lawSecs, fn: (p, o = ex()) => p.type === 'legislacion' ? legRef(p, o) : p.type === 'jurisprudencia' ? jurRef(p, o) : apaX(p, o),
     note: 'Derecho y jurisprudencia (guías de la UAM, la UMA, la UC3M y la UCM): la legislación y la jurisprudencia no van en la bibliografía, sino en un Anexo de legislación y otro de jurisprudencia, de la más antigua a la más reciente; al principio, la lista de abreviaturas utilizadas. La doctrina (libros, artículos, capítulos, webs…) se cita en APA 7. En la cita en el texto se usa la abreviatura (CE, LOPJ) o el rango, número y fecha (RDL 18/2020, de 12 de mayo), y en la jurisprudencia el tribunal abreviado (STS, ATC, STSJ Madrid, STEDH) con el número y la fecha. La legislación y la jurisprudencia se escriben siempre en español.'}
 };
@@ -478,10 +561,10 @@ const locLbl = (loc, bare) => {   // página o parte citada: «87» → «p. 87�
 const inTextFn = (p, o, st, loc) => {   // devuelve [{k: etiqueta, t: texto con *cursiva*}]; loc = página o parte citada (opcional)
   if (p.type === 'jurisprudencia' || (st === 'derecho' && p.type === 'legislacion')) return lawInText(p, o, loc);   // Derecho: abreviaturas; la doctrina, como APA
   if (st === 'derecho') st = 'apa';
-  const en = o.lang === 'en', L = L10[en ? 'en' : 'es'], P = authP(p), n = P.length, yr = p.year ? String(p.year) : '', Y = (yr || L.sd) + (o.ys || ''), tl = String(loc ?? '').trim();
+  const en = o.lang === 'en', L = L10[en ? 'en' : 'es'], P = authP(p), n = P.length, yr = p.year ? String(p.year) : '', Y = yr ? yr + (o.ys || '') : L.sd + (o.ys ? '-' + o.ys : ''), tl = String(loc ?? '').trim();
   const nm = a => ea(noAbbr(a.l)), ab = a => a.org ? abbrOf(a.l) || (n === 1 && OWN(p) ? abbrOf(p.venue) : '') : '';
   const title = ea(shortT(p.title, /^(apa|mla)/.test(st) ? 5 : 4)), tt = IND_T.has(p.type) ? it(title) : `“${title}”`;   // APA: primeras palabras (la guía muestra 5)
-  const and2 = (a, b, amp) => `${a}${en ? (amp ? ' &' : ' and') : yE(b)} ${b}`;   // «A y B» / «A e Isabel» / «A & B»
+  const and2 = (a, b, amp) => `${a}${en ? (amp ? ' &' : ' and') : amp && so(o, 'apaAnd') === 'amp' ? ' &' : yE(b)} ${b}`;   // «A y B» / «A e Isabel» / «A & B»
   const fam = st.replace(/2$/, '').replace(/^chicago_af$/, 'chiaf').replace(/^chicago_nb$/, 'chinb').replace(/^une_nf$/, 'unenf').replace(/^une_num$/, 'unenum');
   if (fam === 'apa') {
     const lc = locLbl(tl), ph = lc ? `, ${lc}` : '';
@@ -492,7 +575,7 @@ const inTextFn = (p, o, st, loc) => {   // devuelve [{k: etiqueta, t: texto con 
     if (n === 1 && ab(P[0])) return [{k: 'Primera cita', t: `(${nm(P[0])} [${ab(P[0])}], ${Y}${ph})`}, {k: 'Siguientes', t: `(${ab(P[0])}, ${Y}${ph})`}, {k: 'Narrativa (primera / siguientes)', t: `${nm(P[0])} [${ab(P[0])}] (${Y}${ph}) / ${ab(P[0])} (${Y}${ph})`}];
     return [{k: 'Entre paréntesis', t: `(${names(true)}, ${Y}${ph})`}, {k: 'Narrativa', t: `${names(false)} (${Y}${ph})`}]; }
   if (fam === 'chiaf') {
-    const lc = tl ? `, ${locLbl(tl, true)}` : '', names = !n ? '' : n === 1 ? nm(P[0]) : n === 2 ? and2(nm(P[0]), nm(P[1])) : n === 3 ? `${nm(P[0])}, ${and2(nm(P[1]), nm(P[2]))}` : `${nm(P[0])} ${en ? 'et al.' : 'y otros'}`;
+    const lc = tl ? `, ${locLbl(tl, true)}` : '', names = !n ? '' : n === 1 ? nm(P[0]) : n === 2 ? and2(nm(P[0]), nm(P[1])) : n === 3 && chi17(o) ? `${nm(P[0])}, ${and2(nm(P[1]), nm(P[2]))}` : `${nm(P[0])} ${en ? 'et al.' : 'y otros'}`;
     if (p.type === 'ia' && !pAuthP(p).length) { const d = okDate(p.pubDate) ? chiLong(p.pubDate, o) : yr; return [{k: 'Entre paréntesis', t: `(${ea(p.series || p.title)}, ${d})`}]; }   // guía: (ChatGPT, 7 de marzo de 2023)
     return [{k: 'Entre paréntesis', t: `(${n ? names : tt} ${Y}${lc})`}, {k: 'Narrativa', t: `${n ? names : tt} (${Y}${lc})`}]; }
   if (fam === 'chinb') return [{k: 'Nota completa (primera vez)', t: chiNote(p, o, tl)}, {k: 'Nota abreviada (siguientes; la 17.ª ed. la prefiere a ibid.)', t: chiNote(p, o, tl, true)}, {k: 'Ibid. (mismo recurso, nota consecutiva)', t: tl ? `Ibid., ${locLbl(tl, true)}.` : 'Ibid.'}];
@@ -507,22 +590,23 @@ const inTextFn = (p, o, st, loc) => {   // devuelve [{k: etiqueta, t: texto con 
 };
 const chiNote = (p, o, loc, short) => {   // notas de Chicago (notas y bibliografía): completa o abreviada
   const en = o.lang === 'en', L = L10[en ? 'en' : 'es'], P = authP(p), n = P.length, ty = p.type, join = (a, b, sep) => a && b ? a + sep + b : a || b, ind = IND_T.has(ty);
-  const dir = a => a.org || !a.g ? ea(noAbbr(a.l)) : `${ea(a.g)} ${ea(a.l)}`, sr = a => ea(noAbbr(a.l)), f = short ? sr : dir;
-  const au = !n ? '' : n === 1 ? f(P[0]) : n === 2 ? `${f(P[0])}${en ? ' and' : yD(P[1])} ${f(P[1])}` : n === 3 ? `${f(P[0])}, ${f(P[1])}${en ? ', and' : yD(P[2])} ${f(P[2])}` : `${f(P[0])} et al.`;   // 4 o más: primero + et al.
+  const dir = a => a.org ? ea(noAbbr(a.l)) : nDir(a), sr = a => ea(noAbbr(a.l)), f = short ? sr : dir;
+  const au = !n ? '' : n === 1 ? f(P[0]) : n === 2 ? `${f(P[0])}${en ? ' and' : yD(P[1])} ${f(P[1])}` : n === 3 && chi17(o) ? `${f(P[0])}, ${f(P[1])}${en ? ', and' : yD(P[2])} ${f(P[2])}` : `${f(P[0])} et al.`;   // más de 2 (17.ª ed.: más de 3): primero + et al.
   const lc = locLbl(loc, true);
   if (short) { const st = ea(shortT(p.title));   // Apellido, *título breve*, páginas. · Apellido, “Título breve,” páginas.
     if (ind) return endDot([au, it(st), lc].filter(Boolean).join(', '));
     return lc ? `${au ? au + ', ' : ''}“${st},” ${lc}.` : `${au ? au + ', ' : ''}“${st}.”`; }
-  const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), plc = ea(p.place || ''), pb = ea(p.publisher || ''), yr = p.year ? String(p.year) : '', ed = ea(edLbl(p.edition, o.lang));
-  const link = ea(citeLink(p)), dt = fdOk(p) ? chiLong(p.pubDate, o) : yr, lead = au ? au + ', ' : '';
+  const T = ea((p.title || '').replace(/\.$/, '')), V = ea(p.venue || ''), pb = ea(p.publisher || ''), book = ty === 'capitulo' || ty === 'congreso', plc = chiPlc(p, o, book ? pb : V), yr = p.year ? String(p.year) : '', ed = ea(edLbl(p.edition, o.lang)), qT = qIn(T), TR = pAuth(p.translators || []), tr = TR.length ? `, trad. ${joinD(TR, en)}`.replace('trad.', en ? 'trans.' : 'trad.') : '';
+  const link = ea(citeLink(p)), dt = fdOk(p) ? chiLong(p.pubDate, o) : yr, lead = au ? au + (edAu(p) ? `, ${n > 1 ? 'eds.' : 'ed.'}, ` : ', ') : '';
   let r;
   if (ty === 'ia' && !pAuthP(p).length) r = `${en ? 'Text generated by' : 'Texto generado por'} ${ea(p.series || p.title)}, ${V}, ${dt}${link ? ', ' + link : ''}`;   // guía: Texto generado por ChatGPT, OpenAI, 7 de marzo de 2023, url.
-  else if (ty === 'libro') r = `${lead}${it(T)}${ed ? ', ' + ed : ''} (${[join(plc, V, ': '), yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : ''}`;
-  else if (ty === 'articulo') r = `${lead}“${T},” ${it(V)}${p.volume ? ' ' + ea(p.volume) : ''}${p.issue ? `, ${en ? 'no.' : 'n.º'} ${ea(p.issue)}` : ''} (${yr})${lc ? ': ' + lc : p.pages ? ': ' + ea(p.pages) : ''}${link ? ', ' + link : ''}`;
-  else if (ty === 'capitulo' || (ty === 'congreso' && (p.publisher || p.pages))) { const E = pAuth(p.editors || []).map(dir), eds = E.length > 2 ? E[0] + ' et al.' : E.length === 2 ? `${E[0]}${en ? ' and' : yD(pAuth(p.editors)[1])} ${E[1]}` : E[0] || '';
-    r = `${lead}“${T},” ${en ? 'in' : 'en'} ${it(V)}${eds ? `, ed. ${eds}` : ''} (${[join(plc, pb, ': '), yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : p.pages ? ', ' + ea(p.pages) : ''}`; }
-  else if (ty === 'tesis') r = `${lead}“${T}” (${[ea(p.thesisType || L.thesis), V, yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : ''}`;
-  else if (['prensa', 'blog', 'web', 'redsocial'].includes(ty)) r = `${lead}“${T},” ${V ? (ty === 'web' ? V : it(V)) + ', ' : ''}${dt}${link ? ', ' + link : ''}`;
+  else if (ty === 'libro') r = `${lead}${it(T)}${tr}${ed ? ', ' + ed : ''}${p.volume ? ', ' + volL(p) : ''} (${[join(plc, V, ': '), yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : ''}`;
+  else if (ty === 'articulo' || (REVT(p) && !NEWS(p))) r = `${lead}“${qT},” ${REVT(p) ? aboutT(p, L).replace(/^./, c => c.toLowerCase()) + ', ' : ''}${it(V)}${p.volume ? ' ' + ea(p.volume) : ''}${p.issue ? `, ${en ? 'no.' : 'n.º'} ${ea(p.issue)}` : ''} (${yr})${lc ? ': ' + lc : artN(p) || p.pages ? ': ' + ea(artN(p) || p.pages) : ''}${link ? ', ' + link : ''}`;
+  else if (ty === 'capitulo' || PROC(p)) { const eds = joinD(pAuth(p.editors || []), en);
+    r = `${lead}“${qT},”${tr ? tr.slice(1) + ',' : ''} ${en ? 'in' : 'en'} ${it(V)}${ed ? ', ' + ed : ''}${p.volume ? ', ' + volL(p) : ''}${eds ? `, ed. ${eds}` : ''} (${[join(plc, pb, ': '), yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : p.pages ? ', ' + ea(p.pages) : ''}`; }
+  else if (ty === 'tesis') r = `${lead}“${qT}” (${[ea(thKind(p, en) || L.thesis), V, yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : ''}`;
+  else if (ty === 'preprint') r = `${lead}“${qT},” preprint, ${V ? V + ', ' : ''}${dt}${link ? ', ' + link : ''}`;
+  else if (['web', 'redsocial'].includes(ty) || NEWS(p)) r = `${lead}“${qT},” ${REVT(p) ? aboutT(p, L).replace(/^./, c => c.toLowerCase()) + ', ' : ''}${V ? (ty === 'web' ? V : it(V)) + ', ' : ''}${dt}${link ? ', ' + link : ''}`;
   else r = `${lead}${ind ? it(T) : `“${T},”`} (${[ea(p.series || ''), ea(p.docNumber || ''), join(plc, OWN(p) ? '' : V, ': '), yr].filter(Boolean).join(', ')})${lc ? ', ' + lc : ''}${link ? ', ' + link : ''}`;
   return endDot(r.replace(/ \(\)/g, '').replace(/ ,/g, ','));
 };
@@ -539,13 +623,13 @@ const typeWarn = (style, type) => { const t = baseT(type); if (STYLES[style]?.cu
   if (t === 'jurisprudencia') return `${STYLES[style]?.name}: ningún estilo general trae plantilla de jurisprudencia; se usa la del estilo Derecho y jurisprudencia (las guías la recomiendan sea cual sea el estilo).`;
   return TYPE_WARN[t]?.[style] || (XTYPES.has(t) ? xWarn(style, t) : ''); };
 // estilo con numeración propia (IEEE, UNE numérico…): numbered: true · idioma fijo: fixedLang: 'en' · aviso en Exportar: note
-const BASADO = 'Basado en: Chicago 17.ª ed., MLA 8.ª/9.ª, APA 7.ª, UNE-ISO 690:2024, IEEE (guía fuente), Vancouver (variante con nombre completo); Derecho y jurisprudencia: guías de la UAM, la UMA, la UC3M y la UCM.';
+const BASADO = 'Basado en: Chicago 18.ª (y 17.ª) ed., MLA 9.ª, APA 7.ª, UNE-ISO 690:2024, IEEE (guía fuente), Vancouver (variante con nombre completo); Derecho y jurisprudencia: guías de la UAM, la UMA, la UC3M y la UCM.';
 /* ===== Tipos de documento propios (Configuración → settings.customTypes del JSON) =====
    Un tipo propio (clave ct_<id>) decide qué campos enseña el formulario y cómo se llaman; los estilos de serie lo tratan como
    el tipo predefinido en «Se cita como» y los estilos propios pueden tener plantilla específica para él. */
 const CT_NAMES = {volume: 'Volumen', issue: 'Número', pages: 'Páginas', publisher: 'Editorial (del libro o actas)', place: 'Lugar de edición', edition: 'Edición', editors: 'Editores del libro', pubDate: 'Fecha de publicación completa', origYear: 'Año de la publicación original', thesisType: 'Tipo de trabajo',
   isbn: 'ISBN', issn: 'ISSN', institution: 'Institución', series: 'Serie o colección', seriesNumber: 'Número en la serie', docNumber: 'Número de documento', conferenceName: 'Nombre del congreso', conferencePlace: 'Lugar del congreso', conferenceDates: 'Fechas del congreso',
-  subtype: 'Designación', authorRole: 'Función del autor', userHandle: 'Usuario (@)', abbr: 'Abreviatura', ecli: 'ECLI'};
+  subtype: 'Designación', authorRole: 'Función del autor', userHandle: 'Usuario (@)', abbr: 'Abreviatura', ecli: 'ECLI', translators: 'Traductores', articleNum: 'Número de artículo', advisor: 'Director de la tesis', about: 'Obra reseñada o entrevistador', status: 'Estado de publicación', dateEnd: 'Fecha de fin'};
 const CTYPES = new Map();   // clave ct_<id> → {id, name, like, fields, labels}
 const baseT = t => CTYPES.get(t)?.like || t;
 const effP = p => CTYPES.has(p.type) ? {...p, type: CTYPES.get(p.type).like} : p;   // los estilos de serie ven el tipo predefinido equivalente
@@ -582,22 +666,22 @@ function origIns(s, p, o, inText, ms) {
   const R = [...m.matchAll(new RegExp(`(?<!\\d)${y.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${o?.ys ? `(?:${o.ys})?` : ''}(?!\\d)`, 'g'))];
   for (const r of (inText ? R : R.slice(0, 1)).reverse()) {   // en la bibliografía, la primera vez; en el texto, todas («primera / siguientes»)
     let at = r.index + r[0].length; const c = inText ? -1 : s.indexOf(')', at);
-    if (c >= 0 && c - at < 20 && !s.slice(at, c).includes('(') && s[c + 1] === '.') at = c + 1;   // fecha sola entre paréntesis: APA «(2018).» → «(2018) [1995].», IEEE «(2021, March 9).»; Chicago «(2018): 1-9» → «(2018 [1995]): 1-9»
+    if (c >= 0 && c - at < 45 && !s.slice(at, c).includes('(') && s[c + 1] === '.') at = c + 1;   // fecha sola entre paréntesis: APA «(2018).» → «(2018) [1995].», IEEE «(2021, March 9).»; Chicago «(2018): 1-9» → «(2018 [1995]): 1-9»
     s = s.slice(0, at) + ` [${ea(oy)}]` + s.slice(at); }
   return s;
 }
 for (const k of Object.keys(STYLES)) { const s = STYLES[k], f = s.fn, it = s.inText, om = s.omit;   // estilos de serie: aceptan tipos propios y el año original
-  s.fn = (p, o) => { const q = origMask(p); return origIns(f(effP(p), o), p, o || ex(), 0, q && f(effP(q), o)); };
-  s.inText = (p, o, loc) => { const q = origMask(p), Q = q && (it(effP(q), o, loc) || []); return (it(effP(p), o, loc) || []).map((x, i) => x && typeof x.t === 'string' ? {...x, t: origIns(x.t, p, o || ex(), 1, Q?.[i]?.t)} : x); };
+  s.fn = (p0, o0) => { const o1 = o0 || ex(), p = optP(p0, o1), o = optO(p, o1), q = origMask(p); return origIns(f(effP(p), o), p, o, 0, q && f(effP(q), o)); };
+  s.inText = (p0, o0, loc) => { const o1 = o0 || ex(), p = optP(p0, o1), o = optO(p, o1), q = origMask(p), Q = q && (it(effP(q), o, loc) || []); return (it(effP(p), o, loc) || []).map((x, i) => x && typeof x.t === 'string' ? {...x, t: origIns(x.t, p, o || ex(), 1, Q?.[i]?.t)} : x); };
   if (om) s.omit = p => om(effP(p)); }
 /* ===== Estilos de cita personalizados (Configuración → se guardan en settings.customStyles del JSON) =====
    Plantilla por tipo de documento: texto con {campos}, [grupos opcionales] (solo salen si todos sus campos tienen valor) y modificadores
    {campo:i:q|alternativa}. Un estilo propio se comporta como los de serie: sale en Exportar y en la pestaña Cita. */
-const CU_F = [['authors', 'Autores'], ['author1', 'Primer autor'], ['authorsShort', 'Apellidos (cita en el texto)'], ['editors', 'Editores'], ['title', 'Título'], ['year', 'Año (con a/b si hace falta)'], ['origYear', 'Año de la publicación original (p. ej. {origYear:br})'],
+const CU_F = [['authors', 'Autores'], ['author1', 'Primer autor'], ['authorsShort', 'Apellidos (cita en el texto)'], ['editors', 'Editores'], ['translators', 'Traductores'], ['title', 'Título'], ['year', 'Año (con a/b si hace falta)'], ['origYear', 'Año de la publicación original (p. ej. {origYear:br})'],
   ['date', 'Fecha completa de publicación'], ['datey', 'Fecha completa o, si no hay, el año'], ['venue', 'Revista / editorial / sitio'], ['publisher', 'Editorial del libro o actas'], ['place', 'Lugar de edición'], ['edition', 'Edición'], ['volume', 'Volumen'], ['issue', 'Número'],
   ['pages', 'Páginas'], ['loc', 'Página citada (solo cita en el texto)'], ['doi', 'DOI (sin https://doi.org/)'], ['doiurl', 'DOI como enlace'], ['url', 'URL'], ['link', 'Enlace (DOI o URL según el paper)'], ['accessed', 'Fecha de consulta'],
   ['isbn', 'ISBN'], ['issn', 'ISSN'], ['institution', 'Institución'], ['docNumber', 'Número de documento'], ['series', 'Serie o colección'], ['seriesNumber', 'Número en la serie'], ['conferenceName', 'Nombre del congreso'],
-  ['conferencePlace', 'Lugar del congreso'], ['conferenceDates', 'Fechas del congreso'], ['subtype', 'Designación'], ['authorRole', 'Función del autor'], ['userHandle', 'Usuario (@)'], ['abbr', 'Abreviatura (Derecho)'], ['ecli', 'ECLI'], ['thesisType', 'Tipo de trabajo'], ['type', 'Tipo de documento']];
+  ['conferencePlace', 'Lugar del congreso'], ['conferenceDates', 'Fechas del congreso'], ['subtype', 'Designación'], ['authorRole', 'Función del autor'], ['userHandle', 'Usuario (@)'], ['abbr', 'Abreviatura (Derecho)'], ['ecli', 'ECLI'], ['articleNum', 'Número de artículo'], ['advisor', 'Director de la tesis'], ['about', 'Obra reseñada o entrevistador'], ['status', 'Estado (en prensa…)'], ['dateEnd', 'Fecha de fin del congreso'], ['thesisType', 'Tipo de trabajo'], ['type', 'Tipo de documento']];
 const CU_M = {i: 'Cursiva', b: 'Negrita', q: '«Comillas»', qq: '“Comillas inglesas”', par: '(Paréntesis)', br: '[Corchetes]', up: 'MAYÚSCULAS', low: 'minúsculas', cap: 'Primera en mayúscula', nodot: 'Quitar punto final', dot: 'Añadir punto final', title: 'Título (Cada Palabra)', sent: 'Solo la primera en mayúscula', pp: 'Páginas con p./pp.', dash: 'Rango con raya (–)', first: 'Solo la primera página', raw: 'Texto tal cual (edición)'};
 const CU_AU = {ap_ini: 'Apellido, N. N.', ap_ini_sp: 'Apellido NN (Vancouver)', ap_nom: 'Apellido, Nombre', nom_ap: 'Nombre Apellido', ini_ap: 'N. N. Apellido', ap: 'Solo el apellido'};
 const CU_LAST = {auto: 'Según idioma (y / &)', ' y ': ' y ', ' & ': ' & ', ' and ': ' and ', ', & ': ', & ', ', ': ', (solo coma)', ' / ': ' / ', '; ': '; '};
@@ -649,9 +733,9 @@ const cuAuTpl = (t, x) => t.replace(/\{([lLgin])\}/g, (_, c) => ea({l: x.l, L: x
 function cuAuthors(P, o, a) {
   if (!P.length) return '';
   let list = P, etal = false; if (a.max && P.length > a.max) { list = P.slice(0, a.show); etal = true; }
-  const one = (x, k) => { if (x.org || !x.g) return ea(x.l); const t = k === 0 && a.first ? a.first : a.each; if (t) return cuAuTpl(t, x); const l = ea(a.upper ? x.l.toUpperCase() : x.l); let f = a.fmt;
+  const one = (x, k) => { if (x.org || !x.g) return ea(x.l); const t = k === 0 && a.first ? a.first : a.each; if (t) return cuAuTpl(t, x); const l = ea(a.upper ? x.l.toUpperCase() : x.l), sf = x.s ? (/^ap_/.test(a.fmt) && !(a.firstOnly && k > 0) ? ', ' : ' ') + x.s : ''; let f = a.fmt;
     if (a.firstOnly && k > 0) f = f === 'ap_nom' ? 'nom_ap' : f === 'ap' ? 'ap' : 'ini_ap';
-    return f === 'ap_ini' ? `${l}, ${ini(x.g, 1)}` : f === 'ap_ini_sp' ? `${l} ${ini(x.g, 0)}` : f === 'ap_nom' ? `${l}, ${ea(x.g)}` : f === 'nom_ap' ? `${ea(x.g)} ${l}` : f === 'ini_ap' ? `${ini(x.g, 1)} ${l}` : l; };
+    return (f === 'ap_ini' ? `${l}, ${ini(x.g, 1)}` : f === 'ap_ini_sp' ? `${l} ${ini(x.g, 0)}` : f === 'ap_nom' ? `${l}, ${ea(x.g)}` : f === 'nom_ap' ? `${ea(x.g)} ${l}` : f === 'ini_ap' ? `${ini(x.g, 1)} ${l}` : l) + (f === 'ap' ? '' : sf); };
   const A = list.map(one);
   if (etal) return A.join(a.sep) + (/^[,;]/.test(a.etAl) ? '' : ' ') + ea(a.etAl);
   if (A.length === 1) return A[0];
@@ -672,6 +756,9 @@ function cuValue(k, p, o, cs, op = {}) {
     case 'authors': return cuAuthors(pAuthP(p), o, {...cs.au, ...cuAuO(op)});
     case 'author1': return cuAuthors(pAuthP(p).slice(0, 1), o, {...cs.au, ...cuAuO(op), max: 0});
     case 'authorsShort': return cuShort(pAuthP(p), o);
+    case 'translators': return cuAuthors(pAuth(p.translators || []), o, {...cs.au, ...cuAuO(op)});
+    case 'status': return p.status ? (L10[o.lang] || L10.es)[p.status === 'prensa' ? 'press' : 'ahead'] : '';
+    case 'dateEnd': return okDate(p.dateEnd) ? cuDate(p.dateEnd, op.fmt || cs.dateFmt, o, op.pat) : '';
     case 'editors': return cuAuthors(parse(p.editors || []), o, {...cs.au, ...cuAuO(op)});
     case 'title': return ea(p.title || '');
     case 'year': return p.year ? ea(p.year + (o.ys || '')) : '';
@@ -705,8 +792,21 @@ function syncStyles(list, exp) {   // registra los estilos propios junto a los d
 }
 const STY_G = [['', 'Estilos generales'], ['law', 'Derecho y jurisprudencia'], ['custom', 'Estilos propios']];   // secciones del selector de estilos
 const styGroup = s => s.custom ? 'custom' : s.group || '';
-const styOpts = cur => STY_G.map(([g, t]) => { const E = Object.entries(STYLES).filter(([, s]) => styGroup(s) === g);
-  return E.length ? `<optgroup label="${t}">${E.map(([k, s]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
+const STY_VAR = {apa: ['APA 7', {apa: 'Solo iniciales: García, A.', apa2: 'Con el nombre completo: García, A. [Ana]'}], vancouver: ['Vancouver', {vancouver: 'Iniciales: García A', vancouver2: 'Nombre completo: García, Ana'}],
+  chicago: ['Chicago', {chicago_af: 'Autor-fecha', chicago_nb: 'Notas y bibliografía'}], une: ['UNE-ISO 690', {une_nf: 'Nombre-fecha', une_num: 'Numérico'}]};   // variantes de un mismo estilo: en el selector sale una vez y la variante se elige en Detalles
+const styVar = st => Object.values(STY_VAR).find(([, V]) => Object.hasOwn(V, st));
+const styName = st => styVar(st)?.[0] || STYLES[st]?.name || '';
+const styOpts = cur => STY_G.map(([g, t]) => { const E = Object.entries(STYLES).filter(([k, s]) => styGroup(s) === g && (v => !v || (Object.hasOwn(v[1], cur) ? k === cur : k === Object.keys(v[1])[0]))(styVar(k)));
+  return E.length ? `<optgroup label="${t}">${E.map(([k]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(styName(k))}</option>`).join('')}</optgroup>` : ''; }).join('');
+/* Datos que echa en falta un estilo para el tipo de p (aviso en la pestaña Cita): lista de nombres de campo */
+const MISS = {articulo: ['venue', 'volume', 'pages'], libro: ['venue'], capitulo: ['venue', 'editors', 'publisher', 'pages'], congreso: ['venue'], tesis: ['venue', 'thesisType'], web: ['url'], prensa: ['venue', 'pubDate'], magacin: ['venue', 'pubDate'], blog: ['venue', 'pubDate', 'url'], preprint: ['venue', 'url'], informe: ['venue'], resena: ['venue', 'about'], entrevista: ['venue', 'about'],
+  norma: ['docNumber'], patente: ['docNumber'], legislacion: ['venue', 'pubDate'], redsocial: ['venue', 'pubDate', 'url'], dataset: ['venue'], software: ['venue'], diccionario: ['venue']};
+function styMiss(p, st) {
+  if (STYLES[st]?.custom) return []; const q = effP(p), out = [];
+  if (!authP(q).length && q.authorType !== 'sin_autor' && !['legislacion', 'jurisprudencia', 'diccionario'].includes(q.type)) out.push('authors'); if (!q.year && q.status !== 'prensa') out.push('year');
+  for (const k of MISS[q.type] || []) { if (Array.isArray(q[k]) ? q[k].length : String(q[k] ?? '').trim()) continue;
+    if ((k === 'volume' || k === 'pages') && q.type === 'articulo' && (q.status || (k === 'pages' && artN(q)))) continue; if (k === 'url' && q.doi) continue; if (k === 'venue' && ['libro', 'web'].includes(q.type) && OWN(q)) continue; out.push(k); }
+  if (['vancouver', 'ieee', 'une'].includes(styFam(st)) && ['libro', 'capitulo'].includes(q.type) && !q.place) out.push('place'); return out; }
 const isNum = o => !!(o.num || STYLES[o.style]?.numbered);
 
 const numLbl = (i, o) => { const f = !o.numFmt || o.numFmt === 'auto' ? STYLES[o.style]?.numFmt || 'dot' : o.numFmt; return {dot: `${i}. `, br: `[${i}] `, par: `(${i}) `}[f] || `${i}. `; };   // etiqueta de numeración
