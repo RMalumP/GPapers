@@ -821,7 +821,7 @@ function exDocx(L, o) {
       if (o.notes) pNotes(p).forEach(n => n.content.trim().split('\n').forEach((ln, j) => body.push(P(docxRuns(j ? '' : `*[${noteLabel(n)}]* `, 20) + noteRuns(ln, 20), '<w:spacing w:after="40"/><w:ind w:left="720"/>')))); }); }
   return docxPack(body.join(''));
 }
-function docxPack(bodyXml) {   // paquete .docx mínimo con el cuerpo dado (Times 12, A4, estilo Heading1)
+function docxPack(bodyXml, land) {   // paquete .docx mínimo con el cuerpo dado (Times 12, A4, estilo Heading1); land: en apaisado
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   return zipStore([
@@ -829,7 +829,7 @@ function docxPack(bodyXml) {   // paquete .docx mínimo con el cuerpo dado (Time
     ['_rels/.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`],
     ['word/_rels/document.xml.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
     ['word/styles.xml', `${H}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style></w:styles>`],
-    ['word/document.xml', `${H}<w:document ${W}><w:body>${bodyXml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`]]);
+    ['word/document.xml', `${H}<w:document ${W}><w:body>${bodyXml}<w:sectPr>${land ? '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"' : '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701"'} w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`]]);
 }
 const wordDoc = (L, o) => `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Bibliografía</title></head><body>${exHtml(L, o)}</body></html>`;
 /* ---- CSL-JSON (el formato de Zotero, Mendeley, Pandoc y citeproc) ---- */
@@ -879,7 +879,7 @@ function openEx() {   // ventana emergente de exportación; se cierra con un cli
   EXS = SEL.size ? 'sel' : 'vis';
   $('#ex').innerHTML = `<div class="dh"><h2>Exportar citas</h2><div class="dbtn"><button data-onclick="$('#ex').close()" aria-label="Cerrar">Cerrar ✕</button></div></div><div id="exOpts"></div><textarea id="exText" aria-label="Vista previa (se puede editar antes de copiar)"></textarea>
     <div class="row exbtn"><button class="pri" data-onclick="exCopy()">Copiar</button><button id="exRich" data-onclick="exCopyRich()" title="Con sangría francesa, para pegar en Word o Docs">Copiar con formato</button><button data-onclick="exSave()">Guardar archivo</button><small id="exMsg"></small></div>
-    <div class="row exalt"><small>Otras formas de exportar:</small><button class="lnk" data-onclick="sumOpen()" title="Cita completa de cada paper y debajo sus subrayados, comentarios y notas del PDF (Word, PDF o Markdown), o un borrador en Word para empezar a escribir">🖍 Resumen de anotaciones y borrador…</button><button class="lnk" data-onclick="obsSave()" title="Un archivo .md por paper (datos en YAML, clave de cita, notas y subrayados) dentro de un ZIP: para Obsidian, Logseq o Notion">🗂 Markdown para Obsidian (.zip)</button></div>`;
+    <div class="row exalt"><small>Otras formas de exportar:</small><button class="lnk" data-onclick="sumOpen()" title="Cita completa de cada paper y debajo sus subrayados, comentarios y notas del PDF (Word, PDF o Markdown), o un borrador en Word para empezar a escribir">🖍 Resumen de anotaciones y borrador…</button><button class="lnk" data-onclick="rvtOpen()" title="Una fila por paper y una columna por sección o etiqueta de nota, para Word o una hoja de cálculo (CSV)">▦ Tabla de revisión…</button><button class="lnk" data-onclick="obsSave()" title="Un archivo .md por paper (datos en YAML, clave de cita, notas y subrayados) dentro de un ZIP: para Obsidian, Logseq o Notion">🗂 Markdown para Obsidian (.zip)</button></div>`;
   const big = exList().length > 300; exUI(); if (!big) drawEx(); $('#ex').showModal();
   if (big) { $('#exMsg').textContent = 'Preparando las citas…'; setTimeout(() => { if ($('#ex').open) drawEx(); }, 60); }   // v0.43: con muchos papers, la ventana sale ya y las citas, justo después
 }
@@ -994,6 +994,7 @@ const CMDS = () => [
   ['▦ Ver como tarjetas', () => setView('cards')], ['⊞ Ver en dos columnas', () => setView('grid')], ['☰ Ver como tabla', () => setView('table')], ['≣ Ver como lista', () => setView('list')], ['☰ Plegar o desplegar la barra lateral', () => sbToggle()], ['☑ Seleccionar los visibles', () => selVisible()],
   ['✕ Quitar la selección', () => selNone()], ['🧹 Limpiar todos los filtros', () => fClrAll()], ['🔄 Sincronizar con Google Drive', () => syOn() ? syNow() : syConnect()], ['🔍 Buscar en la lista', () => SC_ACT.find()],
   ['📖 Seguir leyendo', () => contRead()], ...db.settings.showRev ? [['🧠 Repaso de subrayados', () => revOpen()]] : [], ...db.settings.showStats ? [['📊 Estadísticas de lectura', () => rlOpen()]] : [], ['🔗 Buscar relaciones con OpenAlex', () => relFind()], ['⚠ Comprobar si algún paper está retractado', () => retrCheck()],
+  ['▦ Tabla de revisión (Word o CSV)', () => rvtOpen()],
   ['🗂 Exportar a Markdown para Obsidian (.zip)', () => obsSave()]];
 let CMD = {q: '', i: 0, L: []};
 function cmdOpen(rd) { CMD = {q: '', i: 0, L: [], rd: rd ? rdCmds() : null}; const d = $('#cmdk');   // rd: dentro del visor o del lector de EPUB, sus órdenes

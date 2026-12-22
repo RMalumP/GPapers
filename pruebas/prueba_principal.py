@@ -256,7 +256,7 @@ with sync_playwright() as pw:
     eq('y su ✕ lo quita', pg.evaluate("[SV.sec, !!$('#rpSv .svfb b')]"), ['', False])
     eq('en el panel, una sola barra de desplazamiento (las notas no tienen la suya)', pg.evaluate("getComputedStyle($('#rpSv #svB')).overflowY"), 'visible')
     pg.evaluate("svExpMenu({clientX: 900, clientY: 100, preventDefault() {}, stopPropagation() {}})")
-    eq('«Exportar ▾»: copiar en Markdown, con formato y guardar .md', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent.split(' ')[0])"), ['Copiar', 'Copiar', 'Guardar'])
+    eq('«Exportar ▾»: copiar en Markdown, con formato y guardar .md, y la tabla de revisión', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent.split(' ')[0])"), ['Copiar', 'Copiar', 'Guardar', '▦'])
     pg.evaluate("ctxClose(); put(SV, 'ptag', 'tgA', svSet)")
     eq('los filtros también se recuerdan', pg.evaluate("[uiState().sv.ptag, 'fo' in uiState().sv]"), ['tgA', False])
     pg.evaluate("rpSvEnd(); SV.fo = true; rpAllNotes()")
