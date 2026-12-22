@@ -239,9 +239,9 @@ function rpPinSet(on) {   // v0.48: 📌 fija la vista previa (arriba, con la ca
 }
 function rpDocs(p) {
   const L = pdfsOf(p).map(n => { const pf = p[pdfF(n)], ep = isEpub(pf.name), a = annN(pf);
-    return `<div class="rpdoc"><span class="rpdi">${ep ? '📘' : '📄'}</span><span class="rpdn" translate="no" title="${esc(pf.name)}">${esc(pf.name)}</span>${a ? `<small class="rpda" title="Subrayados y notas">${a} ✎</small>` : ''}<span class="rpdb">${ep ? '' : `<button class="sm" data-onclick="rpPdf('${p.id}',${n})" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">Ver aquí</button>`}<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'} como siempre (Ctrl + clic: lo contrario de lo elegido en Configuración)">Abrir</button></span></div>`; });
+    return `<div class="rpdoc"><span class="rpdi">${ep ? '📘' : '📄'}</span><span class="rpdn" translate="no" title="${esc(pf.name)}">${esc(pf.name)}</span>${a ? `<small class="rpda" title="Subrayados y notas">${a} ✎</small>` : ''}<span class="rpdb">${ep ? '' : `<button class="sm" data-onclick="rpPdf('${p.id}',${n})" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">Ver aquí</button>`}<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'} como siempre (Ctrl + clic: lo contrario de lo elegido en Configuración)">Abrir</button><button class="sm" data-onclick="docDel('${p.id}',${n})" title="Quitar este adjunto del paper" aria-label="Quitar este adjunto del paper">✕</button></span></div>`; });
   if (p.shots?.length) L.push(`<div class="rpdoc"><span class="rpdi">🖼</span><span class="rpdn">${p.shots.length === 1 ? 'Captura de la página web' : `${p.shots.length} capturas de páginas web`}</span><span class="rpdb"><button class="sm" data-onclick="shotMenu(event,'${p.id}')">Ver</button></span></div>`);
-  return L.join('');
+  return `<div class="rpdcs" data-id="${p.id}">${L.join('') || '<small class="empty">Sin PDF ni EPUB.</small>'}${pdfsOf(p).length < PDF_N.length ? `<div class="rpgb"><button class="sm" data-onclick="docAdd('${p.id}')" title="Elegir un PDF o EPUB (hasta dos por paper). También puedes soltarlo aquí">+ Subir PDF o EPUB</button></div>` : ''}</div>`;
 }
 function rpDraw(force) {
   const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
@@ -261,7 +261,7 @@ function rpDraw(force) {
     + rpBlk('info', 'Información', rpDl(p))
     + rpBlk('cls', 'Secciones y etiquetas', rpSecs(p) + '<div class="rptg">' + (tagsOf(p) || '<small class="empty">Sin etiquetas.</small>') + '</div>')
     + rpGen(p, ab)
-    + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p) || '<small class="empty">Sin PDF ni EPUB. Suelta uno sobre su tarjeta o enlázalo desde «Editar».</small>')
+    + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p))
     + rpBlk('notes', `Notas (${nn})`, nn ? `<div class="rpnts${nn > 3 && RP.allN !== p.id ? ' cut' : ''}">${notesHTML(p)}</div><div class="rpntb">${nn > 3 ? `<button class="sm" data-onclick="rpAllN('${p.id}')">${RP.allN === p.id ? 'Ver solo las 3 primeras' : `Ver todas (${nn})`}</button>` : ''}<button class="sm" data-onclick="rpNotes('${p.id}')" title="Las notas del paper en el editor, aquí en el panel">📝 Editar las notas</button></div>` : '<small class="empty">Este paper no tiene notas.</small>', false)   // v0.40.84: las 3 primeras
     + (pv && pos === 'bottom' ? fx(pv) : '');
   box.scrollTop = st; hydrateImgs(); rpPrevFill(p);

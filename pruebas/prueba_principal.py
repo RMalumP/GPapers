@@ -364,6 +364,18 @@ with sync_playwright() as pw:
     pg.evaluate("D.general = 'Sin guardar'; rpTab('info')"); pg.click('#rpIn .rpgen .rpeb'); pg.wait_for_timeout(100)
     eq('con otras notas sin guardar en el editor, se sigue en él', pg.evaluate("[rpAct(), D.general, !!$('#ed_rpgen')]"), ['ed', 'Sin guardar', False])
     pg.evaluate("$('#dlg').close()"); pg.wait_for_timeout(100)
+    # subir y quitar los adjuntos en la ficha
+    pg.evaluate(f"docPick = async () => ({{file: new File(['%PDF-1.4'], 'nuevo.pdf', {{type: 'application/pdf'}})}}); {P1}.pdf.ann = [{{id: 'x1', p: 0, t: 'algo'}}]; rpEdit('a1')"); pg.wait_for_timeout(150); pg.evaluate("rpTab('info')")
+    pg.click('#rpIn .rpdcs button:text-is("+ Subir PDF o EPUB")'); pg.wait_for_timeout(300)
+    eq('ficha: «+ Subir PDF o EPUB» lo añade al segundo hueco, también en el borrador del editor, y con dos ya no sale', pg.evaluate(f"[{P1}.pdf2?.name, D !== {P1}, D.pdf2?.name, document.querySelectorAll('#rpIn .rpdcs .rpdoc').length, !!$('#rpIn .rpdcs .rpgb')]"), ['nuevo.pdf', True, 'nuevo.pdf', 2, False])
+    if shots: pg.evaluate("$('#rpIn .rpdcs').scrollIntoView({block: 'center'})"); pg.screenshot(path=os.path.join(shots, 'ficha_adjuntos.png'))
+    pg.click('#rpIn .rpdcs .rpdoc:nth-of-type(2) button[aria-label="Quitar este adjunto del paper"]'); pg.wait_for_timeout(300)
+    eq('✕ lo quita, aquí y en el borrador; el otro se queda', pg.evaluate(f"[{P1}.pdf2, D.pdf2, {P1}.pdf.name]"), [None, None, 'dl.pdf'])
+    pg.evaluate("$('#dlg').close(); undo()"); pg.wait_for_timeout(150)
+    eq('y «Deshacer» lo devuelve con su archivo', pg.evaluate(f"(async () => [{P1}.pdf2?.name, (await pdfFile('a1~2', {P1}.pdf2, false))?.name])()"), ['nuevo.pdf', 'nuevo.pdf'])
+    pg.evaluate("window.ASK_AUTO = 'dismiss'; docDel('a1', 1)"); pg.wait_for_timeout(100); k0 = pg.evaluate(f"{P1}.pdf?.name")
+    pg.evaluate("window.ASK_AUTO = 'accept'; docDel('a1', 1)"); pg.wait_for_timeout(200)
+    eq('con anotaciones pregunta: «Cancelar» lo deja y «Quitar el PDF» lo quita', [k0, pg.evaluate(f"{P1}.pdf")], ['dl.pdf', None])
     pg.evaluate("o => { db.papers[db.papers.findIndex(p => p.id === 'a1')] = o; render(); rpDraw(true); }", orig)
     pg.evaluate("rpClear(); RP.allN = ''; RP.fold.delete('notes')")
     # v0.40.86: «Tu biblioteca» (sin paper elegido): buscar en las notas, verlas de otras formas y las secciones con sus notas
