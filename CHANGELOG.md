@@ -2,7 +2,7 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v0.65.0: arreglos de la revisión completa y funciones nuevas
+## v0.66.0: arreglos de la revisión completa y funciones nuevas
 
 ### El editor no pierde nada al guardar
 
@@ -107,7 +107,7 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 **Móvil y visor**
 - Las propuestas de relacionados se leen: el texto a lo ancho y el desplegable debajo.
 - «Ajustes del visor» ya no monta unos textos sobre otros.
-- En la vista «Lista», las franjas llegan al borde y ☑ se queda en su fila; en el gestor de secciones, 🗑 no cae a otra línea.
+- En la vista «Lista», las franjas llegan al borde y ☑ se queda en su fila; en el gestor de secciones, 🗑 no cae a otra línea. Los botones de vista, Columnas, Sección, Etiquetas y ☑ caben en una fila desde 360 px.
 - A pantalla completa, «Página 1 de 3» ya no tapa los botones, y «✏ Lápiz» está alineado con el resto del menú.
 
 ### Iconos y textos en inglés

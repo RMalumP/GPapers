@@ -58,7 +58,7 @@ html.mv .mvfd{position:absolute;top:6px;right:6px;margin:0}
 html.mv main>.row{flex-wrap:wrap;margin:0;padding:2px 0 6px;gap:6px;align-items:center}
 html.mv main>.row>.pri:first-child{display:none}   /* «Nuevo paper» está en la barra inferior */
 html.mv main>.row .bar{display:contents}
-html.mv main>.row>#tbView,html.mv main>.row #tbSec,html.mv main>.row #tbTag{flex:1 1 auto;white-space:nowrap;order:1}
+html.mv main>.row #tbSec,html.mv main>.row #tbTag{flex:1 1 auto;white-space:nowrap;order:1}html.mv main>.row>#tbView{order:1}
 html.mv main>.row>#selAll{order:1;flex:0 0 auto}html.mv main>.row>#selAll .bl{display:none}
 html.mv main>.row>#count{order:2;flex:1 0 100%;text-align:right;margin-top:-2px}   /* la cuenta, en su propia línea pequeña: así los botones caben enteros */
 html.mv main>.row>#tbCols{order:1;flex:0 0 auto}html.mv main>.row>#tbCols .bl{display:none}   /* «Columnas» (solo en la tabla): pequeño, en la barra de Tarjetas */
@@ -69,6 +69,7 @@ html.mv main>.row .chips[hidden]{display:none}
 html.mv main>.row .chip{white-space:nowrap;padding:4px 12px;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 html.mv main>.row button{border-radius:18px;padding:4px 10px;min-height:34px;font-size:calc(14px * var(--fz,1))}
 @media (max-width:389px){html.mv main>.row button{padding:4px 7px;font-size:calc(13px * var(--fz,1))}html.mv main>.row{gap:4px}}
+html.mv main>.row>#tbView button{padding-inline:7px}html.mv main>.row:has(>#tbCols:not([hidden])){gap:4px}html.mv main>.row:has(>#tbCols:not([hidden]))>:is(#tbView,.bar,#tbCols,#selAll),html.mv main>.row:has(>#tbCols:not([hidden])) button{font-size:calc(13px * var(--fz,1))}html.mv main>.row:has(>#tbCols:not([hidden])) button{padding-inline:6px}   /* v0.66: con «Columnas» (Lista y Tabla), los tres botones de vista, Sección, Etiquetas y ☑ caben en una fila desde 360 px */
 html.mv #count{font-size:calc(12px * var(--fz,1));opacity:.75;white-space:nowrap}html.mv #actF>#count{margin-left:auto;flex:0 0 auto;padding-left:8px;font-size:calc(11px * var(--fz,1))}
 html.mv #actF{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;margin:0 0 2px;font-size:calc(11.5px * var(--fz,1));line-height:1}html.mv #actF .af,html.mv #actF .afx{white-space:nowrap;flex-shrink:0;min-height:20px;height:20px;padding:0 7px;line-height:1;font-size:calc(11.5px * var(--fz,1));display:inline-flex;align-items:center}html.mv #actF .afx{padding:0 4px}html.mv #actF small{font-size:calc(11px * var(--fz,1))}
 
