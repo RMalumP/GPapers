@@ -128,7 +128,7 @@ code{font-size:11px;background:var(--chip);padding:0 3px;border-radius:3px}
 .edh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 .edi{border-top:1px solid var(--bd);padding:6px 0}.edi .ch{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
 .hlsec{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:12px;color:var(--mut);cursor:pointer}.hlsec input{margin:0}
-.edi .row,#aff,#aff2{display:flex;gap:4px;margin-top:4px}.edi input:not([size]),#aff input,#aff2 input:not([size]){flex:1;min-width:0}
+.edi .row,#aff,#aff2{display:flex;gap:4px;margin-top:4px}.edi input:not([size]):not([type=checkbox]),#aff input,#aff2 input:not([size]){flex:1;min-width:0}
 #locT{width:100px;flex:none}
 .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 button.danger{color:#b3261e}

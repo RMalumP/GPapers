@@ -2,6 +2,20 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.58.0: arreglos en Word y en la extensión
+
+**Word**
+- **Buscar sin acentos**: «garcia» encuentra «García», en Citar y en «Añadir una obra sin citarla».
+- **Cambiar de proyecto sin conexión** ya no deja los papers del anterior con el nombre del nuevo: usa la copia guardada del nuevo y, si no la hay, sigue en el de antes y lo dice.
+- **Deshacer «Quitar la cita»** la deja en su sitio, con su lista, su nota al pie y tu texto si la habías cambiado a mano. En un Word sin marcadores (anterior a WordApi 1.4) vuelve donde esté el cursor.
+- Un documento con «%» en el nombre («Tesis 100%.docx») conserva su nombre, y la casilla «Cita a otro autor» sale junto a su texto.
+
+**Extensión del navegador 1.9.0**
+- **La versión para leer** guarda también las tablas y el texto que va directamente en un `<div>` o una `<section>`.
+- **Filtros**: «Desde el año» y «Solo artículos de revisión» se apagan en los buscadores que no los tienen (arXiv y DOAJ, los dos; CrossRef, las revisiones), y el registro de consultas solo apunta los aplicados.
+- Un «%» suelto en un DOI ya no impide leer la página, y si falla un buscador el aviso dice cuál.
+- Ventana: el texto del HTML ya no se corta y, con avisos largos, la cabecera y el botón de guardar siguen a la vista.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

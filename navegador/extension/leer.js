@@ -4,7 +4,8 @@
 var GPLeer = GPLeer || function () {
   const DOI_RX = /\b10\.\d{4,9}\/[^\s"'<>]+/g;
   const limpiaDoi = d => {
-    d = decodeURIComponent(String(d || '')).trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '');
+    d = String(d || ''); try { d = decodeURIComponent(d); } catch (e) {}   // un «%» suelto: se queda como está
+    d = d.trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '');
     d = d.replace(/[.,;:\]>}'"]+$/, '');
     while (d.endsWith(')') && (d.match(/\(/g) || []).length < (d.match(/\)/g) || []).length) d = d.slice(0, -1);
     d = d.replace(/\/(full|abstract|pdf|epdf|html|meta|references|figures|suppl\w*)$/i, '').replace(/[.,;]+$/, '');   // /doi/10.x/abc/full

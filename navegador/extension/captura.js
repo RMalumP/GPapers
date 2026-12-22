@@ -96,24 +96,43 @@ function capLegible() {   // en la página: los bloques de texto del artículo, 
   const largo = el => [...el.querySelectorAll('p')].filter(p => !p.closest(malo)).reduce((n, p) => n + p.textContent.trim().length, 0);
   const cand = [...document.querySelectorAll('article,main,[role=main],[itemprop=articleBody],.post-content,.entry-content,.article-body,#content,.content')];
   let raiz = cand.sort((a, b) => largo(b) - largo(a))[0];
-  if (!raiz || largo(raiz) < 400) { const ps = [...document.querySelectorAll('p')].filter(p => p.textContent.trim().length > 80), cuenta = new Map();
+  if (!raiz || largo(raiz) < 400) { const ps = [...document.querySelectorAll('p')].filter(p => p.textContent.trim().length > 80 && !p.closest(malo)), cuenta = new Map();
     for (const p of ps) { const pa = p.parentElement; cuenta.set(pa, (cuenta.get(pa) || 0) + p.textContent.trim().length); }
-    raiz = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] || document.body; }
+    const [mejor, n = 0] = [...cuenta].sort((a, b) => b[1] - a[1])[0] || [];
+    const todo = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n = 0; while (w.nextNode()) if (!w.currentNode.parentElement.closest(malo)) n += w.currentNode.data.trim().length; return n; };
+    const [suelto, m = 0] = cand.map(el => [el, todo(el)]).sort((a, b) => b[1] - a[1])[0] || [];   // v1.9: un artículo escrito con <div>, sin apenas <p>
+    raiz = m >= 400 && m > 2 * n ? suelto : mejor || document.body; }
   const B = [], visto = new Set(), txt = el => (el.innerText || el.textContent || '').replace(/[ \t ]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const oculto = el => { const s = getComputedStyle(el); return s.display === 'none' || s.visibility === 'hidden'; };
+  /* v1.9: el texto que va directamente en un <div> o una <section> (con sus negritas, enlaces…) es un párrafo más; y las tablas de datos, con sus celdas */
+  const BLOQUE = 'address,article,blockquote,dd,details,div,dl,dt,fieldset,figure,h1,h2,h3,h4,h5,h6,hr,img,li,main,ol,p,pre,section,table,ul';
+  const enLinea = c => /^(inline|contents|ruby)/.test(getComputedStyle(c).display) && !c.querySelector(BLOQUE);
+  const linea = c => c.localName === 'br' ? '\n' : [...c.childNodes].map(n => n.nodeType === 3 ? n.data.replace(/\s+/g, ' ') : n.nodeType === 1 && !n.matches(malo) && !oculto(n) ? linea(n) : '').join('');
+  const maqueta = t => /^(presentation|none)$/.test(t.getAttribute('role') || '') || !!t.querySelector('table,h1,h2,h3,h4,h5,h6') || [...t.rows].every(r => r.cells.length < 2) || [...t.rows].some(r => [...r.cells].some(c => c.textContent.trim().length > 1500));   // la tabla solo coloca cosas: se lee como texto
+  const tabla = t => {
+    const cap = t.caption && !oculto(t.caption) && txt(t.caption); if (cap) B.push({t: 'cap', x: cap});
+    const filas = [...t.rows].filter(r => !oculto(r)).map(r => [...r.cells].filter(c => !oculto(c)).map(c => ({x: txt(c), h: c.localName === 'th' ? 1 : 0, c: c.colSpan, r: c.rowSpan}))).filter(f => f.length);
+    const x = filas.map(f => f.map(c => c.x).join(' ')).join('\n'); if (x.trim()) B.push({t: 'tabla', x, filas}); t.querySelectorAll('img').forEach(im => img(im));
+  };
   const anda = el => {
-    for (const c of el.children) {
-      if (c.matches(malo) || oculto(c)) continue;
+    let suelto = ''; const cierra = () => { const x = suelto.replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); suelto = ''; if (/[\p{L}\p{N}]/u.test(x)) B.push({t: 'p', x}); };
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) { suelto += c.data.replace(/\s+/g, ' '); continue; }
+      if (c.nodeType !== 1 || c.matches(malo) || oculto(c)) continue;
       const t = c.localName;
+      if (t === 'br' || !/^(p|h[1-6]|li|dd|dt|figcaption|blockquote|pre|img|table)$/.test(t) && enLinea(c)) { suelto += linea(c); continue; }
+      cierra();
       if (/^h[1-6]$/.test(t)) { const x = txt(c); if (x) B.push({t: 'h' + Math.min(4, Math.max(2, +t[1])), x}); }
       else if (t === 'p' || t === 'figcaption' || t === 'dd' || t === 'dt') { const x = txt(c); if (x) B.push({t: t === 'figcaption' ? 'cap' : 'p', x}); c.querySelectorAll('img').forEach(im => img(im)); }
       else if (t === 'li') { const x = txt(c); if (x) B.push({t: 'li', x}); }
       else if (t === 'blockquote') { const x = txt(c); if (x) B.push({t: 'q', x}); }
       else if (t === 'pre') { const x = c.textContent; if (x.trim()) B.push({t: 'pre', x: x.slice(0, 20000)}); }
       else if (t === 'img') img(c);
+      else if (t === 'table' && !maqueta(c)) tabla(c);
       else anda(c);
       if (B.length > 3000) return;
     }
+    cierra();
   };
   const img = im => { const u = im.currentSrc || im.src; if (!/^https?:/.test(u) || visto.has(u) || (im.naturalWidth && im.naturalWidth < 120)) return; visto.add(u); B.push({t: 'img', src: u, alt: (im.alt || '').slice(0, 300)}); };
   anda(raiz);
@@ -134,6 +153,7 @@ async function capturaLegible(tabId) {
   for (const b of L.bloques) {
     if (b.t === 'li' && !lista) { cuerpo.push('<ul>'); lista = true; } else if (b.t !== 'li' && lista) { cuerpo.push('</ul>'); lista = false; }
     if (b.t === 'img') { if (b.f) cuerpo.push(`<p><img src="${b.f}" alt="${capX(b.alt)}"/></p>`); continue; }
+    if (b.t === 'tabla') { const at = (k, v) => v > 1 ? ` ${k}="${v}"` : ''; cuerpo.push('<table>' + b.filas.map(f => '<tr>' + f.map(c => { const e = c.h ? 'th' : 'td'; return `<${e}${at('colspan', c.c)}${at('rowspan', c.r)}>${capX(c.x).replace(/\n/g, '<br/>')}</${e}>`; }).join('') + '</tr>').join('') + '</table>'); continue; }
     const x = capX(b.x).replace(/\n/g, '<br/>');
     cuerpo.push(b.t === 'li' ? `<li>${x}</li>` : b.t === 'q' ? `<blockquote><p>${x}</p></blockquote>` : b.t === 'pre' ? `<pre>${capX(b.x)}</pre>` : b.t === 'cap' ? `<p><small>${x}</small></p>` : /^h\d$/.test(b.t) ? `<${b.t}>${x}</${b.t}>` : `<p>${x}</p>`);
   }
