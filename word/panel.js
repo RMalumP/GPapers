@@ -335,7 +335,7 @@ const affix = (t, pre, suf) => {   // prefijo y sufijo de una obra dentro de su 
 const items = c => c.ids.map((id, i) => ({p: GPW.lib.get(id), loc: c.locs?.[i] || '', pre: c.sec?.[i]?.w ? '' : c.pre?.[i] || '', suf: c.suf?.[i] || '', sec: c.sec?.[i]?.w ? c.sec[i] : null}));
 /* v0.45: cita de segunda mano: sec[i] = {w: 'Smith y Jones', y: '2010', r: su referencia}, el autor al que cita la obra i → (Smith y Jones, 2010, citado en García, 2020, p. 45), según el estilo (secCite, js/citas.js).
    pre[i] lo escribe GPaper con lo mismo («Smith y Jones, 2010, citado en»), para el paquete de Typst y la exportación a Typst y LaTeX, que solo conocen el prefijo. */
-function secFix(c, o = docOpts()) {
+function citeSecFix(c, o = docOpts()) {
   if (!c.sec) return c; const n = c.ids.length, L = c.sec.map(x => x?.w ? x : 0).slice(0, n); if (!L.some(Boolean)) { delete c.sec; return c; }
   c.sec = L; const pre = Array.from({length: n}, (_, i) => L[i] ? citeTxt(`${secLead(L[i], o, o.style)}${secFam(o.style) === 'mla' ? '' : ','} ${secPhr(o, o.style)}`) : c.pre?.[i] || ''); c.pre = pre; return c;
 }
@@ -462,7 +462,7 @@ const manualUpd = () => !!DS.get('gp_man');
 const autoBib = () => DS.get('gp_autob') !== false;   // cada obra citada entra sola en la bibliografía (por defecto, sí)
 async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [...], sec: [...]}
   const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {}), ...(ex.sec?.some(x => x?.w) ? {sec: ex.sec} : {})};
-  C[cid] = secFix(blMark(fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af})); DS.set('gpc')(C);
+  C[cid] = citeSecFix(blMark(fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af})); DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([C[cid]]), X = citeCtx(all);
   if (fn) for (const o of all.slice(0, -1)) if (o.fn) noteText(o, X);   // las notas de antes: abreviada e «Ibid.» salen bien a la primera
   const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gp_last')(ids); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
@@ -483,7 +483,7 @@ async function updateAll(quiet, create, force) {   // no pisa las citas que camb
   if (!GPW.lib) return;
   const C = docCites(), L = await WD.list(), on = L.filter(x => !isBibTag(x.tag) && C[x.tag.slice(3)]), X = citeCtx(on.map(x => C[x.tag.slice(3)]));
   const M = new Map(), mods = []; let dirty = false;
-  for (const x of on) { const c = C[x.tag.slice(3)]; if (c.sec) { const a = JSON.stringify(c.pre); secFix(c, X.o); if (a !== JSON.stringify(c.pre)) dirty = true; }
+  for (const x of on) { const c = C[x.tag.slice(3)]; if (c.sec) { const a = JSON.stringify(c.pre); citeSecFix(c, X.o); if (a !== JSON.stringify(c.pre)) dirty = true; }
     const t = citeText(c, X), nt = citeTxt(t), cur = x.text ?? '';
     if (!force && (c.keep || (c.tx && cur !== c.tx && cur !== nt))) { if (!c.keep) mods.push({tag: x.tag, cur, nt}); continue; }   // tocada a mano
     if (nt !== cur) M.set(x.tag, t);

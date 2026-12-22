@@ -79,7 +79,7 @@ async function convertKeys(quiet) {
   const C = docCites(), bad = [], failed = new Set();
   const out = await WD.replaceKeys((t, kind) => {
     if (kind === 'a' && failed.has(t.toLowerCase())) return null;
-    const c = parseKeys(t, kind); if (!c || kind === 's' && (c.bad || !c.sec)) return null; if (!c.bad) secFix(c);
+    const c = parseKeys(t, kind); if (!c || kind === 's' && (c.bad || !c.sec)) return null; if (!c.bad) citeSecFix(c);
     if (c.bad) { if (kind === 'b') { (t.match(/@[-A-Za-z0-9_:]+/g) || []).forEach(k => failed.add(k.toLowerCase())); bad.push(...c.bad); } else if (keyResolve(t.slice(1)) === null && /^@[a-z]/i.test(t) && t.length > 4) bad.push(t); return null; }
     const cid = uid(), t0 = citeText(c, citeCtx([c])); c.tx = citeTxt(t0); C[cid] = blMark(c); DS.set('gp_last')(c.ids); return {tag: 'gp:' + cid, t: t0};
   });
@@ -353,7 +353,7 @@ async function edDo(a, i) {
   const C = docCites(), cid = E.tag.slice(3);
   if (a === 'del') { const old = C[cid], cur = (await WD.list().catch(() => [])).find(x => x.tag === E.tag)?.text, n = await WD.mark(E.tag); await WD.removeCc(E.tag); delete C[cid]; DS.set('gpc')(C); await DS.save(); GPW.ed = null; drawEd(); if (autoBib()) await updateAll(true);
     toast('Cita quitada.', 3000, () => citeBack(E.tag, old, cur, n)); clearTimeout(GPW.markT); GPW.markT = setTimeout(() => WD.unmark().catch(() => {}), 12000); return afterChange(); }
-  if (a === 'ok') { const c = {...E.c}; delete c.tx; delete c.keep; secFix(c); for (const k of ['pre', 'suf']) if (c[k] && !c[k].some(Boolean)) delete c[k];
+  if (a === 'ok') { const c = {...E.c}; delete c.tx; delete c.keep; citeSecFix(c); for (const k of ['pre', 'suf']) if (c[k] && !c[k].some(Boolean)) delete c[k];
     const old = C[cid]; C[cid] = c; DS.set('gpc')(C); await DS.save(); const blg = E.blg && c.bl; GPW.ed = null; GPW.edDirty = false; drawEd();
     if (blg) { const n = await secMove(c.ids, bibCfg()[c.bl]?.sec || ''); if (n) toast(`${n === 1 ? 'Su obra cambia' : n + ' obras cambian'} también de sección de bibliografía en GPaper.`, 4000); }   // v40.40
     await updateAll(true, autoBib() ? 'end' : false); toast('Cita cambiada.', 3000, async () => { const D = docCites(); D[cid] = {...old}; delete D[cid].tx; DS.set('gpc')(D); await DS.save(); await updateAll(true); }); }
