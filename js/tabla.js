@@ -80,7 +80,7 @@ function rvtDocx(D = rvtData()) {
   return docxPack(body.join(''), true);
 }
 async function rvtSave(fmt) {
-  const D = rvtData(), name = `${tr('Tabla de revisión')} ${new Date().toISOString().slice(0, 10)}.${fmt}`; if (!D.rows.length || !D.cols.length) return;
+  const D = rvtData(), name = `${tr('Tabla de revisión')} ${dayISO()}.${fmt}`; if (!D.rows.length || !D.cols.length) return;
   if (fmt === 'csv') return saveText(rvtCsv(D), name, 'text/csv', 'csv', 'CSV');
   return saveText(rvtDocx(D), name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx', 'Word');
 }
