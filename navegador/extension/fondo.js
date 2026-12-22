@@ -474,7 +474,7 @@ async function alMenu(info, tab) {
   if (id === 'guardarPag') { const it = await itemDePestana(tab); if (!it) return marca(tab.id, false, 'No hay nada que guardar en esta página.'); if (!aPdf && it.ref) it.pdf = ''; if (it.web && aCap) it.captura = true; if (it.web && aHtml) it.html = true; if (it.web && aLeg) it.legible = true; return guardarRapido({pj, lectura, oa: aPdf, items: [it]}, tab.id); }
   if (id === 'pdf') return guardarRapido({pj, lectura, items: [{pdf: info.linkUrl, tabId: tab?.id, url: info.pageUrl, titulo: ''}]}, tab?.id);
   if (id === 'enlaceDoi') {
-    const u = info.linkUrl || '', ax = (u.match(/arxiv\.org\/abs\/([^?#v]+)/) || [])[1], pm = (u.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/) || [])[1], d = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi((decodeURIComponent(u).match(DOI_SEL) || [''])[0]).replace(/[.,;)]+$/, '');
+    const u = info.linkUrl || '', ax = (u.match(/arxiv\.org\/abs\/([^?#v]+)/) || [])[1], pm = (u.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/) || [])[1], d = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi(((() => { try { return decodeURIComponent(u); } catch (e) { return u; } })().match(DOI_SEL) || [''])[0]).replace(/[.,;)]+$/, '');
     if (!d && !pm) return marca(tab?.id, false, 'El enlace no lleva un DOI.');
     return guardarRapido({pj, lectura, oa: aPdf, items: [{...(d ? {doi: d} : {pmid: pm}), url: u, tabId: tab?.id, ...(ax && aPdf ? {pdf: `https://arxiv.org/pdf/${ax}`} : {})}]}, tab?.id);
   }

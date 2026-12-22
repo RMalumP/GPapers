@@ -8,7 +8,8 @@
       search(t) { return {load() {}, items: cc.text.endsWith(t) ? [{delete() { const all = cc.text.slice(0, -t.length); cc.segs = all ? [{t: all}] : []; cc.html = ''; }}] : []}; },
       get text() { return cc.html ? cc.html.replace(/<[^>]+>/g, '') : cc.segs.map(s => s.t).join(''); },
       insertText(t, where) { if (where === 'Replace') { cc.segs = []; cc.html = ''; } const s = {t, i: false, b: false}; if (t) cc.segs.push(s); return {font: {set italic(v) { s.i = v; }, set bold(v) { s.b = v; }}}; },
-      insertHtml(h) { cc.html = h; cc.segs = []; }, load() {}, getRange() { return mkRange(); },
+      insertHtml(h) { cc.html = h; cc.segs = []; }, load() {}, getRange() { return {...mkRange(), insertBookmark(name) { ctx.document.deleteBookmark(name); DOC.splice(DOC.indexOf(cc) + 1, 0, {kind: 'bm', name, fnote: cc.fnote, enote: cc.enote}); }}; },   // el marcador va justo detrás del control
+     
       get paragraphs() { return {load() {}, items: (cc.html ? cc.html.split(/<\/p>/).map(x => x.replace(/<[^>]+>/g, '')).filter(Boolean) : [cc.text]).map(text => ({text}))}; }, select() { window.SELECTED = cc; },
       delete(keep) { const i = DOC.indexOf(cc); if (i >= 0) DOC.splice(i, 1, ...(keep ? [{kind: 'text', text: cc.text}] : [])); }};
     if (at == null) DOC.push(cc); else DOC.splice(at, 0, cc); return cc;
@@ -26,7 +27,7 @@
   }
   function paras() {   // trozos seguidos de texto y citas = un párrafo; títulos, párrafos, tablas y la bibliografía, aparte
     const out = [], mkP = () => { const p = {text: '', N: [], styleBuiltIn: 'Normal', contentControls: {load() {}, items: []}, getRange: () => ({footnotes: notas('fnote', p.N), endnotes: notas('enote', p.N)})}; return p; }; let cur = null;
-    for (const x of DOC) { const inl = x.kind === 'text' || (x.kind === 'cc' && !/^gp:bib(:|$)/.test(x.tag) && !x.fnote && !x.enote);
+    for (const x of DOC) { if (x.kind === 'bm') continue; const inl = x.kind === 'text' || (x.kind === 'cc' && !/^gp:bib(:|$)/.test(x.tag) && !x.fnote && !x.enote);
       if (x.fnote || x.enote) { if (!cur) { cur = mkP(); out.push(cur); } cur.N.push(x); continue; }
       if (inl) { if (!cur) { cur = mkP(); out.push(cur); } cur.text += x.kind === 'cc' ? x.text : x.text || ''; if (x.kind === 'cc') cur.contentControls.items.push(x); continue; }
       cur = null; if (x.kind === 'table') continue;
@@ -34,8 +35,10 @@
     return out;
   }
   const nota = cc => ({cc, body: {text: cc.text, load() {}, contentControls: {load() {}, items: [cc]}}});   // cada cita en nota (fnote o enote) es una nota con solo su cita
-  const notas = (k, L = DOC) => ({load() {}, get items() { return L.filter(x => x[k]).map(nota); }});
+  const notas = (k, L = DOC) => ({load() {}, get items() { return L.filter(x => x.kind === 'cc' && x[k]).map(nota); }});
   const ctx = {document: {
+    deleteBookmark(name) { const i = DOC.findIndex(x => x.kind === 'bm' && x.name === name); if (i >= 0) DOC.splice(i, 1); },
+    getBookmarkRangeOrNullObject(name) { const m = DOC.find(x => x.kind === 'bm' && x.name === name); return {isNullObject: !m, load() {}, insertContentControl() { const cc = mkCC(DOC.indexOf(m)); if (m.fnote) cc.fnote = true; if (m.enote) cc.enote = true; return cc; }}; },
     getSelection: () => ({select() {}, insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {},
       getRange: () => ({insertText: t => ({font: {}, insertContentControl() { const i = window.CUR && DOC.includes(window.CUR) ? DOC.indexOf(window.CUR) + 1 : DOC.length; const cc = mkCC(i); cc.insertText(t); return cc; }})}),
       paragraphs: {getFirst: () => ({text: window.SELPARA || '', styleBuiltIn: window.SELPARALV ? 'Heading' + window.SELPARALV : 'Normal', load() {}, getRange: () => ({expandTo: () => curRange()}),

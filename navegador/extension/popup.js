@@ -468,10 +468,17 @@ $('bVolver').onclick = () => tab('Guardar');
 const anioAct = new Date().getFullYear();
 $('gsDesde').innerHTML += [anioAct, anioAct - 1, anioAct - 4, anioAct - 9].map(y => `<option value="${y}">Desde ${y}</option>`).join('');
 $('fGs').onsubmit = e => { e.preventDefault(); gsBuscar(); };
-function gsPlace() { const v = fuenteActual(), w = v.startsWith('web:'); $('iGs').placeholder = v === 'scholar' ? 'Buscar en Google Scholar' : 'Buscar en ' + $('gsF').selectedOptions[0].textContent.replace(/\s*\(.*|\s*↗/g, '') + (w ? ' (se abre su web)' : ''); }
+function gsPlace() { const v = fuenteActual(), w = v.startsWith('web:'); $('iGs').placeholder = v === 'scholar' ? 'Buscar en Google Scholar' : 'Buscar en ' + $('gsF').selectedOptions[0].textContent.replace(/\s*\(.*|\s*↗/g, '') + (w ? ' (se abre su web)' : ''); gsFiltros(v); }
+S.fil = {desde: '', rev: false};   // lo elegido: vuelve al pasar a un buscador que lo tenga
+function gsFiltros(v) {
+  const F = FILTROS[v] || [], d = F.includes('desde'), r = F.includes('rev'), n = $('gsNoFil');
+  $('gsDesde').disabled = !d; $('gsRev').disabled = !r; $('gsDesde').value = d ? S.fil.desde : ''; $('gsRev').checked = r && S.fil.rev;
+  n.hidden = d && r; if (!n.hidden) n.textContent = `${gsNombre(v)} no filtra aquí ${d ? 'por revisiones' : r ? 'por año' : 'por año ni por revisiones'}.`;
+}
+const gsNombre = f => (WEBS[f.replace(/^web:/, '')]?.[0] || f).replace(/\s*\(.*\)$/, '');
 $('gsF').onchange = () => { gsPlace(); if (!$('gsF').value.startsWith('web:')) { AJ.fuente = $('gsF').value; B.storage.local.set({fuente: AJ.fuente}); } if ($('iGs').value.trim()) gsBuscar(); else $('iGs').focus(); };
 $('bAbrir').onclick = () => B.tabs.create({url: AJ.web || GP.web});
-$('gsDesde').onchange = $('gsRev').onchange = () => { if ($('iGs').value.trim()) gsBuscar(); };
+$('gsDesde').onchange = $('gsRev').onchange = e => { if (e.target.id === 'gsDesde') S.fil.desde = $('gsDesde').value; else S.fil.rev = $('gsRev').checked; if ($('iGs').value.trim()) gsBuscar(); };
 async function gsBuscar(start = 0, url = S.gs.url && start ? S.gs.url : '') {
   const q = $('iGs').value.trim(); if (!q && !url) return;
   const extra = {...($('gsDesde').value ? {as_ylo: $('gsDesde').value} : {}), ...($('gsRev').checked ? {as_rr: '1'} : {})};
@@ -498,7 +505,7 @@ async function gsBuscar(start = 0, url = S.gs.url && start ? S.gs.url : '') {
   } catch (e) {
     if (yo !== S.gsN) return;
     if (e.robot) { $('gsMsg').innerHTML = 'Google Scholar pide comprobar que no eres un robot. <br><button type="button" id="gsRob" class="pri peq">Abrir Google Scholar</button> y, cuando te deje buscar, vuelve aquí.'; $('gsRob').onclick = () => B.tabs.create({url: e.url || GS.url(q)}); }
-    else $('gsMsg').textContent = '⚠ No se pudo buscar en Google Scholar (' + e.message + ').';
+    else $('gsMsg').textContent = '⚠ No se pudo buscar en ' + gsNombre(S.gs.fuente) + ' (' + e.message + ').';
   }
   gsBarra();
 }

@@ -15,7 +15,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '0.53', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '0.58', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -53,6 +53,7 @@ async function ccAll(ctx, props = 'items/tag,items/text') {   // los controles d
   if (N.length) { const L = N.map(f => { const c = f.body.contentControls; c.load(props); return c; }); await ctx.sync(); const seen = new Set(out.map(c => c.tag)); for (const c of L) for (const x of c.items) if (!seen.has(x.tag)) { seen.add(x.tag); out.push(x); } }
   return out;
 }
+const BM = '_gpaper_deshacer_';
 const WD = {
   async insertCite(tag, t) {
     await Word.run(async ctx => {
@@ -81,6 +82,17 @@ const WD = {
   async removeCc(tag) {   // Deshacer una cita recién puesta
     return Word.run(async ctx => { const C = ctx.document.contentControls.getByTag(tag); C.load('items'); await ctx.sync(); C.items.forEach(c => c.delete(false)); await ctx.sync(); });
   },
+  /* v0.58: el sitio de una cita que se quita, con marcadores ocultos de Word (su nombre empieza por «_»), para que Deshacer la deje donde estaba. Una copiada y pegada está en varios sitios */
+  async mark(tag) {   // cuántos sitios ha marcado (0: este Word no tiene marcadores)
+    await WD.unmark().catch(() => {}); try { if (!Office.context.requirements?.isSetSupported?.('WordApi', '1.4')) return 0;
+      return await Word.run(async ctx => { const L = (await ccAll(ctx, 'items/tag')).filter(c => c.tag === tag).slice(0, 9); L.forEach((c, i) => c.getRange('After').insertBookmark(BM + i)); await ctx.sync(); return GPW.marks = L.length; }); } catch (e) { console.debug('[marca]', e); return 0; }
+  },
+  async putBack(tag, t) {   // la cita, en los sitios marcados
+    return Word.run(async ctx => { const R = Array.from({length: GPW.marks || 0}, (_, i) => ctx.document.getBookmarkRangeOrNullObject(BM + i)); R.forEach(r => r.load('isNullObject')); await ctx.sync(); let n = 0;
+      R.forEach((r, i) => { if (r.isNullObject) return; const cc = r.insertContentControl(); cc.tag = tag; cc.title = 'Cita de GPaper'; cc.appearance = 'BoundingBox'; WD.fill(cc, t); ctx.document.deleteBookmark(BM + i); n++; });
+      await ctx.sync(); GPW.marks = 0; return n; });
+  },
+  async unmark() { const n = GPW.marks || 0; GPW.marks = 0; if (n) await Word.run(async ctx => { for (let i = 0; i < n; i++) ctx.document.deleteBookmark(BM + i); await ctx.sync(); }); },
   async revertCc(map) {   // Deshacer «Convertir claves»: cada cita vuelve a ser el texto que había (tag → texto)
     await Word.run(async ctx => { for (const c of await ccAll(ctx, 'items/tag')) if (map.has(c.tag)) { c.insertText(map.get(c.tag), 'Replace'); c.delete(true); } await ctx.sync(); });
   },
@@ -264,9 +276,10 @@ async function libFromDrive(inter) {   // índice de proyectos + el proyecto del
   if (fi) { const j = await syGet(tok, fi.id); if (syOk(j) && j.idx) GPW.idx = j.idx; }
   const pj = GPW.pj = DS.get('gp_pj') || 'main', R = await syRemote(tok, files, syNames(pj));
   if (!R.w) throw Error('No hay biblioteca en Drive con esta cuenta. ¿Está activada la sincronización en GPaper?');
-  await edPend(tok, R.w); libSet(R.w); idb('readwrite', st => st.put({w: R.w, idx: GPW.idx, at: GPW.at}, 'gpw-lib:' + pj)).catch(() => {});
+  await edPend(tok, R.w); if (pj !== GPW.pj) return false;   // v0.58: mientras se leía has cambiado de proyecto
+  libSet(R.w); idb('readwrite', st => st.put({w: R.w, idx: GPW.idx, at: GPW.at}, 'gpw-lib:' + pj)).catch(() => {});
 }
-async function libFromCache() { const c = await idb('readonly', st => st.get('gpw-lib:' + (DS.get('gp_pj') || 'main'))).catch(() => null); if (c && c.w) { GPW.idx = c.idx; libSet(c.w, c.at); return true; } return false; }
+async function libFromCache() { const pj = DS.get('gp_pj') || 'main', c = await idb('readonly', st => st.get('gpw-lib:' + pj)).catch(() => null); if (c && c.w && pj === GPW.pj) { GPW.idx = c.idx; libSet(c.w, c.at); return true; } return false; }
 function libSet(w, at) {
   const S = GPW.idx?.settings || {};
   db = {...w, papers: (w.papers || []).map(p => NEWF({tagIds: [], sectionIds: [], notes: [], cites: {}, authors: [], ...p})), settings: {...defSettings(), ...S, export: {...defSettings().export, ...(S.export || {})}}};
@@ -276,8 +289,10 @@ function libSet(w, at) {
 }
 async function connect(inter) {
   stSet('<span class="dot busy"></span>Leyendo tu biblioteca…');
-  try { await libFromDrive(inter); toast('Biblioteca al día.'); if (DS.get('gp_auto') && GPW.autoPend) { GPW.autoPend = false; await updateAll(); } }
-  catch (e) { const had = GPW.lib || await libFromCache(); if (had) return stInfo('Sin conexión con Drive: uso lo último guardado.');
+  const pj = GPW.pj;
+  try { if (await libFromDrive(inter) === false) return; toast('Biblioteca al día.'); if (DS.get('gp_auto') && GPW.autoPend) { GPW.autoPend = false; await updateAll(); } }
+  catch (e) { if (pj !== GPW.pj) return;   // era del proyecto anterior
+    const had = GPW.lib || await libFromCache(); if (had) return stInfo('Sin conexión con Drive: uso lo último guardado.');
     const why = e.message === 'immediate_failed' || e.message === 'interaction_required' ? '' : e.message;   // sin biblioteca, la bienvenida con los pasos
     stSet('<span class="dot off"></span>Sin conectar'); welcome(why); }
 }

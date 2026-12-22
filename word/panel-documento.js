@@ -403,7 +403,8 @@ async function bibOnly(copy) {   // solo la bibliografía de este documento: tex
 
 /* ---- Lo citado, a Drive: GPaper lo enseña en la ficha de cada paper («Citado en…») ---- */
 const repName = () => (GPW.pj === 'main' ? 'gpapers-word-' : `gpapers-p-${GPW.pj}-word-`) + docId() + '.json';
-function docName() { try { const u = Office.context.document.url || ''; return decodeURIComponent(u.split(/[\\/]/).pop() || '') || 'Documento de Word'; } catch (e) { return 'Documento de Word'; } }
+function docName() { try { const u = Office.context.document.url || '';   // v0.58: solo se traducen los %XX que lo son: «Tesis 100%.docx» es un nombre válido
+  return (u.split(/[\\/]/).pop() || '').replace(/(%[0-9a-f]{2})+/gi, x => { try { return decodeURIComponent(x); } catch (e) { return x; } }) || 'Documento de Word'; } catch (e) { return 'Documento de Word'; } }
 async function docMoves() {   // lo que se movió desde GPaper solo en este documento (gpapers-word-m-<doc>-…): pasa a las obras asignadas a mano (gpbm) y el archivo se borra
   const pre = (GPW.pj === 'main' ? 'gpapers-word-m-' : `gpapers-p-${GPW.pj}-word-m-`) + docId() + '-', F = (await syLs(GPW.tok, `name contains '${pre}'`)).filter(f => f.name.startsWith(pre)); if (!F.length) return;
   const M = DS.get('gpbm') || {}, J = []; for (const f of F) { try { const j = await syGet(GPW.tok, f.id); if (syOk(j) && j.kind === 'wordmove' && typeof j.pid === 'string') J.push(j); await syDel(GPW.tok, f.id); } catch (e) { console.debug('[move]', e); } }

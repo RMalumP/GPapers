@@ -46,7 +46,7 @@
     <label id="fPdfF" class="fila" hidden><input type="checkbox" id="fPdf" checked> 📄 El PDF <small id="fPdfN"></small></label>
     <label id="fLegF" class="fila" hidden><input type="checkbox" id="fLeg" checked> 📖 La versión para leer <small>(texto: se busca y se subraya)</small></label>
     <label id="fCapF" class="fila" hidden><input type="checkbox" id="fCap" checked> 📸 Guardar también una captura de la página (PDF y PNG)</label>
-    <label id="fHtmlF" class="fila" hidden><input type="checkbox" id="fHtml" checked> 🌐 Guardar también el HTML de la página <small>(para verla sin conexión)</small></label>
+    <label id="fHtmlF" class="fila" hidden><input type="checkbox" id="fHtml" checked> <span>🌐 Guardar también el HTML de la página <small>(para verla sin conexión)</small></span></label>
     <div id="fEnlF" class="enl" hidden><label for="fEnl">🔗 ¿A qué paper de GPaper va la captura?</label><input id="fEnl" list="fEnlL" placeholder="Escribe el título del paper…" autocomplete="off"><datalist id="fEnlL"></datalist><small id="fEnlN"></small></div>
     <p id="qgNada" class="nota">Solo los datos de la referencia.</p>
     <div id="donde"><h3 class="blk" id="dondeT">Dónde</h3>
@@ -92,6 +92,7 @@
     <optgroup label="Abrir su web en una pestaña"><option value="web:dialnet">Dialnet ↗</option><option value="web:scielo">SciELO ↗</option><option value="web:redalyc">Redalyc ↗</option><option value="web:base">BASE ↗</option><option value="web:core">CORE ↗</option><option value="web:books">Google Libros ↗</option><option value="web:researchgate">ResearchGate ↗</option></optgroup></select></label>
   <form id="fGs" class="gsBus"><span aria-hidden="true">🔍</span><input id="iGs" type="search" placeholder="Buscar en Google Scholar" aria-label="Buscar en Google Scholar"></form>
   <div class="gsOpc"><label><select id="gsDesde" aria-label="Desde el año"><option value="">Cualquier año</option></select></label><label><input type="checkbox" id="gsRev"> Solo artículos de revisión</label></div>
+  <p id="gsNoFil" class="nota" hidden></p>
   <details id="gsDonde" class="gsDonde"><summary>Los ☆ se guardan en: <b id="gsDondeT">sin sección</b></summary><div id="gsDondeC"></div></details>
   <div id="gsMsg" class="gsMsg"></div>
   <ol id="gsL" class="gsL"></ol>

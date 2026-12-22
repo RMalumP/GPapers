@@ -47,6 +47,15 @@ function themeApply() {
     else dark = !!window.matchMedia?.('(prefers-color-scheme: dark)').matches; }
   document.body.classList.toggle('dark', dark);
 }
+async function pjGo(id) {   // v0.58: cambiar de proyecto: se suelta el anterior antes de leer el nuevo (primero su copia guardada), para no citar del que no es
+  const pj = GPW.pj, w = GPW.lib && db, at = GPW.at, nom = x => GPW.idx?.projects?.find(p => p.id === x)?.name || 'Proyecto principal';
+  DS.put('gp_pj', id); GPW.pj = id; GPW.lib = null; GPW.group = []; GPW.ed = null; GPW.edAdd = GPW.edDirty = false; GPW.only = ''; GPW.relOf = ''; GPW.hlPick = null; sugHide(); drawGroup(); drawEd();
+  document.body.classList.add('nolib'); stSet('<span class="dot busy"></span>Leyendo tu biblioteca…');
+  await libFromCache(); await connect(true);
+  if (GPW.lib || GPW.pj !== id || !w) return;   // ni Drive ni copia guardada: se vuelve al de antes
+  DS.put('gp_pj', pj); GPW.pj = pj; libSet(w, at); stInfo('Sin conexión con Drive: uso lo último guardado.');
+  toast(`No se ha podido leer «${nom(id)}» y no hay copia guardada: sigues en «${nom(pj)}».`, 6000);
+}
 function helpShow(on) { $('#help').hidden = !on; }
 
 /* ---- Arranque ---- */
@@ -129,7 +138,7 @@ function wire() {
   $('#bScDef').onclick = () => { prefSet('atajos', '{}'); scSave({...SCW_DEF}).then(() => { drawCfg(); toast('Atajos de siempre.'); }).catch(er => { drawCfg(); toast('No se pudo: ' + er.message, 6000); }); };
   $('#cTheme').onchange = e => { try { localStorage.setItem('gpw-theme', e.target.value); } catch (er) {} themeApply(); };
   $('#bBib').onclick = () => insertBib().catch(e => toast('No se pudo: ' + e.message, 4000));
-  $('#cPj').onchange = e => { DS.put('gp_pj', e.target.value); GPW.pj = e.target.value; connect(true); };
+  $('#cPj').onchange = e => { pjGo(e.target.value).catch(er => toast('No se pudo cambiar de proyecto: ' + er.message, 5000)); };
   $('#cSty').onchange = e => setStyle(e.target.value);
   $('#cAuto').onchange = e => DS.put('gp_auto', e.target.checked);
   let sure = 0; $('#bUnlink').onclick = async () => {   // v0.53: se confirma con un segundo clic (Word no siempre deja abrir un aviso del navegador)

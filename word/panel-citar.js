@@ -239,8 +239,8 @@ function watchTyping() {
 /* ---- Pestaña Citar ---- */
 const tagName = id => db.tags.find(t => t.id === id)?.name || '';
 function matches(p, q) {
-  if (!q) return true; const h = [p.title, p.alias, p.year, p.venue, p.key, ...(p.authors || []), ...p.tagIds.map(tagName)].join(' ').toLowerCase();
-  return q.toLowerCase().split(/\s+/).every(w => h.includes(w));
+  if (!q) return true; const h = [p.title, p.alias, p.year, p.venue, p.key, ...(p.authors || []), ...p.tagIds.map(tagName)].join(' '), H = norm(h);
+  return norm(q).split(/\s+/).every(w => H.includes(w));   // v0.58: sin mirar acentos, como la lista de GPaper
 }
 /* v0.53: tras citar un paper, los que tienes relacionados con él en GPaper (relacionados, los que cita y los que lo citan) y aún no están en el documento */
 function relDraw() {
@@ -339,6 +339,12 @@ function edField(e) {   // cambios en el editor (sin guardar todavía)
   GPW.edDirty = true; const pv = $('#edit .prev b'); if (pv) { const X = citeCtx([...GPW.docAll, c]); pv.textContent = citeTxt(citeText(c, X)); }
 }
 function edAddPaper(id) { const c = GPW.ed.c, n = c.ids.length; c.ids.push(id); (c.locs ||= Array(n).fill('')).push(''); if (c.pre) c.pre.push(''); if (c.suf) c.suf.push(''); if (c.sec) c.sec.push(0); GPW.edAdd = false; GPW.edDirty = true; drawEd(); }
+async function citeBack(tag, c, cur, n) {   // v0.58: deshacer «Quitar la cita»: la misma cita (su lista, su nota y tu texto, si la cambiaste a mano) en el sitio donde estaba
+  clearTimeout(GPW.markT); const C = docCites(), hand = cur && (c.keep || (c.tx && cur !== c.tx)); C[tag.slice(3)] = c; DS.set('gpc')(C);
+  const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]), t = hand ? cur.replace(/\*/g, '\\*') : citeText(c, citeCtx(all)); if (!hand) c.tx = citeTxt(t);
+  const sitio = !!n && await WD.putBack(tag, t).catch(() => 0) > 0; if (!sitio) await (c.fn && FN_OK() ? WD.insertNote : WD.insertCite)(tag, t);   // sin marcador (Word antiguo, o borraste ese trozo): donde esté el cursor
+  DS.set('gpc')(C); await DS.save(); await bibAfter(); toast(sitio ? 'La cita vuelve a su sitio.' : 'La cita vuelve, donde está el cursor.'); afterChange();
+}
 async function edDo(a, i) {
   const E = GPW.ed; if (!E) return;
   if (a === 'close') { GPW.ed = null; GPW.edAdd = false; GPW.edDirty = false; return drawEd(); }
@@ -346,8 +352,8 @@ async function edDo(a, i) {
   if (a === 'addno') { GPW.edAdd = false; return drawEd(); }
   if (a === 'rm') { for (const k of ['ids', 'locs', 'pre', 'suf', 'sec']) E.c[k]?.splice(i, 1); GPW.edDirty = true; return drawEd(); }
   const C = docCites(), cid = E.tag.slice(3);
-  if (a === 'del') { const old = C[cid]; await WD.removeCc(E.tag); delete C[cid]; DS.set('gpc')(C); await DS.save(); GPW.ed = null; drawEd(); if (autoBib()) await updateAll(true);
-    toast('Cita quitada.', 3000, async () => { await insertCite(old.ids, old.locs || [], old.m, {pre: old.pre, suf: old.suf, sec: old.sec}); }); return afterChange(); }
+  if (a === 'del') { const old = C[cid], cur = (await WD.list().catch(() => [])).find(x => x.tag === E.tag)?.text, n = await WD.mark(E.tag); await WD.removeCc(E.tag); delete C[cid]; DS.set('gpc')(C); await DS.save(); GPW.ed = null; drawEd(); if (autoBib()) await updateAll(true);
+    toast('Cita quitada.', 3000, () => citeBack(E.tag, old, cur, n)); clearTimeout(GPW.markT); GPW.markT = setTimeout(() => WD.unmark().catch(() => {}), 12000); return afterChange(); }
   if (a === 'ok') { const c = {...E.c}; delete c.tx; delete c.keep; secFix(c); for (const k of ['pre', 'suf']) if (c[k] && !c[k].some(Boolean)) delete c[k];
     const old = C[cid]; C[cid] = c; DS.set('gpc')(C); await DS.save(); const blg = E.blg && c.bl; GPW.ed = null; GPW.edDirty = false; drawEd();
     if (blg) { const n = await secMove(c.ids, bibCfg()[c.bl]?.sec || ''); if (n) toast(`${n === 1 ? 'Su obra cambia' : n + ' obras cambian'} también de sección de bibliografía en GPaper.`, 4000); }   // v40.40
