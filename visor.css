@@ -244,7 +244,7 @@ html.mv #epSide{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-h
 html.mv #epSel{position:fixed;gap:8px}html.mv #epSel .vwc{width:32px;height:32px;min-width:32px;min-height:32px}html.mv #epAuto{bottom:10px}html.mv #epAuto .vwib{min-width:40px;min-height:40px}
 /* inserción de PDF y EPUB (v39.42): soltar un archivo sobre una tarjeta, una fila o la ficha */
 .card.fover,.rw.fover{outline:3px dashed var(--pri);outline-offset:2px;background:color-mix(in srgb,var(--pri) 8%,var(--card))}
-#dlg.fover .pdfrow,#dlg .pdfrow.fover{outline:2px dashed var(--pri);outline-offset:3px;border-radius:6px;background:color-mix(in srgb,var(--pri) 8%,transparent)}
+#rpIn .rpdcs.fover,#dlg.fover .pdfrow,#dlg .pdfrow.fover{outline:2px dashed var(--pri);outline-offset:3px;border-radius:6px;background:color-mix(in srgb,var(--pri) 8%,transparent)}
 .pdfrow .pdfdz{opacity:.65}
 /* v39.45: selección propia en táctil (js/visor.js, TS): el navegador no selecciona (ni saca su menú) y GPaper pinta la selección */
 #vw.tsel .textLayer,#vw.tsel .textLayer *,#ep.tsel #epDoc,#ep.tsel #epDoc *{-webkit-user-select:none;user-select:none}
