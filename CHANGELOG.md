@@ -2,9 +2,9 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v0.49.0: arreglo visual de la vista previa fijada
+## v0.49.0: línea fija entre la vista previa del PDF y la ficha
 
-- Arreglado: con la vista previa del PDF fijada con 📌, los títulos y textos de la ficha salían cortados por una línea al pasar por debajo. Ahora se desvanecen poco a poco, tanto con la vista previa arriba como abajo.
+- Panel «▥ Ficha»: una línea de lado a lado separa la vista previa del PDF de los datos. Con 📌, esa línea se queda fija y marca el tope donde desaparece el texto al desplazar la ficha, con la vista previa arriba o abajo. Antes, los títulos parecían cortados por un fallo.
 
 ## v0.48.0: chincheta en la vista previa del PDF
 

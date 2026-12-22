@@ -540,11 +540,13 @@ body.rprs{user-select:none;cursor:col-resize}body.rprs #rpVw{pointer-events:none
 .rprd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
 .rppv{cursor:pointer;border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:#fff;margin:0 0 10px;max-height:70vh;display:flex;justify-content:center;align-items:flex-start;box-shadow:0 1px 4px #0002}
 .rppv:hover,.rppv:focus-visible{border-color:var(--pri);outline:0}.rppv img{width:100%;height:auto;display:block}
-.rpfx{display:contents}.rppw{position:relative}   /* v0.48: 📌 en la vista previa: fija mientras se desplaza la ficha, y más baja para dejar sitio a los datos */
-.rpfx.on{display:flow-root;position:sticky;z-index:2;background:var(--bg)}.rpfx.on.top{top:0;margin-bottom:14px}
-.rpfx.on.bottom{bottom:-16px;margin-bottom:-16px;padding-top:4px}.rpfx.on .rppv{max-height:40vh}
-.rpfx.on::after{content:'';position:absolute;left:0;right:0;height:20px;pointer-events:none}.rpfx.on.top::after{top:100%;background:linear-gradient(var(--bg),transparent)}.rpfx.on.bottom::after{bottom:100%;background:linear-gradient(transparent,var(--bg))}   /* v0.49: el texto se desvanece al pasar por debajo, en vez de salir cortado por una línea */
-.rppin{position:absolute;top:6px;right:6px;padding:3px 7px;background:var(--bg);box-shadow:0 1px 4px #0003}.rppin.on{border-color:var(--pri)}.rppin:not(.on):hover,.rppin:not(.on):focus-visible{filter:none;opacity:1}
+.rpfx{display:contents}   /* v0.48: 📌 en la vista previa: fija mientras se desplaza la ficha, y más baja para dejar sitio a los datos */
+.rppw{position:relative;margin:0 -12px;padding:0 12px}.rppw .rppv{margin:0}   /* v0.49: una línea de lado a lado separa siempre la vista previa de la ficha; con 📌, es el tope donde desaparece el texto */
+.rpfx.top .rppw{padding-bottom:12px;border-bottom:2px solid color-mix(in srgb,var(--fg) 28%,var(--bg))}.rpfx.top+*{margin-top:12px}
+.rpfx.bottom .rppw{padding-top:12px;border-top:2px solid color-mix(in srgb,var(--fg) 28%,var(--bg))}
+.rpfx.on{display:block;position:sticky;z-index:2;background:var(--bg);margin:0 -12px;padding:0 12px}.rpfx.on.top{top:0}
+.rpfx.on.bottom{bottom:-16px;margin-bottom:-16px;padding-bottom:10px}.rpfx.on .rppv{max-height:40vh}
+.rppin{position:absolute;top:6px;right:18px;padding:3px 7px;background:var(--bg);box-shadow:0 1px 4px #0003}.rppin.on{border-color:var(--pri)}.rppin:not(.on):hover,.rppin:not(.on):focus-visible{filter:none;opacity:1}.rpfx.bottom .rppin{top:18px}
 .rppv0{font-size:calc(48px * var(--fz,1));padding:48px 0;opacity:.45}
 .rpb{border-top:1px solid var(--bd);padding:6px 0}.rpb>summary{cursor:pointer;font-weight:600;padding:4px 0}
 .rpbb{padding:2px 0 4px}
