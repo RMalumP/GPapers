@@ -191,7 +191,7 @@ with sync_playwright() as pw:
       db.papers.find(p => p.id === 'j1').notes.push({id: 'nt3', content: 'Nota de la sentencia', sectionId: ''}); render(); rpToggle(true)""")
     pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(100)
     eq('un clic en la tarjeta la elige y la ficha tiene «←» para soltarla', pg.evaluate("[RP.id, !!$('#rpIn .rph .rpbk'), $('#rpIn .rpt').textContent]"), ['a1', True, 'Ficha'])
-    # v0.46: 📌 fija la vista previa del PDF mientras se desplaza la ficha, arriba o abajo, y se recuerda
+    # v0.48: 📌 fija la vista previa del PDF mientras se desplaza la ficha, arriba o abajo, y se recuerda
     PNG = 'data:image/svg+xml,' + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='850'%3E%3Crect width='600' height='850' fill='%23cde'/%3E%3C/svg%3E"
     pg.evaluate("""img => { const p = db.papers.find(p => p.id === 'a1'); window.PF0 = p[pdfF(1)]; window.GEN0 = p.general; p[pdfF(1)] = {name: 'prueba.pdf', size: 1};
       p.general = Array(80).fill('Párrafo de relleno').join('\\n\\n'); RP_PV.set(covOf(p).key + '|prueba.pdf', img); rpDraw(true); }""", PNG); pg.wait_for_timeout(200)
@@ -310,6 +310,37 @@ with sync_playwright() as pw:
     pg.click('#rpIn .rpntb button >> nth=0'); pg.wait_for_timeout(100)
     eq('que las abre todas', pg.evaluate("[...document.querySelectorAll('#rpIn .rpnts .nts > .nt')].filter(e => e.offsetParent).length"), 5)
     eq('y la ficha también enseña las citas del PDF como lista', pg.evaluate("!!$('#rpIn .rpnts .svqs .svpg')"), True)
+    # v0.47: editar un dato en la propia ficha; el mismo paper (y el mismo guardado) que el editor
+    P1 = "db.papers.find(p => p.id === 'a1')"; dd = lambda k: f'#rpIn dd[data-rpk={k}]'
+    pg.evaluate("rpDraw(true); rpWidth(420)"); orig = pg.evaluate(f"structuredClone({P1})")
+    pg.click(dd('pages')); pg.fill('#rpEdI', '436-450'); pg.keyboard.press('Enter'); pg.wait_for_timeout(100)
+    eq('ficha: un clic en el dato lo edita e Intro lo guarda', pg.evaluate(f"[{P1}.pages, $('{dd('pages')} span').textContent, !!$('#rpEdI'), dirty, document.activeElement.closest('dd')?.dataset.rpk]"), ['436-450', '436-450', False, True, 'pages'])
+    if shots: pg.click(dd('authors')); pg.screenshot(path=os.path.join(shots, 'ficha_editar.png')); pg.keyboard.press('Escape')
+    pg.evaluate("rpEdit('a1')"); pg.wait_for_timeout(200)
+    eq('y sale en el editor: en Datos y en la cita', pg.evaluate("[$('#dlg [data-k=pages]').value, $('#dPrev').textContent.includes('436-450'), $('#dlg .ced').textContent.includes('436-450')]"), ['436-450', True, True])
+    pg.fill('#dlg [data-k=issue]', '99'); pg.evaluate("rpTab('info')"); pg.wait_for_timeout(100)
+    pg.click(dd('venue')); pg.fill('#rpEdI', 'Science'); pg.keyboard.press('Enter'); pg.evaluate("setRating('a1', 4)"); pg.wait_for_timeout(100)
+    eq('con el editor abierto, su borrador recibe lo cambiado en la ficha y conserva lo suyo', pg.evaluate(f"[D !== {P1}, D.venue, D.rating, D.issue, {P1}.issue]"), [True, 'Science', 4, '99', '7553'])
+    pg.evaluate("commit()"); pg.wait_for_timeout(200)
+    eq('y al guardar el editor no se pierde nada', pg.evaluate(f"[{P1}.venue, {P1}.rating, {P1}.issue, {P1}.pages]"), ['Science', 4, '99', '436-450'])
+    pg.click(dd('title')); pg.fill('#rpEdI', 'Otro'); pg.keyboard.press('Escape'); pg.wait_for_timeout(50)
+    eq('Esc cancela y la ficha sigue en el mismo paper', pg.evaluate(f"[{P1}.title, RP.id, !!$('#rpEdI')]"), ['Deep learning', 'a1', False])
+    pg.click(dd('title')); pg.fill('#rpEdI', ' '); pg.keyboard.press('Enter')
+    eq('sin título no se guarda y el cuadro sigue abierto', pg.evaluate(f"[{P1}.title, $('#rpEdI')?.getAttribute('aria-invalid')]"), ['Deep learning', 'true']); pg.keyboard.press('Escape')
+    pg.click(dd('authors')); pg.fill('#rpEdI', 'Yann LeCun\nHinton, Geoffrey'); pg.click('#rpIn .rpeo button >> nth=0'); pg.wait_for_timeout(100)
+    eq('autores, uno por línea y con el arreglo del editor', pg.evaluate(f"{P1}.authors"), ['LeCun, Yann', 'Hinton, Geoffrey'])
+    pg.click('#rpIn button[data-rpk="+"]'); pg.click('#ctx button:text-is("URL")'); pg.fill('#rpEdI', 'https://ejemplo.org/a'); pg.click(dd('year')); pg.wait_for_timeout(100)
+    eq('«+ Añadir un dato»; pulsar otro dato guarda el primero y abre el segundo', pg.evaluate(f"[{P1}.url, RP.ed?.k, $('#rpEdI').value]"), ['https://ejemplo.org/a', 'year', '2015'])
+    pg.fill('#rpEdI', '2016'); pg.click('#list article.card[data-id=j1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(150)
+    eq('un clic en otra tarjeta guarda y pasa a ese paper', pg.evaluate(f"[{P1}.year, RP.id, $('{dd('type')} ').textContent.includes('Jurisprudencia')]"), [2016, 'j1', True])
+    pg.click('#list article.card[data-id=a1]', position={'x': 6, 'y': 6}); pg.wait_for_timeout(100)
+    pg.click(dd('type')); pg.select_option('#rpEdI', 'preprint'); pg.wait_for_timeout(100)
+    eq('el tipo, con su desplegable', pg.evaluate(f"[{P1}.type, !!$('#rpEdI')]"), ['preprint', False])
+    pg.evaluate("recFlush(); lastRecAt = 0"); pg.click(dd('volume')); pg.fill('#rpEdI', '7'); pg.keyboard.press('Tab'); pg.keyboard.press('Tab'); pg.keyboard.press('Tab'); pg.wait_for_timeout(400)
+    eq('salir con el tabulador también guarda', pg.evaluate(f"[{P1}.volume, !!$('#rpEdI')]"), ['7', False])
+    pg.evaluate("undo()"); pg.wait_for_timeout(100)
+    eq('y se puede deshacer', pg.evaluate(f"{P1}.volume"), '521')
+    pg.evaluate("o => { db.papers[db.papers.findIndex(p => p.id === 'a1')] = o; render(); rpDraw(true); }", orig)
     pg.evaluate("rpClear(); RP.allN = ''; RP.fold.delete('notes')")
     # v0.40.86: «Tu biblioteca» (sin paper elegido): buscar en las notas, verlas de otras formas y las secciones con sus notas
     eq('sin paper elegido: buscador de notas, «Verlas por…» y las secciones con cuántas notas tienen', pg.evaluate("[!!$('#rpIn #rphQ'), [...document.querySelectorAll('#rpIn .rphv button')].map(b => b.textContent), [...document.querySelectorAll('#rpIn .rphsl li')].map(l => [l.querySelector('.rphsn').textContent, l.querySelector('small').textContent])]"),

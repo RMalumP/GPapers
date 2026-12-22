@@ -2,9 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v0.46.0: chincheta en la vista previa del PDF
+## v0.48.0: chincheta en la vista previa del PDF
 
 **📌 Fijar la vista previa** en el panel «▥ Ficha»: la chincheta de su esquina la deja quieta mientras se desplaza el resto de la ficha; otro clic la suelta. Funciona con la vista previa arriba (se fija debajo de la cabecera) o abajo (se fija al pie). Fijada, ocupa como mucho el 40 % del alto de la ventana, para dejar sitio a los datos. Se recuerda en cada navegador, como el ancho del panel.
+
+## v0.47.0: editar los datos en la propia ficha
+
+- **Panel «▥ Ficha»**: un clic en un dato (o en su ✎) lo edita ahí mismo, sin abrir el editor: tipo, título, autores, año, revista, páginas, DOI, URL, fechas, clave de cita… Intro o un clic fuera guarda; Esc cancela. «+ Añadir un dato» rellena los que faltan, según el tipo.
+- Es el mismo guardado y las mismas comprobaciones que en el editor (título obligatorio, clave sin repetir, URL válida, «Nombre Apellidos» → «Apellidos, Nombre»), y se puede deshacer. Las citas editadas a mano no cambian.
+- Con el editor abierto en ese paper, lo cambiado en la ficha pasa también a su borrador. Lo mismo con la valoración y el estado de lectura: antes, al guardar el editor volvían los de antes.
 
 ## v0.45.0: copiar con su cita, «citado en» y citas del texto mejor leídas
 

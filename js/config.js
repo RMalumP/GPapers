@@ -437,10 +437,10 @@ async function ctDel() {
   db.settings.customTypes = db.settings.customTypes.filter(x => x.id !== c.id); CTS.id = ''; ctTouch(); syncStyles(db.settings.customStyles, db.settings.export); render(); drawCfg();
 }
 const TY_KEEP = {id: '', venue: ''};   // el título del libro, por si se vuelve de «Libro» a «Capítulo»
-function typeMove(a, b) {   // «venue» es la editorial en un libro y el título del libro en un capítulo: al cambiar de tipo, cada dato va a su campo
+function typeMove(a, b, d = D) {   // «venue» es la editorial en un libro y el título del libro en un capítulo: al cambiar de tipo, cada dato va a su campo
   const part = t => t === 'capitulo' || t === 'congreso';
-  if (a === 'libro' && part(b) && D.venue && !D.publisher) { D.publisher = D.venue; D.venue = TY_KEEP.id === D.id ? TY_KEEP.venue : ''; }
-  else if (part(a) && b === 'libro' && D.publisher) { TY_KEEP.id = D.id; TY_KEEP.venue = D.venue; D.venue = D.publisher; D.publisher = ''; } }
+  if (a === 'libro' && part(b) && d.venue && !d.publisher) { d.publisher = d.venue; d.venue = TY_KEEP.id === d.id ? TY_KEEP.venue : ''; }
+  else if (part(a) && b === 'libro' && d.publisher) { TY_KEEP.id = d.id; TY_KEEP.venue = d.venue; d.venue = d.publisher; d.publisher = ''; } }
 function typeChange(v) {   // desplegable «Tipo» del paper; la última opción crea un tipo propio al vuelo
   if (v === '__new') { const c = ctNew(); D.type = 'ct_' + c.id; CFG_OPEN.add('ct'); drawD(); openCfg('no'); return; }
   typeMove(baseT(D.type), baseT(v)); D.type = v; drawD();
