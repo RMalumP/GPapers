@@ -78,7 +78,7 @@ function privHTML() {
   const on = syOn(), p = syP();
   return `<div class="dh"><h2>Privacidad</h2><div class="dbtn"><button data-onclick="$('#pv').close()">Cerrar ✕</button></div></div><div class="sytx">
     <h4>Qué datos se tratan y dónde</h4><p>Tus proyectos (papers, notas, secciones, etiquetas y papelera) y tus ajustes se guardan <b>en tu navegador</b> (copia de trabajo de cada proyecto en el almacenamiento de la aplicación) y en los <b>archivos JSON</b> que tú eliges. No se envían a ningún servidor de quien mantiene la aplicación: no hay cuentas, ni analíticas, ni publicidad, ni cookies de seguimiento.</p>
-    <h4>Cuándo sale algo a internet</h4><ul><li><b>Buscar por DOI, ISBN, arXiv, PMID o título</b>: se envía el DOI o el título a CrossRef (api.crossref.org); si CrossRef no conoce el DOI (arXiv, Zenodo…), a doi.org, que lo pasa a su agencia (DataCite, mEDRA…); el PMID a PubMed (api.ncbi.nlm.nih.gov) y el ISBN a Open Library (openlibrary.org), para traer los datos.</li><li><b>Completar con OpenAlex</b> (botones «OpenAlex» y «Parecidos» en Datos): se envía el DOI o el título a OpenAlex (api.openalex.org) para traer el resumen, las citas, el enlace al PDF en abierto, si está retractado y papers parecidos.</li><li><b>Relaciones y retractados con OpenAlex</b> (botón «Buscar relaciones con OpenAlex» en Relaciones, y «Comprobar si algún paper está retractado» en Configuración): se envían a OpenAlex los DOI de los papers del proyecto, solo al pulsarlos.</li>
+    <h4>Cuándo sale algo a internet</h4><ul><li><b>Buscar por DOI, ISBN, arXiv, PMID o título</b>: se envía el DOI o el título a CrossRef (api.crossref.org); si CrossRef no conoce el DOI (arXiv, Zenodo…), a doi.org, que lo pasa a su agencia (DataCite, mEDRA…); el PMID a PubMed (api.ncbi.nlm.nih.gov) y el ISBN a Open Library (openlibrary.org), para traer los datos.</li><li><b>Completar con OpenAlex</b> (botones «OpenAlex» y «Parecidos» en Datos, y «Buscar PDF en abierto» en la ficha): se envía el DOI o el título a OpenAlex (api.openalex.org) para traer el resumen, las citas, el enlace al PDF en abierto, si está retractado y papers parecidos.</li><li><b>Relaciones y retractados con OpenAlex</b> (botón «Buscar relaciones con OpenAlex» en Relaciones, y «Comprobar si algún paper está retractado» en Configuración): se envían a OpenAlex los DOI de los papers del proyecto, solo al pulsarlos.</li>
     <li><b>Imágenes por URL</b>: tu navegador las descarga de la web donde están.</li>
     <li><b>Sincronización con Google Drive</b>, solo si la activas (abajo).</li></ul>
     <h4>Sincronización con Google Drive (opcional)</h4><p>Si pulsas 🔄 y das permiso, la aplicación guarda una copia de tus proyectos (archivos <code>gpapers-…</code>: la lista de proyectos con los ajustes, cada proyecto, los cambios de cada autoguardado y las imágenes incrustadas) en una <b>carpeta privada y oculta de tu propio Google Drive</b>. Usa el permiso <code>drive.appdata</code>, que solo deja ver, crear y borrar esa carpeta concreta: la aplicación <b>no puede leer ni modificar ningún otro archivo de tu Drive</b>.</p>
@@ -159,8 +159,8 @@ function dpDraw() {
 }
 
 /* ===== Extras: copiar cita, filtros guardados y progreso del proyecto ===== */
-async function copyCardCite(id, b) {   // la cita del paper en el estilo elegido en Exportar, con cursiva real al pegar en Word o Docs
-  const p = db.papers.find(x => x.id === id); if (!p) return; const raw = cite(p, ex());
+async function copyCardCite(id, b, sty) {   // la cita del paper en el estilo elegido en Exportar (o en sty), con cursiva real al pegar en Word o Docs
+  const p = db.papers.find(x => x.id === id); if (!p) return; const raw = cite(p, sty ? {...ex(), style: sty} : ex());
   await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), document.body);
   if (b) { const t = b.textContent; b.textContent = '✓'; setTimeout(() => b.textContent = t, 1200); }
 }
@@ -216,15 +216,18 @@ const contGet = () => { try { const o = JSON.parse(localStorage.getItem(contK())
 function contSet(id, n) { try { localStorage.setItem(contK(), JSON.stringify({id, n, at: Date.now()})); } catch (e) {} }
 function contInfo() {   // {p, n, pf, ep, pg, of, left} del último documento, si sigue existiendo
   const c = contGet(); if (!c || c.off) return null; const p = db.papers.find(x => x.id === c.id), pf = p && p[pdfF(c.n)]; if (!pf) return null;
-  const ep = isEpub(pf.name), pg = pdfPage(pf.page) || 1;   // en el EPUB, «page» es el capítulo (desde 1)
-  let of = 0; try { of = JSON.parse(localStorage.getItem('gp-vw-sz') || '{}')[pdfKey(c.id, c.n)]?.n || 0; } catch (e) {}
-  const left = !ep && of > pg ? lnFmtMin((of - pg) * lnNum('gp-vw-pace', 75, 5, 1800) / 60) : '';
-  return {p, n: c.n, pf, ep, pg, of, left};
+  return {p, n: c.n, pf, ...leePos(c.id, c.n, pf)};
 }
+function leePos(id, n, pf) {   // por dónde vas en un documento: {ep, pg, of, left}
+  const ep = isEpub(pf.name), pg = pdfPage(pf.page) || 1;   // en el EPUB, «page» es el capítulo (desde 1)
+  let of = 0; try { of = JSON.parse(localStorage.getItem('gp-vw-sz') || '{}')[pdfKey(id, n)]?.n || 0; } catch (e) {}
+  const left = !ep && of > pg ? lnFmtMin((of - pg) * lnNum('gp-vw-pace', 75, 5, 1800) / 60) : '';
+  return {ep, pg, of, left};
+}
+const leePosT = i =>(i.ep ? `cap. ${i.pg}` : `p. ${i.pg}${i.of ? ` de ${i.of}` : ''}`) + (i.left ? ' · ' + i.left : '');
 function contDraw() {
   const el = $('#cont'); if (!el) return; const i = !document.querySelector('dialog[open]') && contInfo(); el.hidden = !i; if (!i) return;
-  const where = i.ep ? `cap. ${i.pg}` : `p. ${i.pg}${i.of ? ` de ${i.of}` : ''}`;
-  el.innerHTML = `<button class="cmain" data-onclick="contRead()" title="Abrir donde lo dejaste">${i.ep ? '📘' : '📖'} <span>Seguir leyendo</span> <b>${esc(shortTxt(i.p.alias || i.p.title))}</b> <small>${where}${i.left ? ' · ' + i.left : ''}</small></button><button class="cx" data-onclick="contOff()" title="Ocultar hasta que abras otro documento" aria-label="Ocultar">✕</button>`;
+  el.innerHTML = `<button class="cmain" data-onclick="contRead()" title="Abrir donde lo dejaste">${i.ep ? '📘' : '📖'} <span>Seguir leyendo</span> <b>${esc(shortTxt(i.p.alias || i.p.title))}</b> <small>${leePosT(i)}</small></button><button class="cx" data-onclick="contOff()" title="Ocultar hasta que abras otro documento" aria-label="Ocultar">✕</button>`;
 }
 function contRead() { const i = contInfo(); if (!i) return toast('Aún no has abierto ningún PDF o EPUB en este proyecto.', [], 3500); pdfOpen(i.p.id, i.n); }
 function contOff() { const c = contGet(); if (c) { c.off = 1; try { localStorage.setItem(contK(), JSON.stringify(c)); } catch (e) {} } contDraw(); }
