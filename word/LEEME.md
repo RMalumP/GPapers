@@ -40,7 +40,7 @@ Los datos de las citas viajan dentro del propio .docx, así que el documento se 
 Necesita Word de Microsoft 365 o Word 2016 o posterior.
 
 1. En GPaper, botón **⬇️ Instalar** (barra lateral, en «Información») → **Descargar el complemento (.zip)**. También puedes bajar los archivos de esta carpeta de GitHub.
-2. Descomprime `GPapersWord.zip` (clic derecho → «Extraer todo»).
+2. Descomprime `GPaperWord.zip` (clic derecho → «Extraer todo»).
 3. Doble clic en **`instalar.cmd`**. Si Windows avisa («Windows protegió tu PC»), pulsa «Más información» → «Ejecutar de todas formas».
 4. Cierra Word y vuelve a abrirlo. En la pestaña **Inicio** aparece el botón **GPaper**. Si no lo ves: **Inicio → Complementos → Más complementos → Mis complementos → Complementos de desarrollador → GPaper**.
 

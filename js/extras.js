@@ -44,9 +44,9 @@ async function wordZip() {   // el complemento de Word en un .zip, con los archi
   try {
     const N = ['manifest.xml', 'manifest-basico.xml', 'instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'];
     const T = await Promise.all(N.map(async n => { const r = await fetch('word/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return r.text(); }));
-    const z = zipStore(N.map((n, i) => ['GPapersWord/' + n, T[i]]));
-    download(z, 'GPapersWord.zip', 'application/zip');
-    toast('Descargado GPaperWord.zip:descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
+    const z = zipStore(N.map((n, i) => ['GPaperWord/' + n, T[i]]));
+    download(z, 'GPaperWord.zip', 'application/zip');
+    toast('Descargado GPaperWord.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
   } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
 }
 async function typstZip() {   // el paquete gpapers de Typst, la extensión de VS Code (.vsix, montada aquí) y el instalador, tal como están publicados

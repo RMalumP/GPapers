@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.66.3: secciones en Word y nombre de la descarga
+
+- **El panel de Word repara las secciones igual que la app**: si dos secciones habían quedado una dentro de la otra, si faltaba la sección madre o si había más niveles de los permitidos, el panel las leía sin arreglar. Una función suya se llamaba como la de la app (`secFix()`) y la tapaba; ahora es `citeSecFix()`.
+- **La descarga de GPaper para Word se llama `GPaperWord.zip`**, como dice el aviso, y el aviso vuelve a salir traducido en inglés. Lo ya instalado sigue igual: la carpeta donde lo deja `instalar.cmd` no cambia.
+
 ## v0.66.2: estilos sin repeticiones
 
 - **La página de cada subrayado, en la lista, se lee en el tema oscuro**: usaba un color que no existía y salía un gris pensado para el claro. La ✕ de las pestañas del panel derecho usa el rojo del tema.

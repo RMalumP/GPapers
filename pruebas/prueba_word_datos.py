@@ -62,10 +62,18 @@ with sync_playwright() as pw:
         eq('Detalles: se guardan solo en el documento', A.evaluate("[DOCSET.gp_det, docOpts().optLink, db.settings.export.optLink !== false]"), [{'optLink': False}, False, True])
         if SHOTS: A.screenshot(path=SHOTS + '/word_detalles.png')
         A.click('[data-det0]'); A.wait_for_timeout(400); eq('Detalles: volver a los de GPaper', A.evaluate("[DOCSET.gp_det, docOpts().optLink !== false]"), [{}, True])
+        # Secciones estropeadas: el panel las repara al leer la biblioteca, como la app (word/*.js no puede tapar funciones de js/)
+        MAL = '''validate({version: 1, tags: [], papers: [], sections: [{id: 'a', name: 'A', parentId: 'b'}, {id: 'b', name: 'B', parentId: 'a'}, {id: 'c', name: 'C', parentId: 'nada'},
+          ...[1, 2, 3, 4, 5, 6, 7].map(i => ({id: 'h' + i, name: 'H' + i, ...(i > 1 ? {parentId: 'h' + (i - 1)} : {})}))]}).sections.map(s => [s.id, s.parentId || ''])'''
+        SEC = A.evaluate(MAL); S = dict(SEC)
+        eq('secciones en bucle, sin madre o demasiado hondas: reparadas', [S['a'] == 'b' and S['b'] == 'a', S['c'], S['h7'] != 'h6'], [False, '', True])
         eq('sin errores en el panel', errs, [])
         # GPaper aplica lo corregido y abre un paper por su dirección
         G = b.new_context(locale='es-ES', viewport={'width': 1300, 'height': 800}).new_page(); G.on('pageerror', lambda e: errs.append(str(e)))
         G.goto(f'http://localhost:{PORT}/index.html'); G.wait_for_timeout(1500)
+        eq('… igual que en la app', SEC, G.evaluate(MAL))
+        with G.expect_download() as dl: G.evaluate('wordZip()')
+        eq('la descarga para Word se llama como dice el aviso', [dl.value.suggested_filename, G.evaluate("document.body.textContent.includes('Descargado GPaperWord.zip: ')")], ['GPaperWord.zip', True])
         pid = G.evaluate("db.papers.push({...structuredClone(db.papers[0]), id: 'zz1', doi: '', key: '', title: 'Prueba', volume: '', pages: '1-2'}), markDirty(), 'zz1'")
         eq('GPaper aplica lo corregido en Word, salvo lo que cambió entre medias', G.evaluate("[wordEdApply({pid: 'zz1', set: {volume: '12', pages: '5-9', id: 'x'}, was: {volume: '', pages: '3-4'}, doc: 'Tesis.docx'}), ...(p => [p.id, p.volume, p.pages, p.history.at(-1).s || p.history[0].s])(db.papers.find(x => x.title === 'Prueba'))].slice(0, 4)"), [True, 'zz1', '12', '1-2'])
         eq('… un dato no válido no entra', G.evaluate("[wordEdApply({pid: 'zz1', set: {title: ''}, was: {title: 'Prueba'}}), db.papers.find(x => x.id === 'zz1').title]"), [False, 'Prueba'])
