@@ -2,93 +2,39 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
-## v0.63.0: completar, exportar y llegar antes a todo
+## v0.65.0: arreglos de la revisión completa y funciones nuevas
 
-**Completar y actualizar**
-- **Completar varios papers a la vez**: selecciona papers y pulsa «🔎 Completar datos…» (o Ctrl+K). Busca en CrossRef por el DOI o el título, propone solo los campos vacíos y nada cambia hasta que lo aplicas.
-- **Preprints ya publicados**: «📰 Buscar preprints ya publicados» (Configuración → Datos, o Ctrl+K) encuentra la versión publicada y ofrece sus datos. Lo encontrado solo por el título sale sin marcar.
+### El editor no pierde nada al guardar
 
-**Importar y exportar**
-- **«Todos», «Ninguno» y «Solo los nuevos»** en la vista previa de Importar.
-- **Exportar a CSV** para Excel y otras hojas de cálculo, con secciones, etiquetas, lectura y la cita. «Copiar» lo deja listo para pegar en celdas.
+- **Lo que cambias fuera con el editor abierto se queda**: etiquetas, secciones, bibliografía, lectura, estrellas, relaciones, acciones en bloque, capturas y lo que llega de la extensión, de Word o de Google Drive. Antes, al guardar en el editor del panel derecho volvía lo de antes. Si lo mismo cambia en los dos sitios, gana lo escrito en el editor.
+- **El editor y el visor del panel ya no cuentan como una ventana abierta**: un PDF soltado sobre otra tarjeta va a su paper (antes iba al que estabas editando), la sincronización sigue y responden Ctrl+K y Ctrl+Z.
+- **Borrar un paper con su editor abierto** guarda lo escrito y cierra el editor; antes, al guardar, el paper quedaba en la lista y en la papelera. Si se borró en otro dispositivo, pregunta si recuperarlo.
+- **Salir del editor guarda siempre**: Esc, «atrás» en el móvil, pulsar fuera, la ✕ de la pestaña o cambiar de proyecto. Para no guardar está el botón **Descartar**, con «Deshacer» en el aviso. Cerrar sin haber cambiado nada ya no cuenta como modificación.
+- **Menús**: salen delante de la ventana abierta. Con el teclado salen junto a su botón, se recorren con ↑ ↓ Inicio Fin y, al cerrarlos, el foco vuelve al botón. Esc cierra solo el menú, no la ventana.
+- **«Ordenar por modificación»** ve también la lectura, las estrellas, las etiquetas y las secciones cambiadas desde la lista.
 
-**Papelera, copias y documentos**
-- **Días de la papelera**: 5, 15, 30 o 90, en la propia papelera o en Configuración.
-- **Borrar una copia de seguridad** se puede deshacer.
-- **Un tercer PDF o EPUB por paper**, para el material suplementario. Desde la bandeja y la extensión se siguen llenando solo los dos primeros.
+### Tus datos, tus PDF y tu privacidad
 
-**Teclado**
-- **Ctrl+K** cambia de proyecto y de tema, muestra u oculta el panel derecho y abre todas las notas.
+**Textos**
+- **«p < 0,05 y r > 0,3» ya no se queda en «p 0,3»**: ni al copiar una nota con su cita, ni en su vista previa, ni en Lecturas de Word, ni al importar resúmenes y títulos. Solo se quitan las etiquetas de verdad (`<sub>`, `<jats:p>`…).
 
-## v0.60.0: iconos y textos en inglés (extensión 1.8.1)
+**PDF y subrayados**
+- **Elegir o soltar otro archivo** en un hueco con subrayados pregunta antes de perderlos.
+- **Fusionar duplicados**: el PDF del otro paper pasa al hueco libre con sus subrayados, y las capturas se juntan. Si no cabe, lo dice antes; y siempre hay «Deshacer». El botón «Quedarme con este» no respondía al pulsarlo.
+- **Quitar un PDF** ya no borra el archivo que usa la copia del paper en otro proyecto, y Ctrl+Z lo devuelve entero.
 
-- **Iconos en los botones azules:** con «Color» y «Color suave», 💾 Guardar, Word, «Abrir todas las notas» y los demás salían casi del color del botón. Ahora toman el color del texto.
-- **Iconos nuevos** para los emojis que aún salían con el dibujo del sistema: tipos de documento de la vista «Lista», persona y entidad, «Detalles», gestos y opciones del visor, duplicados, copias, compartir, Instalar y ayuda.
-- **Un icono por función:** duplicados y copias de seguridad tienen el suyo; «Software» y «Reseña» ya no usan los de Guardar y Buscar; marcadores, «Página a página» y «Doble página» se ven igual en PDF y EPUB.
-- **Word y la extensión** usan los mismos iconos que la aplicación.
-- **Accesos directos** de la app instalada, cada uno con su icono.
-- Sin dibujos donde el navegador no puede ponerlos (desplegables y cuadros de búsqueda).
-- **En inglés:** los avisos de varias líneas (salir o borrar un proyecto compartido, cerrar sesión, restaurar una copia…) ya salen traducidos, igual que los textos que faltaban, y las fechas y números se escriben al estilo inglés.
+**Borrar**
+- **Las preguntas de borrar** tienen «Cancelar» elegido (Intro no borra) y un botón rojo que dice qué hace. Borrar una copia de seguridad también pregunta.
+- **«Olvidar la copia de sesión»** (Ayuda) borra de este navegador todo lo de GPapers, también el texto de los PDF, y cierra la sesión de Google Drive.
+- **La limpieza diaria** incluye el texto reconocido, las bibliografías leídas, las capturas y lo de proyectos compartidos que ya no se usan. Configuración → Datos enseña también el texto reconocido y las capturas.
 
-## v0.64.0: tabla de revisión bibliográfica
+**Google Drive y autoguardado**
+- **Cambiar el nombre de un proyecto** cambia el de su carpeta en «GPapers», en vez de crear otra. Si se lo cambiaste tú en Drive, se respeta.
+- **Dos dispositivos que rehacen a la vez la copia completa** ya no se pisan: antes de escribir se comprueba que nadie la ha cambiado.
+- **«No hay conexión con Google»** solo sale cuando es verdad.
+- **Si Chrome retira el permiso del archivo**, el autoguardado se pone en pausa con un aviso y un botón, en vez de dar error con cada cambio.
 
-- **Tabla de revisión**: una fila por paper y una columna por sección o por etiqueta de nota, con lo que ya tienes escrito en las notas. Está en «Exportar citas», en «Exportar ▾» de todas las notas y con Ctrl+K.
-- Se elige qué papers entran (seleccionados, visibles, todos o citados), el orden, las columnas, si van tus notas, las del PDF o todas, y si salen los papers sin notas. Lo elegido se recuerda.
-- **Word (.docx)**: en apaisado, con la cabecera repetida en cada página y el formato de las notas. Con más de 6 columnas, se reparten en varias tablas.
-- **CSV**: autores, año, título, revista, DOI y una columna por sección o etiqueta, para Excel, Hojas de cálculo de Google o LibreOffice.
-- ✎ en cada nota de la tabla abre el editor en esa nota.
-
-## v0.59.0: arreglos del panel derecho y del móvil
-
-**Panel derecho**
-- El editor ya no se sale por la derecha cuando el panel es estrecho: el DOI va en su propia fila y las seis pestañas caben en una.
-- La ficha enseña y deja añadir **año original, designación (rango o tipo de resolución), función del autor, usuario y abreviatura**.
-- Una URL sin «http» se ve (como texto) y se puede corregir.
-- La cabecera de la ficha llega de lado a lado, «Citado por» se explica una sola vez y los textos de ayuda de los buscadores ya no se cortan.
-
-**Móvil y visor**
-- Las propuestas de relacionados se leen: el texto a lo ancho y el desplegable debajo.
-- «Ajustes del visor» ya no monta unos textos sobre otros.
-- En la vista «Lista», las franjas llegan al borde y ☑ se queda en su fila; en el gestor de secciones, 🗑 no cae a otra línea.
-- A pantalla completa, «Página 1 de 3» ya no tapa los botones, y «✏ Lápiz» está alineado con el resto del menú.
-
-## v0.58.0: arreglos en Word y en la extensión
-
-**Word**
-- **Buscar sin acentos**: «garcia» encuentra «García», en Citar y en «Añadir una obra sin citarla».
-- **Cambiar de proyecto sin conexión** ya no deja los papers del anterior con el nombre del nuevo: usa la copia guardada del nuevo y, si no la hay, sigue en el de antes y lo dice.
-- **Deshacer «Quitar la cita»** la deja en su sitio, con su lista, su nota al pie y tu texto si la habías cambiado a mano. En un Word sin marcadores (anterior a WordApi 1.4) vuelve donde esté el cursor.
-- Un documento con «%» en el nombre («Tesis 100%.docx») conserva su nombre, y la casilla «Cita a otro autor» sale junto a su texto.
-
-**Extensión del navegador 1.9.0**
-- **La versión para leer** guarda también las tablas y el texto que va directamente en un `<div>` o una `<section>`.
-- **Filtros**: «Desde el año» y «Solo artículos de revisión» se apagan en los buscadores que no los tienen (arXiv y DOAJ, los dos; CrossRef, las revisiones), y el registro de consultas solo apunta los aplicados.
-- Un «%» suelto en un DOI ya no impide leer la página, y si falla un buscador el aviso dice cuál.
-- Ventana: el texto del HTML ya no se corta y, con avisos largos, la cabecera y el botón de guardar siguen a la vista.
-
-## v0.57.0: citas sin restos, fórmulas en los EPUB y símbolos en el resumen en PDF
-
-**Citas**
-- **Chicago, notas al pie**: sin fecha ponen «s.f.» en vez de una doble coma («El País, s.f., https://…»), y un artículo sin revista ya no deja un hueco.
-- **Datos que faltan**: ninguna cita deja «Patent .», «En .» o «(, comunicación personal, )». Sin título, sale «[Sin título]».
-- **Webs**: si el año no coincide con el de la fecha completa, manda el año, también en la bibliografía (antes salía uno en la lista y otro en el texto).
-- **Estilos propios**: un editor que es una entidad ya no se cita como una persona («de Salamanca, U.»).
-
-**Visor, EPUB y resúmenes**
-- **Subrayado que cruza dos páginas**: cada página guarda solo su texto. Antes, las dos llevaban el texto entero y salía repetido en notas y resúmenes.
-- **EPUB**: se ven las fórmulas (MathML) y los dibujos SVG. Los subrayados que ya tenías siguen en su sitio.
-- **Resumen en PDF**: letras griegas y cirílicas, ő, ł, ≥, − y otros símbolos salen bien. Si queda algún carácter que no se puede escribir (chino, emojis), avisa y ofrece Word.
-- **Menús del visor**: se cierran al pulsar fuera también después de escribir en ellos.
-
-**Importar y exportar**
-- **BibTeX**: acentos y letras de LaTeX (`{\v r}`, `\o`, `\l`, `\aa`…), `\emph{…}`, `\%`, `~` y `--`. Los enlaces y los DOI se dejan como están.
-- **CSL-JSON**: lleva y recoge la abreviatura de las leyes y sentencias.
-- **Claves de cita nuevas**: se saltan «para», «sobre», «with» y otras palabras vacías. Las claves ya fijadas no cambian.
-- **De madrugada** se guarda la fecha de aquí, no la del día anterior.
-
-**Extensión del navegador 1.8.1**: con el motor de citas y de importar de esta versión.
-
-## v0.56.0: lista, filtros y etiquetas
+### Lista, filtros y etiquetas
 
 **Filtros**
 - Las vistas guardadas recuerdan todos los filtros: también citados, retractados, sin relaciones, etiquetas de las notas, bibliografía y «dentro de los PDF».
@@ -114,35 +60,91 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - Al dejar un PDF en la bandeja, el aviso trae «Ver».
 - Singulares y plurales bien escritos («1 paper», «queda 1 día»).
 
-## v0.55.0: tus datos, tus PDF y tu privacidad
+### Citas sin restos, fórmulas en los EPUB y símbolos en el resumen en PDF
 
-**Textos**
-- **«p < 0,05 y r > 0,3» ya no se queda en «p 0,3»**: ni al copiar una nota con su cita, ni en su vista previa, ni en Lecturas de Word, ni al importar resúmenes y títulos. Solo se quitan las etiquetas de verdad (`<sub>`, `<jats:p>`…).
+**Citas**
+- **Chicago, notas al pie**: sin fecha ponen «s.f.» en vez de una doble coma («El País, s.f., https://…»), y un artículo sin revista ya no deja un hueco.
+- **Datos que faltan**: ninguna cita deja «Patent .», «En .» o «(, comunicación personal, )». Sin título, sale «[Sin título]».
+- **Webs**: si el año no coincide con el de la fecha completa, manda el año, también en la bibliografía (antes salía uno en la lista y otro en el texto).
+- **Estilos propios**: un editor que es una entidad ya no se cita como una persona («de Salamanca, U.»).
 
-**PDF y subrayados**
-- **Elegir o soltar otro archivo** en un hueco con subrayados pregunta antes de perderlos.
-- **Fusionar duplicados**: el PDF del otro paper pasa al hueco libre con sus subrayados, y las capturas se juntan. Si no cabe, lo dice antes; y siempre hay «Deshacer». El botón «Quedarme con este» no respondía al pulsarlo.
-- **Quitar un PDF** ya no borra el archivo que usa la copia del paper en otro proyecto, y Ctrl+Z lo devuelve entero.
+**Visor, EPUB y resúmenes**
+- **Subrayado que cruza dos páginas**: cada página guarda solo su texto. Antes, las dos llevaban el texto entero y salía repetido en notas y resúmenes.
+- **EPUB**: se ven las fórmulas (MathML) y los dibujos SVG. Los subrayados que ya tenías siguen en su sitio.
+- **Resumen en PDF**: letras griegas y cirílicas, ő, ł, ≥, − y otros símbolos salen bien. Si queda algún carácter que no se puede escribir (chino, emojis), avisa y ofrece Word.
+- **Menús del visor**: se cierran al pulsar fuera también después de escribir en ellos.
 
-**Borrar**
-- **Las preguntas de borrar** tienen «Cancelar» elegido (Intro no borra) y un botón rojo que dice qué hace. Borrar una copia de seguridad también pregunta.
-- **«Olvidar la copia de sesión»** (Ayuda) borra de este navegador todo lo de GPapers, también el texto de los PDF, y cierra la sesión de Google Drive.
-- **La limpieza diaria** incluye el texto reconocido, las bibliografías leídas, las capturas y lo de proyectos compartidos que ya no se usan. Configuración → Datos enseña también el texto reconocido y las capturas.
+**Importar y exportar**
+- **BibTeX**: acentos y letras de LaTeX (`{\v r}`, `\o`, `\l`, `\aa`…), `\emph{…}`, `\%`, `~` y `--`. Los enlaces y los DOI se dejan como están.
+- **CSL-JSON**: lleva y recoge la abreviatura de las leyes y sentencias.
+- **Claves de cita nuevas**: se saltan «para», «sobre», «with» y otras palabras vacías. Las claves ya fijadas no cambian.
+- **De madrugada** se guarda la fecha de aquí, no la del día anterior.
 
-**Google Drive y autoguardado**
-- **Cambiar el nombre de un proyecto** cambia el de su carpeta en «GPapers», en vez de crear otra. Si se lo cambiaste tú en Drive, se respeta.
-- **Dos dispositivos que rehacen a la vez la copia completa** ya no se pisan: antes de escribir se comprueba que nadie la ha cambiado.
-- **«No hay conexión con Google»** solo sale cuando es verdad.
-- **Si Chrome retira el permiso del archivo**, el autoguardado se pone en pausa con un aviso y un botón, en vez de dar error con cada cambio.
+**Extensión del navegador**: con el motor de citas y de importar de esta versión.
 
-## v0.54.0: el editor no pierde nada al guardar
+### Arreglos en Word y en la extensión
 
-- **Lo que cambias fuera con el editor abierto se queda**: etiquetas, secciones, bibliografía, lectura, estrellas, relaciones, acciones en bloque, capturas y lo que llega de la extensión, de Word o de Google Drive. Antes, al guardar en el editor del panel derecho volvía lo de antes. Si lo mismo cambia en los dos sitios, gana lo escrito en el editor.
-- **El editor y el visor del panel ya no cuentan como una ventana abierta**: un PDF soltado sobre otra tarjeta va a su paper (antes iba al que estabas editando), la sincronización sigue y responden Ctrl+K y Ctrl+Z.
-- **Borrar un paper con su editor abierto** guarda lo escrito y cierra el editor; antes, al guardar, el paper quedaba en la lista y en la papelera. Si se borró en otro dispositivo, pregunta si recuperarlo.
-- **Salir del editor guarda siempre**: Esc, «atrás» en el móvil, pulsar fuera, la ✕ de la pestaña o cambiar de proyecto. Para no guardar está el botón **Descartar**, con «Deshacer» en el aviso. Cerrar sin haber cambiado nada ya no cuenta como modificación.
-- **Menús**: salen delante de la ventana abierta. Con el teclado salen junto a su botón, se recorren con ↑ ↓ Inicio Fin y, al cerrarlos, el foco vuelve al botón. Esc cierra solo el menú, no la ventana.
-- **«Ordenar por modificación»** ve también la lectura, las estrellas, las etiquetas y las secciones cambiadas desde la lista.
+**Word**
+- **Buscar sin acentos**: «garcia» encuentra «García», en Citar y en «Añadir una obra sin citarla».
+- **Cambiar de proyecto sin conexión** ya no deja los papers del anterior con el nombre del nuevo: usa la copia guardada del nuevo y, si no la hay, sigue en el de antes y lo dice.
+- **Deshacer «Quitar la cita»** la deja en su sitio, con su lista, su nota al pie y tu texto si la habías cambiado a mano. En un Word sin marcadores (anterior a WordApi 1.4) vuelve donde esté el cursor.
+- Un documento con «%» en el nombre («Tesis 100%.docx») conserva su nombre, y la casilla «Cita a otro autor» sale junto a su texto.
+
+**Extensión del navegador 1.9.0**
+- **La versión para leer** guarda también las tablas y el texto que va directamente en un `<div>` o una `<section>`.
+- **Filtros**: «Desde el año» y «Solo artículos de revisión» se apagan en los buscadores que no los tienen (arXiv y DOAJ, los dos; CrossRef, las revisiones), y el registro de consultas solo apunta los aplicados.
+- Un «%» suelto en un DOI ya no impide leer la página, y si falla un buscador el aviso dice cuál.
+- Ventana: el texto del HTML ya no se corta y, con avisos largos, la cabecera y el botón de guardar siguen a la vista.
+
+### Arreglos del panel derecho y del móvil
+
+**Panel derecho**
+- El editor ya no se sale por la derecha cuando el panel es estrecho: el DOI va en su propia fila y las seis pestañas caben en una.
+- La ficha enseña y deja añadir **año original, designación (rango o tipo de resolución), función del autor, usuario y abreviatura**.
+- Una URL sin «http» se ve (como texto) y se puede corregir.
+- La cabecera de la ficha llega de lado a lado, «Citado por» se explica una sola vez y los textos de ayuda de los buscadores ya no se cortan.
+
+**Móvil y visor**
+- Las propuestas de relacionados se leen: el texto a lo ancho y el desplegable debajo.
+- «Ajustes del visor» ya no monta unos textos sobre otros.
+- En la vista «Lista», las franjas llegan al borde y ☑ se queda en su fila; en el gestor de secciones, 🗑 no cae a otra línea.
+- A pantalla completa, «Página 1 de 3» ya no tapa los botones, y «✏ Lápiz» está alineado con el resto del menú.
+
+### Iconos y textos en inglés
+
+- **Iconos en los botones azules:** con «Color» y «Color suave», 💾 Guardar, Word, «Abrir todas las notas» y los demás salían casi del color del botón. Ahora toman el color del texto.
+- **Iconos nuevos** para los emojis que aún salían con el dibujo del sistema: tipos de documento de la vista «Lista», persona y entidad, «Detalles», gestos y opciones del visor, duplicados, copias, compartir, Instalar y ayuda.
+- **Un icono por función:** duplicados y copias de seguridad tienen el suyo; «Software» y «Reseña» ya no usan los de Guardar y Buscar; marcadores, «Página a página» y «Doble página» se ven igual en PDF y EPUB.
+- **Word y la extensión** usan los mismos iconos que la aplicación.
+- **Accesos directos** de la app instalada, cada uno con su icono.
+- Sin dibujos donde el navegador no puede ponerlos (desplegables y cuadros de búsqueda).
+- **En inglés:** los avisos de varias líneas (salir o borrar un proyecto compartido, cerrar sesión, restaurar una copia…) ya salen traducidos, igual que los textos que faltaban, y las fechas y números se escriben al estilo inglés.
+
+### Completar, exportar y llegar antes a todo
+
+**Completar y actualizar**
+- **Completar varios papers a la vez**: selecciona papers y pulsa «🔎 Completar datos…» (o Ctrl+K). Busca en CrossRef por el DOI o el título, propone solo los campos vacíos y nada cambia hasta que lo aplicas.
+- **Preprints ya publicados**: «📰 Buscar preprints ya publicados» (Configuración → Datos, o Ctrl+K) encuentra la versión publicada y ofrece sus datos. Lo encontrado solo por el título sale sin marcar.
+
+**Importar y exportar**
+- **«Todos», «Ninguno» y «Solo los nuevos»** en la vista previa de Importar.
+- **Exportar a CSV** para Excel y otras hojas de cálculo, con secciones, etiquetas, lectura y la cita. «Copiar» lo deja listo para pegar en celdas.
+
+**Papelera, copias y documentos**
+- **Días de la papelera**: 5, 15, 30 o 90, en la propia papelera o en Configuración.
+- **Borrar una copia de seguridad** se puede deshacer.
+- **Un tercer PDF o EPUB por paper**, para el material suplementario. Desde la bandeja y la extensión se siguen llenando solo los dos primeros.
+
+**Teclado**
+- **Ctrl+K** cambia de proyecto y de tema, muestra u oculta el panel derecho y abre todas las notas.
+
+### Tabla de revisión bibliográfica
+
+- **Tabla de revisión**: una fila por paper y una columna por sección o por etiqueta de nota, con lo que ya tienes escrito en las notas. Está en «Exportar citas», en «Exportar ▾» de todas las notas y con Ctrl+K.
+- Se elige qué papers entran (seleccionados, visibles, todos o citados), el orden, las columnas, si van tus notas, las del PDF o todas, y si salen los papers sin notas. Lo elegido se recuerda.
+- **Word (.docx)**: en apaisado, con la cabecera repetida en cada página y el formato de las notas. Con más de 6 columnas, se reparten en varias tablas.
+- **CSV**: autores, año, título, revista, DOI y una columna por sección o etiqueta, para Excel, Hojas de cálculo de Google o LibreOffice.
+- ✎ en cada nota de la tabla abre el editor en esa nota.
 
 ## v0.53.0: extensión en local, y Word y VS Code al día
 

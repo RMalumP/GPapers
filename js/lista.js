@@ -956,7 +956,7 @@ function drawEx() {
   $('#exText').readOnly = ['doc', 'docx', 'csv'].includes(o.fmt); $('#exRich').hidden = !isTl(o.fmt);
   $('#exMsg').textContent = L.length ? `${nPap(L.length)}${EXOM ? ` (${plu(EXOM, 'omitido', 'omitidos')}: este estilo no los incluye en la lista)` : ''}` : 'No hay papers para exportar.';
 }
-async function exRows(L, o) {   // filas del CSV: una por paper. Las páginas van con «–» para que Excel no las tome por una fecha («3-12»)
+function exRows(L, o) {   // filas del CSV: una por paper. Las páginas van con «–» para que Excel no las tome por una fecha («3-12»)
   bibtex(L);   // reparte las claves de cita (BIB_KEYS), las mismas que en el .bib
   const M = mainSty(), C = [['Título', p => p.title], ['Autores', p => p.authors.join('; ')], ['Año', p => p.year], ['Tipo', p => tr(TYPES[p.type] || '')], ['Revista / editorial', p => p.venue], ['Volumen', p => p.volume], ['Número', p => p.issue], ['Páginas', p => String(p.pages || '').replace(/-/g, '–')],
     ['Editorial', p => p.publisher], ['DOI', p => normDoi(p.doi)], ['URL', p => p.url], ['Clave de cita', p => BIB_KEYS.get(p.id)], ['Lectura', p => tr(READ[p.reading])], ['Valoración', p => p.rating || ''], ['Secciones', p => p.sectionIds.map(i => secPath(i)).filter(Boolean).join('; ')], ['Etiquetas', p => p.tagIds.map(i => tagById(i)?.name).filter(Boolean).join('; ')],
