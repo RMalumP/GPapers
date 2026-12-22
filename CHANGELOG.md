@@ -163,6 +163,15 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 - **Ventanas:** «Cerrar ✕» arriba en Relaciones de…, Papelera, Notas del paper e Importar; la explicación del gráfico, en una columna; barras de avance con fondo; atajos como «Alt+Mayús+↑»; asistente con la opción elegida sin desteñir, un solo «Recomendado» y las cuatro vistas.
 - **Contraste:** etiquetas, avisos y textos secundarios más legibles, sobre todo en oscuro.
 
+### Word, la extensión y VS Code en inglés
+
+Los tres siguen el idioma de tu Word, tu navegador o tu VS Code (español, catalán, gallego y euskera ven el español; los demás, el inglés) y se puede elegir a mano. Fechas y números, en el mismo idioma. Tus datos (títulos, notas, secciones, proyectos) no se traducen, y lo que se escribe en el documento sigue el idioma de sus citas.
+
+- **Word**: el panel, la ventana de búsqueda, la de entrar y los avisos. Se elige en Ajustes → «Idioma del panel». La **cinta** también está en inglés, pero la lee Word del manifiesto (1.6): hay que volver a ejecutar `instalar.cmd`.
+- **Extensión del navegador 1.10.0**: la ventana, el menú del clic derecho, el icono, el botón de Google Scholar y la página para conectar. Se elige en ⚙ → «Idioma de la extensión».
+- **VS Code 0.5.0**: avisos, menús, comandos y ajustes. Se elige en Ajustes → GPaper → Idioma; los nombres de los comandos van siempre en el idioma de VS Code.
+- **Arreglado en Word**: con las citas en inglés, una obra sin año salía «García (3.d.)» en vez de «García (n.d.)».
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

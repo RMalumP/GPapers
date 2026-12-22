@@ -52,7 +52,7 @@ async function wordZip() {   // el complemento de Word en un .zip, con los archi
 async function typstZip() {   // el paquete gpapers de Typst, la extensión de VS Code (.vsix, montada aquí) y el instalador, tal como están publicados
   try {
     const get = async (n, bin) => { const r = await fetch('typst/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return bin ? new Uint8Array(await r.arrayBuffer()) : r.text(); };
-    const PK = ['typst.toml', 'lib.typ', 'plantilla.typ', 'conversor.wasm'], VX = [['package.json', 'package.json'], ['extension.js', 'extension.js'], ['README.md', 'readme.md'], ['LICENSE', 'LICENSE.txt']];
+    const PK = ['typst.toml', 'lib.typ', 'plantilla.typ', 'conversor.wasm'], VX = [['package.json', 'package.json'], ['extension.js', 'extension.js'], ['textos.js', 'textos.js'], ['package.nls.json', 'package.nls.json'], ...['es', 'ca', 'gl', 'eu'].map(l => ['package.nls.es.json', `package.nls.${l}.json`]), ['README.md', 'readme.md'], ['LICENSE', 'LICENSE.txt']];
     const [pk, vx, man, ct, T] = await Promise.all([Promise.all(PK.map(n => get('gpapers/' + n, n.endsWith('.wasm')))), Promise.all(VX.map(([n]) => get('vscode/' + n))), get('vscode/extension.vsixmanifest'), get('vscode/content-types.xml'), Promise.all(['instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'].map(n => get(n)))]);
     const vsix = zipStore([['[Content_Types].xml', ct], ['extension.vsixmanifest', man], ...VX.map(([, as], i) => ['extension/' + as, vx[i]])]);
     const z = zipStore([...PK.map((n, i) => ['GPapersTypst/gpapers/0.1.0/' + n, pk[i]]), ['GPapersTypst/gpapers-typst.vsix', vsix], ...['instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'].map((n, i) => ['GPapersTypst/' + n, T[i]])]);

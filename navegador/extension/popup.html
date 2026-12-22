@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><title>GPaper</title><link rel="stylesheet" href="popup.css"></head>
+<html lang="es"><head><meta charset="utf-8"><title>GPaper</title><link rel="stylesheet" href="popup.css"><script src="i18n.js" data-dict="i18n-en.js"></script></head>
 <body>
 <header>
   <img src="iconos/icono-32.png" alt="" width="22" height="22"><b>GPaper</b>
@@ -93,7 +93,7 @@
   <form id="fGs" class="gsBus"><span aria-hidden="true">🔍</span><input id="iGs" type="search" placeholder="Buscar en Google Scholar" aria-label="Buscar en Google Scholar"></form>
   <div class="gsOpc"><label><select id="gsDesde" aria-label="Desde el año"><option value="">Cualquier año</option></select></label><label><input type="checkbox" id="gsRev"> Solo artículos de revisión</label></div>
   <p id="gsNoFil" class="nota" hidden></p>
-  <details id="gsDonde" class="gsDonde"><summary>Los ☆ se guardan en: <b id="gsDondeT">sin sección</b></summary><div id="gsDondeC"></div></details>
+  <details id="gsDonde" class="gsDonde"><summary>Los ☆ se guardan en: <b id="gsDondeT" translate="no"></b></summary><div id="gsDondeC"></div></details>
   <div id="gsMsg" class="gsMsg"></div>
   <ol id="gsL" class="gsL"></ol>
 </section>
@@ -108,6 +108,7 @@
 <section id="pAjustes" hidden>
   <h2>Ajustes</h2>
   <div id="cuenta" class="cuenta"></div>
+  <label class="campo">Idioma de la extensión<select id="aIdi"><option value="auto">Automático (el del navegador)</option><option value="es">Español</option><option value="en">English</option></select></label>
   <label class="campo">Al guardar, marcar como<select id="aLect"><option value="por_leer">Por leer</option><option value="leyendo">Leyendo</option><option value="leido">Leído</option></select></label>
   <label class="fila"><input type="checkbox" id="aCap" checked> Al guardar una página web, guardar también una captura de la página entera (PDF y PNG)</label>
   <label class="fila"><input type="checkbox" id="aHtml" checked> Al guardar una página web, guardar también el HTML de la página (en un solo archivo, con sus estilos e imágenes, sin scripts)</label>
@@ -128,7 +129,7 @@
   <label class="fila"><input type="checkbox" id="aWebs"> Mostrar en la lista de GPaper las páginas web que guardo</label>
   <p class="small">Apagado, las webs no salen en la lista pero siguen en tu biblioteca y se pueden citar. Se aplica al sincronizar GPaper. <span id="aGpEst"></span></p>
   <h3 id="aGs">Google Scholar</h3>
-  <div class="dos"><label>Idioma<select id="aHl"><option value="es">Español</option><option value="en">English</option><option value="ca">Català</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label>
+  <div class="dos"><label>Idioma de los resultados<select id="aHl"><option value="es">Español</option><option value="en">English</option><option value="ca">Català</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label>
     <label>Resultados por página<select id="aNum"><option value="10">10</option><option value="20">20</option></select></label></div>
   <label class="campo">Enlace para importar cada resultado a<select id="aImp"><option value="">No mostrarlo</option><option>BibTeX</option><option>EndNote</option><option>RefMan</option><option>RefWorks</option></select></label>
   <p class="small">Enlaces de tu biblioteca («Texto completo en…», «Find it@…»): se eligen en Google Scholar y la extensión los muestra igual. <button type="button" id="aLib" class="peq">Elegir mi biblioteca ↗</button></p>
@@ -139,5 +140,5 @@
     <p class="small">Dirección para Google Cloud (opcional, para no tener que entrar cada hora): <code id="aRedir"></code></p></details>
   <div class="pieAj"><a id="aAbrir" href="#">Abrir GPaper ↗</a><button id="bVolver" type="button" class="pri peq">Hecho</button></div>
 </section>
-<script src="iconos.js"></script><script src="comun.js"></script><script src="motor.js"></script><script src="scholar.js"></script><script src="fuentes.js"></script><script src="popup.js"></script>
+<script src="idioma.js"></script><script src="iconos.js"></script><script src="comun.js"></script><script src="motor.js"></script><script src="scholar.js"></script><script src="fuentes.js"></script><script src="popup.js"></script>
 </body></html>

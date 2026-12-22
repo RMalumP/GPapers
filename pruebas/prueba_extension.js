@@ -98,7 +98,7 @@ async function rutas(ctx) {
   const ext = path.join(DIST, 'chrome'); fs.mkdirSync(ext); execSync(`cd ${ext} && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('.')" ${path.join(DIST, 'gpapers-chrome.zip')}`);
   eq('se hacen el .zip de Chrome y el .xpi de Firefox', fs.readdirSync(DIST).filter(f => /\./.test(f)).sort(), ['gpapers-chrome.zip', 'gpapers-firefox.xpi']);
   const mf = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'))), mff = JSON.parse(execSync(`python3 -c "import zipfile,sys; print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())" ${path.join(DIST, 'gpapers-firefox.xpi')}`).toString());
-  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['comun.js', 'motor.js', 'captura.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
+  eq('manifiestos: Chrome con service worker y clave fija; Firefox con scripts e id', [mf.manifest_version, mf.background.service_worker, !!mf.key, mff.background.scripts, mff.browser_specific_settings.gecko.id, 'key' in mff], [3, 'fondo.js', true, ['i18n.js', 'i18n-en.js', 'idioma.js', 'comun.js', 'motor.js', 'captura.js', 'fondo.js'], 'gpapers@rmalump.github.io', false]);
 
   const ctx = await chromium.launchPersistentContext('', {channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], locale: 'es-ES', viewport: {width: 1100, height: 800}, deviceScaleFactor: CAP ? 2 : 1});
   await rutas(ctx);

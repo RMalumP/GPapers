@@ -29,6 +29,7 @@ with sync_playwright() as pw:
         u = r.request.url; path = u.split('/', 3)[3].split('?')[0]
         if u.startswith('http://ext.prueba/'):
             if path == 'motor.js': return r.fulfill(status=200, content_type='application/javascript', body=emp.motor())
+            if path == 'i18n.js': return r.fulfill(status=200, content_type='application/javascript', body=emp.i18n())
             f = EXT / path; tipo = {'.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.png': 'image/png'}.get(f.suffix, 'text/plain')
             return r.fulfill(status=200, content_type=tipo, body=f.read_bytes()) if f.is_file() else r.fulfill(status=404, body='')
         if u.startswith('http://web.prueba/'): return r.fulfill(status=200, content_type='text/html; charset=utf-8', body={'articulo': ARTICULO, 'div': SOLODIV, 'doi': DOI}.get(path, ''))
@@ -40,7 +41,7 @@ with sync_playwright() as pw:
         c = b.new_context(locale='es-ES', viewport={'width': 400, 'height': 600}, device_scale_factor=2 if SHOTS else 1); c.route('**/*', ruta)
         # B28: la versión para leer
         P = c.new_page(); P.on('pageerror', lambda e: errs.append(str(e)))
-        def lee(q): P.goto('http://web.prueba/' + q); P.add_script_tag(path=str(EXT / 'captura.js')); return P.evaluate("capLegible().bloques")
+        def lee(q): P.goto('http://web.prueba/' + q); P.add_script_tag(content='const uiEn = () => false;'); P.add_script_tag(path=str(EXT / 'captura.js')); return P.evaluate("capLegible().bloques")
         B = lee('articulo'); T = [x.get('x', '').strip() for x in B]; L = LARGO.strip()
         eq('B28: el texto suelto de un <div> y de una <section>, en su orden y sin botones ni lo oculto', T[:6], ['Sueño', 'Texto suelto en un div, con enlace.\nOtra línea.', L, 'Cola del div', 'Texto en una sección', L])
         eq('B28: la tabla, con su título, sus cabeceras y las celdas unidas', [(T + [''] * 7)[6], [x.get('filas') for x in B if x['t'] == 'tabla']], ['Tabla 1. Horas', [[[{'x': 'Grupo', 'h': 1, 'c': 1, 'r': 1}, {'x': 'Horas & error', 'h': 1, 'c': 2, 'r': 1}], [{'x': 'A', 'h': 0, 'c': 1, 'r': 1}, {'x': '7 < 8', 'h': 0, 'c': 1, 'r': 1}, {'x': '0,5', 'h': 0, 'c': 1, 'r': 1}]]]])
