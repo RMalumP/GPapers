@@ -2,6 +2,15 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.54.0: el editor no pierde nada al guardar
+
+- **Lo que cambias fuera con el editor abierto se queda**: etiquetas, secciones, bibliografía, lectura, estrellas, relaciones, acciones en bloque, capturas y lo que llega de la extensión, de Word o de Google Drive. Antes, al guardar en el editor del panel derecho volvía lo de antes. Si lo mismo cambia en los dos sitios, gana lo escrito en el editor.
+- **El editor y el visor del panel ya no cuentan como una ventana abierta**: un PDF soltado sobre otra tarjeta va a su paper (antes iba al que estabas editando), la sincronización sigue y responden Ctrl+K y Ctrl+Z.
+- **Borrar un paper con su editor abierto** guarda lo escrito y cierra el editor; antes, al guardar, el paper quedaba en la lista y en la papelera. Si se borró en otro dispositivo, pregunta si recuperarlo.
+- **Salir del editor guarda siempre**: Esc, «atrás» en el móvil, pulsar fuera, la ✕ de la pestaña o cambiar de proyecto. Para no guardar está el botón **Descartar**, con «Deshacer» en el aviso. Cerrar sin haber cambiado nada ya no cuenta como modificación.
+- **Menús**: salen delante de la ventana abierta. Con el teclado salen junto a su botón, se recorren con ↑ ↓ Inicio Fin y, al cerrarlos, el foco vuelve al botón. Esc cierra solo el menú, no la ventana.
+- **«Ordenar por modificación»** ve también la lectura, las estrellas, las etiquetas y las secciones cambiadas desde la lista.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

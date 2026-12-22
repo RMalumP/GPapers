@@ -765,7 +765,7 @@ function annText1(p, L, fmt, ep) {
 }
 async function annCopy(text) {
   try { await navigator.clipboard.writeText(text); }
-  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (document.querySelector('dialog[open]') || document.body).append(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove(); }
+  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (dlgTop() || document.body).append(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove(); }
 }
 function annNoteSet(P, n, L, fmt) {   // la nota «Anotaciones del PDF» de ese PDF (en el paper y, si su ficha está abierta, en el borrador)
   const id = annNoteId(P, n), pf = P[pdfF(n)], ep = isEpub(pf?.name), head = `Anotaciones del ${ep ? 'EPUB' : 'PDF'}${pf?.name ? ' «' + pf.name + '»' : ''}`;

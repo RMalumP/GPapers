@@ -545,10 +545,10 @@ const docMaybe = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'f
 const FDROP = {over: null};
 const fdOver = el => { if (FDROP.over === el) return; FDROP.over?.classList.remove('fover'); FDROP.over = el; el?.classList.add('fover'); };
 const fdClear = () => { fdOver(null); document.body.classList.remove('fdrop', 'fdoc'); document.querySelectorAll('.fover').forEach(x => x.classList.remove('fover')); };
-const fdTarget = e => { const dlg = document.querySelector('dialog[open]'); if (dlg) return dlg.id === 'dlg' && D ? e.target.closest?.('#dlg .pdfrow') || $('#dlg') : undefined; return e.target.closest?.('#list .card[data-id], #list .rw[data-id], #rpIn .rpdcs[data-id]') || null; };   // .rpdcs: los adjuntos de la ficha del panel
+const fdTarget = e => { const top = dlgTop(); if (D && (top?.id === 'dlg' || e.target.closest?.('#dlg'))) return e.target.closest?.('#dlg .pdfrow') || $('#dlg'); if (top) return undefined; return e.target.closest?.('#list .card[data-id], #list .rw[data-id], #rpIn .rpdcs[data-id]') || null; };   // .rpdcs: los adjuntos de la ficha del panel
 document.addEventListener('dragover', e => {
   if (!fileDrag(e)) return; const t = fdTarget(e); if (t === undefined) return;   // otra ventana abierta encima: nada
-  const doc = docDrag(e), may = doc || docMaybe(e), dlg = !!document.querySelector('dialog[open]'); if (t && !may && dlg) return;   // en la ficha solo se sueltan PDF o EPUB
+  const doc = docDrag(e), may = doc || docMaybe(e), dlg = t?.id === 'dlg' || !!t?.classList.contains('pdfrow'); if (dlg && !may) return;   // en la ficha solo se sueltan PDF o EPUB
   e.preventDefault(); e.dataTransfer.dropEffect = may && t ? 'link' : 'copy';
   document.body.classList.toggle('fdoc', doc && !dlg); document.body.classList.toggle('fdrop', !doc && !(may && t) && !dlg);
   fdOver(may ? t : null);

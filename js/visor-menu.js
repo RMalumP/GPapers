@@ -57,7 +57,7 @@ function vwSplitEl() {
   return s;
 }
 function vwNotesHide() { $('#dlg').classList.add('vwhide'); }
-function vwNotesClose(force) { if (!vwDocked()) return; commit(); if (force && vwDocked()) $('#dlg').close(); }   // se guarda al cerrar (como al pulsar fuera de la ficha); si falta el título, avisa y sigue abierto
+function vwNotesClose(force) { if (!vwDocked()) return; commit(); if (force && vwDocked()) dDiscard(); }   // se guarda al cerrar (como al pulsar fuera de la ficha); si falta el título, avisa y sigue abierto (o, si se cierra el visor, «Deshacer» devuelve el borrador)
 function vwUndock() {
   const d = $('#dlg'); if (!d.classList.contains('vwdock')) return;
   d.classList.remove('vwdock', 'vwhide'); document.body.insertBefore(d, VW.dlgNext?.parentNode === document.body ? VW.dlgNext : null); vw$('.vwnb')?.classList.remove('on');
@@ -250,7 +250,7 @@ async function vwDetail() {
    y cierra lo de encima (como su ✕). El visor de PDF tiene su propia entrada (vwOpen). */
 const BK = {on: false};
 const bkWant = () => !VW_TAB && (document.documentElement.classList.contains('mv') || matchMedia('(pointer: coarse)').matches);
-const bkTop = () => [...document.querySelectorAll('dialog[open]')].filter(d => d.id !== 'vw').pop();
+const bkTop = () => (d => d && d.id !== 'vw' ? d : null)(dlgTop());   // solo ventanas: el editor del panel derecho no cuenta
 const bkMenus = () => /\bmv-(dr|mo)\b/.test(document.documentElement.className);
 function bkGuard() { if (!bkWant() || BK.on) return; try { history.pushState({gpG: 1}, ''); BK.on = true; } catch (e) {} }
 (() => { const sm = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { sm.call(this); if (this.id !== 'vw') bkGuard(); }; })();

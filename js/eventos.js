@@ -59,6 +59,9 @@ const ON_VARS = {
   get CU() { return CU; }, get CTS() { return CTS; }, get DP_IGN() { return DP_IGN; }, get ALL_FOLD() { return ALL_FOLD; }, get DATA_FOLD() { return DATA_FOLD; }, get CITE_OPEN() { return CITE_OPEN; },
   get HELP_OPEN() { return HELP_OPEN; }, get CFG_OPEN() { return CFG_OPEN; }, get NOTE_FOLD() { return NOTE_FOLD; }, get ctxClose() { return ctxClose; }, get fmClose() { return fmClose; }, get svSave() { return svSave; }, get syAuto() { return syAuto; },
 };
+/* La ventana modal que está delante, o null. El editor y el visor del panel derecho también son «dialog[open]», pero no tapan nada: no cuentan. */
+(() => { let z = 0; const sm = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { sm.call(this); this._z = ++z; }; })();
+const dlgTop = () => [...document.querySelectorAll('dialog:modal')].sort((a, b) => (a._z || 0) - (b._z || 0)).pop() || null;
 function put(o, k, v, then) { o[k] = v; if (then) then(); }   // asigna y, si se pide, redibuja: put(F,'mode',this.value,render)
 function setHas(S, id, on) { on ? S.add(id) : S.delete(id); uiSoon(); }   // bloques plegables que se recuerdan
 function onEnter(e, fn, ...a) { if (e.key === 'Enter') fn(...a); }

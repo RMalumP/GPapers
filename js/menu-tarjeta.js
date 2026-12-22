@@ -61,7 +61,7 @@ function pmSecHTML() {
     + `<hr><button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones</button></div>`;
 }
 function pmTagsHTML() { TPK = PM; return pmBack('Etiquetas del paper') + tagPickHTML().replace(/^<div class="ctxh">.*?<\/div>/, ''); }
-function pmSet(fn) { const p = pmP(); if (!p || !fn(p)) return; p.modified = new Date().toISOString(); markDirty(); renderPaper(p.id); }
+function pmSet(fn) { const p = pmP(); if (!p || !fn(p)) return; pDone(p, ['reading', 'rating', 'sectionIds']); renderPaper(p.id); }
 function pmRead(k) { pmSet(p => { if (p.reading === k) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[k]}`); p.reading = k; return true; }); pmDraw(); }
 function pmRate(n) { pmSet(p => { const v = p.rating === n ? 0 : n; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }); pmDraw(); }   // la misma estrella otra vez: sin valorar
 function pmSec(sid) {

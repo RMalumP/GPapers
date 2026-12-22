@@ -207,8 +207,8 @@ function rpSecs(p) {
 function rpSecEd(on) { rpEdFlush(); RP.secs = on ? RP.id : ''; rpDraw(true); $('#rpIn button[data-rpk="secs"]')?.focus({preventScroll: true}); }
 function rpSecT(id) {
   rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p || !secById(id)) return; const i = p.sectionIds.indexOf(id);
-  i < 0 ? p.sectionIds.push(id) : p.sectionIds.splice(i, 1); p.modified = new Date().toISOString(); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${secName(id)}`);
-  markDirty(); dSync(p.id, ['sectionIds']); render(); rpDraw(true);
+  i < 0 ? p.sectionIds.push(id) : p.sectionIds.splice(i, 1); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${secName(id)}`);
+  pDone(p, ['sectionIds']); render(); rpDraw(true);
 }
 function rpGen(p, ab) {   // el resumen y las notas generales; si el resumen está dentro de ellas, un solo bloque
   const g = String(p.general || '').trim(), inG = ab?.abs && !ab.note, b = t => `<button class="sm rpeb" data-onclick="rpEd('general')" title="Editar las notas generales aquí mismo">${t}</button>`;
@@ -316,7 +316,7 @@ function rpMenu(e) {
 function rpPrevSet(v) { setCfg('rpPrev', ['top', 'bottom', 'off'].includes(v) ? v : 'top'); rpDraw(true); if ($('#cfg')?.open) drawCfg(); }
 /* ---- El visor de PDF dentro del panel (js/visor.js: VW.dock) ---- */
 /* ---- Solo las notas, en el panel: el editor de la ficha (#dlg) en modo notas, como al lado del PDF (vwNotes, js/visor-menu.js), sin tapar la lista.
-   💾 Guardar (o Esc) guarda y vuelve a la ficha; ✕ cierra sin guardar. */
+   💾 Guardar (o Esc, o la ✕ de la pestaña) guarda y vuelve a la ficha; «Descartar» cierra sin guardar. */
 function rpNotes(id, tab0) {   // tab0: la pestaña del editor ('notes' de entrada; 'all' desde ✎ Editar)
   id = id || RP.id; if (!db.papers.some(x => x.id === id)) return; const d = $('#dlg');
   if (d.open) { if (rpNtOn() && D?.id === id) { rpGo('ed'); rpShow(); if (tab0 && tab0 !== tab) tabSet(tab0); return (d.querySelector('.ned') || d.querySelector('input'))?.focus(); }

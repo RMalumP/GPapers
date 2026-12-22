@@ -4,7 +4,7 @@
 
 /* ===== Papelera ===== */
 function trashPaper(id) {   // el paper sale de la lista pero se guarda en el JSON, con quién lo citaba, hasta que caduque
-  const p = db.papers.find(x => x.id === id); if (!p) return;
+  edDrop(id); const p = db.papers.find(x => x.id === id); if (!p) return;
   const by = db.papers.filter(q => (q.refTo || []).includes(id)).map(q => q.id);
   db.papers = db.papers.filter(x => x.id !== id);
   db.papers.forEach(q => { q.related = (q.related || []).filter(x => x !== id); q.refTo = (q.refTo || []).filter(x => x !== id); });
@@ -122,21 +122,21 @@ async function rmPdfGo(id, pg) {   // el PDF de un paper, en esa página
 const dragIds = id => SEL.has(id) ? [id, ...db.papers.filter(p => p.id !== id && SEL.has(p.id)).map(p => p.id)] : [id];   // al arrastrar un paper seleccionado van todos los seleccionados
 function movePaper(id, from, to) {   // arrastrar un paper de una sección a otra (a '' = Sin sección); si está seleccionado, se mueven todos los seleccionados
   if (from === to) return;
-  const ids = dragIds(id); let n = 0;
+  const ids = dragIds(id), L = [];
   ids.forEach(pid => { const p = db.papers.find(x => x.id === pid); if (!p) return;
     const own = p.sectionIds.filter(secById);   // de dónde sale cada uno: de la sección de origen si está en ella; si no, de su única sección
     const f = pid === id || (from ? own.includes(from) : !own.length) ? from : own.length === 1 ? own[0] : null;
     if (f === to || (f === null && (!to || p.sectionIds.includes(to)))) return;
-    if (f === null) { p.sectionIds.push(to); logChange(p, 'Sección añadida: ' + secName(to)); n++; return; }   // estaba en varias: se le añade la de destino
+    if (f === null) { p.sectionIds.push(to); logChange(p, 'Sección añadida: ' + secName(to)); L.push(p); return; }   // estaba en varias: se le añade la de destino
     p.sectionIds = p.sectionIds.filter(x => x !== f);
     if (to && !p.sectionIds.includes(to)) p.sectionIds.push(to);
     logChange(p, 'Sección: ' + (f ? secName(f) : 'Sin sección') + ' → ' + (to ? secName(to) : 'Sin sección'));
     if (f && to) p.notes.forEach(x => { if (x.sectionId === f) x.sectionId = to; });   // sus notas se mueven con él
-    n++; });
-  if (!n) return; markDirty(); render();
+    L.push(p); });
+  const n = L.length; if (!n) return; pDone(L, ['sectionIds']); render();
   if (ids.length > 1) toast(`${n === 1 ? '1 paper movido' : n + ' papers movidos'} a «${to ? secName(to) : 'Sin sección'}».`, [], 3000);
 }
-function addTag(id, tid) { const p = db.papers.find(x => x.id === id); if (p && !p.tagIds.includes(tid)) { p.tagIds.push(tid); logChange(p, 'Etiqueta añadida: ' + (db.tags.find(t => t.id === tid)?.name || '?')); markDirty(); } render(); }
+function addTag(id, tid) { const p = db.papers.find(x => x.id === id); if (p && !p.tagIds.includes(tid)) { p.tagIds.push(tid); logChange(p, 'Etiqueta añadida: ' + (db.tags.find(t => t.id === tid)?.name || '?')); pDone(p, ['tagIds']); } render(); }
 const clearOver = () => document.querySelectorAll('.over,.insA,.insB').forEach(x => x.classList.remove('over', 'insA', 'insB'));
 document.addEventListener('dragstart', e => {
   const t = e.target.closest?.('.chip[data-tag], .card[draggable=true], .rw[draggable=true]'); if (!t) return;
@@ -174,11 +174,11 @@ $('#side').addEventListener('drop', e => {   // paper -> sección o etiqueta de 
     const d = JSON.parse(e.dataTransfer.getData('application/x-paper')), own = db.papers.find(x => x.id === id)?.sectionIds.filter(secById) || [], one = F.secs.size === 1 ? [...F.secs][0] : '';
     return movePaper(id, d.from || (own.includes(one) ? one : own.length === 1 ? own[0] : ''), sec);
   }
-  const name = sec ? secName(sec) : db.tags.find(x => x.id === tag)?.name || '?'; let n = 0;
+  const name = sec ? secName(sec) : db.tags.find(x => x.id === tag)?.name || '?', L = new Set();
   ids.forEach(pid => { const p = db.papers.find(x => x.id === pid); if (!p) return;
-    if (sec && !p.sectionIds.includes(sec)) { p.sectionIds.push(sec); logChange(p, 'Sección añadida: ' + name); n++; }
-    if (tag && !p.tagIds.includes(tag)) { p.tagIds.push(tag); logChange(p, 'Etiqueta añadida: ' + name); n++; } });
-  if (n) { markDirty(); render(); } toast(n ? `«${name}» añadida a ${n === 1 ? '1 paper' : n + ' papers'}.` : `Ya la tenía${ids.length > 1 ? 'n' : ''}.`, [], 3000);
+    if (sec && !p.sectionIds.includes(sec)) { p.sectionIds.push(sec); logChange(p, 'Sección añadida: ' + name); L.add(p); }
+    if (tag && !p.tagIds.includes(tag)) { p.tagIds.push(tag); logChange(p, 'Etiqueta añadida: ' + name); L.add(p); } });
+  const n = L.size; if (n) { pDone([...L], ['sectionIds', 'tagIds']); render(); } toast(n ? `«${name}» añadida a ${n === 1 ? '1 paper' : n + ' papers'}.` : `Ya la tenía${ids.length > 1 ? 'n' : ''}.`, [], 3000);
 });
 function toggleS(id) { const i = D.sectionIds.indexOf(id); i < 0 ? D.sectionIds.push(id) : D.sectionIds.splice(i, 1); drawD(); }
 /* ---- v40.40: secciones de bibliografía en la ficha: una por paper, en gris; apagadas, solo el botón para crearlas ---- */
@@ -215,7 +215,7 @@ async function keyCopy(kind) {   // copia \cite{clave} o [@clave] y fija la clav
   let k = String(D.key || '').trim(); if (k && !KEY_RX.test(k)) return say('La clave de cita solo admite letras sin tilde, números y _ : . + - (sin espacios).');
   if (k && keysUsed(D.id).has(k.toLowerCase())) return say(`Otro paper ya usa la clave «${k}».`);
   if (!k) k = keyNew(D); D.key = k; const i = $('#dKey'); if (i) i.value = k;
-  const p = db.papers.find(x => x.id === D.id); if (p && p.key !== k) { p.key = k; markDirty(); }
+  const p = db.papers.find(x => x.id === D.id); if (p && p.key !== k) { p.key = k; if (D0?.id === p.id) D0.key = k; markDirty(); }
   const t = kind === 'tex' ? `\\cite{${k}}` : `[@${k}]`; await copyText(t, $('#dlg')); toast(`Copiado: ${t}`, [], 2500);
 }
 function paperFix(p) {   // comprueba y arregla los datos de un paper antes de guardarlo; lo usan el editor (commit) y la ficha del panel (js/panel.js). Devuelve null o {k: campo, msg}
@@ -231,20 +231,81 @@ function paperFix(p) {   // comprueba y arregla los datos de un paper antes de g
   if (p.auKind) { for (const k of Object.keys(p.auKind)) if (!p.authors.includes(k)) delete p.auKind[k]; if (!Object.keys(p.auKind).length) delete p.auKind; }
   return null;
 }
-function dSync(id, ks) {   // un dato cambiado fuera del editor (la ficha, las estrellas, la lectura) pasa también al borrador si ese paper está abierto: si no, al guardar volvería el de antes
-  const p = db.papers.find(x => x.id === id); if (!p || !$('#dlg').open || D?.id !== id || D === p) return;
-  for (const k of ks) if (p[k] === undefined) delete D[k]; else D[k] = structuredClone(p[k]);
-  D.history = structuredClone(p.history || []); drawD();
+function pDone(ps, ks) {   // tras un cambio rápido fuera del editor (lista, menús, arrastrar): fecha de modificación, aviso de cambios y el borrador al día
+  ps = [].concat(ps); const t = new Date().toISOString(); ps.forEach(p => p.modified = t); markDirty(); ps.forEach(p => dSync(p.id, ks));
+}
+/* ---- El borrador (D) y lo que cambia fuera mientras se edita ----
+   D0 es el paper tal como estaba al abrir el editor (o al ponerse al día por última vez); null en un paper nuevo. Con las tres versiones se sabe quién cambió
+   qué: lo cambiado fuera se queda, lo escrito en el editor también y, si los dos cambiaron lo mismo, gana el editor. */
+let D0 = null;
+const dSet = (x, y, z) => {   // listas de ids: lo que añade o quita cada lado
+  if (!x && !y) return undefined; const X = new Set(x || []), Y = new Set(y || []), Z = new Set(z || []);
+  const r = [...X].filter(i => Y.has(i) || !Z.has(i)).concat([...Y].filter(i => !X.has(i) && !Z.has(i))); return r.length || x && y ? r : undefined;
+};
+function dMerge(d, c, b, out = []) {   // d: borrador, c: el paper ahora, b: el de partida; out: campos en los que manda lo de fuera (acaba de cambiarse ahí)
+  const mine = k => !out.includes(k), sub = Object.fromEntries(out.map(k => [k, (x, y, z, h) => syVal(x, y, z, h, false)]));
+  for (const k of ['tagIds', 'sectionIds', 'related', 'refTo', 'relNo']) sub[k] = dSet;
+  sub.notes = syLst(syGen); sub.shots = syLst(syGen, s => s.key); sub.relMeta = syMap(); sub.cites = (x, y, z, h) => syObj(x, y, h ? z || {} : null, true);
+  sub.pdf = syPdf(mine('pdf')); sub.pdf2 = syPdf(mine('pdf2')); sub.history = sub.modified = (x, y) => y;
+  return structuredClone(syObj(d, c, b, true, sub));
+}
+function dPut(o) { for (const k of Object.keys(D)) if (!(k in o)) delete D[k]; Object.assign(D, o); }   // sin cambiar de objeto: otros sitios tienen D a mano
+const dSame = () => !!D0 && [...new Set([...Object.keys(D), ...Object.keys(D0)])].every(k => k === 'modified' || k === 'history' || syS(D[k] ?? null) === syS(D0[k] ?? null));   // ¿sin nada que guardar?
+const dBlank = () => !D0 && !D.title.trim() && !D.authors.length && !D.url && !D.doi && !D.notes.length && !D.general && !D.pdf && !D.pdf2;   // paper nuevo en el que no se ha escrito nada
+function dSync(id, ks = []) {   // un dato cambiado fuera del editor (la ficha, la lista) pasa también al borrador si ese paper está abierto; ks: los campos que se acaban de cambiar
+  if (D?.id !== id || !$('#dlg').open) return; const p = db.papers.find(x => x.id === id); if (!p || D === p) return;
+  if (D0?.id === id) { dPut(dMerge(D, p, D0, ks)); D0 = structuredClone(p); }
+  else { for (const k of ks) if (p[k] === undefined) delete D[k]; else D[k] = structuredClone(p[k]); D.history = structuredClone(p.history || []); }
+  drawD();
+}
+function dRebase() {   // la biblioteca entera ha cambiado (Google Drive, deshacer). Mientras se escribe en el editor no se repinta: commit() lo junta igual
+  const a = document.activeElement; if (!D0 || !$('#dlg').open || $('#dlg').contains(a) && a.matches('input, textarea, select, [contenteditable]')) return;
+  dSync(D.id);
+}
+function pendPut() {   // enlaces a archivos de este navegador elegidos en el borrador (imagen y PDF)
+  if (PEND.has(D.id)) idb('readwrite', st => st.put(PEND.get(D.id), 'img:' + D.id)).catch(() => {});
+  for (const n of PDF_N) { const k = pdfKey(D.id, n); if (PEND_PDF.has(k)) idb('readwrite', st => st.put(PEND_PDF.get(k), 'pdf:' + k)).catch(() => {}); }
+}
+/* Salir del editor guarda, se salga como se salga (Esc, «atrás», pulsar fuera, la ✕ de la pestaña, otro paper, otro proyecto). Para no guardar está «Descartar». */
+function dExit() { dBlank() ? $('#dlg').close() : commit(); }
+function edLeave() { if ($('#dlg').open) dExit(); return !$('#dlg').open; }   // false: no se puede guardar aún (falta el título…) y el editor sigue abierto
+function edDrop(id) {   // el paper va a la papelera con su editor abierto: lo escrito se guarda en él y el editor se cierra
+  if (!$('#dlg').open || D?.id !== id || !db.papers.some(p => p.id === id)) return;
+  for (let bad, n = 3; D0 && n-- && (bad = paperFix(D));) D[bad.k] = structuredClone(D0[bad.k]);   // un dato que no vale (el título vacío) vuelve a ser el de antes
+  if (!dSame()) { commit(); recFlush(); lastRecAt = 0; }   // en su propio paso: «Deshacer» devuelve el paper con lo escrito
+  if ($('#dlg').open) $('#dlg').close();
+}
+function dDiscard() {   // «Descartar»: cierra sin guardar; se puede deshacer
+  const c = $('#dlg').classList, S = {d: D, b: D0, tab, at: c.contains('rpdock') ? 'rp' : c.contains('vwdock') ? 'vw' : ''}, had = !(D0 ? dSame() : dBlank()), pj = PJ.cur;
+  $('#dlg').close(); if (had) toast('Cambios descartados.', [{t: 'Deshacer', fn: () => PJ.cur === pj && dBack(S)}], 8000);
+}
+function dBack(S) {   // vuelve a abrir un borrador descartado, donde estaba
+  if (!edLeave()) return;
+  setTimeout(() => {   // cuando el editor que hubiera abierto ya ha vuelto a su sitio
+    const live = db.papers.some(p => p.id === S.d.id);
+    if (live && S.at === 'rp' && rpCan()) rpNotes(S.d.id, S.tab); else if (live && S.at === 'vw' && VW.open && vwPaper()?.id === S.d.id) vwNotes();
+    D = S.d; D0 = S.b; tab = S.tab; drawD(); if (!$('#dlg').open) $('#dlg').showModal();
+  });
+}
+let GONE_ASK = false;
+async function dGone() {   // al guardar, el paper ya no está en la lista (se borró en otro dispositivo, o al deshacer)
+  if (GONE_ASK) return; if (dSame()) return $('#dlg').close(); const id = D.id; GONE_ASK = true; let ok = false;
+  try { ok = await askOk('Este paper se ha borrado mientras lo editabas. ¿Recuperarlo con lo que has escrito?', {ok: 'Recuperar', no: 'Descartar lo escrito'}); } finally { GONE_ASK = false; }
+  if (!$('#dlg').open || D?.id !== id) return; if (!ok) return dDiscard();
+  if (!db.papers.some(p => p.id === id)) { if (!db.trash.some(t => t.paper.id === id)) db.trash.push({paper: structuredClone(D0), at: new Date().toISOString(), by: []}); trashRestore(id); }
+  commit();
 }
 function commit() {
+  const i = db.papers.findIndex(p => p.id === D.id), old = i < 0 ? null : db.papers[i], base = D0?.id === D.id ? D0 : null;
+  if (!old && base) return void dGone();
+  if (old && base && dSame()) { pendPut(); return $('#dlg').close(); }   // sin cambios: no cuenta como modificación
   const bad = paperFix(D); if (bad) { if (bad.k !== 'url') { tab = 'data'; drawD(); } return say(bad.msg); }
+  if (old && base && old !== D) dPut(dMerge(D, old, base));   // con lo que haya cambiado fuera
   if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // sin secciones de bibliografía borradas mientras estaba abierta
   D.modified = new Date().toISOString();
-  const i = db.papers.findIndex(p => p.id === D.id), old = i < 0 ? null : db.papers[i];
   logChange(D, ...(old ? diffPaper(old, D) : ['Creado']));
-  if (PEND.has(D.id)) idb('readwrite', st => st.put(PEND.get(D.id), 'img:' + D.id)).catch(() => {});
-  for (const n of PDF_N) { const k = pdfKey(D.id, n);   // enlaces de los PDF en este navegador
-    if (PEND_PDF.has(k)) idb('readwrite', st => st.put(PEND_PDF.get(k), 'pdf:' + k)).catch(() => {});
+  pendPut();
+  for (const n of PDF_N) { const k = pdfKey(D.id, n);
     if (!D[pdfF(n)]) pdfForget(k); else if (old && old[pdfF(n)]?.name !== D[pdfF(n)].name) covForget(k); }   // otro PDF: su portada se vuelve a sacar
   syncRelated(old ? old.related : [], D); rmPrune(D);
   if (i < 0 && !D.bibIds) bibRulesApply([D]);   // un paper nuevo sin sección de bibliografía, por las reglas

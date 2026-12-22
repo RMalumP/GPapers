@@ -254,6 +254,6 @@ function redo() { recFlush(); if (REDO.length) { UNDO.push(snapDb()); restore(RE
 function restore(json) {
   const rl = db.readLog; db = unsnap(json); if (rl) db.readLog = rl; else delete db.readLog; lastSnap = json; lastRecAt = 0; syncTypes(db.settings.customTypes); syncStyles(db.settings.customStyles, db.settings.export);   // deshacer no borra lo leído (estadísticas)
   for (const id of [...SEL]) if (!db.papers.some(p => p.id === id)) SEL.delete(id);
-  dirty = true; applySettings(); render(); if ($('#cfg').open) drawCfg(); touch();
+  dirty = true; applySettings(); render(); dRebase(); if ($('#cfg').open) drawCfg(); touch();
 }
 window.onbeforeunload = e => dirty ? (e.preventDefault(), '') : undefined;

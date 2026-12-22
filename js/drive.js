@@ -491,7 +491,7 @@ async function syGc(tok, files, idx) {   // archivos de proyectos borrados: los 
 }
 
 /* ---- Una vuelta de sincronización ---- */
-const syBlocked = () => [...document.querySelectorAll('dialog[open]')].some(d => !['help', 'pv', 'sy', 'cr', 'vw', 'dlw', 'sh'].includes(d.id));   // ventanas que editan datos: no se les cambia nada debajo
+const syBlocked = () => [...document.querySelectorAll('dialog:modal')].some(d => !['help', 'pv', 'sy', 'cr', 'vw', 'dlw', 'sh'].includes(d.id));   // ventanas que editan datos: no se les cambia nada debajo. El editor del panel no para nada: al guardar junta lo que haya llegado (dMerge, js/relaciones.js)
 const syTrivial = () => !db.papers.length && !db.trash.length || path === 'ejemplo_papers.json' && !dirty;   // aquí solo está el ejemplo: manda Drive sin preguntar
 async function syOnce(inter) {
   const id = PJ.cur, N = syNames(id); await SY_BG.get(id);   // si se estaba subiendo en segundo plano, se espera
@@ -625,7 +625,7 @@ function syApply(m, replace) {   // pone en la app lo que llega de Drive (se pue
     db = validate(syUntok(structuredClone(m))); DB_REV++; db.papers.forEach(p => p.history = hist.get(p.id) || []);
     if (replace) { path = null; handle = null; if (pjCur().name === 'Ejemplo' || pjCur().name === 'Example') { pjCur().name = typeof isEn === 'function' && isEn() ? 'My library' : 'Mi biblioteca'; pjShow(); } }   // se sustituyó por la de Drive: el archivo abierto no se toca
     for (const id of [...SEL]) if (!db.papers.some(p => p.id === id)) SEL.delete(id);
-    record(); dirty = true; applySettings(); render(); hdr(); sessionSoon();
+    record(); dirty = true; applySettings(); render(); dRebase(); hdr(); sessionSoon();
     if (auto && handle) { clearTimeout(timer); timer = setTimeout(() => save(false), 1000); }   // autoguardado del archivo: también recibe los cambios
   } finally { SY.applying = false; }
 }

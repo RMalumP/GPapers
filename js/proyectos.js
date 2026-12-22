@@ -20,6 +20,7 @@ function psOpen(one) {
 }
 async function psGo(tid) {
   const mode = document.querySelector('#ps input[name=psm]:checked')?.value || 'copy', ids = (PS_ONE ? [PS_ONE] : [...SEL]).filter(id => db.papers.some(p => p.id === id)), tp = PJ.list.find(p => p.id === tid);
+  if (D && ids.includes(D.id) && !edLeave()) return;   // si está abierto en el editor, se lleva lo escrito
   const rec = await idb('readonly', st => st.get('proj:' + tid)).catch(() => null); let d; try { d = await projData(rec); if (!d) throw 0; } catch (e) { return say('No se pudo leer el proyecto de destino.'); }
   const src = ids.map(id => structuredClone(db.papers.find(p => p.id === id))), srcTags = new Map(db.tags.map(t => [t.id, t])), srcSecs = new Map(db.sections.map(s => [s.id, s])), srcBib = new Map(bibL().map(s => [s.id, s]));
   const low = s => String(s).trim().toLowerCase(), tagMap = new Map(), secMap = new Map(), have = new Set(d.papers.map(p => p.id).concat(d.trash.map(t => t.paper.id)));
@@ -138,6 +139,7 @@ async function pjLoad(id, text, file, h) {   // abre un proyecto: su copia de tr
     if (text == null) await syBaseSet(syNames(id), null); }   // sin copia de trabajo (o ilegible): lo que se abre no es lo último sincronizado; así Drive no entiende que se han borrado los papers
   if (bad && r != null) await idb('readwrite', st => st.put(r, 'projbad:' + id)).catch(() => {});   // la copia ilegible se aparta, no se pisa
   if (text == null || !d.settings) d.settings = structuredClone(db.settings);
+  if ($('#dlg').open) $('#dlg').close();   // el borrador es del proyecto que se deja (antes de llegar aquí ya se ha guardado: edLeave)
   PJ.cur = id; pjShow();
   if (PJ.left && PJ.left !== id) { const l = PJ.left; setTimeout(() => syStoredSoon(l), 50); } PJ.left = null;
   if (!await loadText(JSON.stringify(d), text != null ? file : r && typeof r.path === 'string' ? r.path : null, true))
@@ -153,11 +155,12 @@ async function pjLoad(id, text, file, h) {   // abre un proyecto: su copia de tr
 async function pjOpen(id) {   // cambiar de proyecto (menú ▾ de la cabecera)
   ctxClose(); const p = PJ.list.find(x => x.id === id); if (!p || id === PJ.cur) return;
   if (p.remote && !syOn()) return toast('Este proyecto está en Google Drive: conecta 🔄 para abrirlo.');
+  if (!edLeave()) return;
   await pjLeave(); await SY_BG.get(id); await pjLoad(id);   // si aún se estaba subiendo, se espera a que acabe
   toast(`Proyecto «${p.name}»${p.remote ? ': descargando de Google Drive…' : ''}`, [], 2500);
 }
 async function pjNew() {
-  ctxClose(); await pjLeave();
+  ctxClose(); if (!edLeave()) return; await pjLeave();
   const id = uid(); PJ.list.push({id, name: pjUnique('Proyecto nuevo'), created: new Date().toISOString()});
   await pjLoad(id); pjEdit();
 }
@@ -165,6 +168,7 @@ function pjEdit() { const i = $('#pjName'); i.focus(); i.select(); }
 async function pjOpenFile(text, name, h) {   // un archivo JSON se abre como proyecto: el suyo si ya lo es; si no, uno nuevo con el nombre del archivo
   try { validate(JSON.parse(text)); } catch (e) { say('Archivo no válido (se mantienen los datos actuales): ' + e.message); return false; }
   finally { syncTypes(db.settings.customTypes); syncStyles(db.settings.customStyles, db.settings.export); }   // validate() cambia los tipos y estilos globales
+  if (!edLeave()) return false;
   const d = JSON.parse(text), ex = PJ.list.length === 1 && path === 'ejemplo_papers.json' && !dirty;   // solo está el ejemplo sin tocar: el archivo ocupa su lugar, con sus ajustes
   let id = ex ? PJ.cur : null;
   if (!id) for (const p of PJ.list) {

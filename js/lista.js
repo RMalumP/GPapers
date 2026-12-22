@@ -354,7 +354,7 @@ document.addEventListener('paste', e => {
 const starsHTML = p => `<span class="stv${p.rating ? '' : ' none'}" data-oncontextmenu="starMenu(event,'${p.id}')" title="Valoración ${p.rating} de 5 · Clic derecho: cambiar">${'★'.repeat(p.rating)}${'☆'.repeat(5 - p.rating)}</span>`;
 const rdHTML = p => `<span class="rd"><button class="rst" style="--c:${READ_C[p.reading]}" title="Clic: cambiar el estado de lectura" data-onclick="cycleRead('${p.id}')">${READ[p.reading]}</button>${starsHTML(p)}</span>`;
 function starMenu(e, id) { ctxShow(e, '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => `<button data-onclick="setRating('${id}',${n})">${n ? '★'.repeat(n) + '☆'.repeat(5 - n) : 'Sin valorar'}</button>`).join('')); }
-function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; markDirty(); dSync(id, ['rating']); renderPaper(id); }
+function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; pDone(p, ['rating']); renderPaper(id); }
 const citB = p => { if (!p.cited) return ''; const W = wcOf(p.id), n = W.reduce((s, x) => s + x.n, 0);   // v40.12; con las veces que lo citas en Word
   return `<span class="citd" title="Citado en tu trabajo (desde el ${esc(p.cited)})${W.length ? ' · ' + esc(W.map(x => `${x.doc}: ${x.n} ${x.n === 1 ? 'vez' : 'veces'}`).join(' · ')) : ''}">❝${n ? ' ' + n : ''}</span> `; };
 const retrB = p => citB(p) + (p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '');   // v40
@@ -596,10 +596,16 @@ function tagsAll() { F.tags.clear(); F.exTags.clear(); F.noTag = false; render()
 function noTagF() { F.noTag = !F.noTag; if (F.noTag) F.tags.clear(); render(); }
 function ctxShow(e, html) {   // menú contextual genérico
   e.preventDefault(); e.stopPropagation(); let m = $('#ctx'); if (!m) { m = document.createElement('div'); m.id = 'ctx'; }
-  (document.querySelector('dialog[open]') || document.body).appendChild(m);   // dentro de una ventana abierta, para que se vea por encima
+  const b = e.target?.closest?.('button, [role="button"], [data-onclick], [data-oncontextmenu]') || null, kb = !!b && !e.clientX && !e.clientY, r = kb && b.getBoundingClientRect();   // con Intro o Espacio no hay posición del ratón: se usa la del botón
+  if (!m.contains(b)) CTX_BACK = kb ? b : null;
+  (dlgTop() || document.body).appendChild(m);   // dentro de la ventana de delante, para que se vea por encima
   m.className = ''; m.removeAttribute('data-mvf'); m.innerHTML = html; m.hidden = false;
-  m.style.left = Math.max(0, Math.min(e.clientX, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(0, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+  const h = m.offsetHeight, x = kb ? r.left : e.clientX, y = !kb ? e.clientY : r.bottom + 4 + h > innerHeight - 8 && r.top - 4 - h >= 8 ? r.top - 4 - h : r.bottom + 4;   // bajo el botón; si no cabe, encima
+  m.style.left = Math.max(0, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(0, Math.min(y, innerHeight - h - 8)) + 'px';
+  if (kb) ctxItems()[0]?.focus({preventScroll: true});
 }
+let CTX_BACK = null;   // el botón que abrió el menú con el teclado: al cerrarlo recupera el foco
+const ctxItems = () => [...document.querySelectorAll('#ctx button, #ctx input, #ctx select, #ctx a[href], #ctx [role="button"]')].filter(x => !x.disabled && x.offsetParent);
 const tick = on => on ? '✓ ' : '\u2003';
 function modeMenu(e) { ctxShow(e, '<div class="ctxh">Combinar varias etiquetas</div>' + [['any', 'Al menos una'], ['all', 'Todas']].map(([k, v]) => `<button data-onclick="ctxClose();put(F,'mode','${k}',render)">${tick(F.mode === k)}${v}</button>`).join('')
   + `<hr><div class="ctxh">Etiquetas de las notas</div><button data-onclick="ctxClose();ntagsShowSet(${!ntagsShow()})">${tick(ntagsShow())}Mostrarlas aquí también</button>`); }
@@ -620,14 +626,24 @@ function tagPickHTML() {
 function tagPickQ(v) { const q = norm(v); document.querySelectorAll('#ctx .tpkc .chip').forEach(c => { c.hidden = !!q && !norm(c.textContent).includes(q); }); }
 function tagPickT(tid) {
   const p = db.papers.find(x => x.id === TPK), t = tagById(tid); if (!p || !t) return;
-  const i = p.tagIds.indexOf(tid); i < 0 ? p.tagIds.push(tid) : p.tagIds.splice(i, 1); logChange(p, `Etiqueta ${i < 0 ? 'añadida' : 'quitada'}: ${t.name}`); markDirty();
+  const i = p.tagIds.indexOf(tid); i < 0 ? p.tagIds.push(tid) : p.tagIds.splice(i, 1); logChange(p, `Etiqueta ${i < 0 ? 'añadida' : 'quitada'}: ${t.name}`); pDone(p, ['tagIds']);
   F.tags.size ? render() : renderPaper(p.id);
   const c = document.querySelector(`#ctx.tpk .tpkc .chip[data-onclick="tagPickT('${tid}')"]`); if (c) c.classList.toggle('on', i < 0);   // el menú sigue abierto (y la búsqueda, como estaba)
 }
-function delTagFrom(pid, tid) { const p = db.papers.find(x => x.id === pid); if (p) { p.tagIds = p.tagIds.filter(x => x !== tid); logChange(p, 'Etiqueta quitada: ' + (db.tags.find(t => t.id === tid)?.name || '?')); } ctxClose(); markDirty(); F.tags.size ? render() : renderPaper(pid); }
-const ctxClose = () => { const m = $('#ctx'); if (m) { m.hidden = true; document.body.appendChild(m); } };
+function delTagFrom(pid, tid) { const p = db.papers.find(x => x.id === pid); if (p) { p.tagIds = p.tagIds.filter(x => x !== tid); logChange(p, 'Etiqueta quitada: ' + (db.tags.find(t => t.id === tid)?.name || '?')); pDone(p, ['tagIds']); } ctxClose(); F.tags.size ? render() : renderPaper(pid); }
+const ctxClose = () => {
+  const m = $('#ctx'); if (!m) return; const b = CTX_BACK, had = !m.hidden && (m.contains(document.activeElement) || document.activeElement === document.body);
+  CTX_BACK = null; m.hidden = true; document.body.appendChild(m); if (!b || !had) return;
+  const back = () => (b.isConnected ? b : document.querySelector(`[data-onclick="${CSS.escape(b.dataset.onclick || '')}"]`))?.focus({preventScroll: true});
+  back(); setTimeout(() => { if (document.activeElement === document.body) back(); });   // la opción puede haber repintado la tarjeta: el foco va al mismo botón, ya nuevo
+};
+document.addEventListener('keydown', e => {   // ↑ ↓ Inicio Fin: recorrer el menú abierto
+  const m = $('#ctx'), t = e.target; if (!m || m.hidden || !m.contains(t) || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || t.tagName === 'SELECT' || t.tagName === 'INPUT' && (/^(Home|End)$/.test(e.key) || /^(number|range)$/.test(t.type))) return;
+  const L = ctxItems(), i = L.indexOf(t); if (!L.length) return; e.preventDefault(); e.stopPropagation();
+  L[e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length].focus();
+}, true);
 document.addEventListener('click', e => { if (!e.target.closest('#ctx')) ctxClose(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { ctxClose(); fmClose(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#ctx') && !$('#ctx').hidden) e.preventDefault(); ctxClose(); fmClose(); } });   // con un menú abierto, Esc cierra solo el menú, no la ventana de debajo
 const fmClose = () => { $('#fmenu').hidden = true; $('#fmBtn').setAttribute('aria-expanded', 'false'); };   // menú «Archivo» de la cabecera
 function fmToggle(e) { e.stopPropagation(); const m = $('#fmenu'), open = m.hidden; ctxClose(); m.hidden = !open; $('#fmBtn').setAttribute('aria-expanded', String(open)); }
 document.addEventListener('click', e => { if (!e.target.closest('.fm')) fmClose(); });
@@ -672,7 +688,7 @@ function sbGroup(g) {   // con la barra plegada, pulsar un icono la despliega en
   if (g === 'search' && !el.classList.contains('fold')) $('#q').focus();
   uiSoon();
 }
-function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); markDirty(); dSync(id, ['reading']); renderPaper(id); }
+function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); pDone(p, ['reading']); renderPaper(id); }
 function setRead(k) { F.read = k; render(); }
 function citedF(v) { F.cited = F.cited === v ? '' : v; render(); }
 function svOpenF() { svOpen(F.secs.size === 1 ? sec1() : ''); }   // «📄 Notas» de Filtros: las de la sección elegida (con varias o ninguna, todas)
@@ -688,7 +704,7 @@ function bibMenu(e, id) {   // cambiar la sección de bibliografía desde la lis
   ctxShow(e, '<div class="ctxh">Sección de bibliografía</div>' + [{id: '', name: 'Ninguna'}, ...bibL()].map(s => `<button data-onclick="ctxClose();bibSetP('${id}','${s.id}')">${tick(s.id === cur)}${esc(s.name)}</button>`).join('') + `<hr><button data-onclick="ctxClose();openMg('bibSecs')">✎ Gestionar</button>`);
 }
 function bibSetP(id, sid, quiet) { const p = db.papers.find(x => x.id === id); if (!p || (bibOf(p)?.id || '') === sid) return false; const a = bibOf(p)?.name || 'ninguna', b = bibL().find(s => s.id === sid);
-  if (b) p.bibIds = [sid]; else delete p.bibIds; logChange(p, `Bibliografía: ${a} → ${b?.name || 'ninguna'}`); p.modified = new Date().toISOString(); if (!quiet) { markDirty(); render(); } return true; }
+  if (b) p.bibIds = [sid]; else delete p.bibIds; logChange(p, `Bibliografía: ${a} → ${b?.name || 'ninguna'}`); if (!quiet) { pDone(p, ['bibIds']); render(); } return true; }
 function noSecF() { F.noSec = !F.noSec; F.secs.clear(); render(); }
 function toggleSel(id) { SEL.has(id) ? SEL.delete(id) : SEL.add(id);   // solo cambian la casilla, la barra de selección y el contador
   const c = $(`#list [data-id="${id}"] input[type=checkbox]`); if (c) c.checked = SEL.has(id); selDraw(); }
@@ -730,8 +746,8 @@ function selCls(f, id) { const S = selPapers(), add = !S.every(p => p[f].include
 const selPapers = () => db.papers.filter(p => SEL.has(p.id));
 const nPap = n => n === 1 ? '1 paper' : n + ' papers';
 function bulkDo(fn, msg, keep) {   // keep: desde el panel de ☑, que se queda abierto
-  if (!keep) ctxClose(); let n = 0; selPapers().forEach(p => { if (fn(p)) { n++; p.modified = new Date().toISOString(); } });
-  if (n) { markDirty(); render(); }
+  if (!keep) ctxClose(); const L = selPapers().filter(p => fn(p)), n = L.length;
+  if (n) { pDone(L, ['reading', 'rating', 'cited', 'tagIds', 'sectionIds', 'bibIds']); render(); }
   toast(n ? msg(n) : 'No había nada que cambiar.', n ? [{t: 'Deshacer', fn: undo}] : [], 5000); if (keep) selRedraw();
 }
 function bulkRead(v, keep) { bulkDo(p => { if (p.reading === v) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[v]}`); p.reading = v; return true; }, n => `${nPap(n)}: «${READ[v]}».`, keep); }
@@ -739,7 +755,7 @@ function bulkRate(v, keep) { bulkDo(p => { if (p.rating === v) return false; log
 function bulkCited(on, keep) { const d = new Date().toISOString().slice(0, 10); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
 function bulkBib(sid, ids, keep) {   // a una sección de bibliografía (o a ninguna) los elegidos, o los ids que se arrastran a la barra
   const s = bibL().find(x => x.id === sid), name = s?.name || 'ninguna';
-  if (ids) { let n = 0; ids.forEach(id => { if (bibSetP(id, sid, true)) n++; }); if (n) { markDirty(); render(); } return toast(n ? `${nPap(n)} en «${name}».` : 'Ya estaban ahí.', n ? [{t: 'Deshacer', fn: undo}] : [], 4000); }
+  if (ids) { const L = ids.filter(id => bibSetP(id, sid, true)), n = L.length; if (n) { pDone(db.papers.filter(p => L.includes(p.id)), ['bibIds']); render(); } return toast(n ? `${nPap(n)} en «${name}».` : 'Ya estaban ahí.', n ? [{t: 'Deshacer', fn: undo}] : [], 4000); }
   bulkDo(p => bibSetP(p.id, sid, true), n => `${nPap(n)} en «${name}».`, keep);
 }
 function bulkList(f, id, add, name, what, keep) {
@@ -750,7 +766,7 @@ function bulkTag(id, add, keep) { bulkList('tagIds', id, add, tagById(id)?.name 
 function bulkSec(id, add, keep) { bulkList('sectionIds', id, add, secById(id)?.name || '?', 'Sección', keep); }
 function bulkTrash() {
   ctxClose(); const ids = [...SEL].filter(id => db.papers.some(p => p.id === id)); if (!ids.length) return;
-  ids.forEach(trashPaper); SEL.clear(); markDirty(); render();
+  ids.forEach(edDrop); ids.forEach(trashPaper); SEL.clear(); markDirty(); render();
   toast(`${nPap(ids.length)} a la papelera (se guardan ${TRASH_DAYS} días).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 /* ===== Exportar (texto, BibTeX, RIS, Word) y bibliografía ordenada ===== */
@@ -950,7 +966,7 @@ document.querySelectorAll('dialog:not(#dlg)').forEach(d => {   // todas las vent
 });
 function delPaper(id) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
-  lastRecAt = 0; trashPaper(id); SEL.delete(id); markDirty(); render();   // sin preguntar: se puede deshacer desde el aviso o la papelera
+  edDrop(id); lastRecAt = 0; trashPaper(id); SEL.delete(id); markDirty(); render();   // sin preguntar: se puede deshacer desde el aviso o la papelera
   toast(`«${shortTxt(p.alias || p.title)}» a la papelera (se guarda ${TRASH_DAYS} días).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 /* ---- Teclado en la lista: ↑/↓ (o j/k) para moverse, Intro para abrir, Espacio para seleccionar, Supr para la papelera, Esc para soltar ---- */

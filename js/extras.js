@@ -121,6 +121,7 @@ function dpGroups() {
 }
 const dpEmpty = v => v == null || v === '' || v === false || v === 'auto' || (Array.isArray(v) && !v.length);
 function dpMerge(keepId, ids) {
+  ids.forEach(i => i !== keepId && edDrop(i));   // si uno de los que se van está abierto en el editor, antes se guarda y se cierra
   const k = db.papers.find(p => p.id === keepId), gone = ids.filter(i => i !== keepId).map(i => db.papers.find(p => p.id === i)).filter(Boolean); if (!k) return;
   const SKIP = new Set(['id', 'history', 'created', 'modified', 'notes', 'tagIds', 'sectionIds', 'bibIds', 'related', 'refTo', 'cites', 'general', 'rating', 'reading']), G = new Set(gone.map(q => q.id)), uniq = a => [...new Set(a)], moved = [];
   for (const q of gone) {
@@ -222,7 +223,7 @@ function contInfo() {   // {p, n, pf, ep, pg, of, left} del último documento, s
   return {p, n: c.n, pf, ep, pg, of, left};
 }
 function contDraw() {
-  const el = $('#cont'); if (!el) return; const i = !document.querySelector('dialog[open]') && contInfo(); el.hidden = !i; if (!i) return;
+  const el = $('#cont'); if (!el) return; const i = !dlgTop() && contInfo(); el.hidden = !i; if (!i) return;
   const where = i.ep ? `cap. ${i.pg}` : `p. ${i.pg}${i.of ? ` de ${i.of}` : ''}`;
   el.innerHTML = `<button class="cmain" data-onclick="contRead()" title="Abrir donde lo dejaste">${i.ep ? '📘' : '📖'} <span>Seguir leyendo</span> <b>${esc(shortTxt(i.p.alias || i.p.title))}</b> <small>${where}${i.left ? ' · ' + i.left : ''}</small></button><button class="cx" data-onclick="contOff()" title="Ocultar hasta que abras otro documento" aria-label="Ocultar">✕</button>`;
 }

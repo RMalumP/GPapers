@@ -20,7 +20,7 @@ document.addEventListener('keydown', e => {
   const inText = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   // Dentro de campos de texto o con una ventana abierta, solo funciona Guardar; lo demás es el comportamiento nativo (p. ej. Ctrl+Z en una nota)
   if (act === 'palette' && !inText && typeof rdOpen === 'function' && rdOpen() && !$('#cmdk').open) { e.preventDefault(); return vfOn('cmdk') ? cmdOpen(true) : undefined; }   // en el visor: sus órdenes
-  if (act !== 'save' && (inText || document.querySelector('dialog[open]') && !act.startsWith('ui'))) return;   // el tamaño del texto también con una ventana o el visor abiertos
+  if (act !== 'save' && (inText || (dlgTop() || e.target.closest?.('#vw')) && !act.startsWith('ui'))) return;   // el tamaño del texto también con una ventana o el visor abiertos
   e.preventDefault(); SC_ACT[act]();
 });
 window.addEventListener('keydown', e => {   // modo grabación: captura la siguiente combinación antes que el resto de atajos

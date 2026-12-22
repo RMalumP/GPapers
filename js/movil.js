@@ -116,7 +116,7 @@ function mvBuild() {
     <button data-mv="more"><span class="ic">⋯</span><span>Más</span></button></div></nav>`);
   mvSearchDock(); document.documentElement.classList.add('mvb');   // ya montada: se puede enseñar (ver movil.css)
 
-  const act = {dx: () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d && d.dispatchEvent(new Event('cancel', {cancelable: true}))) d.close(); }, close: mvClose, filt: mvFilters, cfg: () => { mvClose(); openCfg(); }, more: () => mvMore(), new: () => { mvClose(); openPaper(); }, exp: () => { mvClose(); openEx(); }, imp: mvImport, ib: mvInbox, top: () => { mvClose(); scrollTo({top: 0, behavior: 'smooth'}); }};
+  const act = {dx: () => { const d = dlgTop(); if (d && d.dispatchEvent(new Event('cancel', {cancelable: true}))) d.close(); }, close: mvClose, filt: mvFilters, cfg: () => { mvClose(); openCfg(); }, more: () => mvMore(), new: () => { mvClose(); openPaper(); }, exp: () => { mvClose(); openEx(); }, imp: mvImport, ib: mvInbox, top: () => { mvClose(); scrollTo({top: 0, behavior: 'smooth'}); }};
   document.addEventListener('click', e => {
     if (!mvOn()) return;
     const b = e.target.closest('[data-mv]'); if (b) { act[b.dataset.mv]?.(); return; }
@@ -125,7 +125,7 @@ function mvBuild() {
     // en el menú ⋯, cualquier acción lo cierra (salvo la casilla de autoguardado)
     if (e.target.closest('#mvHdrRow button') && !e.target.closest('#fmBtn')) setTimeout(() => mvMore(false));
     // en el panel lateral, lo que abre una ventana cierra el panel
-    if (e.target.closest('#side')) setTimeout(() => { if (mv$('dialog[open]')) mvDrawer(false); mvCount(); });
+    if (e.target.closest('#side')) setTimeout(() => { if (dlgTop()) mvDrawer(false); mvCount(); });
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && mvOn()) mvClose(); });
   // tocar la miniatura de un paper la amplía en una ventana emergente; un toque en cualquier sitio la cierra

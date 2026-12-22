@@ -3,7 +3,7 @@
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '0.53.0';   // debe coincidir con la versión de sw.js
+const APP_V = '0.54.0';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
@@ -33,7 +33,7 @@ function applyUI(u) {   // lo guardado nunca se fía: cada dato se valida contra
   $('#grpChk').checked = F.group; render();
 }
 function toastHome(t) {   // el aviso va dentro de la ventana abierta encima (el visor, la ficha…): si no, no se podría pulsar «Deshacer»
-  const top = [...document.querySelectorAll('dialog[open]')].filter(d => d.matches(':modal')).pop() || document.body; if (t.parentNode !== top) top.appendChild(t);
+  const top = dlgTop() || document.body; if (t.parentNode !== top) top.appendChild(t);
 }
 document.addEventListener('close', e => { const t = $('#toast'); if (t && e.target.contains?.(t)) toastHome(t); }, true);   // se cierra la ventana: el aviso sigue a la vista
 function toast(msg, acts = [], ms = 8000, tag = '') {   // tag: 'sy' = aviso de reconectar con Google (se quita solo al reconectar)
