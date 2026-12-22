@@ -79,13 +79,14 @@ a.nl{color:var(--pri);cursor:pointer;text-decoration:underline dotted}a.nl:hover
 /* Vista de todas las notas (js/notas.js, v0.40.83-84): una fila de búsqueda, filtros plegables, notas plegables por paper o grupo */
 #sv{width:min(860px,96vw)}#sv .svtop{position:sticky;top:0;z-index:2;background:var(--bg)}
 .svtop{padding-bottom:6px;border-bottom:1px solid var(--bd)}
-.svhd{display:flex;align-items:center;gap:6px;padding:2px 0 8px}.svhd h2{flex:1 1 auto;min-width:0;margin:0;font-size:calc(16px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.svbar{display:flex;gap:6px;align-items:center;min-width:0}.svbar .svq{flex:1 1 120px;min-width:0;width:auto}.svbar .sm{flex:none;white-space:nowrap}
+.svhd{display:flex;align-items:center;gap:6px;padding:0 0 6px}.svhd #svMsg{flex:none;opacity:.65;white-space:nowrap}.svhd h2{flex:1 1 auto;min-width:0;margin:0;font-size:calc(16px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svbar{display:flex;gap:6px;align-items:center;min-width:0}.svbar .svq{flex:1 1 120px;min-width:0;width:auto}.svbar .sm{flex:none;white-space:nowrap}html:not(.mv) .svbar .svq{padding:3px 8px;font-size:calc(13px * var(--fz,1))}
+@container rpbox (max-width:340px){.svxl{display:none}.svbar .sm:has(.svxl)::before{content:'⤓'}}
 .svfb.act{border-color:var(--pri);color:var(--pri)}.svfb b{display:inline-block;min-width:1.4em;padding:0 4px;border-radius:9px;background:var(--pri);color:#fff;font-size:.85em;text-align:center}
-.svf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px 8px;margin-top:8px}
-.svf label{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:calc(12px * var(--fz,1));opacity:.9}.svf select{width:100%;min-width:0}
-.svf .svsw{flex-direction:row;align-items:center;gap:6px;grid-column:1/-1}
-.svact{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:6px;min-height:1.2em}.svact #svMsg{margin-left:auto;opacity:.65}
+.svf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));gap:4px 6px;align-items:center;margin-top:6px}
+.svf label{display:flex;margin:0;min-width:0;font-size:calc(12px * var(--fz,1))}.svf select{width:100%;min-width:0;margin:0;text-overflow:ellipsis}.svf select.on{border-color:var(--pri);color:var(--pri)}html:not(.mv) .svf select{padding:3px 6px;font-size:calc(12px * var(--fz,1))}
+.svf .svsw{align-items:center;gap:4px;line-height:1.1}.svf .svsw input{flex:none;margin:0}
+.svact{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:6px}.svact:empty{display:none}
 .svx{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:12px;font-size:calc(12px * var(--fz,1));background:var(--card);border:1px solid var(--bd)}.svx0{background:none;border-style:dashed}
 #svB{max-height:62vh;overflow:auto}#rpSv #svB{max-height:none;overflow:visible}
 .svp{margin-top:10px}.svph{display:flex;align-items:baseline;gap:6px;margin:0 0 4px;font-size:calc(14px * var(--fz,1));line-height:1.3}
@@ -655,7 +656,7 @@ aside.fmode #sbInfo{font-size:0;margin-top:2px}aside.fmode #sbInfo a{font-size:1
 #rpTabs .rptb{flex:none;display:flex;gap:4px;padding-bottom:4px}
 #rpSv{display:none;flex:1 1 auto;min-height:0;overflow:auto;padding:0 12px 16px;scrollbar-width:thin;overscroll-behavior:contain}
 #rp.sv #rpIn{display:none}#rp.sv #rpSv{display:block}
-#rpSv .svtop{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:10px}
+#rpSv .svtop{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:8px}
 /* la ficha sin paper: cómo va el proyecto */
 .rphg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 10px}
 @container rp (max-width:300px){.rphg{grid-template-columns:repeat(2,1fr)}}
