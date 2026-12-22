@@ -43,8 +43,8 @@ const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(3
 const SC_NAMES = {open: 'Abrir archivo', save: 'Guardar', find: 'Buscar', newPaper: 'Nuevo paper', undo: 'Deshacer', redo: 'Rehacer', exportCites: 'Exportar citas', import: 'Importar referencias', side: 'Plegar o desplegar la barra lateral', bold: 'Negrita (dentro de una nota)', italic: 'Cursiva (dentro de una nota)', palette: 'Paleta de órdenes (buscar acciones y papers)', uiBig: 'Texto de la interfaz más grande', uiSmall: 'Texto de la interfaz más pequeño'};
 // Alt+N en lugar de Ctrl+N: Chrome reserva Ctrl+N, Ctrl+T y Ctrl+W y no permite cambiarlos
 const SC_DEF = {open: 'Ctrl+O', save: 'Ctrl+S', find: 'Ctrl+F', newPaper: 'Alt+N', undo: 'Ctrl+Z', redo: 'Ctrl+Shift+Z', exportCites: 'Ctrl+Shift+E', import: 'Alt+I', side: 'Alt+M', bold: 'Ctrl+B', italic: 'Ctrl+I', palette: 'Ctrl+K', uiBig: 'Alt+Shift+ArrowUp', uiSmall: 'Alt+Shift+ArrowDown'};
-const TRASH_DAYS = 5;   // días que un paper eliminado permanece en la papelera
-const trashLeft = t => Math.max(0, Math.ceil(TRASH_DAYS - (Date.now() - new Date(t.at)) / 864e5));
+const TRASH_OPT = [5, 15, 30, 90], trashDays = (s = db.settings) => TRASH_OPT.includes(s?.trashDays) ? s.trashDays : TRASH_OPT[0];   // días que un paper eliminado permanece en la papelera (se elige en la papelera o en Configuración)
+const trashLeft = (t, d = trashDays()) => Math.max(0, Math.ceil(d - (Date.now() - new Date(t.at)) / 864e5));
 const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustituyen al insertarlas
   {id: 't_res', name: 'Resumen del paper', text: '**Objetivo:** \n**Método:** \n**Resultados:** \n**Limitaciones:** '},
   {id: 't_cit', name: 'Cita textual', text: '**Cita:** \n**Página:** \n**Comentario:** '},
@@ -180,7 +180,7 @@ function imgOk(i) {   // imagen del paper: URL, archivo local enlazado (solo el 
   return null;
 }
 const KEY_RX = /^[A-Za-z0-9_][A-Za-z0-9_:.+-]{0,63}$/;   // clave de cita: lo que aceptan BibTeX, biblatex y Pandoc sin escapar
-const PDF_N = [1, 2], pdfF = n => n === 2 ? 'pdf2' : 'pdf', pdfKey = (id, n) => n === 2 ? id + '~2' : id;   // hasta dos PDF o EPUB por paper: el campo del paper («pdf», «pdf2») y la clave de su archivo
+const PDF_N = [1, 2, 3], pdfF = n => n > 1 ? 'pdf' + n : 'pdf', pdfKey = (id, n) => n > 1 ? id + '~' + n : id;   // hasta tres PDF o EPUB por paper: el campo del paper («pdf», «pdf2», «pdf3») y la clave de su archivo
 /* Relaciones con contenido (v0.41): p.relMeta = {'c:<id>' (este paper cita a id) o 'r:<id>' (relacionados): {o: origen, cf: 'media' si el emparejamiento es dudoso,
    t: tipo, n: nota, pg: páginas del PDF donde lo cita, at: fecha}}. Sin datos = puesta a mano, sin tipo ni nota. */
 const REL_TC = {'': 'Sin tipo', apoya: 'Se apoya en', amplia: 'Amplía', critica: 'Critica o discute', metodo: 'Usa su método o datos', replica: 'Replica', responde: 'Responde a', revisa: 'Lo resume (revisión)'};
@@ -207,7 +207,8 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
   { const K = p.auKind && typeof p.auKind === 'object' && !Array.isArray(p.auKind) ? Object.entries(p.auKind).filter(([a, k]) => ['persona', 'entidad'].includes(k) && (p.authors || []).some(x => typeof x === 'string' && x.trim() === a)) : []; if (K.length) p.auKind = Object.fromEntries(K); else delete p.auKind; }   // persona o entidad, marcado autor por autor
   p.authorType = Object.hasOwn(AUTH_T, p.authorType) ? p.authorType : 'auto';
   p.linkMode = Object.hasOwn(LINK_MODES, p.linkMode) ? p.linkMode : 'auto'; p.hideAccessed = !!p.hideAccessed; p.image = imgOk(p.image);
-  for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
+  for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta tres PDF enlazados (con sus subrayados y comentarios)
+  if (!p.pdf3) delete p.pdf3;   // el tercero solo está si se usa: el JSON de quien no lo usa no cambia
   if (p.retracted !== true) delete p.retracted;
   if (p.webExt !== true) delete p.webExt;   // página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // retractado según OpenAlex (solo se guarda si lo está)
   if (p.shot) { p.shots = [p.shot]; delete p.shot; }
@@ -241,7 +242,7 @@ function annClean(l) {   // el mismo orden de campos siempre: normalizar dos vec
   }
   return out;
 }
-/* EPUB: van en los mismos huecos que los PDF («pdf» y «pdf2», la bandeja); el formato lo dice la extensión del nombre */
+/* EPUB: van en los mismos huecos que los PDF («pdf», «pdf2» y «pdf3», la bandeja); el formato lo dice la extensión del nombre */
 const pdfPage = v => { v = parseInt(v, 10); return Number.isInteger(v) && v > 0 && v < 100000 ? v : 0; };   // (v40: aquí, para que validate() funcione también en el worker)
 const isEpub = n => /\.epub$/i.test(String(n || ''));
 const isDoc = f => !!f && (/\.(pdf|epub)$/i.test(f.name || '') || f.type === 'application/pdf' || f.type === 'application/epub+zip');   // un archivo que se puede enlazar (PDF o EPUB)
@@ -311,7 +312,7 @@ const VF = [
   ['web', 'sl', '📖 Definición, traducir y Google Académico', 0, '⋯ de la barra de la selección'],
   ['acr', 'sl', '🔤 Siglas', 0, 'Qué significa una sigla seleccionada'],
   ['refadd', 'sl', '➕ Añadir a GPaper desde una cita', 0, 'En la vista previa de una referencia'],
-  ['p2', 'tl', '⧉ Ver el PDF 2 al lado', 0, 'Si el paper tiene dos PDF'],
+  ['p2', 'tl', '⧉ Ver el PDF 2 al lado', 0, 'Si el paper tiene más de un PDF'],
   ['diff', 'tl', '≠ Diferencias entre PDF 1 y PDF 2', 0, ''],
   ['ocr', 'tl', '🔠 Reconocer el texto (OCR)', 0, 'PDF escaneados'],
   ['anki', 'tl', '🃏 Exportar a Anki', 0, 'En Anotaciones'],

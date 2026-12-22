@@ -282,7 +282,7 @@ const annsOf = p => pdfsOf(p).flatMap(n => (p[pdfF(n)].ann || []).filter(a => (a
 function toggleAnns(id) { EXA.has(id) ? EXA.delete(id) : EXA.add(id); renderPaper(id); }
 const annsBtn = p => { const k = annsOf(p).length; return k ? `<button class="sm" data-onclick="toggleAnns('${p.id}')" title="Desplegar los subrayados y comentarios de sus documentos">🖍 Subrayados (${k}) ${EXA.has(p.id) ? '▾' : '▸'}</button>` : ''; };
 const annsHTML = p => { const L = annsOf(p), two = new Set(L.map(x => x.n)).size > 1;
-  return `<div class="nts anl">${L.slice(0, 300).map(({a, n, ep}) => `<button class="anli" style="--c:${esc(/^#[0-9a-f]{3,8}$/i.test(a.c || '') ? a.c : '#ffd400')}" data-onclick="pdfOpen('${p.id}',${n},event,${a.p})" title="Abrir en esta página"><small>${two ? (n === 2 ? 'Doc. 2 · ' : 'Doc. 1 · ') : ''}${esc(annPg(a, ep))}</small>${a.t ? `<span class="ant">${esc(String(a.t).slice(0, 600))}</span>` : ''}${a.m ? `<span class="anm">💬 ${esc(String(a.m).slice(0, 600))}</span>` : ''}</button>`).join('')}${L.length > 300 ? `<small>… y ${L.length - 300} más (ábrelo en el visor).</small>` : ''}</div>`; };
+  return `<div class="nts anl">${L.slice(0, 300).map(({a, n, ep}) => `<button class="anli" style="--c:${esc(/^#[0-9a-f]{3,8}$/i.test(a.c || '') ? a.c : '#ffd400')}" data-onclick="pdfOpen('${p.id}',${n},event,${a.p})" title="Abrir en esta página"><small>${two ? `Doc. ${n} · ` : ''}${esc(annPg(a, ep))}</small>${a.t ? `<span class="ant">${esc(String(a.t).slice(0, 600))}</span>` : ''}${a.m ? `<span class="anm">💬 ${esc(String(a.m).slice(0, 600))}</span>` : ''}</button>`).join('')}${L.length > 300 ? `<small>… y ${L.length - 300} más (ábrelo en el visor).</small>` : ''}</div>`; };
 /* ---- Imagen del paper ---- */
 const PEND = new Map(), IMG_URL = new Map();   // PEND: archivos elegidos en el borrador aún sin guardar · IMG_URL: URLs de objeto de los archivos enlazados
 const imgInner = i => !i ? '🖼️' : i.kind === 'url' ? `<img src="${esc(i.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-onerror="imgErr(this)">`
@@ -734,6 +734,7 @@ function selBodyHTML() {   // lectura, valoración, etiquetas, secciones y accio
     + `<div class="sml">📁 Sección</div><div class="smc">${clsS()}</div>`
     + (bibOn() && bibL().length ? `<div class="sml">📚 Bibliografía <small>va en una sola</small></div><div class="smc">${[{id: '', name: 'Ninguna'}, ...bibL()].map(s => { const m = S.filter(p => (bibOf(p)?.id || '') === s.id).length; return chip({name: s.name, color: BIB_GRAY}, m === S.length ? 1 : 0, `bulkBib('${s.id}',null,1)`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }).join('')}</div>` : '')   // v40.40
     + `<div class="smr sma">${b('ctxClose();openEx()', '📤 Exportar citas', 'Exportar las citas de los seleccionados', 'pri')}${b('ctxClose();psOpen()', '↪ A otro proyecto…', 'Mover o copiar a otro proyecto')}</div>`
+    + `<div class="smr sma">${b('ctxClose();mfFill()', '🔎 Completar datos…', 'Buscar en CrossRef los datos que faltan en los seleccionados y revisarlos antes de aplicarlos')}</div>`
     + `<div class="smr sma">${b('ctxClose();bulkTrash()', `🗑 Papelera (${k})`, 'Enviar a la papelera', 'danger')}${b('selNone();selRedraw()', '☐ Quitar selección')}</div>`;
   return h;
 }
@@ -769,11 +770,11 @@ function bulkSec(id, add, keep) { bulkList('sectionIds', id, add, secById(id)?.n
 function bulkTrash() {
   ctxClose(); const ids = [...SEL].filter(id => db.papers.some(p => p.id === id)); if (!ids.length) return;
   ids.forEach(edDrop); ids.forEach(trashPaper); SEL.clear(); markDirty(); render();
-  toast(`${nPap(ids.length)} a la papelera (se guardan ${TRASH_DAYS} días).`, [{t: 'Deshacer', fn: undo}], 6000);
+  toast(`${nPap(ids.length)} a la papelera (se guardan ${trashDays()} días).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 /* ===== Exportar (texto, BibTeX, RIS, Word) y bibliografía ordenada ===== */
 const ex = () => db.settings.export;
-const EXF = {txt: ['Texto (.txt)', 'text/plain'], bib: ['BibTeX (.bib)', 'text/plain'], ris: ['RIS (.ris)', 'text/plain'], csl: ['CSL-JSON (.json: Zotero, Pandoc…)', 'application/json'], doc: ['Word (.doc)', 'application/msword'], docx: ['Word (.docx)', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']};
+const EXF = {txt: ['Texto (.txt)', 'text/plain'], bib: ['BibTeX (.bib)', 'text/plain'], ris: ['RIS (.ris)', 'text/plain'], csv: ['CSV (.csv: Excel, hojas de cálculo)', 'text/csv'], csl: ['CSL-JSON (.json: Zotero, Pandoc…)', 'application/json'], doc: ['Word (.doc)', 'application/msword'], docx: ['Word (.docx)', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']};
 const isTl = f => f === 'txt' || f === 'doc' || f === 'docx';   // formatos de texto con estilo de cita (los demás son BibTeX y RIS)
 const EXO = {auto: 'Automático (según el estilo: APA alfabético; Vancouver, lista)', list: 'Orden de la lista', alpha: 'Alfabético', year: 'Por año'};
 const secName = id => secById(id)?.name || 'Sin sección';
@@ -900,7 +901,7 @@ function keyFix(id) {   // la clave de un paper de la biblioteca, fijándola si 
   p.key = keyNew(p); markDirty(); return p.key;
 }
 function keysFix() {
-  if (ex().fmt !== 'bib') return 0; let n = 0; const used = keysUsed();
+  if (!['bib', 'csv'].includes(ex().fmt)) return 0; let n = 0; const used = keysUsed();
   for (const [id, k] of BIB_KEYS) { const p = db.papers.find(q => q.id === id); if (p && !p.key && KEY_RX.test(k) && !used.has(k.toLowerCase())) { p.key = k; used.add(k.toLowerCase()); n++; } }
   if (n) markDirty(); return n;
 }
@@ -941,7 +942,7 @@ function exUI() {
       ${tl ? `<label>Idioma de los conectores${St.fixedLang ? `<select disabled><option>${St.fixedLang === 'en' ? 'English (fijo en este estilo)' : 'Español (fijo en este estilo)'}</option></select>` : sel('lang', LG, o.lang)}</label><label>Fecha de consulta${sel('dateFmt', DF, o.dateFmt)}</label>` : ''}
       ${tl && isNum(o) ? `<label>Formato de la numeración${sel('numFmt', {auto: 'Según el estilo', dot: '1.', br: '[1]', par: '(1)'}, o.numFmt)}</label>` : ''}
       ${tl ? `<label>Título del documento<input value="${esc(o.title)}" placeholder="Referencias" data-oninput="exSet('title',this.value,1)"></label>` : ''}
-      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
+      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : o.fmt === 'csv' ? chk('notes', 'Incluir notas') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
   $('#exOpts').innerHTML = `<div class="grid exmain">
     <label>Papers<select data-onchange="exsSet(this.value)"><option value="sel" ${EXS === 'sel' ? 'selected' : ''}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <label>Formato${sel('fmt', Object.fromEntries(Object.entries(EXF).map(([k, v]) => [k, v[0]])), o.fmt)}</label>
@@ -951,11 +952,19 @@ function exUI() {
 }
 function drawEx() {
   const o = ex(), L = exList();
-  $('#exText').value = o.fmt === 'bib' ? bibtex(L) : o.fmt === 'ris' ? ris(L) : o.fmt === 'csl' ? cslJSON(L) : exText(L, o);   // la vista previa es editable (salvo en Word)
-  $('#exText').readOnly = o.fmt === 'doc' || o.fmt === 'docx'; $('#exRich').hidden = !isTl(o.fmt);
+  $('#exText').value = o.fmt === 'bib' ? bibtex(L) : o.fmt === 'ris' ? ris(L) : o.fmt === 'csl' ? cslJSON(L) : o.fmt === 'csv' ? csvText(exRows(L, o)).slice(1) : exText(L, o);   // la vista previa es editable (salvo en Word)
+  $('#exText').readOnly = ['doc', 'docx', 'csv'].includes(o.fmt); $('#exRich').hidden = !isTl(o.fmt);
   $('#exMsg').textContent = L.length ? `${nPap(L.length)}${EXOM ? ` (${plu(EXOM, 'omitido', 'omitidos')}: este estilo no los incluye en la lista)` : ''}` : 'No hay papers para exportar.';
 }
-async function exCopy() { const t = $('#exText'), ok = await copyText(t.value, $('#ex')); t.select(); $('#exMsg').textContent = !ok ? 'No se pudo copiar' : 'Copiado ✓' + (keysFix() ? ' · claves de cita fijadas' : ''); }
+async function exRows(L, o) {   // filas del CSV: una por paper. Las páginas van con «–» para que Excel no las tome por una fecha («3-12»)
+  bibtex(L);   // reparte las claves de cita (BIB_KEYS), las mismas que en el .bib
+  const M = mainSty(), C = [['Título', p => p.title], ['Autores', p => p.authors.join('; ')], ['Año', p => p.year], ['Tipo', p => tr(TYPES[p.type] || '')], ['Revista / editorial', p => p.venue], ['Volumen', p => p.volume], ['Número', p => p.issue], ['Páginas', p => String(p.pages || '').replace(/-/g, '–')],
+    ['Editorial', p => p.publisher], ['DOI', p => normDoi(p.doi)], ['URL', p => p.url], ['Clave de cita', p => BIB_KEYS.get(p.id)], ['Lectura', p => tr(READ[p.reading])], ['Valoración', p => p.rating || ''], ['Secciones', p => p.sectionIds.map(i => secPath(i)).filter(Boolean).join('; ')], ['Etiquetas', p => p.tagIds.map(i => tagById(i)?.name).filter(Boolean).join('; ')],
+    ['Fecha de creación', p => String(p.created || '').slice(0, 10)], ['Cita', p => citeTxt(cite(p, {...o, style: M}))], ...o.notes ? [['Notas', p => pNotes(p).map(n => `[${noteLabel(n)}] ${mdPlain(n.content.trim())}`).join('\n')]] : []];
+  return [C.map(c => tr(c[0])), ...L.map(p => C.map(c => c[1](p)))];
+}
+async function exCopy() { if (ex().fmt === 'csv') { const ok = await clipText(csvText(exRows(exList(), ex()), '\t').slice(1), $('#ex')); keysFix(); $('#exMsg').textContent = ok ? 'Copiado ✓ · pégalo en la hoja de cálculo' : 'No se pudo copiar'; return; }   // con tabuladores: al pegar, cada dato va a su celda
+  const t = $('#exText'), ok = await copyText(t.value, $('#ex')); t.select(); $('#exMsg').textContent = !ok ? 'No se pudo copiar' : 'Copiado ✓' + (keysFix() ? ' · claves de cita fijadas' : ''); }
 const copyOk = (ok, msg, ms = 1500) => toast(ok ? msg : 'No se pudo copiar.', [], ok ? ms : 4000);   // el aviso de después de copiar: solo dice que está copiado si es verdad
 async function clipHtml(html, text, host) {   // HTML + texto: al pegar en Word o Docs conserva el formato. Devuelve si se ha copiado
   try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'})})]); return true; }
@@ -976,7 +985,7 @@ async function exCopyRich() {   // con sangría francesa, para pegar en Word o D
 }
 async function exSave() {
   const o = ex(), L = exList(), [lbl, mime] = EXF[o.fmt]; if (!L.length) return say('No hay nada que exportar.');
-  const text = o.fmt === 'doc' ? wordDoc(L, o) : o.fmt === 'docx' ? exDocx(L, o) : $('#exText').value;
+  const text = o.fmt === 'doc' ? wordDoc(L, o) : o.fmt === 'docx' ? exDocx(L, o) : o.fmt === 'csv' ? csvText(exRows(L, o)) : $('#exText').value;
   const ext = o.fmt === 'csl' ? 'json' : o.fmt; keysFix();
   try { if (FSA) { const h = await showSaveFilePicker({suggestedName: 'citas.' + ext, types: [{description: lbl, accept: {[mime]: ['.' + ext]}}]}); await writeTo(h, text); }
     else download(text, 'citas.' + ext, mime); }
@@ -989,7 +998,7 @@ document.querySelectorAll('dialog:not(#dlg)').forEach(d => {   // todas las vent
 function delPaper(id) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
   edDrop(id); lastRecAt = 0; trashPaper(id); SEL.delete(id); markDirty(); render();   // sin preguntar: se puede deshacer desde el aviso o la papelera
-  toast(`«${shortTxt(p.alias || p.title)}» a la papelera (se guarda ${TRASH_DAYS} días).`, [{t: 'Deshacer', fn: undo}], 6000);
+  toast(`«${shortTxt(p.alias || p.title)}» a la papelera (se guarda ${trashDays()} días).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 /* ---- Teclado en la lista: ↑/↓ (o j/k) para moverse, Intro para abrir, Espacio para seleccionar, Supr para la papelera, Esc para soltar ---- */
 let KCUR = '';   // paper con el cursor del teclado
@@ -1033,6 +1042,10 @@ const CMDS = () => [
   ['✕ Quitar la selección', () => selNone()], ['🧹 Limpiar todos los filtros', () => fClrAll()], ['🔄 Sincronizar con Google Drive', () => syOn() ? syNow() : syConnect()], ['🔍 Buscar en la lista', () => SC_ACT.find()],
   ['📖 Seguir leyendo', () => contRead()], ...db.settings.showRev ? [['🧠 Repaso de subrayados', () => revOpen()]] : [], ...db.settings.showStats ? [['📊 Estadísticas de lectura', () => rlOpen()]] : [], ['🔗 Buscar relaciones con OpenAlex', () => relFind()], ['⚠ Comprobar si algún paper está retractado', () => retrCheck()],
   ['▦ Tabla de revisión (Word o CSV)', () => rvtOpen()],
+  ['🔎 Completar los datos que faltan (los seleccionados o los visibles)', () => mfFill()], ['📰 Buscar la versión publicada de los preprints', () => mfPub()],
+  ['▥ Mostrar u ocultar el panel derecho', () => rpCan() ? rpToggle() : toast('El panel derecho necesita una ventana más ancha.', [], 3000)], ['📝 Abrir todas las notas', () => rpAllNotes()],
+  ...[['light', '☀️ Tema claro'], ['dark', '🌙 Tema oscuro'], ['auto', '🖥️ Tema automático (como el sistema)']].filter(([k]) => k !== themeGet()).map(([k, t]) => [t, () => setTheme(k)]),
+  ...PJ.list.filter(p => p.id !== PJ.cur).map(p => [`🗂 Cambiar al proyecto «${p.name}»`, () => pjOpen(p.id)]),
   ['🗂 Exportar a Markdown para Obsidian (.zip)', () => obsSave()]];
 let CMD = {q: '', i: 0, L: []};
 function cmdOpen(rd) { CMD = {q: '', i: 0, L: [], rd: rd ? rdCmds() : null}; const d = $('#cmdk');   // rd: dentro del visor o del lector de EPUB, sus órdenes

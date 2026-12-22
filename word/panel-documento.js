@@ -177,7 +177,7 @@ Los datos de la portada (universidad, director, fecha...) se escriben en la cabe
 /* ---- v40.21: ir al PDF en la página citada ---- */
 function openPdf(pid, loc) {
   const p = GPW.lib?.get(pid); if (!p) return;
-  const n = p.pdf ? 1 : p.pdf2 ? 2 : 0; if (!n) return toast('Este paper no tiene PDF en GPaper.');
+  const n = p.pdf ? 1 : p.pdf2 ? 2 : p.pdf3 ? 3 : 0; if (!n) return toast('Este paper no tiene PDF en GPaper.');
   const pc = /cap|párr|sec|fig|tabla/i.test(loc || '') ? 0 : +(/\d+/.exec(loc || '') || [0])[0], pg = pc && annFilePg(p[pdfF(n)].ann || [], pc);   // la cita lleva la página impresa; el PDF se abre por la del archivo
   const u = new URL('../index.html', location.href); u.searchParams.set('vw', JSON.stringify({pj: GPW.pj, kind: 'paper', id: pid, n, ...(pg ? {pg} : {})}));
   window.open(u.href, '_blank'); return u.href;

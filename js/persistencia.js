@@ -71,7 +71,7 @@ async function pdfGc() {
     const pjs = new Set(PJ.list.map(p => p.id));
     const gone = mine.filter(k => { const i = k.indexOf(':'), pre = k.slice(0, i), rest = k.slice(i + 1);
       if (pre === 'img') return !pids.has(rest);
-      if (pre === 'lcbib') return !pids.has(rest.replace(/~2$/, ''));   // la bibliografía leída sirve para las relaciones aunque ya no esté el PDF
+      if (pre === 'lcbib') return !pids.has(rest.replace(/~[23]$/, ''));   // la bibliografía leída sirve para las relaciones aunque ya no esté el PDF
       if (pre === 'shotb') return !shots.has(rest.split('.')[0]);
       if (pre === 'shCache' || pre === 'shHist') return !pjs.has(rest);
       if (pre === 'pdfUp' || pre === 'pdfVis') { const j = rest.indexOf(':'), pj = rest.slice(0, j); return !pjs.has(pj) || byPj.has(pj) && !byPj.get(pj).has(rest.slice(j + 1)); }
@@ -91,7 +91,7 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['rlLog', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
   ['showInbox', 't'], ['citePg', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
-  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']]];
+  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']], ['trashDays', TRASH_OPT]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']],
   ...STY_OPT.map(x => [x.k, typeof x.t === 'string' ? x.t : Object.keys(x.t)])];   // y los detalles de cada estilo (js/citas.js)
 function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
@@ -110,7 +110,8 @@ function validate(d) {
   const byId = new Map(d.papers.map(p => [p.id, p]));   // relaciones: sin ids rotos ni repetidos y siempre simétricas
   d.papers.forEach(p => { p.related = [...new Set(p.related)].filter(i => i !== p.id && byId.has(i)); p.refTo = [...new Set(Array.isArray(p.refTo) ? p.refTo : [])].filter(i => i !== p.id && byId.has(i)); });
   d.inbox = inboxClean(d.inbox);
-  d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(t => t && t.at && t.paper && t.paper.id && typeof t.paper.title === 'string' && Array.isArray(t.paper.authors) && trashLeft(t) > 0);   // la papelera caduca a los 5 días
+  const tDays = Math.max(trashDays(d.settings), trashDays());   // el plazo más largo de los dos: un archivo guardado con los días de antes no vacía la papelera de más
+  d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(t => t && t.at && t.paper && t.paper.id && typeof t.paper.title === 'string' && Array.isArray(t.paper.authors) && trashLeft(t, tDays) > 0);   // la papelera caduca a los días elegidos
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
   d.papers.forEach(p => { if (p.relMeta) { for (const k of Object.keys(p.relMeta)) if (!(k[0] === 'r' ? p.related : p.refTo).includes(k.slice(2))) delete p.relMeta[k]; if (!Object.keys(p.relMeta).length) delete p.relMeta; }   // v0.41: sin datos de relaciones que no existen
     if (p.relNo) { p.relNo = p.relNo.filter(k => byId.has(k.slice(2))); if (!p.relNo.length) delete p.relNo; } });

@@ -12,8 +12,13 @@ function trashPaper(id) {   // el paper sale de la lista pero se guarda en el JS
 }
 function trOpen() { db.trash = db.trash.filter(t => trashLeft(t) > 0); trDraw(); $('#tr').showModal(); }
 function trDraw() {
-  $('#tr').innerHTML = `<h2>Papelera</h2><p class="empty">Los papers eliminados se borran definitivamente a los ${TRASH_DAYS} días.</p>` + (db.trash.length ? [...db.trash].reverse().map(t => `<div class="irow"><span><b>${esc(t.paper.alias || t.paper.title)}</b><br><small>${esc(svAuth(t.paper))} · ${trashLeft(t) === 1 ? 'queda 1 día' : `quedan ${trashLeft(t)} días`}</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="trashRestore('${t.paper.id}')">Restaurar</button><button class="sm" title="Borrar definitivamente" data-onclick="trashDelete('${t.paper.id}')">✕</button></span></div>`).join('') : '<p class="empty">La papelera está vacía.</p>')
+  $('#tr').innerHTML = `<h2>Papelera</h2><p class="empty">Los papers eliminados se borran definitivamente a los ${trashDays()} días.</p><label class="row trdays">Guardar en la papelera <select data-onchange="trashDaysSet(this.value)">${TRASH_OPT.map(n => `<option value="${n}" ${n === trashDays() ? 'selected' : ''}>${n} días</option>`).join('')}</select></label>` + (db.trash.length ? [...db.trash].reverse().map(t => `<div class="irow"><span><b>${esc(t.paper.alias || t.paper.title)}</b><br><small>${esc(svAuth(t.paper))} · ${trashLeft(t) === 1 ? 'queda 1 día' : `quedan ${trashLeft(t)} días`}</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="trashRestore('${t.paper.id}')">Restaurar</button><button class="sm" title="Borrar definitivamente" data-onclick="trashDelete('${t.paper.id}')">✕</button></span></div>`).join('') : '<p class="empty">La papelera está vacía.</p>')
     + `<div class="row" style="margin-top:12px">${db.trash.length ? '<button data-onclick="trashEmpty()">Vaciar papelera</button>' : ''}<button style="margin-left:auto" data-onclick="$('#tr').close()">Cerrar</button></div>`;
+}
+async function trashDaysSet(v) {   // menos días: si algún paper caduca ya con el plazo nuevo, se avisa antes
+  const d = TRASH_OPT.includes(+v) ? +v : TRASH_OPT[0], n = db.trash.filter(t => trashLeft(t, d) <= 0).length, re = () => { if ($('#tr').open) trDraw(); if ($('#cfg').open) drawCfg(); };
+  if (n && !await askOk(`Con ${d} días, ${n === 1 ? 'se borra ya 1 paper' : `se borran ya ${n} papers`} de la papelera. No se ${n === 1 ? 'podrá' : 'podrán'} recuperar.`, {ok: 'Cambiar y borrar', danger: true})) return re();
+  db.settings.trashDays = d; db.trash = db.trash.filter(t => trashLeft(t) > 0); foldSnap(); dirty = true; touch(); re();
 }
 function trashRestore(id) {
   const i = db.trash.findIndex(t => t.paper.id === id); if (i < 0) return;
@@ -246,12 +251,12 @@ function dMerge(d, c, b, out = []) {   // d: borrador, c: el paper ahora, b: el 
   const mine = k => !out.includes(k), sub = Object.fromEntries(out.map(k => [k, (x, y, z, h) => syVal(x, y, z, h, false)]));
   for (const k of ['tagIds', 'sectionIds', 'related', 'refTo', 'relNo']) sub[k] = dSet;
   sub.notes = syLst(syGen); sub.shots = syLst(syGen, s => s.key); sub.relMeta = syMap(); sub.cites = (x, y, z, h) => syObj(x, y, h ? z || {} : null, true);
-  sub.pdf = syPdf(mine('pdf')); sub.pdf2 = syPdf(mine('pdf2')); sub.history = sub.modified = (x, y) => y;
+  for (const n of PDF_N) sub[pdfF(n)] = syPdf(mine(pdfF(n))); sub.history = sub.modified = (x, y) => y;
   return structuredClone(syObj(d, c, b, true, sub));
 }
 function dPut(o) { for (const k of Object.keys(D)) if (!(k in o)) delete D[k]; Object.assign(D, o); }   // sin cambiar de objeto: otros sitios tienen D a mano
 const dSame = () => !!D0 && [...new Set([...Object.keys(D), ...Object.keys(D0)])].every(k => k === 'modified' || k === 'history' || syS(D[k] ?? null) === syS(D0[k] ?? null));   // ¿sin nada que guardar?
-const dBlank = () => !D0 && !D.title.trim() && !D.authors.length && !D.url && !D.doi && !D.notes.length && !D.general && !D.pdf && !D.pdf2;   // paper nuevo en el que no se ha escrito nada
+const dBlank = () => !D0 && !D.title.trim() && !D.authors.length && !D.url && !D.doi && !D.notes.length && !D.general && !PDF_N.some(n => D[pdfF(n)]);   // paper nuevo en el que no se ha escrito nada
 function dSync(id, ks = []) {   // un dato cambiado fuera del editor (la ficha, la lista) pasa también al borrador si ese paper está abierto; ks: los campos que se acaban de cambiar
   if (D?.id !== id || !$('#dlg').open) return; const p = db.papers.find(x => x.id === id); if (!p || D === p) return;
   if (D0?.id === id) { dPut(dMerge(D, p, D0, ks)); D0 = structuredClone(p); }

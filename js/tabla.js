@@ -75,7 +75,7 @@ function rvtDocx(D = rvtData()) {
       + `<w:tr><w:trPr><w:tblHeader/></w:trPr>${cell(w0, P(R('Paper', '<w:b/><w:sz w:val="18"/>'), sp), 1)}${cols.map(c => cell(w, P(R(c.name, '<w:b/><w:sz w:val="18"/>'), sp), 1)).join('')}</w:tr>`   // la cabecera se repite en cada página
       + D.rows.map(({p, m}) => `<w:tr>${cell(w0, P(R(rvtAuth(p) + (p.year ? ` (${p.year})` : ''), '<w:b/><w:sz w:val="18"/>'), sp) + P(R(rvtName(p), '<w:i/><w:sz w:val="18"/>'), sp))}${cols.map(c =>
         cell(w, (m.get(c.k) || []).map(n => n.content.trim().split(/\r?\n/).filter(l => l.trim()).map(l => P(noteRuns(rvtLine(l), 18), sp)).join('')).join(''))).join('')}</w:tr>`).join('') + '</w:tbl>'; };
-  const body = [P(R(tr('Tabla de revisión')), '<w:pStyle w:val="Heading1"/>'), P(R(`${n0} ${n0 === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString(isEn() ? 'en-GB' : 'es-ES')}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="160"/>')];
+  const body = [P(R(tr('Tabla de revisión')), '<w:pStyle w:val="Heading1"/>'), P(R(`${n0} ${n0 === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString(uiLoc())}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="160"/>')];
   for (let i = 0; i < D.cols.length; i += RVT_WCOLS) body.push(table(D.cols.slice(i, i + RVT_WCOLS)), P('', '<w:spacing w:after="160"/>'));
   return docxPack(body.join(''), true);
 }
