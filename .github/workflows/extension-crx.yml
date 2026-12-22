@@ -12,6 +12,7 @@ on:
     paths:
       - 'navegador/extension/**'
       - 'navegador/empaquetar.py'
+      - 'navegador/motor.plantilla.js'
       - 'navegador/clave-publica.txt'
 permissions:
   contents: write

@@ -242,8 +242,14 @@ function matches(p, q) {
   if (!q) return true; const h = [p.title, p.alias, p.year, p.venue, p.key, ...(p.authors || []), ...p.tagIds.map(tagName)].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => h.includes(w));
 }
+/* v0.53: tras citar un paper, los que tienes relacionados con él en GPaper (relacionados, los que cita y los que lo citan) y aún no están en el documento */
+function relDraw() {
+  const p = GPW.lib.get(GPW.relOf), el = $('#relB'); if (!el) return;
+  const L = p ? [...new Set([...(p.related || []), ...(p.refTo || []), ...db.papers.filter(q => (q.refTo || []).includes(p.id) || (q.related || []).includes(p.id)).map(q => q.id)])].filter(id => id !== p.id && GPW.lib.has(id) && !GPW.docIds.has(id)).slice(0, 6) : [];
+  el.hidden = !L.length; if (L.length) el.innerHTML = `<small>Relacionados con ${esc(pName(p))} (${esc(p.year || 's. f.')}) y sin citar: </small>` + L.map(id => { const q = GPW.lib.get(id); return `<button class="lnk" data-id="${esc(id)}" title="${esc(q.title)} · Clic: citarlo">${esc(pName(q))} (${esc(q.year || 's. f.')})</button>`; }).join(' · ') + ' <button class="lnk" data-x="1" aria-label="Quitar">✕</button>';
+}
 function drawCite() {
-  if (!GPW.lib) return;
+  if (!GPW.lib) return; relDraw();
   { const b = blNow(), el = $('#blInfo'); if (el) { el.hidden = !b; if (b) el.innerHTML = `Las citas nuevas van a <b>${esc(bibLbl(b))}</b> <button class="lnk" id="blOff" title="Volver a que cada obra vaya según lo que lleve cada lista">✕ quitar</button>`; } }   // v40.36
   const q = $('#q').value.trim(), s = $('#fSec').value, t = $('#fTag').value, X = citeCtx([]);
   const only = GPW.only, N = new Set(docNoCite()), nf = (s ? 1 : 0) + (t ? 1 : 0) + (only === 'doc' ? 1 : 0);

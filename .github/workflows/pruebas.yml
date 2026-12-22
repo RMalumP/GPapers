@@ -35,6 +35,7 @@ jobs:
           key: playwright-1.63.0-chromium
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node pruebas/prueba_extension.js
+      - run: node pruebas/prueba_extension_local.js
   # Todas las pruebas de navegador (pruebas/prueba_*.py), repartidas en 3 grupos: una prueba nueva entra sola, sin tocar este archivo.
   # Chromium se guarda en caché entre ejecuciones (solo se descarga si cambia la versión de Playwright).
   navegador:

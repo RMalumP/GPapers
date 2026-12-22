@@ -2,6 +2,25 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.53.0: extensión en local, y Word y VS Code al día
+
+**Extensión del navegador 1.8.0**
+- **Funciona en local**: sin Google Drive, y también con GPaper abierto desde `localhost` o desde un archivo de este ordenador (la primera vez pregunta si usarlo). Con GPaper cerrado recuerda tus secciones, etiquetas y lo que ya tienes, y dice cuántos guardados esperan.
+- **Las citas las hace GPaper**, con tu estilo principal, sus Detalles y tus estilos propios; ya no dependen de doi.org (salvo Harvard).
+- **Nuevo**: ✎ Corregir los datos antes de guardar, aviso de lo que falta para tu estilo, Deshacer, Abrir en GPaper, «❝ Copiar con su cita» en el clic derecho, elegir sección y etiquetas también en los buscadores, y aviso de versión nueva.
+- **Arreglado**: sin Drive, el HTML guardado de una web no llegaba a GPaper, y un archivo de más de 40 MB se perdía.
+
+**Word**
+- **Revisar** dice qué datos faltan para el estilo del documento, y **Completar** los corrige sin salir de Word (GPaper los recoge al sincronizar).
+- **Lecturas**: nombres de tus colores, solo los subrayados sin usar, insertar varios de una vez, y la nota «Anotaciones del PDF» ya no repite los subrayados.
+- **Detalles del estilo** para cada documento, y los papers **relacionados** con el que acabas de citar.
+- **Arreglado**: las citas en notas al pie no contaban en Documento ni en Revisar, y «Quitar el complemento» se confirma con un segundo clic.
+
+**VS Code 0.4.0**
+- También para **LaTeX y Markdown**.
+- **Nuevo**: insertar tus subrayados y notas con su cita, abrir el PDF por la página citada, cambiar una cita y revisar el documento. En Configuración → Typst, «Toda la biblioteca en la carpeta» lo deja listo sin Word ni Drive.
+- **Arreglado**: avisos falsos en código, comentarios y etiquetas de otros archivos; acentos de LaTeX y fechas de biblatex en los `.bib`.
+
 ## v0.52.0: el buscador de «Todas las notas» ocupa menos
 
 - **Filtros desplegados, a la mitad o menos:** cada desplegable lleva su nombre dentro, sin una etiqueta encima, y caben dos o tres por fila. En un panel de 420 px la zona fija de arriba pasa de 332 a unos 160 px; en uno de 300 px, de 448 a menos de 190.

@@ -13,6 +13,9 @@
   <button role="tab" id="tOtros" aria-selected="false" aria-controls="pScholar" type="button">🔎 Otros buscadores</button>
 </nav>
 <div id="aviso" class="aviso" hidden></div>
+<div id="locAv" class="aviso" hidden><span id="locTxt"></span><button type="button" id="locSi" class="pri peq">Usarlo</button><button type="button" id="locNo" class="peq">No</button></div>
+<div id="espAv" class="aviso" hidden><span id="espTxt"></span><button type="button" id="espB" class="pri peq">Abrir GPaper</button></div>
+<div id="verAv" class="aviso" hidden><span id="verTxt"></span><button type="button" id="verB" class="pri peq">Descargarla</button></div>
 <div id="pxAv" class="aviso" hidden><span id="pxTxt"></span><button type="button" id="pxSi" class="pri peq">Usarlo</button><button type="button" id="pxNo" class="peq">No</button></div>
 
 <section id="pGuardar" role="tabpanel" aria-labelledby="tGuardar">
@@ -26,8 +29,15 @@
       <div id="fAut" class="sub"></div>
       <div id="fRev" class="sub"></div>
       <div id="fDoi" class="sub doi"></div>
+      <div id="fFalta" class="falta" hidden></div>
     </div>
-    <div class="acc"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button" title="Copiar la cita en el estilo elegido">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button><button id="bApunta" type="button" title="Apuntar esta página en el registro de consultas de tu Google Drive, sin guardarla en la biblioteca">📒 Solo apuntar</button></div>
+    <details id="fEdD" class="edD"><summary>✎ Corregir los datos</summary><div class="edG">
+      <label>Tipo<select id="eTipo"></select></label><label>Año<input id="eAnio" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <label class="todo">Autores, uno por línea<textarea id="eAut" rows="3" placeholder="Apellidos, Nombre"></textarea></label>
+      <label class="todo"><span id="eRevT">Revista</span><input id="eRev" autocomplete="off"></label>
+      <label>Volumen<input id="eVol" autocomplete="off"></label><label>Número<input id="eNum" autocomplete="off"></label>
+      <label>Páginas<input id="ePag" autocomplete="off"></label><label>DOI<input id="eDoi" autocomplete="off"></label></div></details>
+    <div class="acc"><select id="fEst" aria-label="Estilo de la cita"></select><button id="bCopiar" type="button" title="Copiar la cita, con el mismo formato que GPaper, en el estilo elegido">📋 Copiar cita</button><button id="bProxy" type="button" hidden title="Abrir esta página a través del proxy de tu biblioteca">🔓 Con la biblioteca</button><button id="bApunta" type="button" title="Apuntar esta página en el registro de consultas de tu Google Drive, sin guardarla en la biblioteca">📒 Solo apuntar</button></div>
     <div id="fModo" class="modo" role="radiogroup" aria-label="Qué hacer con esta web" hidden>
       <label><input type="radio" name="modo" id="mNueva" checked><span><b>＋ Nueva referencia</b><small>La web entra en tu biblioteca</small></span></label>
       <label><input type="radio" name="modo" id="mCaptura"><span><b>📸 Solo la captura</b><small>Para un paper que ya tienes</small></span></label>
@@ -72,7 +82,7 @@
     <div class="otrosBar"><label><input type="checkbox" id="oTodos"> Todos</label><button id="bOtros" type="button" class="pri peq" disabled>Guardar los marcados</button></div>
     <ul id="otrosL"></ul>
   </details>
-  <div class="pie"><div id="fYa" class="ya" hidden>✓ Ya está en tu biblioteca</div><button id="bGuardar" class="pri" type="button">Guardar en GPaper</button>
+  <div class="pie"><div id="fYa" class="ya" hidden><span id="fYaT">✓ Ya está en tu biblioteca</span> <button type="button" id="bVer" class="peq">Abrir en GPaper ↗</button></div><button id="bGuardar" class="pri" type="button">Guardar en GPaper</button>
   <div id="estado" class="estado" role="status" aria-live="polite"></div></div>
 </section>
 
@@ -82,6 +92,7 @@
     <optgroup label="Abrir su web en una pestaña"><option value="web:dialnet">Dialnet ↗</option><option value="web:scielo">SciELO ↗</option><option value="web:redalyc">Redalyc ↗</option><option value="web:base">BASE ↗</option><option value="web:core">CORE ↗</option><option value="web:books">Google Libros ↗</option><option value="web:researchgate">ResearchGate ↗</option></optgroup></select></label>
   <form id="fGs" class="gsBus"><span aria-hidden="true">🔍</span><input id="iGs" type="search" placeholder="Buscar en Google Scholar" aria-label="Buscar en Google Scholar"></form>
   <div class="gsOpc"><label><select id="gsDesde" aria-label="Desde el año"><option value="">Cualquier año</option></select></label><label><input type="checkbox" id="gsRev"> Solo artículos de revisión</label></div>
+  <details id="gsDonde" class="gsDonde"><summary>Los ☆ se guardan en: <b id="gsDondeT">sin sección</b></summary><div id="gsDondeC"></div></details>
   <div id="gsMsg" class="gsMsg"></div>
   <ol id="gsL" class="gsL"></ol>
 </section>
@@ -121,9 +132,11 @@
   <label class="campo">Enlace para importar cada resultado a<select id="aImp"><option value="">No mostrarlo</option><option>BibTeX</option><option>EndNote</option><option>RefMan</option><option>RefWorks</option></select></label>
   <p class="small">Enlaces de tu biblioteca («Texto completo en…», «Find it@…»): se eligen en Google Scholar y la extensión los muestra igual. <button type="button" id="aLib" class="peq">Elegir mi biblioteca ↗</button></p>
   <h3>Guardados hace poco</h3><ul id="aHechos" class="hechos"></ul>
+  <label class="fila"><input type="checkbox" id="aVer" checked> Avisarme cuando haya una versión nueva de la extensión (lo mira en gpaper.es una vez al día)</label>
   <details><summary>Avanzado</summary><label class="campo">Dirección de GPaper<input id="aWeb" placeholder="https://gpaper.es/"></label>
+    <p class="small">También vale la de este ordenador: <code>http://localhost:8000/</code> o <code>file:///…/index.html</code>. Con un archivo, activa antes «Permitir acceso a URL de archivo» en los detalles de la extensión (<code>chrome://extensions</code>).</p>
     <p class="small">Dirección para Google Cloud (opcional, para no tener que entrar cada hora): <code id="aRedir"></code></p></details>
   <div class="pieAj"><a id="aAbrir" href="#">Abrir GPaper ↗</a><button id="bVolver" type="button" class="pri peq">Hecho</button></div>
 </section>
-<script src="comun.js"></script><script src="scholar.js"></script><script src="fuentes.js"></script><script src="popup.js"></script>
+<script src="comun.js"></script><script src="motor.js"></script><script src="scholar.js"></script><script src="fuentes.js"></script><script src="popup.js"></script>
 </body></html>

@@ -374,12 +374,13 @@ function wcCache() { WC.pj = PJ.cur; WC.docs = []; idb('readonly', st => st.get(
 async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hecho (syPdfJob)
   if (PJ.cur !== pj) return;
   const pre = wcPre(pj), files = (ls || await syLs(tok, `name contains '-word-'`)).filter(f => f.name.startsWith(pre) && (pj !== 'main' || !/^gpapers-p-/.test(f.name)));
-  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [];
+  const old = await idb('readonly', st => st.get('wc:' + pj)).catch(() => null) || [], docs = [], notes = [], secs = [], eds = [];
   for (const f of files) {
     const prev = old.find(d => d.fid === f.id && d.ver === syVer(f));
     if (prev) { docs.push(prev); continue; }
     if (/-word-n-/.test(f.name)) { notes.push(f); continue; }
     if (/-word-s-/.test(f.name)) { secs.push(f); continue; }
+    if (/-word-e-/.test(f.name)) { eds.push(f); continue; }   // v0.53: datos de un paper corregidos desde Word
     if (/-word-m-/.test(f.name)) continue;   // los que manda GPaper a un documento (los lee Word)   // órdenes de Word para las secciones de bibliografía (crear una, cambiar la de un paper)   // notas mandadas desde Word (un archivo por nota)
     try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'word' && j.cites && typeof j.cites === 'object') docs.push({fid: f.id, ver: syVer(f), id: String(j.doc?.id || f.id), name: String(j.doc?.name || 'Documento de Word').slice(0, 120), at: String(j.at || ''), cites: j.cites, ...Array.isArray(j.slots) ? {slots: j.slots.filter(s => s && typeof s.k === 'string').slice(0, 40).map(s => ({k: s.k, n: String(s.n || '').slice(0, 120)}))} : {}}); } catch (e) { if (e.estado === 401) throw e; }
   }
@@ -396,8 +397,18 @@ async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hech
   const SJ = []; for (const f of secs) try { const j = await syGet(tok, f.id); SJ.push([f, syOk(j) && j.kind === 'wordsec' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
   for (const [f, j] of SJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) {   // en el orden en que se mandaron; cada archivo se aplica una vez y se borra
     try { if (j && wordSecApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
+  const EJ = []; for (const f of eds) try { const j = await syGet(tok, f.id); EJ.push([f, syOk(j) && j.kind === 'wordedit' ? j : null]); } catch (e) { if (e.estado === 401) throw e; }
+  for (const [f, j] of EJ.sort((a, b) => String(a[1]?.at || '').localeCompare(String(b[1]?.at || '')))) { try { if (j && wordEdApply(j)) n++; await syDel(tok, f.id); } catch (e) { if (e.estado === 401) throw e; } }
   if (n) markDirty();
   if (n || docs.length !== old.length || docs.some((x, i) => x.ver !== old[i]?.ver)) { render(); if ($('#dlg')?.open && D && wcOf(D.id).length) drawD(); }
+}
+const WED = {title: 1, authors: 2, editors: 2, year: 1, pubDate: 1, venue: 1, volume: 1, issue: 1, pages: 1, publisher: 1, place: 1, doi: 1, url: 1};
+function wordEdApply(j) {   // {pid, set, was}: solo cambia los datos que siguen como estaban cuando se corrigieron en Word; se comprueban como en el editor (paperFix)
+  const i = db.papers.findIndex(x => x.id === j.pid); if (i < 0 || !j.set || typeof j.set !== 'object') return false;
+  const old = db.papers[i], p = structuredClone(old), tx = v => Array.isArray(v) ? v.join('\n') : String(v ?? ''), ks = Object.keys(j.set).filter(k => Object.hasOwn(WED, k) && typeof j.set[k] === 'string' && tx(old[k]) === String(j.was?.[k] ?? '')); if (!ks.length) return false;
+  for (const k of ks) p[k] = WED[k] === 2 ? lines(j.set[k].slice(0, 20000)) : j.set[k].trim().slice(0, 4000);
+  if (paperFix(p)) return false;
+  p.modified = new Date().toISOString(); logChange(p, `Datos corregidos desde ${String(j.doc || 'Word').slice(0, 60)}`, ...diffPaper(old, p)); db.papers[i] = p; dSync(p.id, [...ks, ...ks.includes('authors') ? ['auKind'] : []]); return true;
 }
 function wordSecApply(j) {   // {op: 'new', id, name} crea la sección de bibliografía (y enciende la función); {op: 'set', pid, sec} cambia la de un paper ('' = ninguna)
   const L = bibL(), name = typeof j.name === 'string' ? j.name.trim().slice(0, 120) : '', id = typeof j.id === 'string' ? idFix(j.id) : '';
@@ -603,18 +614,34 @@ const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.sh
 const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
 function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
   return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
-    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name}))};
+    papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf, ...(p.key ? {key: p.key} : {})})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name})),
+    cit: {mainStyle: mainSty(), export: db.settings.export, customStyles: db.settings.customStyles, customTypes: db.settings.customTypes, citeFmt: db.settings.citeFmt, citePg: db.settings.citePg}};   // v0.53: las citas de la extensión, con tu estilo y sus Detalles
 }
+/* v0.53: index.html?abre={"pj":…,"id":…} abre ese paper (desde el complemento de Word y VS Code) */
+addEventListener('load', () => { let o; try { const q = new URLSearchParams(location.search).get('abre'); if (!q) return; o = JSON.parse(q); history.replaceState(null, '', location.pathname); } catch (e) { return; }
+  if (typeof o?.id !== 'string') return; const t = setInterval(() => { if (RENDER_HOLD) return; clearInterval(t); extAbre({pj: typeof o.pj === 'string' ? o.pj : 'main', id: o.id}).catch(() => {}); }, 200); });
+async function extAbre(m) {   // v0.53: «Abrir en GPaper» de la extensión: el paper, en su proyecto
+  if (m.pj !== PJ.cur) await pjOpen(m.pj); if (m.pj !== PJ.cur || !db.papers.some(p => p.id === m.id)) { toast('Ese paper ya no está en este proyecto.', [], 4000); return false; }
+  if (rpCan()) { if (!RP.on) rpToggle(true); rpPick(m.id); } else openPaper(m.id); return true;
+}
+function extDeshaz(m) {   // «Deshacer» de la extensión: lo que acaba de guardar, a la papelera
+  if (m.pj !== PJ.cur) return []; const L = (Array.isArray(m.ids) ? m.ids : []).filter(id => db.papers.some(p => p.id === id)); if (!L.length) return [];
+  lastRecAt = 0; L.forEach(trashPaper); markDirty(); render(); toast(`${L.length === 1 ? 'Un paper' : L.length + ' papers'} a la papelera, desde la extensión.`, [{t: 'Deshacer', fn: undo}], 6000); return L;
+}
+function extAjustes(m) { for (const c of ['webBtn', 'showWebs']) if (typeof m[c] === 'boolean') db.settings[c] = m[c]; markDirty(); render(); return true; }   // sin Drive, los ajustes «En GPaper» llegan directos
 async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf, shotHtml}}] → los ids que se han recogido
   const C = webCtx(PJ.cur), ok = [];
   for (const it of items) { if (!it || it.pj !== PJ.cur || !it.j || it.j.kind !== 'web') continue; try { webIn(C, it.j, it.files || {}); ok.push(it.id); } catch (e) { console.debug('[extensión]', e); } }
   await webFin(C); return ok;
 }
 window.addEventListener('message', async e => {
-  if (e.source !== window || e.origin !== location.origin || !e.data || e.data.gpExt !== 1) return;
-  const m = e.data, di = r => window.postMessage({gpApp: 1, re: m.n, ...r}, location.origin);
+  const arch = location.protocol === 'file:'; if (e.source !== window || (!arch && e.origin !== location.origin) || !e.data || e.data.gpExt !== 1) return;
+  const m = e.data, di = r => window.postMessage({gpApp: 1, re: m.n, ...r}, arch ? '*' : location.origin);   // abierta desde un archivo no hay origen: el mensaje va a esta misma ventana
   if (TAB.passive) return di({error: 'pasiva'});   // una pestaña satélite (PDF en otra pestaña) no recoge nada
   if (m.q === 'hola' || m.q === 'resumen') return di({r: extResumen()});
+  if (m.q === 'abre') return di({r: await extAbre(m)});
+  if (m.q === 'deshaz') return di({r: extDeshaz(m)});
+  if (m.q === 'ajustes') return di({r: extAjustes(m)});
   if (m.q === 'entrega') return di({r: await extLocal(Array.isArray(m.items) ? m.items : [])});
 });
 /* ---- v40.24: Typst. Al exportar a Typst, el complemento deja en la carpeta privada de Drive un archivo por documento
@@ -641,16 +668,36 @@ async function tyLoad(tok, pj = PJ.cur, ls) {
 }
 async function tyCache() { if (TY.pj !== PJ.cur) { TY.pj = PJ.cur; TY.docs = await idb('readonly', st => st.get('ty:' + PJ.cur)).catch(() => null) || []; } return TY.docs; }
 function tyDirH() { return idb('readonly', st => st.get('tyDir')).catch(() => null); }   // la carpeta elegida (función aparte: las pruebas le dan otra)
+/* v0.53: al lado de cada refs.bib, gpapers-lecturas.json: los subrayados y las notas de esos papers, la página de su PDF, si están retractados y lo que les falta. Lo lee la
+   extensión de VS Code (typst/vscode) para insertar un subrayado con su cita, abrir el PDF por la página citada y revisar el documento.
+   Con «Toda la biblioteca» (por proyecto, en este dispositivo), también gpapers-biblioteca.bib y sus lecturas, sin pasar por Word ni por Google Drive. */
+function tyLect(P, keyOf) {
+  const st = mainSty(), out = {};
+  for (const p of P) { const k = keyOf(p); if (!k) continue; const L = PDF_N.flatMap(n => (p[pdfF(n)]?.ann || []).filter(a => a.t).map(a => ({t: String(a.t).replace(/\s+/g, ' ').trim(), ...a.m ? {m: String(a.m)} : {}, pg: isEpub(p[pdfF(n)].name) && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), fp: a.p + 1, n, ...annLbl(a.c) ? {l: annLbl(a.c)} : {}})));
+    const N = p.notes.filter(x => String(x.content || '').trim() && !/^annpdf\d/.test(x.id || '')).map(x => ({s: db.sections.find(s => s.id === x.sectionId)?.name || '', t: mdPlain(x.content).trim().slice(0, 4000)}));
+    out[k] = {id: p.id, ...p.pdf ? {pdf: 1} : p.pdf2 ? {pdf: 2} : {}, ...p.retracted ? {ret: true} : {}, falta: styMiss(p, st), ann: L, notas: N}; }
+  return JSON.stringify({app: 'gpapers', kind: 'lecturas', v: 1, web: location.href.split(/[?#]/)[0], pj: PJ.cur, estilo: styName(st), papers: out}, null, 1);
+}
+const tyAllK = () => 'tyAll:' + PJ.cur, tyAll = () => idb('readonly', st => st.get(tyAllK())).then(v => !!v, () => false);
+async function tyAllSet(on) { await idb('readwrite', st => on ? st.put(true, tyAllK()) : st.delete(tyAllK())).catch(() => {}); if (on) await tyNow(); else tyDraw(); }
+const tyPut = async (dir, name, text) => { const w = await (await dir.getFileHandle(name, {create: true})).createWritable(); await w.write(text); await w.close(); };
+let TY_SIG = '';
+setInterval(async () => {   // sin Google Drive no hay sincronización que lo dispare: cada minuto, si algo ha cambiado
+  if (TAB.passive || !PJ.cur) return; const s = PJ.cur + db.papers.length + db.papers.reduce((a, p) => p.modified > a ? p.modified : a, ''); if (s === TY_SIG) return; TY_SIG = s;
+  if (await tyAll()) tyWrite(false).catch(e => console.debug('[typst]', e)); }, 60000);
 async function tyWrite(ask) {   // escribe los refs.bib en la carpeta elegida; ask: viene de un clic (puede pedir permiso al navegador)
   const h = await tyDirH(); if (!h) return 0;
   let perm = await h.queryPermission?.({mode: 'readwrite'}).catch(() => 'denied');
   if (perm !== 'granted' && ask) perm = await h.requestPermission?.({mode: 'readwrite'}).catch(() => 'denied');
   if (perm !== 'granted') { TY.note = 'Pulsa «Escribir ahora» para dar permiso a la carpeta.'; return 0; }
   let n = 0;
+  if (await tyAll()) { const text = bibtex(db.papers) + '\n', K = new Map(BIB_KEYS), lec = tyLect(db.papers, p => K.get(p.id)), sig = syHash(text + lec), k = 'tyW:' + PJ.cur + ':*:' + h.name;
+    if (ask || await idb('readonly', st => st.get(k)).catch(() => null) !== sig) try { await tyPut(h, 'gpapers-biblioteca.bib', text); await tyPut(h, 'gpapers-lecturas.json', lec); await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; }
+      catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; } }
   for (const d of await tyCache()) {
-    const text = tyBib(d), sig = syHash(text), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
+    const text = tyBib(d), lec = tyLect(d.ids.map(id => db.papers.find(p => p.id === id)).filter(Boolean), p => d.keys[p.id]), sig = syHash(text + lec), k = 'tyW:' + PJ.cur + ':' + d.id + ':' + h.name + '/' + d.dir;
     if (!ask && await idb('readonly', st => st.get(k)).catch(() => null) === sig) continue;
-    try { const dir = await h.getFileHandle(d.name).then(() => h, () => h.getDirectoryHandle(d.dir, {create: true})), fh = await dir.getFileHandle('refs.bib', {create: true}), w = await fh.createWritable(); await w.write(text); await w.close();
+    try { const dir = await h.getFileHandle(d.name).then(() => h, () => h.getDirectoryHandle(d.dir, {create: true})); await tyPut(dir, 'refs.bib', text); if (dir !== h || !await tyAll()) await tyPut(dir, 'gpapers-lecturas.json', lec);
       await idb('readwrite', st => st.put(sig, k)).catch(() => {}); n++; } catch (e) { console.debug('[typst]', e); TY.note = 'No se pudo escribir en la carpeta: ' + e.message; }
   }
   if (n) TY.note = ''; return n;
@@ -666,10 +713,11 @@ async function tyForget() { await idb('readwrite', st => st.delete('tyDir')).cat
 async function tyGet(id) { const d = (await tyCache()).find(x => x.id === id); if (d) download(tyBib(d), 'refs.bib', 'text/plain'); }
 async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
   const el = document.getElementById('tyCfg'); if (!el) return;
-  const D = await tyCache(), h = await tyDirH();
+  const D = await tyCache(), h = await tyDirH(), all = await tyAll();
   el.innerHTML = !D.length ? '<p class="cfgnote2"><small>Aún no hay documentos. En Word, «⬇ Exportar a Typst» (pestaña Documento) con Google conectado; aparecen aquí al sincronizar.</small></p>'
     : `<p class="cfgnote2"><small>El refs.bib de cada documento se rehace con tus datos al día (mismas claves de cita). Para <b>typst.app</b>, bájalo y súbelo al proyecto; para <b>VS Code</b>, elige la carpeta donde descomprimiste los zip y se escribe solo al sincronizar.</small></p>`
-    + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('')
+    + D.map(d => `<p class="row"><span>📄 ${esc(d.name)} <small>(${d.ids.length} refs.)</small></span><button data-onclick="tyGet('${esc(d.id)}')">⬇ refs.bib</button></p>`).join('');
+  el.innerHTML += (h ? `<label class="row"><input type="checkbox" ${all ? 'checked' : ''} data-onchange="tyAllSet(this.checked)"> <span>Toda la biblioteca en la carpeta <small>(gpapers-biblioteca.bib y tus lecturas, para citar en VS Code sin pasar por Word)</small></span></label>` : '')
     + `<p class="row"><button data-onclick="tyPick()">📁 ${h ? 'Cambiar carpeta' : 'Carpeta para VS Code'}</button>${h ? `<span><small>«${esc(h.name)}»</small></span><button data-onclick="tyNow()">Escribir ahora</button><button title="Olvidar la carpeta" data-onclick="tyForget()">✕</button>` : ''}</p>`
     + (TY.note ? `<p class="cfgnote2"><small>${esc(TY.note)}</small></p>` : '');
 }

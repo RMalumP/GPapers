@@ -14,7 +14,7 @@ import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
 
 AQUI = pathlib.Path(__file__).resolve().parent
 EXT = AQUI / 'extension'
-VERSION = '1.7.0'
+VERSION = '1.8.0'
 SCHOLAR = ['com', 'es', 'co.uk', 'de', 'fr', 'it', 'pt', 'nl', 'be', 'ch', 'at', 'ca', 'com.mx', 'com.ar', 'cl', 'com.co', 'com.pe', 'com.br', 'com.au', 'co.in', 'co.jp']
 GECKO_ID = 'gpapers@rmalump.github.io'
 
@@ -28,13 +28,15 @@ def manifiesto(destino, clave_publica):
         'description': 'Guarda en tu biblioteca de GPaper el paper de la página (datos, DOI y PDF) y busca en Google Scholar.',
         'icons': {s: f'iconos/icono-{s}.png' for s in ('16', '32', '48', '128')},
         'action': {'default_popup': 'popup.html', 'default_title': 'GPaper', 'default_icon': {s: f'iconos/icono-{s}.png' for s in ('16', '32')}},
-        'permissions': ['activeTab', 'scripting', 'storage', 'contextMenus', 'identity'],
+        'permissions': ['activeTab', 'scripting', 'storage', 'unlimitedStorage', 'contextMenus', 'identity'],   # unlimitedStorage: sin Drive, lo guardado espera aquí con sus PDF y el navegador no debe borrarlo
         'host_permissions': ['<all_urls>'],
         'content_scripts': [
             {'matches': ['http://*/*', 'https://*/*'], 'js': ['leer.js'], 'run_at': 'document_idle'},
             # las dos direcciones de GPaper: gpaper.es (Cloudflare Pages, sin «.html» en las direcciones) y la antigua de GitHub
             {'matches': ['https://gpaper.es/navegador/conectar*', 'https://rmalump.github.io/GPapers/navegador/conectar.html*'], 'js': ['puente.js'], 'run_at': 'document_idle'},
             {'matches': ['https://gpaper.es/*', 'https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://gpaper.es/navegador/*', 'https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
+            # GPaper en este ordenador (v1.8): abierto desde un archivo o desde localhost. El puente solo entrega si has aceptado esa dirección en la ventana
+            {'matches': ['http://localhost/*', 'http://127.0.0.1/*', 'file:///*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
             {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
         ],
         'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPaper'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPaper (sin abrir la ventana)'}},
@@ -45,15 +47,29 @@ def manifiesto(destino, clave_publica):
         m['minimum_chrome_version'] = '116'
         if clave_publica: m['key'] = clave_publica   # identificador fijo (y la dirección para Google Cloud no cambia)
     else:
-        m['background'] = {'scripts': ['comun.js', 'captura.js', 'fondo.js']}
+        m['background'] = {'scripts': ['comun.js', 'motor.js', 'captura.js', 'fondo.js']}
         m['browser_specific_settings'] = {'gecko': {'id': GECKO_ID, 'strict_min_version': '121.0', 'data_collection_permissions': {'required': ['none']}}}
     return m
+
+
+# v1.8: el motor de citas de GPaper (js/), tal cual, dentro de una función: las citas de la extensión salen idénticas a las de la aplicación
+MOTOR = ['modelo', 'citas', 'visor-citas', 'bib', 'importar', 'citar']
+
+
+def motor():
+    js = AQUI.parent / 'js'
+    def una(f, ini):   # una constante de una sola línea de un archivo que no hace falta entero
+        return next(l for l in (js / f).read_text(encoding='utf-8').splitlines() if l.startswith(ini))
+    partes = [(js / f'{n}.js').read_text(encoding='utf-8').replace("'use strict';", '', 1) for n in MOTOR]
+    partes += [una('lista.js', 'const CSL_PUB ='), una('lista.js', 'const ex ='), una('notas.js', 'const mainSty ='), una('visor-herramientas.js', 'const vxIsRef =')]
+    return (AQUI / 'motor.plantilla.js').read_text(encoding='utf-8').replace('/*MOTOR*/', '\n;\n'.join(partes))
 
 
 def zipea(destino, clave_publica):
     b = io.BytesIO()
     with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json', json.dumps(manifiesto(destino, clave_publica), ensure_ascii=False, indent=2))
+        z.writestr('motor.js', motor())
         for f in sorted(EXT.rglob('*')):
             if f.is_file() and f.name != 'manifest.json' and not f.name.startswith('.'):
                 z.write(f, f.relative_to(EXT).as_posix())

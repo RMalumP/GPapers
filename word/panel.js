@@ -15,7 +15,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '0.45', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '0.53', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 const $$ = s => [...document.querySelectorAll(s)];
 let TOAST_T, UNDOW = null;
 function toast(msg, ms = 2500, undo) {   // aviso abajo; con «undo», un botón Deshacer mientras se ve
@@ -38,7 +38,8 @@ const BIB_RE = /^(referencias|bibliograf|references|bibliography|obras citadas|w
 const bibCfg = () => DS.get('gpb') || {};   // cada bibliografía (su etiqueta) → {h: título (sin h, el automático; '' = sin título), f: qué obras, ha: el título ya estaba en el documento}
 const bibHead = tag => { const c = bibCfg()[tag], h = c?.h; if (h == null && c?.sec) { const s = bibL().find(x => x.id === c.sec); if (s) return s.name; if (c.hn) return c.hn; } return h != null ? h : DS.get('gp_lang') === 'en' ? 'References' : 'Referencias'; };   // en español salvo que el documento esté en inglés
 const docStyle = () => { const s = DS.get('gp_style'); return STYLES[s] ? s : (STYLES[db.settings.mainStyle] ? db.settings.mainStyle : 'apa'); };
-const docOpts = () => ({...defSettings().export, ...db.settings.export, style: docStyle(), ...(['es', 'en'].includes(DS.get('gp_lang')) ? {lang: DS.get('gp_lang')} : {})});   // idioma por documento
+const docDet = () => Object.fromEntries(Object.entries(DS.get('gp_det') || {}).filter(([k]) => STY_OK.has(k)));   // v0.53: 🎛 Detalles cambiados solo en este documento; lo demás, como en GPaper
+const docOpts = () => ({...defSettings().export, ...db.settings.export, ...docDet(), style: docStyle(), ...(['es', 'en'].includes(DS.get('gp_lang')) ? {lang: DS.get('gp_lang')} : {})});   // idioma por documento
 function docId() { let d = DS.get('gp_doc'); if (!d) { d = uid(); DS.put('gp_doc', d); } return d; }
 
 /* ---- Word: todo lo que toca el documento ---- */
@@ -96,13 +97,23 @@ const WD = {
     return Word.run(async ctx => {
       const P = ctx.document.body.paragraphs; P.load('items/text,items/styleBuiltIn'); await ctx.sync();
       const CC = P.items.map(p => { const c = p.contentControls; c.load('items/tag,items/text'); return c; }); await ctx.sync();
-      const out = [], H = [];
+      const out = [], H = [], NT = new Map(), esCita = c => /^gp:/.test(c.tag || '') && !isBibTag(c.tag) && !/^gp:(ghost|tok)$/.test(c.tag);
+      if (FN_OK()) try {   // v0.53: y las citas de las notas al pie y al final, con el capítulo del párrafo de su llamada
+        const F = ctx.document.body.footnotes, E = ctx.document.body.endnotes; F.load('items'); E?.load?.('items'); await ctx.sync();
+        if (F.items.length + (E?.items?.length || 0)) {
+          const L = P.items.flatMap((p, i) => { const r = p.getRange('Whole'); return [r.footnotes, r.endnotes].filter(Boolean).map(n => { n.load('items'); return {i, n}; }); }); await ctx.sync();
+          const B = L.flatMap(({i, n}) => n.items.map(x => { const c = x.body.contentControls; c.load('items/tag,items/text'); x.body.load('text'); return {i, c, b: x.body}; })); await ctx.sync();
+          for (const {i, c, b} of B) for (const x of c.items) if (esCita(x)) { const t = b.text || '', k = x.text ? t.indexOf(x.text) : -1; if (!NT.has(i)) NT.set(i, []); NT.get(i).push({tag: x.tag, pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); }
+        }
+      } catch (e) { console.debug('[notas]', e); }
       P.items.forEach((p, i) => { const lv = +(/^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] || 0);
         if (lv) { H.length = lv - 1; H[lv - 1] = p.text.trim(); return; }
-        let pos = 0; const t = p.text || '';
-        for (const c of CC[i].items) if (/^gp:/.test(c.tag || '') && !isBibTag(c.tag) && !/^gp:(ghost|tok)$/.test(c.tag)) { const k = c.text ? t.indexOf(c.text, pos) : -1; out.push({tag: c.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); if (k >= 0) pos = k + c.text.length; } });
+        const ya = new Set(CC[i].items.map(c => c.tag)); let pos = 0; const t = p.text || '';
+        for (const c of CC[i].items) if (esCita(c)) { const k = c.text ? t.indexOf(c.text, pos) : -1; out.push({tag: c.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: k > 0 ? t.slice(Math.max(0, k - 3), k) : ''}); if (k >= 0) pos = k + c.text.length; }
+        for (const x of NT.get(i) || []) if (!ya.has(x.tag)) { ya.add(x.tag); out.push({tag: x.tag, h: H.filter(Boolean).join(' › '), h1: H[0] || '', pre: x.pre}); } });
       return out; });
   },
+  async newPara() { await Word.run(async ctx => { ctx.document.getSelection().insertParagraph('', 'After').getRange('Start').select(); await ctx.sync(); }); },   // sigue en un párrafo nuevo
   async curParas() {   // el párrafo del cursor y el de antes (texto y nivel de título), para ver si ya hay un título de bibliografía
     return Word.run(async ctx => { const par = ctx.document.getSelection().paragraphs.getFirst(); par.load('text,styleBuiltIn'); const pv = par.getPreviousOrNullObject(); pv.load('text,styleBuiltIn'); await ctx.sync();
       const one = p => ({t: (p.text || '').trim(), lv: +(/^Heading(\d)$/.exec(p.styleBuiltIn || '')?.[1] || 0)});
@@ -253,7 +264,7 @@ async function libFromDrive(inter) {   // índice de proyectos + el proyecto del
   if (fi) { const j = await syGet(tok, fi.id); if (syOk(j) && j.idx) GPW.idx = j.idx; }
   const pj = GPW.pj = DS.get('gp_pj') || 'main', R = await syRemote(tok, files, syNames(pj));
   if (!R.w) throw Error('No hay biblioteca en Drive con esta cuenta. ¿Está activada la sincronización en GPaper?');
-  libSet(R.w); idb('readwrite', st => st.put({w: R.w, idx: GPW.idx, at: GPW.at}, 'gpw-lib:' + pj)).catch(() => {});
+  await edPend(tok, R.w); libSet(R.w); idb('readwrite', st => st.put({w: R.w, idx: GPW.idx, at: GPW.at}, 'gpw-lib:' + pj)).catch(() => {});
 }
 async function libFromCache() { const c = await idb('readonly', st => st.get('gpw-lib:' + (DS.get('gp_pj') || 'main'))).catch(() => null); if (c && c.w) { GPW.idx = c.idx; libSet(c.w, c.at); return true; } return false; }
 function libSet(w, at) {
@@ -437,7 +448,7 @@ async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [
   if (fn) for (const o of all.slice(0, -1)) if (o.fn) noteText(o, X);   // las notas de antes: abreviada e «Ibid.» salen bien a la primera
   const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gp_last')(ids); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
   const bib = await bibAfter();
-  toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
+  GPW.relOf = ids.at(-1); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
 }
 async function bibAfter() {   // tras citar, la bibliografía al día (y creada al final si aún no hay); las demás citas, también (letras y números)
   if (!autoBib() || !GPW.lib || manualUpd()) return false;   // en documentos largos, solo al pulsar Actualizar
@@ -532,6 +543,24 @@ async function secOrder(o) {   // una orden para GPaper (crear una sección de b
   const id = uid(), name = (GPW.pj === 'main' ? 'gpapers-word-s-' : `gpapers-p-${GPW.pj}-word-s-`) + id + '.json';
   try { await syUpload(GPW.tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordsec', v: 1, ...o, doc: docName(), at: new Date().toISOString()}), 'application/json'); return true; }
   catch (e) { console.debug('[sec]', e); toast('No se pudo mandar a GPaper: ' + (e.message || e), 5000); return false; }
+}
+/* v0.53: corregir los datos de un paper desde Word. Va a GPaper en un archivo (gpapers-word-e-<id>.json) que aplica al sincronizar; hasta entonces, aquí se ve ya
+   corregido (edPend vuelve a aplicar los que siguen esperando). Con cada dato va el que había: si en GPaper se cambió entre medias, se queda el de GPaper. */
+const edPre = () => GPW.pj === 'main' ? 'gpapers-word-e-' : `gpapers-p-${GPW.pj}-word-e-`;
+const PED = [['title', 'Título'], ['authors', 'Autores, uno por línea (Apellidos, Nombre)'], ['year', 'Año'], ['pubDate', 'Fecha completa (2020-03-04)'], ['venue', 'Revista, editorial o sitio'], ['volume', 'Volumen'], ['issue', 'Número'], ['pages', 'Páginas'], ['editors', 'Editores, uno por línea'], ['publisher', 'Editorial del libro'], ['place', 'Lugar'], ['doi', 'DOI'], ['url', 'URL']];
+const pedV = (p, k) => Array.isArray(p[k]) ? p[k].join('\n') : String(p[k] ?? '');
+function pedSet(p, set, was) { let n = 0; for (const [k, v] of Object.entries(set || {})) if (PED.some(x => x[0] === k) && (!was || pedV(p, k) === String(was[k] ?? ''))) { p[k] = k === 'authors' || k === 'editors' ? String(v).split('\n').map(x => x.trim()).filter(Boolean) : k === 'year' ? (+v || '') : String(v); n++; } return n; }
+async function edPend(tok, w) {
+  const L = []; for (const f of (GPW.files || []).filter(f => f.name.startsWith(edPre()))) try { const j = await syGet(tok, f.id); if (syOk(j) && j.kind === 'wordedit') L.push(j); } catch (e) { console.debug('[edit]', e); }
+  for (const j of L.sort((a, b) => String(a.at).localeCompare(String(b.at)))) { const p = (w.papers || []).find(x => x.id === j.pid); if (p) pedSet(p, j.set, j.was); }
+}
+async function pedSave(id, set) {
+  const p = GPW.lib?.get(id); if (!p) return; if (!GPW.tok) return toast('Conecta con Google para corregir datos desde aquí, o ábrelo en GPaper.', 5000);
+  const ks = Object.keys(set).filter(k => set[k] !== pedV(p, k)); if (!ks.length) return true;
+  if (ks.includes('title') && !set.title) return toast('El título es obligatorio.', 4000); if (set.year && !/^\d{1,4}$/.test(set.year)) return toast('El año va con números: 2021.', 4000); if (set.url && !/^https?:\/\//i.test(set.url)) return toast('La URL debe empezar por http:// o https://', 4000);
+  const S = Object.fromEntries(ks.map(k => [k, set[k]])), was = Object.fromEntries(ks.map(k => [k, pedV(p, k)])), oid = uid(), name = edPre() + oid + '.json';
+  const r = await syUpload(GPW.tok, null, name, JSON.stringify({app: 'gpapers', kind: 'wordedit', v: 1, id: oid, pid: id, set: S, was, doc: docName(), at: new Date().toISOString()}), 'application/json'); if (r?.id) (GPW.files ||= []).push({id: r.id, name});
+  pedSet(p, S); idb('readwrite', st => st.put({w: db, idx: GPW.idx, at: GPW.at}, 'gpw-lib:' + GPW.pj)).catch(() => {}); await updateAll(true).catch(() => {}); return true;
 }
 async function secMove(ids, sec) {   // los papers pasan a esa sección de bibliografía en GPaper ('' = ninguna); aquí se ve ya
   let n = 0; for (const id of ids) { const p = GPW.lib?.get(id); if (!p || (p.bibIds?.[0] || '') === sec) continue; if (await secOrder({op: 'set', pid: id, sec})) { if (sec) p.bibIds = [sec]; else delete p.bibIds; n++; } }
