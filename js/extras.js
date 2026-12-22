@@ -243,10 +243,13 @@ function progDraw() {   // barra de progreso de lectura del proyecto, en la cabe
    en IndexedDB («pdf:<clave>») y la copia en Google Drive («gpapers-pdf-<clave>»). */
 const PDF_T = [{description: 'PDF o EPUB', accept: {'application/pdf': ['.pdf'], 'application/epub+zip': ['.epub']}}], DOC_ACC = '.pdf,.epub,application/pdf,application/epub+zip', PEND_PDF = new Map(), PDF_FILES = new Map();   // PEND_PDF: elegidos en el borrador · PDF_FILES: archivos de esta sesión (sin acceso a archivos); ambos por clave
 const pdfsOf = p => PDF_N.filter(n => p[pdfF(n)]);   // huecos con PDF de un paper
-async function pdfChoose(key) {   // elige el archivo de un hueco (guardándolo en el borrador o en el paper); devuelve el File
-  if (FSA) { const [h] = await showOpenFilePicker({types: PDF_T}); PEND_PDF.set(key, h); return {file: await h.getFile(), h}; }
+async function docPick() {   // elige un PDF o EPUB, sin guardarlo aún en ningún sitio: {file, h}
+  if (FSA) { const [h] = await showOpenFilePicker({types: PDF_T}); return {file: await h.getFile(), h}; }
   const file = await new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = DOC_ACC; i.onchange = () => res(i.files[0] || null); i.oncancel = () => res(null); i.click(); });
-  if (!file) throw Object.assign(Error('cancelado'), {name: 'AbortError'}); PDF_FILES.set(key, file); pdfKeep(key, file); return {file};
+  if (!file) throw Object.assign(Error('cancelado'), {name: 'AbortError'}); return {file};
+}
+async function pdfChoose(key) {   // elige el archivo de un hueco (guardándolo en el borrador o en el paper); devuelve el File
+  const r = await docPick(); if (r.h) PEND_PDF.set(key, r.h); else { PDF_FILES.set(key, r.file); pdfKeep(key, r.file); } return r;
 }
 /* Sin acceso a archivos (móvil, Safari, Firefox) el navegador no puede volver a leer un PDF elegido: se guarda una copia en este navegador
    («pdfb:<clave>», hasta 100 MB), igual que la que se descarga de Google Drive, para no tener que elegirlo ni descargarlo cada vez. */
@@ -269,9 +272,9 @@ async function pdfPick(n = 1) {
   try { const {file} = await pdfChoose(pdfKey(D.id, n)); const o = D[f]; D[f] = o && o.name === file.name ? {...o} : {name: file.name, ...(pdfPage(o?.page) ? {page: o.page} : {}), ...(o?.vis ? {vis: o.vis} : {})}; drawD(); docOffer(file); }   // el mismo archivo (movido): se quedan sus anotaciones
   catch (e) { if (e.name !== 'AbortError') say('No se pudo elegir el archivo: ' + e.message); }
 }
+const pdfRmAsk = async o => !o?.ann?.length || await askOk(`Este PDF tiene ${o.ann.length} ${o.ann.length === 1 ? 'anotación' : 'anotaciones'} (subrayados, notas y comentarios). Si quitas el enlace, se pierden.`, {ok: 'Quitar el PDF', danger: true});   // con anotaciones, se pregunta antes de quitarlo
 async function pdfClear(n = 1) {
-  const k = pdfKey(D.id, n), o = D[pdfF(n)];
-  if (o?.ann?.length && !await askOk(`Este PDF tiene ${o.ann.length} ${o.ann.length === 1 ? 'anotación' : 'anotaciones'} (subrayados, notas y comentarios). Si quitas el enlace, se pierden.`, {ok: 'Quitar el PDF', danger: true})) return;
+  const k = pdfKey(D.id, n), o = D[pdfF(n)]; if (!await pdfRmAsk(o)) return;
   PEND_PDF.delete(k); PDF_FILES.delete(k); D[pdfF(n)] = null; drawD();
 }
 function pdfSetPage(v, n = 1) { const p = D[pdfF(n)]; if (p) { const x = pdfPage(v); x ? p.page = x : delete p.page; } }
@@ -374,14 +377,24 @@ async function docOffer(file, pid) {   // pid: paper ya guardado (si no, el borr
   const r = docRef(s), miss = docMissing(p, r); if (!miss.length || !s.ep && String(p.title || '').trim()) return;   // de un PDF sin DOI solo se ofrece el título, si falta
   toast(`El ${K} trae ${miss.map(k => DOC_FL[k]).join(', ')}, que faltan en la ficha.`, [{t: 'Completar', fn: () => docFillDraft(id, r)}], 10000);
 }
-async function docAttach(pid, file, h) {   // soltado sobre una tarjeta o una fila: al primer hueco libre del paper
+async function docAdd(pid) {   // «+ Subir PDF o EPUB» de la ficha del panel
+  try { const {file, h} = await docPick(); await docAttach(pid, file, h); } catch (e) { if (e.name !== 'AbortError') say('No se pudo elegir el archivo: ' + e.message); }
+}
+async function docDel(pid, n) {   // ✕ de un adjunto en la ficha. El archivo guardado no se borra aquí: así «Deshacer» lo devuelve con sus anotaciones; lo que sobre lo quita pdfGc
+  const o = db.papers.find(p => p.id === pid)?.[pdfF(n)]; if (!o || !await pdfRmAsk(o)) return;
+  if (VW.open && VW.src?.kind === 'paper' && VW.src.id === pid && VW.src.n === n) await vwClose();
+  const P = db.papers.find(p => p.id === pid); if (!P?.[pdfF(n)]) return; const K = docKind(o.name);
+  recFlush(); lastRecAt = 0; P[pdfF(n)] = null; P.modified = new Date().toISOString(); logChange(P, `${K}${n === 2 ? ' 2' : ''} quitado: ${o.name}`); covForget(pdfKey(pid, n)); markDirty(); dSync(pid, [pdfF(n)]); render(); rpDraw(true);
+  toast(`${K} quitado: ${o.name}`, [{t: 'Deshacer', fn: undo}], 6000);
+}
+async function docAttach(pid, file, h) {   // soltado sobre una tarjeta o una fila, o elegido en la ficha del panel: al primer hueco libre del paper
   const P = db.papers.find(p => p.id === pid); if (!P || !isDoc(file)) return; const T = shortTxt(P.alias || P.title), K = docKind(file.name);
   if ([P.pdf, P.pdf2].some(pf => pf && pf.name === file.name)) return toast(`«${T}» ya tiene enlazado «${file.name}».`, [{t: 'Abrir', fn: () => pdfOpen(pid, P.pdf?.name === file.name ? 1 : 2)}], 4000);
   let n = !P.pdf ? 1 : !P.pdf2 ? 2 : 0;
   if (!n) { const o = P.pdf2, a = annN(o); if (!await askOk(`«${T}» ya tiene dos documentos. ¿Sustituir el segundo, «${o.name}», por «${file.name}»?${a ? ` Tiene ${a} ${a === 1 ? 'anotación, que se perderá' : 'anotaciones, que se perderán'}.` : ''}`, {ok: 'Sustituir', danger: !!a})) return; n = 2; }
   const key = pdfKey(pid, n); PDF_FILES.set(key, file); covForget(key);
-  await idb('readwrite', st => h ? st.put(h, 'pdf:' + key) : st.delete('pdf:' + key)).catch(() => {}); if (!h) pdfKeep(key, file);
-  P[pdfF(n)] = {name: file.name.slice(0, 260)}; P.modified = new Date().toISOString(); logChange(P, `${K}${n === 2 ? ' 2' : ''} enlazado: ${file.name}`); markDirty(); render();
+  await idb('readwrite', st => { if (!h) return st.delete('pdf:' + key); st.delete('pdfb:' + key); return st.put(h, 'pdf:' + key); }).catch(() => {}); if (!h) pdfKeep(key, file);
+  P[pdfF(n)] = {name: file.name.slice(0, 260)}; P.modified = new Date().toISOString(); logChange(P, `${K}${n === 2 ? ' 2' : ''} enlazado: ${file.name}`); markDirty(); dSync(pid, [pdfF(n)]); render();
   toast(`${K} enlazado a «${T}».`, [{t: 'Abrir', fn: () => pdfOpen(pid, n)}, {t: 'Deshacer', fn: undo}], 6000);
   setTimeout(() => docOffer(file, pid), 1500);
 }
