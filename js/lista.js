@@ -354,7 +354,7 @@ document.addEventListener('paste', e => {
 const starsHTML = p => `<span class="stv${p.rating ? '' : ' none'}" data-oncontextmenu="starMenu(event,'${p.id}')" title="Valoración ${p.rating} de 5 · Clic derecho: cambiar">${'★'.repeat(p.rating)}${'☆'.repeat(5 - p.rating)}</span>`;
 const rdHTML = p => `<span class="rd"><button class="rst" style="--c:${READ_C[p.reading]}" title="Clic: cambiar el estado de lectura" data-onclick="cycleRead('${p.id}')">${READ[p.reading]}</button>${starsHTML(p)}</span>`;
 function starMenu(e, id) { ctxShow(e, '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => `<button data-onclick="setRating('${id}',${n})">${n ? '★'.repeat(n) + '☆'.repeat(5 - n) : 'Sin valorar'}</button>`).join('')); }
-function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; markDirty(); renderPaper(id); }
+function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; markDirty(); dSync(id, ['rating']); renderPaper(id); }
 const citB = p => { if (!p.cited) return ''; const W = wcOf(p.id), n = W.reduce((s, x) => s + x.n, 0);   // v40.12; con las veces que lo citas en Word
   return `<span class="citd" title="Citado en tu trabajo (desde el ${esc(p.cited)})${W.length ? ' · ' + esc(W.map(x => `${x.doc}: ${x.n} ${x.n === 1 ? 'vez' : 'veces'}`).join(' · ')) : ''}">❝${n ? ' ' + n : ''}</span> `; };
 const retrB = p => citB(p) + (p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '');   // v40
@@ -672,7 +672,7 @@ function sbGroup(g) {   // con la barra plegada, pulsar un icono la despliega en
   if (g === 'search' && !el.classList.contains('fold')) $('#q').focus();
   uiSoon();
 }
-function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); markDirty(); renderPaper(id); }
+function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); markDirty(); dSync(id, ['reading']); renderPaper(id); }
 function setRead(k) { F.read = k; render(); }
 function citedF(v) { F.cited = F.cited === v ? '' : v; render(); }
 function svOpenF() { svOpen(F.secs.size === 1 ? sec1() : ''); }   // «📄 Notas» de Filtros: las de la sección elegida (con varias o ninguna, todas)

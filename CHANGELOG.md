@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.47.0: editar los datos en la propia ficha
+
+- **Panel «▥ Ficha»**: un clic en un dato (o en su ✎) lo edita ahí mismo, sin abrir el editor: tipo, título, autores, año, revista, páginas, DOI, URL, fechas, clave de cita… Intro o un clic fuera guarda; Esc cancela. «+ Añadir un dato» rellena los que faltan, según el tipo.
+- Es el mismo guardado y las mismas comprobaciones que en el editor (título obligatorio, clave sin repetir, URL válida, «Nombre Apellidos» → «Apellidos, Nombre»), y se puede deshacer. Las citas editadas a mano no cambian.
+- Con el editor abierto en ese paper, lo cambiado en la ficha pasa también a su borrador. Lo mismo con la valoración y el estado de lectura: antes, al guardar el editor volvían los de antes.
+
 ## v0.45.0: copiar con su cita, «citado en» y citas del texto mejor leídas
 
 **❝ Copiar con su cita**: selecciona texto en el PDF o en el EPUB y pulsa ❝ (o la tecla Q). Se copia «texto» (García et al., 2024, p. 45), con el estilo principal y listo para Word, LaTeX, Typst o Markdown. También desde un subrayado ya hecho y desde una nota.
