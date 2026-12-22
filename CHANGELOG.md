@@ -2,6 +2,20 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.59.0: arreglos del panel derecho y del móvil
+
+**Panel derecho**
+- El editor ya no se sale por la derecha cuando el panel es estrecho: el DOI va en su propia fila y las seis pestañas caben en una.
+- La ficha enseña y deja añadir **año original, designación (rango o tipo de resolución), función del autor, usuario y abreviatura**.
+- Una URL sin «http» se ve (como texto) y se puede corregir.
+- La cabecera de la ficha llega de lado a lado, «Citado por» se explica una sola vez y los textos de ayuda de los buscadores ya no se cortan.
+
+**Móvil y visor**
+- Las propuestas de relacionados se leen: el texto a lo ancho y el desplegable debajo.
+- «Ajustes del visor» ya no monta unos textos sobre otros.
+- En la vista «Lista», las franjas llegan al borde y ☑ se queda en su fila; en el gestor de secciones, 🗑 no cae a otra línea.
+- A pantalla completa, «Página 1 de 3» ya no tapa los botones, y «✏ Lápiz» está alineado con el resto del menú.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

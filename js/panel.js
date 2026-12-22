@@ -110,7 +110,7 @@ const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).l
   return lblSplit(raw).l.replace(/\s\*$/, ''); };
 const rpType = p => CTYPES.has(p.type) ? CTYPES.get(p.type).name : TYPES[p.type] || p.type || '';
 const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(isEn() ? 'en-GB' : 'es-ES', {dateStyle: 'short', timeStyle: 'short'}) : ''; };
-const RP_F = ['volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
+const RP_F = ['origYear', 'subtype', 'authorRole', 'userHandle', 'abbr', 'volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
 function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el orden de la ficha; con campo, se edita ahí mismo (rpEd)
   const R = [], add = (l, h, k) => { if (h) R.push([l, h, k]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;
   const ls = v => v?.length ? `<span translate="no">${(Array.isArray(v) ? v : [v]).map(a => esc(a)).join('<br>')}</span>` : '';
@@ -122,7 +122,7 @@ function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el o
   add(rpLbl(p, 'venue'), tx(p.venue), 'venue');
   for (const k of RP_F) add(rpLbl(p, k), tx(p[k]), k);
   if (p.doi) add('DOI', `<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.doi)}</a>`, 'doi');
-  if (/^https?:/i.test(p.url || '')) add('URL', `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>`, 'url');
+  add('URL', /^https?:/i.test(p.url || '') ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>` : tx(p.url), 'url');   // sin «http» no es un enlace, pero se ve y se edita
   add('Consultado', tx(p.accessed), 'accessed');
   if (p.key) add('Clave de cita', tx(p.key), 'key');
   add('Añadido', esc(rpDate(p.created))); add('Modificado', esc(rpDate(p.modified)));
