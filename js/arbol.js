@@ -57,7 +57,7 @@ function stColor(id) {
   i.addEventListener('input', () => { s.color = i.value; markDirty(); render(); }); i.addEventListener('change', () => i.remove()); i.addEventListener('blur', () => setTimeout(() => i.remove(), 500));
   i.click();
 }
-async function stDel(id) { ctxClose(); MG = 'sections'; await delM(id); render(); }
+async function stDel(id) { ctxClose(); MG = 'sections'; await delM(id); }
 function stMerge(e, id) { MG = 'sections'; mgMergeMenu(e, id); }
 function stMv(id, d) { ctxClose(); MG = 'sections'; moveM(id, d); render(); }
 function stMenu(e, id) {   // clic derecho en una sección del árbol

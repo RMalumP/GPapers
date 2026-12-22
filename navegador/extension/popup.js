@@ -484,10 +484,10 @@ async function gsBuscar(start = 0, url = S.gs.url && start ? S.gs.url : '') {
     let R;
     if (S.gs.fuente === 'scholar') R = url ? await GS.abrir(url + (start ? (url.includes('?') ? '&' : '?') + 'start=' + start : '')) : await GS.buscar(q, start, extra);
     else { const o = {desde: $('gsDesde').value, rev: $('gsRev').checked, cursor: S.gs.cursores?.[start]}; R = await FUENTES[f](q, start, GS.num, o);
-      S.gs.cursores = {...(S.gs.cursores || {}), [start + GS.num]: R.cursor}; R.items.forEach(it => it.docs = docsDe(it)); R.n = R.total; R.total = R.total ? `${R.total.toLocaleString('es-ES')} resultados en ${WEBS[f][0]}` : ''; R.url = WEBS[f][1](q); }
+      S.gs.cursores = {...(S.gs.cursores || {}), [start + GS.num]: R.cursor}; R.items.forEach(it => it.docs = docsDe(it)); R.n = R.total; R.total = R.total ? `${R.total.toLocaleString('es-ES')} ${R.total === 1 ? 'resultado' : 'resultados'} en ${WEBS[f][0]}` : ''; R.url = WEBS[f][1](q); }
     if (yo !== S.gsN) return;
     if (!start && !url) { const fil = [extra.as_ylo && 'desde ' + extra.as_ylo, extra.as_rr && 'solo revisiones'].filter(Boolean).join(', ');
-      apunta([[`Búsqueda en ${S.gs.fuente === 'scholar' ? 'Google Scholar' : WEBS[f][0].replace(/\s*\(.*\)$/, '')} (${!R.items.length ? 'sin resultados' : R.n ? (+R.n).toLocaleString('es-ES') + ' resultados' : String(R.total || '').replace(/\s*\(.*\)$/, '') || R.items.length + ' resultados'})`, `«${q}»${fil ? ' (' + fil + ')' : ''}`, R.url || GS.url(q, 0, extra)]]); }
+      apunta([[`Búsqueda en ${S.gs.fuente === 'scholar' ? 'Google Scholar' : WEBS[f][0].replace(/\s*\(.*\)$/, '')} (${!R.items.length ? 'sin resultados' : R.n ? (+R.n).toLocaleString('es-ES') + (+R.n === 1 ? ' resultado' : ' resultados') : String(R.total || '').replace(/\s*\(.*\)$/, '') || R.items.length + (R.items.length === 1 ? ' resultado' : ' resultados')})`, `«${q}»${fil ? ' (' + fil + ')' : ''}`, R.url || GS.url(q, 0, extra)]]); }
     S.gs.hayMas = R.hayMas; S.gs.verUrl = R.url;
     const pag = start ? `Página ${Math.floor(start / GS.num) + 1}` : esc(R.total || '');
     $('gsMsg').innerHTML = (S.gs.titulo ? esc(S.gs.titulo) + '<br>' : '') + (R.items.length ? pag + (R.quiza ? ` · Quizá quisiste decir: <a href="#" id="gsQ">${esc(R.quiza)}</a>` : '') : 'Sin resultados.' + (R.quiza ? ` ¿Quisiste decir <a href="#" id="gsQ">${esc(R.quiza)}</a>?` : ''));

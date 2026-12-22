@@ -163,23 +163,24 @@ function dpDraw() {
   const G = dpGroups();
   $('#dp').innerHTML = `<div class="dh"><h2>Posibles duplicados</h2><div class="dbtn"><button data-onclick="$('#dp').close()">Cerrar ✕</button></div></div>
     <p class="empty">Papers con el mismo DOI, el mismo título o un título casi igual (una errata, un subtítulo de más). «Quedarme con este» lo conserva, le añade lo que falte de los otros (campos vacíos, PDF con sus subrayados, etiquetas, secciones, notas, relaciones) y manda los demás a la papelera.</p>
-    ${G.length ? G.map((g, gi) => `<div class="dpg"><div class="dpt">${g.length} papers · ${g.some((p, i) => g.some((q, j) => i < j && normDoi(p.doi) && normDoi(p.doi) === normDoi(q.doi))) ? 'mismo DOI' : g.some((p, i) => g.some((q, j) => i < j && normTitle(p.title) === normTitle(q.title))) ? 'mismo título' : 'título parecido'}</div>
-      ${g.map(p => `<div class="irow"><span><b>${esc(p.alias || p.title)}</b><br><small>${esc(svAuth(p))}${p.venue ? ' · ' + esc(p.venue) : ''}${p.doi ? ' · ' + esc(p.doi) : ''}<br>${p.notes.length} notas · ${p.tagIds.length} etiquetas · ${p.related.length} relaciones</small></span><button class="sm" style="margin-left:auto" data-onclick="dpMerge('${p.id}', ${esc(JSON.stringify(g.map(x => x.id)))})">Quedarme con este</button></div>`).join('')}
+    ${G.length ? G.map((g, gi) => `<div class="dpg"><div class="dpt">${nPap(g.length)} · ${g.some((p, i) => g.some((q, j) => i < j && normDoi(p.doi) && normDoi(p.doi) === normDoi(q.doi))) ? 'mismo DOI' : g.some((p, i) => g.some((q, j) => i < j && normTitle(p.title) === normTitle(q.title))) ? 'mismo título' : 'título parecido'}</div>
+      ${g.map(p => `<div class="irow"><span><b>${esc(p.alias || p.title)}</b><br><small>${esc(svAuth(p))}${p.venue ? ' · ' + esc(p.venue) : ''}${p.doi ? ' · ' + esc(p.doi) : ''}<br>${plu(p.notes.length, 'nota', 'notas')} · ${plu(p.tagIds.length, 'etiqueta', 'etiquetas')} · ${plu(p.related.length, 'relación', 'relaciones')}</small></span><button class="sm" style="margin-left:auto" data-onclick="dpMerge('${p.id}', ${esc(JSON.stringify(g.map(x => x.id)))})">Quedarme con este</button></div>`).join('')}
       <div class="row"><button class="sm" data-onclick="DP_IGN.add('${g.map(p => p.id).sort().join()}');dpDraw()">No son duplicados</button></div></div>`).join('') : '<p class="empty">No hay papers duplicados.</p>'}`;
 }
 
 /* ===== Extras: copiar cita, filtros guardados y progreso del proyecto ===== */
 async function copyCardCite(id, b) {   // la cita del paper en el estilo elegido en Exportar, con cursiva real al pegar en Word o Docs
   const p = db.papers.find(x => x.id === id); if (!p) return; const raw = cite(p, ex());
-  await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), document.body);
+  if (!await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), document.body)) return copyOk(false);
   if (b) { const t = b.textContent; b.textContent = '✓'; setTimeout(() => b.textContent = t, 1200); }
 }
-let FAV = [];   // filtros guardados de este proyecto (solo en este navegador): [{name, q, sorts, group, sec, tags, read, minRating, inNotes, mode, exTags, noTag, noSec, yFrom, yTo}]
+let FAV = [];   // filtros guardados de este proyecto (solo en este navegador): [{name, q, sorts, group, sec, tags, read, minRating, inNotes, mode, y lo de fExtra()}]
 const favLoad = async () => { const arr = k => idb('readonly', st => st.get(k + PJ.cur)).then(a => Array.isArray(a) ? a : []).catch(() => []);   // también los recientes del proyecto
   FAV = await arr('fav:'); REC = (await arr('rec:')).filter(x => typeof x === 'string'); favDraw(); recDraw(); };
 const favPut = () => idb('readwrite', st => st.put(FAV, 'fav:' + PJ.cur)).catch(() => {});
 const favNow = () => ({q: F.q, sorts: F.sorts.map(s => ({...s})), group: F.group, secs: secsSel(), sec: sec1(), tags: [...F.tags], read: F.read, minRating: F.minRating, inNotes: F.inNotes, mode: F.mode, ...fExtra()});
-const favKey = f => JSON.stringify(['q', 'sorts', 'group', 'sec', 'tags', 'read', 'minRating', 'inNotes', 'mode', 'exTags', 'noTag', 'noSec', 'yFrom', 'yTo', 'adv'].map(k => f[k] ?? null));
+const FAV_K = ['q', 'sorts', 'group', 'secs', 'tags', 'read', 'minRating', 'inNotes', 'mode', 'exTags', 'noTag', 'noSec', 'yFrom', 'yTo', 'adv', 'cited', 'retr', 'norel', 'ntags', 'inPdf', 'bibs', 'noBib'];
+const favKey = f => JSON.stringify(FAV_K.map(k => { const v = k === 'secs' ? f.secs || (f.sec ? [f.sec] : []) : f[k]; return Array.isArray(v) && !v.length ? null : v || null; }));   // sin poner, vacío o de una vista antigua: lo mismo
 function favDraw() {   // «Vistas»: las vistas (⭐, un clic las aplica; la que coincide con los filtros actuales sale marcada) y, debajo, las posiciones guardadas (📌)
   const el = $('#favL'); if (!el) return; const now = favKey(favNow()), P = db.posSaves || [];
   el.innerHTML = FAV.map((f, i) => `<div class="fav${favKey(f) === now ? ' on' : ''}"><button class="fva" data-onclick="favApply(${i})" title="Aplicar esta vista"><span class="fvi">⭐</span>${esc(f.name)}</button><button class="x" data-onclick="favDel(${i})" title="Borrar esta vista" aria-label="Borrar la vista ${esc(f.name)}">✕</button></div>`).join('')
@@ -208,7 +209,7 @@ function favApply(v) {
   F.q = typeof f.q === 'string' ? f.q : ''; $('#q').value = F.q; F.group = !!f.group; F.secs = secsLoad(f);   // lo que ya no existe se ignora
   F.tags = new Set((f.tags || []).filter(id => db.tags.some(t => t.id === id))); F.read = Object.hasOwn(READ, f.read) ? f.read : ''; F.minRating = Number.isInteger(f.minRating) && f.minRating >= 0 && f.minRating <= 5 ? f.minRating : 0;
   F.inNotes = !!f.inNotes; F.mode = f.mode === 'all' ? 'all' : 'any'; fExtraLoad(f); const so = (f.sorts || []).filter(x => x && Object.hasOwn(sortOpts(), x.k) && (x.d === 1 || x.d === -1)).slice(0, 3); if (so.length) F.sorts = so.map(x => ({k: x.k, d: x.d}));
-  document.querySelector('#sg-search .sb input[type=checkbox]').checked = F.inNotes; render();
+  render();
 }
 async function favDel(i) { if (!FAV[i] || !await askOk(`¿Borrar la vista «${FAV[i].name}»?`, {ok: 'Borrar vista', danger: true})) return; FAV.splice(i, 1); favPut(); favDraw(); }
 let REC = [];   // papers abiertos hace poco en este proyecto (solo en este navegador), el último primero

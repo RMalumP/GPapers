@@ -110,8 +110,15 @@ document.addEventListener('scroll', e => {   // la cabecera fija de un diálogo 
 }, true);
 /* un botón que solo lleva un emoji o un símbolo (📋, ✕, ⋯, 🔖…) se lee en voz alta con su descripción (title), no con el nombre del dibujo */
 const A11Y_TXT = /[\p{L}\p{N}]/u;
+let LBL_N = 0;
+function lblFix(l) {   // <label> con ⓘ: el navegador la une a ese botón (el primero que encuentra) y el campo se queda sin nombre; aquí se une a su campo
+  if (!l.control?.matches('.hlp')) return; const c = l.querySelector('input,select,textarea'); if (!c) return;
+  const k = l.cloneNode(true); k.querySelectorAll('button,input,select,textarea,datalist,small').forEach(x => x.remove());
+  c.id ||= 'lb' + ++LBL_N; l.htmlFor = c.id; if (!c.hasAttribute('aria-label')) c.setAttribute('aria-label', k.textContent.replace(/\s+/g, ' ').trim());
+}
 function a11yFix(root) {
   if (!root?.querySelectorAll) return; const L = [...root.querySelectorAll('button[title]:not([aria-label])')]; if (root.matches?.('button[title]:not([aria-label])')) L.push(root);
+  if (root.closest?.('label')) lblFix(root.closest('label')); root.querySelectorAll('label .hlp').forEach(h => lblFix(h.closest('label')));
   for (const b of L) if (!A11Y_TXT.test(b.textContent)) { const t = b.title.split(' · ')[0].trim(); if (t) b.setAttribute('aria-label', t); }
 }
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) a11yFix(n); }).observe(document.documentElement, {childList: true, subtree: true});

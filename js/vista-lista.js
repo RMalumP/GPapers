@@ -9,8 +9,10 @@
 const viewOf = () => { const v = db.settings.view; return v === 'table' || v === 'list' ? v : v === 'grid' && !document.documentElement.classList.contains('mv') ? 'grid' : 'cards'; };   // v40.77: «Dos columnas», solo en el ordenador (en el móvil, Tarjetas)
 const VIEWS = [['cards', '▦', 'Tarjetas'], ['grid', '⊞', 'Dos columnas'], ['table', '☰', 'Tabla'], ['list', '≣', 'Lista']];
 const viewsOn = () => document.documentElement.classList.contains('mv') ? VIEWS.filter(v => v[0] !== 'grid') : VIEWS;
-function viewNext() { const V = viewsOn(), i = V.findIndex(v => v[0] === viewOf()); return V[(i + 1) % V.length]; }
-function viewMenu(e) { ctxShow(e, '<div class="ctxh">Vista de la lista</div>' + viewsOn().map(([k, ic, t]) => `<button data-onclick="ctxClose();setView('${k}')">${tick(viewOf() === k)}${ic} ${t}</button>`).join('')); }
+function viewDraw() {   // un botón por vista, con la actual marcada; se crean una vez (en el móvil, sin «Dos columnas») y así no pierden el foco
+  const el = $('#tbView'), V = viewsOn(), k = V.map(v => v[0]).join(); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = V.map(([v, ic, t]) => `<button data-v="${v}" data-onclick="setView('${v}')" title="${t}" aria-label="${t}">${ic}</button>`).join(''); }
+  for (const b of el.children) { const on = b.dataset.v === viewOf(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+}
 const ZX = new Set();   // papers desplegados en la lista (sus notas y documentos debajo)
 const LST_HID0 = ['venue', 'reading', 'rating', 'sections', 'tags', 'notes', 'bib'];   // columnas ocultas de serie: título, autor, año y 📎
 const ZL_W = {author: '22%', year: '58px', att: '38px', venue: '16%', reading: '86px', rating: '92px', sections: '12%', tags: '12%', bib: '12%', notes: '62px'};
@@ -25,7 +27,7 @@ const zlKids = p => pNotes(p).length + pdfsOf(p).length + (p.shots?.length ? 1 :
 const zlCols = C => `<colgroup>${C.map(k => `<col class="z-${k}"${ZL_W[k] ? ` style="width:${ZL_W[k]}"` : ''}>`).join('')}</colgroup>`;
 const ZCELL = {
   title: p => { const k = zlKids(p), o = k && ZX.has(p.id), a = zlAu(p);
-    return `<td class="c-title zt">${k ? `<button class="ztw" data-onclick="zlTw('${p.id}')" aria-expanded="${!!o}" title="${o ? 'Plegar' : 'Desplegar'} sus notas y documentos (→ / ←)" aria-label="${o ? 'Plegar' : 'Desplegar'}">${o ? '▾' : '▸'}</button>` : '<span class="ztw"></span>'}<span class="zic" title="${esc(TYPES[p.type] || '')}" aria-hidden="true">${zlIcon(p)}</span>${retrB(p)}<span class="ztl" translate="no" title="${esc(p.alias || p.title)}">${hl(p.alias || p.title, HL.t)}</span>${a || p.year ? `<small class="zmv" translate="no">${esc([a, p.year].filter(Boolean).join(' · '))}</small>` : ''}</td>`; },
+    return `<td class="c-title zt">${k ? `<button class="ztw" data-onclick="zlTw('${p.id}')" aria-expanded="${!!o}" title="${o ? 'Plegar' : 'Desplegar'} sus notas y documentos (→ / ←)" aria-label="${o ? 'Plegar' : 'Desplegar'}">${o ? '▾' : '▸'}</button>` : '<span class="ztw"></span>'}<span class="zic" title="${esc(TYPES[p.type] || '')}" aria-hidden="true">${zlIcon(p)}</span>${retrB(p)}<span class="ztl" role="link" tabindex="0" translate="no" title="${esc(p.alias || p.title)}">${hl(p.alias || p.title, HL.t)}</span>${a || p.year ? `<small class="zmv" translate="no">${esc([a, p.year].filter(Boolean).join(' · '))}</small>` : ''}</td>`; },
   author: p => `<td class="c-author" translate="no" title="${esc(p.authors.join('; '))}">${hl(zlAu(p), HL.a)}</td>`,
   att: p => { const D = pdfsOf(p), n = D[0], pf = n && p[pdfF(n)], ep = pf && isEpub(pf.name), a = D.reduce((s, i) => s + annN(p[pdfF(i)]), 0);
     return `<td class="c-att">${n ? `<button class="zat" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir: ${esc(D.map(i => p[pdfF(i)].name).join(' · '))}${a ? ` · ${a} ${a === 1 ? 'anotación' : 'anotaciones'}` : ''}" aria-label="Abrir el documento">${ep ? '📘' : '📄'}${a ? '<i class="zan"></i>' : ''}</button>` : ''}</td>`; },
@@ -59,3 +61,5 @@ document.addEventListener('dblclick', e => {
   if (!el || e.target.closest('button,a,input,select,.chip,[data-onclick]')) return;
   getSelection?.()?.removeAllRanges?.(); openPaper(el.dataset.id);
 });
+/* con el tabulador, la fila cuyo título toma el foco pasa a ser la elegida: Intro la abre, como con las flechas */
+document.addEventListener('focusin', e => { const t = e.target; if (!t.matches?.('#list .ztl') || !t.matches(':focus-visible')) return; const id = t.closest('[data-id]').dataset.id; if (KCUR !== id) { KCUR = id; kMark(); } });

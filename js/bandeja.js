@@ -53,7 +53,7 @@ async function inboxAdd(L) {   // L: [{file, h?}]
     add.push(it);
   }
   db.inbox = [...(db.inbox || []), ...add]; markDirty(); IB.i = db.inbox.length - add.length; inboxDraw();
-  toast(`${add.length === 1 ? '1 ' + docKind(add[0].name) : add.length + ' archivos'} en la bandeja «PDF por citar».`, [{t: 'Deshacer', fn: undo}], 5000);
+  toast(`${add.length === 1 ? '1 ' + docKind(add[0].name) : add.length + ' archivos'} en la bandeja «PDF por citar».`, [{t: 'Ver', fn: inboxShow}, {t: 'Deshacer', fn: undo}], 6000);
   if (db.settings.showInbox === false) toast('La sección «PDF por citar» está oculta: actívala en Configuración → Apariencia.', [], 5000);
   for (const it of add) if (vwCan() || isEpub(it.name)) await inboxScan(it.id, PDF_FILES.get(inKey(it.id)));   // el EPUB se lee sin PDF.js (también desde file://)
 }
@@ -183,6 +183,9 @@ async function inboxOpen(id, ev) {
   catch (e) { if (e.name !== 'AbortError') say(`No se pudo abrir el ${docKind(it.name)}: ` + e.message); }
 }
 function inboxOpenSide(id, ev) { VW.sideNext = true; return inboxOpen(id, ev); }   // con el panel de anotaciones abierto
+function inboxShow() {   // «Ver» del aviso: abre la bandeja y la pone a la vista, esté arriba o al final de la lista
+  if (db.settings.inboxBtn) IB.shown = true; ibFoldSet(false); setTimeout(() => $('#inbox')?.scrollIntoView({block: 'center', behavior: 'smooth'}), 30);
+}
 function ibToggle() { IB.shown = !IB.shown; inboxDraw(); if (IB.shown) setTimeout(() => $('#inbox')?.scrollIntoView({block: 'nearest', behavior: 'smooth'}), 30); }
 async function inboxDel(id) {
   const it = (db.inbox || []).find(x => x.id === id); if (!it) return;
@@ -781,8 +784,8 @@ function annText1(p, L, fmt, ep) {
     return (a.t ? `«${one(a.t)}» ${ref}` : ref) + (a.m ? '\n' + a.m.trim() : ''); }).join('\n\n');
 }
 async function annCopy(text) {
-  try { await navigator.clipboard.writeText(text); }
-  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (dlgTop() || document.body).append(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove(); }
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (dlgTop() || document.body).append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove(); return ok; }
 }
 function annNoteSet(P, n, L, fmt) {   // la nota «Anotaciones del PDF» de ese PDF (en el paper y, si su ficha está abierta, en el borrador)
   const id = annNoteId(P, n), pf = P[pdfF(n)], ep = isEpub(pf?.name), head = `Anotaciones del ${ep ? 'EPUB' : 'PDF'}${pf?.name ? ' «' + pf.name + '»' : ''}`;
@@ -803,7 +806,7 @@ function annAutoSync(src) {   // «Mantener al día»: tras cada cambio de las a
 }
 /* en el visor */
 function vwExpList() { const all = vwAnns(); if (VW.pick?.size) return {L: all.filter(a => VW.pick.has(a.id)), part: true}; const f = VW.filt; return {L: f ? all.filter(a => f === 'cm' ? a.m : a.c === f) : all, part: !!f}; }
-async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; await annCopy(annText(vwPaper(), L)); toast(`${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, [], 2500); }
+async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; copyOk(await annCopy(annText(vwPaper(), L)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, 2500); }
 function vwExpNotes() {
   const {L, part} = vwExpList(), P = vwPaper(); if (!L.length) return;
   if (!P || VW.src.kind !== 'paper') return toast('Este PDF aún no tiene cita: créala primero (⋯ → Crear la cita) para tener sus notas.', [], 4500);

@@ -2,6 +2,32 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.56.0: lista, filtros y etiquetas
+
+**Filtros**
+- Las vistas guardadas recuerdan todos los filtros: también citados, retractados, sin relaciones, etiquetas de las notas, bibliografía y «dentro de los PDF».
+- «Limpiar todo» quita también el filtro de bibliografía.
+- Si un cambio deja un paper fuera de la búsqueda, desaparece de la lista en el momento.
+
+**Etiquetas y secciones**
+- Fusionar o borrar una etiqueta, sección o apartado ya no deja restos en las reglas, los filtros, el orden manual ni las posiciones guardadas, y la lista se pone al día.
+
+**Copiar y pegar citas**
+- «Copiado» solo sale si se ha copiado de verdad; si el navegador lo impide, lo dice.
+- Una cita corregida a mano en la vista previa se copia con su formato (cursivas incluidas).
+
+**Lista**
+- Un botón para cada vista, con la actual marcada, en lugar de uno que iba pasando de una a otra.
+- Títulos, chips de filtro y cabeceras de la tabla se usan también con el teclado, y los lectores de pantalla dicen si están marcados.
+- Los nombres de los campos con ⓘ enfocan su campo, no la ayuda.
+- El buscador enseña lo que admite: autor:, año: y #etiqueta.
+
+**Otros**
+- Si la URL está mal escrita, Guardar lleva a su campo, aunque esté en otra pestaña o plegado.
+- Las propuestas de relaciones ya no pierden el sitio al marcar una.
+- Al dejar un PDF en la bandeja, el aviso trae «Ver».
+- Singulares y plurales bien escritos («1 paper», «queda 1 día»).
+
 ## v0.55.0: tus datos, tus PDF y tu privacidad
 
 **Textos**

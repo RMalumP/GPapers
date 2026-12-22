@@ -143,7 +143,7 @@ with sync_playwright() as pw:
     pg.evaluate("$('#dlg').close(); syncTypes(db.settings.customTypes)")
     # ---- v40.65: vista «Lista» (compacta, con lo que cuelga de cada paper)
     pg.evaluate("setView('cards')")
-    eq('el botón de la vista pasa por tarjetas → dos columnas → tabla → lista → tarjetas', pg.evaluate("[1, 2, 3, 4].map(() => (viewToggle(), viewOf()))"), ['grid', 'table', 'list', 'cards'])
+    eq('un botón por vista: dos columnas, tabla, lista y tarjetas', pg.evaluate("[1, 2, 3, 0].map(i => (document.querySelectorAll('#tbView button')[i].click(), viewOf()))"), ['grid', 'table', 'list', 'cards'])
     # v40.77: «Dos columnas»: dos tarjetas por fila con la misma altura; una por fila si la lista se estrecha
     pg.evaluate("setView('grid')"); pg.wait_for_timeout(200)
     dc = "(() => { const l = $('#list'), C = [...l.querySelectorAll('article.card')].slice(0, 2).map(e => e.getBoundingClientRect()); return l.clientWidth < 860 ? ['estrecha', l.classList.contains('l2c')] : [l.classList.contains('l2c'), Math.round(C[0].top) === Math.round(C[1].top), Math.round(C[0].height) === Math.round(C[1].height)]; })()"

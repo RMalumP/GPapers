@@ -37,6 +37,7 @@ const askOk = (msg, o = {}) => askDlg(String(msg), [{t: o.ok || 'Aceptar', v: tr
 const ID_RX = /^[\w-]{1,64}$/;
 const idFix = v => typeof v === 'string' ? (!v || ID_RX.test(v) ? v : 'x' + syHash(v)) : v == null || Number.isFinite(v) ? v : 'x' + syHash(JSON.stringify(v) || '');
 const idsFix = a => Array.isArray(a) ? a.map(idFix) : [];
+const plu = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;   // «1 paper», «3 papers»
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
 const SC_NAMES = {open: 'Abrir archivo', save: 'Guardar', find: 'Buscar', newPaper: 'Nuevo paper', undo: 'Deshacer', redo: 'Rehacer', exportCites: 'Exportar citas', import: 'Importar referencias', side: 'Plegar o desplegar la barra lateral', bold: 'Negrita (dentro de una nota)', italic: 'Cursiva (dentro de una nota)', palette: 'Paleta de órdenes (buscar acciones y papers)', uiBig: 'Texto de la interfaz más grande', uiSmall: 'Texto de la interfaz más pequeño'};
 // Alt+N en lugar de Ctrl+N: Chrome reserva Ctrl+N, Ctrl+T y Ctrl+W y no permite cambiarlos

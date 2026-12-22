@@ -51,6 +51,15 @@ for (const type of ON_EV) document.addEventListener(type, e => {   // se registr
     if (e.cancelBubble) { e.stopImmediatePropagation(); break; }   // stopPropagation() en un manejador también para a los demás oyentes del documento
   }
 }, ON_CAPT.has(type));
+/* Teclado: lo que se pulsa con el ratón sin ser un botón de verdad (títulos, filtros, cabeceras de la tabla) lleva tabindex y responde a Intro y, salvo los enlaces, a Espacio.
+   Si al pulsarlo se repinta, el foco vuelve al mismo sitio. */
+document.addEventListener('keydown', e => {
+  const el = e.target; if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key !== 'Enter' && e.key !== ' ' || !el.matches?.('[data-onclick][tabindex]:not(button,input,select,textarea,summary,a[href])')) return;
+  if (e.key === ' ' && el.getAttribute('role') === 'link') return;
+  e.preventDefault(); const box = el.closest('[id]'), src = el.getAttribute('data-onclick'); el.click();
+  if (el.isConnected) { if (el.matches('.chip[aria-pressed]:not(.ex)')) el.setAttribute('aria-pressed', String(el.classList.contains('on'))); }
+  else if (box?.isConnected && (!document.activeElement || document.activeElement === document.body)) [...box.querySelectorAll('[data-onclick][tabindex]')].find(x => x.getAttribute('data-onclick') === src)?.focus();
+});
 
 /* ===== Eventos: lo que usan los data-on… del HTML (arriba, «Eventos de la interfaz») =====
    ON_VARS da acceso a las variables y funciones flecha (const/let no están en window); las funciones normales se encuentran solas. */
@@ -68,7 +77,6 @@ function onEnter(e, fn, ...a) { if (e.key === 'Enter') fn(...a); }
 function lines(v) { return v.split('\n').map(s => s.trim()).filter(Boolean); }
 function noBtnFocus(e) { if (e.target.tagName === 'BUTTON') e.preventDefault(); }   // los botones de la barra de formato no quitan el foco al texto
 function imgErr(el) { el.outerHTML = '<span class="imgx" title="No se pudo cargar la imagen">⚠</span>'; }
-function viewToggle() { setView(viewNext()[0]); }   // v40.65: tarjetas → tabla → lista (clic derecho: elegir)
 function pjSize(el) { el.size = Math.max(6, el.value.length + 1); }
 function pjKey(e, el) { if (e.key === 'Enter') el.blur(); else if (e.key === 'Escape') { el.value = pjCur().name; el.blur(); } }
 function sortSet(i, k) { F.sorts[i].k = k; render(); }

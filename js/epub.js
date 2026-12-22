@@ -413,7 +413,7 @@ function epColor(i) { if (EP.pop) { epUpd(EP.pop, {c: VW_COLORS[i][0]}); if (ann
 function epColorShow() { document.querySelectorAll('#ep .vwtb .vwc').forEach(b => b.classList.toggle('on', +b.dataset.c === EP.color)); }
 function epSelColor(i) { EP.color = i; epColorShow(); epFromSel(i); }
 function epSelNote() { epFromSel(EP.color, true); }
-async function epSelCopy() { const r = epSelRange(); if (!r) return; await clipText(r.toString().replace(/\s+/g, ' ').trim(), $('#ep')); getSelection().removeAllRanges(); $('#epSel').hidden = true; toast('Texto copiado.', [], 1500); }
+async function epSelCopy() { const r = epSelRange(); if (!r) return; const ok = await clipText(r.toString().replace(/\s+/g, ' ').trim(), $('#ep')); getSelection().removeAllRanges(); $('#epSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
 const epUpd = (id, o, quiet) => epMut(l => { const a = l.find(x => x.id === id); if (a) Object.assign(a, o, {up: vwNow()}); }, quiet);
 function epUndo() { epSaveComment(); getSelection().removeAllRanges(); undo(); }
 function epPopOpen(id, focus) {
@@ -434,7 +434,7 @@ function epSaveComment() {
 }
 function epPopColor(i) { const id = EP.pop; if (!annColOnly()) { EP.color = i; epColorShow(); } epUpd(id, {c: VW_COLORS[i][0]}); epPopOpen(id); }
 async function epPopDel() { const id = EP.pop; if (!id) return; EP.pop = null; $('#epPop').hidden = true; epMut(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }); toast('Subrayado borrado.', [{t: 'Deshacer', fn: () => undo()}], 4000); }
-async function epPopCopy() { const a = epAnns().find(x => x.id === EP.pop); if (a?.t) { await clipText(a.t, $('#ep')); toast('Texto copiado.', [], 1500); } }
+async function epPopCopy() { const a = epAnns().find(x => x.id === EP.pop); if (a?.t) copyOk(await clipText(a.t, $('#ep')), 'Texto copiado.'); }
 function epToNote() {
   epSaveComment(); const a = epAnns().find(x => x.id === EP.pop), s = EP.src, p = s?.kind === 'paper' ? (D && D.id === s.id && $('#dlg').open ? D : db.papers.find(x => x.id === s.id)) : null; if (!a || !p) return;
   const note = {id: uid(), sectionId: p.sectionIds?.[0] || '', content: [a.t ? `«${a.t}» (cap. ${a.p + 1})` : `(cap. ${a.p + 1})`, a.m].filter(Boolean).join('\n\n')};
@@ -478,7 +478,7 @@ function epTocCur() { const s = $('#epSide'); if (!EP.side || EP.tab !== 'toc' |
   s.querySelectorAll('.vwtl').forEach((b, k) => b.classList.toggle('on', L.length ? L[k]?.i === cur : k === cur)); }
 const epExpList = () => { const f = EP.filt || ''; return epAnns().filter(a => !f || (f === 'cm' ? a.m : a.c === f)); };
 const epPaperOf = () => EP.src?.kind === 'paper' ? db.papers.find(p => p.id === EP.src.id) : null;
-async function epExpCopy() { const L = epExpList(); if (!L.length) return; await annCopy(annText(epPaperOf(), L, undefined, true)); toast(`${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'}.`, [], 2000); }
+async function epExpCopy() { const L = epExpList(); if (!L.length) return; copyOk(await annCopy(annText(epPaperOf(), L, undefined, true)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'}.`, 2000); }
 function epExpNotes() {
   const P = epPaperOf(), L = epExpList(); if (!P || !L.length) return;
   if (!EP.filt) { if (annNoteSet(P, EP.src.n || 1, epAnns())) { P.modified = vwNow(); logChange(P, 'Anotaciones del EPUB a las notas'); markDirty(); } return toast('Nota «Anotaciones del EPUB» al día en el paper.', [{t: 'Deshacer', fn: undo}], 4000); }

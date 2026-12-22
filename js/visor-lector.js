@@ -309,7 +309,7 @@ const LC_WEB = [['sch', '🎓 Google Académico', q => 'https://scholar.google.c
 const lcQ = s => s.replace(/^\s*(\[\d+\]|\(\d+\)|\d+[.)]?)\s+/, '').replace(/https?:\/\/\S+/g, ' ').replace(/\[(erratum|submitted)[^\]]*\]/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 function lcWebHtml(fn) { return LC_WEB.map(([k, n]) => `<button data-onclick="${fn}('${k}')">${n}</button>`).join(''); }
 function lcWebOpen(s, k) { if (!s) return; const d = vxDoiIn(s), f = LC_WEB.find(x => x[0] === k); if (k === 'doi' && d) return window.open('https://doi.org/' + d, '_blank', 'noopener'); if (f) window.open(f[2](lcQ(s)), '_blank', 'noopener'); }
-async function lcCopy(s) { if (!s) return; await clipText(lcQ(s), lcHost()); toast('Referencia copiada.', [], 1500); }
+async function lcCopy(s) { if (!s) return; copyOk(await clipText(lcQ(s), lcHost()), 'Referencia copiada.'); }
 function lcCardWeb(k) { const s = LC.cur?.s; if (k === 'copy') lcCopy(s); else lcWebOpen(s, k); }
 function lcRefWeb(e, k) {   // el menú 🔎 de una fila de la pestaña Referencias
   const r = lcX().bib?.[k]; if (!r) return; LC.webK = k; const d = vxDoiIn(r.s);

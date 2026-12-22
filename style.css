@@ -33,6 +33,7 @@ aside{width:var(--sbw,272px);gap:2px;transition:width .15s;position:relative}asi
 aside.min .dot{position:absolute;top:6px;right:6px}.sb .chip{margin:2px 4px 2px 0}.sub{font-size:calc(13px * var(--fz,1));opacity:.7}
 @media(max-width:760px){#app{grid-template-columns:auto 1fr}aside{width:220px}aside.min{width:48px}}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.chips{display:flex;flex-wrap:wrap;align-items:center}.mode{margin:2px 4px;font-size:calc(13px * var(--fz,1))}
+#tbView{gap:0;margin:0;flex:0 0 auto}#tbView button{border-radius:0;padding-inline:9px;font-weight:600}#tbView button+button{margin-left:-1px}#tbView button:first-child{border-radius:8px 0 0 8px}#tbView button:last-child{border-radius:0 8px 8px 0}
 .tg{font-weight:600}.tg.on{border-color:var(--pri)}.chips[hidden]{display:none}
 .th{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.th h3{margin:0}.tl{display:inline-flex;flex-wrap:wrap}.card>.tl{display:flex;margin-bottom:2px}
 #ctx{position:fixed;z-index:50;display:flex;flex-direction:column;min-width:180px;padding:4px;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 4px 16px #0004}
