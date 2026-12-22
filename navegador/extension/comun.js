@@ -49,8 +49,9 @@ async function doiDeTitulo(titulo, autor, anio) {
 /* Texto corto para mostrar una referencia: «García, López y Pérez (2021)» */
 function cslAutores(c) {
   const a = (c.author || []).map(x => x.family || x.literal || x.given || '').filter(Boolean);
-  return a.length > 3 ? a.slice(0, 2).join(', ') + ' y otros' : a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a.at(-1) : a[0] || '';
+  return a.length > 3 ? a.slice(0, 2).join(', ') + yOtros() : a.length > 1 ? a.slice(0, -1).join(', ') + (uiEn() ? ' and ' : ' y ') + a.at(-1) : a[0] || '';
 }
+const yOtros = () => uiEn() ? ' et al.' : ' y otros';
 const cslAnio = c => c?.issued?.['date-parts']?.[0]?.[0] || (String(c?.issued?.raw || '').match(/\d{4}/) || [''])[0] || '';
 const TIPOS = {'article-journal': 'Artículo', article: 'Preprint', 'paper-conference': 'Congreso', chapter: 'Capítulo', book: 'Libro', thesis: 'Tesis', report: 'Informe', dataset: 'Datos',
   webpage: 'Página web', 'post-weblog': 'Blog', 'article-newspaper': 'Prensa', 'article-magazine': 'Revista', standard: 'Norma', patent: 'Patente', software: 'Software'};
@@ -99,7 +100,7 @@ function syPatch(a, p, f) {
 
 /* ---- Buscadores: la búsqueda en la web de cada uno (clic derecho «Buscar … en» y los que no tienen API abierta) ---- */
 const WEBS = {
-  scholar: ['Google Scholar', q => 'https://scholar.google.com/scholar?hl=es&q=' + encodeURIComponent(q)],
+  scholar: ['Google Scholar', q => `https://scholar.google.com/scholar?hl=${uiEn() ? 'en' : 'es'}&q=` + encodeURIComponent(q)],
   pubmed: ['PubMed', q => 'https://pubmed.ncbi.nlm.nih.gov/?term=' + encodeURIComponent(q)],
   europepmc: ['Europe PMC', q => 'https://europepmc.org/search?query=' + encodeURIComponent(q)],
   semantic: ['Semantic Scholar', q => 'https://www.semanticscholar.org/search?q=' + encodeURIComponent(q)],
@@ -108,7 +109,7 @@ const WEBS = {
   arxiv: ['arXiv', q => 'https://arxiv.org/search/?searchtype=all&query=' + encodeURIComponent(q)],
   doaj: ['DOAJ (acceso abierto)', q => 'https://doaj.org/search/articles?source=' + encodeURIComponent(JSON.stringify({query: {query_string: {query: q, default_operator: 'AND'}}}))],
   dialnet: ['Dialnet', q => 'https://dialnet.unirioja.es/buscar/documentos?querysDismax.DOCUMENTAL_TODO=' + encodeURIComponent(q)],
-  scielo: ['SciELO', q => 'https://search.scielo.org/?lang=es&q=' + encodeURIComponent(q)],
+  scielo: ['SciELO', q => `https://search.scielo.org/?lang=${uiEn() ? 'en' : 'es'}&q=` + encodeURIComponent(q)],
   redalyc: ['Redalyc', q => 'https://www.redalyc.org/busquedaArticuloFiltros.oa?q=' + encodeURIComponent(q)],
   base: ['BASE', q => 'https://www.base-search.net/Search/Results?lookfor=' + encodeURIComponent(q)],
   core: ['CORE', q => 'https://core.ac.uk/search?q=' + encodeURIComponent(q)],
@@ -128,12 +129,12 @@ const ESTILOS_DOI = {'doi:harvard-cite-them-right': 'Harvard (de doi.org)'};
 const ESTILOS_ANTES = {'modern-language-association': 'mla', 'chicago-author-date': 'chicago_af', 'harvard-cite-them-right': 'doi:harvard-cite-them-right', 'iso690-author-date-es': 'une_nf'};   // los nombres de la 1.7 y anteriores
 const estiloDe = e => ESTILOS_ANTES[e] || e || '';   // '' = el estilo principal de GPaper
 const citAjustes = d => { const s = d || {}; return {mainStyle: s.mainStyle || '', export: s.export || {}, customStyles: s.customStyles || [], customTypes: s.customTypes || [], citeFmt: s.citeFmt || 'word', citePg: s.citePg !== false}; };
-async function motorAlDia() { const {cit} = await B.storage.local.get('cit'); GPMotor.pon(cit); }
+async function motorAlDia() { const {cit} = await B.storage.local.get('cit'); GPMotor.pon({...cit, export: {lang: uiEn() ? 'en' : 'es', ...cit?.export}}); }   // sin ajustes de GPaper, las citas en el idioma de la extensión
 async function citaDe(c, estilo = '') {   // → {texto, html}
   await motorAlDia(); const e = estiloDe(estilo);
   if (ESTILOS_DOI[e]) {
     if (!c?.DOI) throw Error('Harvard lo da doi.org y esta referencia no tiene DOI. Elige otro estilo.');
-    const r = await fetch('https://doi.org/' + encodeURI(c.DOI), {headers: {Accept: `text/x-bibliography; style=${e.slice(4)}; locale=es-ES`}}), t = r.ok ? (await r.text()).replace(/\s+/g, ' ').trim() : '';
+    const r = await fetch('https://doi.org/' + encodeURI(c.DOI), {headers: {Accept: `text/x-bibliography; style=${e.slice(4)}; locale=${uiEn() ? 'en-GB' : 'es-ES'}`}}), t = r.ok ? (await r.text()).replace(/\s+/g, ' ').trim() : '';
     if (!t || /^</.test(t)) throw Error('doi.org no ha dado la cita en Harvard.'); return {texto: t, html: esc(t)};
   }
   return GPMotor.cita(c || {}, e);

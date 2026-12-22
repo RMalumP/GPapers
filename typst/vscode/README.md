@@ -45,3 +45,5 @@ Con `group: none` una lista numera aparte.
 Las referencias salen de los `.bib` de la carpeta abierta (el `refs.bib` que escribe GPaper) y de los que añadas en Ajustes → GPaper.
 
 Una vez al día mira en gpaper.es si hay una versión nueva. Se quita en Ajustes → GPaper.
+
+En español o en inglés, según el idioma de VS Code; se cambia en Ajustes → GPaper → Idioma. (In English or Spanish: Settings → GPaper → Idioma.)

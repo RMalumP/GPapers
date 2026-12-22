@@ -97,7 +97,7 @@ function secHid(id, side) {   // ¿oculta? side: en la barra lateral (también e
   const by = secT().by; for (const x of [id, ...secAnc(id)]) { const h = by.get(x)?.hide; if (h === 'all' || side && (h === 'side' || h === 'chips' && secView() === 'chips')) return true; } return false;
 }
 const secTreeV = (side, keep = () => false) => secTree().filter(({s}) => !secHid(s.id, side) || keep(s.id));   // el árbol sin las ocultas (keep: las que se dejan aunque lo estén)
-const secOpts = (sel, by = s => s.id) => secTreeV(0, id => by(secT().by.get(id)) === sel).map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
+const secOpts = (sel, by = s => s.id) => secTreeV(0, id => by(secT().by.get(id)) === sel).map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''} translate="no">${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
 const secCanIn = (id, to) => !to || (to !== id && !secDesc(id).includes(to) && secDepth(to) + 1 + secHeight(id) < SEC_MAX);   // ¿se puede meter id dentro de to?
 function secFix(S) {   // al cargar un archivo: madres que no existen, bucles y más de SEC_MAX niveles. Nunca se pierde una sección
   const by = new Map(S.map(s => [s.id, s]));

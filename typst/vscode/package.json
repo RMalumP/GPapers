@@ -1,31 +1,31 @@
 {
   "name": "gpapers",
-  "displayName": "GPaper para Typst, LaTeX y Markdown",
-  "description": "Cita desde tu biblioteca de GPaper en Typst, LaTeX y Markdown: sugerencias, buscador, tus subrayados con su cita y página, abrir el PDF por la página citada, revisar el documento y varias bibliografías como en Word.",
-  "version": "0.4.0",
+  "displayName": "%nombre%",
+  "description": "%descripcion%",
+  "version": "0.5.0",
   "publisher": "gpapers",
   "license": "MIT",
   "engines": {"vscode": "^1.80.0"},
   "categories": ["Other"],
-  "keywords": ["typst", "latex", "markdown", "citas", "bibliografía", "gpapers"],
+  "keywords": ["typst", "latex", "markdown", "citas", "bibliografía", "citations", "bibliography", "gpapers"],
   "main": "./extension.js",
   "activationEvents": ["onLanguage:typst", "onLanguage:latex", "workspaceContains:**/*.typ", "workspaceContains:**/*.bib"],
   "contributes": {
     "commands": [
-      {"command": "gpapers.citar", "title": "GPaper: citar"},
-      {"command": "gpapers.citarSegunda", "title": "GPaper: citar de segunda mano (citado en)"},
-      {"command": "gpapers.subrayado", "title": "GPaper: insertar un subrayado o una nota"},
-      {"command": "gpapers.editarCita", "title": "GPaper: cambiar la cita del cursor"},
-      {"command": "gpapers.abrirPdf", "title": "GPaper: abrir el PDF de la cita"},
-      {"command": "gpapers.abrirPaper", "title": "GPaper: abrir el paper en GPaper"},
-      {"command": "gpapers.revisarDoc", "title": "GPaper: revisar el documento"},
-      {"command": "gpapers.alDestino", "title": "GPaper: llevar la cita a su lista"},
-      {"command": "gpapers.nuevo", "title": "GPaper: nuevo main.typ desde un documento de Word"},
-      {"command": "gpapers.bibliografia", "title": "GPaper: nueva bibliografía"},
-      {"command": "gpapers.apartado", "title": "GPaper: añadir apartado a la bibliografía"},
-      {"command": "gpapers.destino", "title": "GPaper: las citas nuevas van a…"},
-      {"command": "gpapers.mover", "title": "GPaper: mover la cita a otra lista"},
-      {"command": "gpapers.recargar", "title": "GPaper: volver a leer las referencias"}
+      {"command": "gpapers.citar", "title": "%cmd.citar%"},
+      {"command": "gpapers.citarSegunda", "title": "%cmd.citarSegunda%"},
+      {"command": "gpapers.subrayado", "title": "%cmd.subrayado%"},
+      {"command": "gpapers.editarCita", "title": "%cmd.editarCita%"},
+      {"command": "gpapers.abrirPdf", "title": "%cmd.abrirPdf%"},
+      {"command": "gpapers.abrirPaper", "title": "%cmd.abrirPaper%"},
+      {"command": "gpapers.revisarDoc", "title": "%cmd.revisarDoc%"},
+      {"command": "gpapers.alDestino", "title": "%cmd.alDestino%"},
+      {"command": "gpapers.nuevo", "title": "%cmd.nuevo%"},
+      {"command": "gpapers.bibliografia", "title": "%cmd.bibliografia%"},
+      {"command": "gpapers.apartado", "title": "%cmd.apartado%"},
+      {"command": "gpapers.destino", "title": "%cmd.destino%"},
+      {"command": "gpapers.mover", "title": "%cmd.mover%"},
+      {"command": "gpapers.recargar", "title": "%cmd.recargar%"}
     ],
     "menus": {
       "commandPalette": [{"command": "gpapers.alDestino", "when": "false"}],
@@ -46,11 +46,12 @@
     "configuration": {
       "title": "GPaper",
       "properties": {
-        "gpapers.archivosBib": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Más archivos .bib (rutas completas), por ejemplo el de tu Drive: «G:\\Mi unidad\\GPaper\\Tesis.bib». Los .bib de la carpeta abierta se leen siempre."},
-        "gpapers.pagina": {"type": "boolean", "default": true, "description": "Al citar con el buscador, preguntar la página."},
-        "gpapers.citaLatex": {"type": "string", "default": "cite", "description": "Orden de LaTeX con la que se cita: cite, autocite, parencite, textcite, citep…"},
-        "gpapers.avisarVersion": {"type": "boolean", "default": true, "description": "Avisar cuando haya una versión nueva (lo mira en gpaper.es una vez al día)."},
-        "gpapers.citadoEn": {"type": "string", "default": "citado en", "description": "Lo que se pone en una cita de segunda mano: «citado en», «como se citó en», «citado por» o, en inglés, «as cited in»."}
+        "gpapers.archivosBib": {"type": "array", "items": {"type": "string"}, "default": [], "description": "%aj.archivosBib%"},
+        "gpapers.idioma": {"type": "string", "enum": ["auto", "es", "en"], "enumDescriptions": ["%aj.idioma.auto%", "%aj.idioma.es%", "%aj.idioma.en%"], "default": "auto", "description": "%aj.idioma%"},
+        "gpapers.pagina": {"type": "boolean", "default": true, "description": "%aj.pagina%"},
+        "gpapers.citaLatex": {"type": "string", "default": "cite", "description": "%aj.citaLatex%"},
+        "gpapers.avisarVersion": {"type": "boolean", "default": true, "description": "%aj.avisarVersion%"},
+        "gpapers.citadoEn": {"type": "string", "default": "citado en", "description": "%aj.citadoEn%"}
       }
     }
   }

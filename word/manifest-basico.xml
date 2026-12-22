@@ -2,11 +2,11 @@
 <!-- Complemento de Word de GPaper, versión básica (sin botón en la cinta ni atajos de teclado): úsala solo si manifest.xml no carga en tu Word. Ver word/LEEME.md -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="TaskPaneApp">
   <Id>6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10</Id>
-  <Version>1.1.0.0</Version>
+  <Version>1.2.0.0</Version>
   <ProviderName>GPaper</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   <DisplayName DefaultValue="GPaper"/>
-  <Description DefaultValue="Cita desde tu biblioteca de GPaper: citas y bibliografía que se actualizan solas, en tus estilos."/>
+  <Description DefaultValue="Cita desde tu biblioteca de GPaper: citas y bibliografía que se actualizan solas, en tus estilos."><Override Locale="en-US" Value="Cite from your GPaper library: citations and bibliography that update themselves, in your styles."/><Override Locale="en-GB" Value="Cite from your GPaper library: citations and bibliography that update themselves, in your styles."/></Description>
   <IconUrl DefaultValue="https://gpaper.es/icon-192.png"/>
   <HighResolutionIconUrl DefaultValue="https://gpaper.es/icon-512.png"/>
   <SupportUrl DefaultValue="https://github.com/rmalump/gpapers"/>

@@ -2,11 +2,11 @@
 /* GPaper para Word: ajustes del panel y arranque. Es el último archivo del panel (el mapa está en la cabecera de panel.js). */
 /* ---- Ajustes ---- */
 function drawCfg() {
-  const P = GPW.idx?.projects?.length ? GPW.idx.projects : [{id: 'main', name: 'Proyecto principal'}];
-  $('#cPj').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.pj ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const P = GPW.idx?.projects?.length ? GPW.idx.projects : [{id: 'main', name: tr('Proyecto principal')}];
+  $('#cPj').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === GPW.pj ? 'selected' : ''}${NT}>${esc(p.name)}</option>`).join('');
   drawSty();
-  $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = 'GPaper para Word ' + GPW.v;
-  $('#cTheme').value = themeGet();
+  $('#cAuto').checked = !!DS.get('gp_auto'); $('#cAutoB').checked = autoBib(); $('#cFn').checked = fnMode(); $('#cGoal').value = +DS.get('gp_goal') || ''; $('#ver').textContent = tr('GPaper para Word') + ' ' + GPW.v;
+  $('#cTheme').value = themeGet(); $('#cUi').value = langPref();
   $('#cBo').innerHTML = `<b>Bibliografía</b> (regla general; cada lista puede cambiarla en Documento)<label>Orden ${ordSel('*', 'o', true)}</label><label>Números ${ordSel('*', 'n', true)}</label><label>Varias obras del mismo autor ${ordSel('*', 'd', true)}</label>`;   // v40.38
   $('#cLang').value = ['es', 'en'].includes(DS.get('gp_lang')) ? DS.get('gp_lang') : ''; $('#cFnK').value = DS.get('gp_fnk') === 'end' ? 'end' : ''; $('#cIbid').checked = ibidOn(); $('#cSort').checked = keepSorted(); $('#cMan').checked = manualUpd();
   $('#cTrig').value = trig(); $('#cSMode').value = sMode(); $('#cSColor').checked = sColor(); $('#cAutoK').checked = autoKey();
@@ -31,7 +31,7 @@ async function setStyle(v) {   // el estilo del documento, desde la barra de arr
 }
 function drawFilters() {
   $('#fSec').innerHTML = '<option value="">Todas las secciones</option>' + secOpts();   // en árbol: una sección incluye sus subsecciones
-  $('#fTag').innerHTML = '<option value="">Todas las etiquetas</option>' + db.tags.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  $('#fTag').innerHTML = '<option value="">Todas las etiquetas</option>' + db.tags.map(t => `<option value="${esc(t.id)}"${NT}>${esc(t.name)}</option>`).join('');
 }
 function drawAll() { docIdsLoad().then(() => drawCite()); drawFilters(); drawCfg(); stInfo(); drawCite(); drawHl(); drawDoc(); drawExp(); }
 function tabGo(tab) {
@@ -48,7 +48,7 @@ function themeApply() {
   document.body.classList.toggle('dark', dark);
 }
 async function pjGo(id) {   // v0.58: cambiar de proyecto: se suelta el anterior antes de leer el nuevo (primero su copia guardada), para no citar del que no es
-  const pj = GPW.pj, w = GPW.lib && db, at = GPW.at, nom = x => GPW.idx?.projects?.find(p => p.id === x)?.name || 'Proyecto principal';
+  const pj = GPW.pj, w = GPW.lib && db, at = GPW.at, nom = x => GPW.idx?.projects?.find(p => p.id === x)?.name || tr('Proyecto principal');
   DS.put('gp_pj', id); GPW.pj = id; GPW.lib = null; GPW.group = []; GPW.ed = null; GPW.edAdd = GPW.edDirty = false; GPW.only = ''; GPW.relOf = ''; GPW.hlPick = null; sugHide(); drawGroup(); drawEd();
   document.body.classList.add('nolib'); stSet('<span class="dot busy"></span>Leyendo tu biblioteca…');
   await libFromCache(); await connect(true);
@@ -136,6 +136,7 @@ function wire() {
   $('#cAutoK').onchange = e => DS.put('gp_autok', e.target.checked);
   $('#bSc').onclick = () => scSave({gpSug1: $('#scSug').value.trim() || SCW_DEF.gpSug1, gpBuscar: $('#scBus').value.trim() || SCW_DEF.gpBuscar, gpPdf: $('#scPdf').value.trim() || SCW_DEF.gpPdf}).then(() => toast('Atajos guardados.')).catch(er => toast('No se pudo: ' + er.message, 6000));
   $('#bScDef').onclick = () => { prefSet('atajos', '{}'); scSave({...SCW_DEF}).then(() => { drawCfg(); toast('Atajos de siempre.'); }).catch(er => { drawCfg(); toast('No se pudo: ' + er.message, 6000); }); };
+  $('#cUi').onchange = e => { try { if (e.target.value === 'auto') localStorage.removeItem(LANG_KEY); else localStorage.setItem(LANG_KEY, e.target.value); } catch (er) {} location.reload(); };   // el documento y la biblioteca se vuelven a leer
   $('#cTheme').onchange = e => { try { localStorage.setItem('gpw-theme', e.target.value); } catch (er) {} themeApply(); };
   $('#bBib').onclick = () => insertBib().catch(e => toast('No se pudo: ' + e.message, 4000));
   $('#cPj').onchange = e => { pjGo(e.target.value).catch(er => toast('No se pudo cambiar de proyecto: ' + er.message, 5000)); };
@@ -143,7 +144,7 @@ function wire() {
   $('#cAuto').onchange = e => DS.put('gp_auto', e.target.checked);
   let sure = 0; $('#bUnlink').onclick = async () => {   // v0.53: se confirma con un segundo clic (Word no siempre deja abrir un aviso del navegador)
     const b = $('#bUnlink'), off = () => { clearTimeout(sure); sure = 0; b.textContent = 'Quitar el complemento de este documento…'; };
-    if (!sure) { b.textContent = '¿Seguro? Todas las citas quedarán como texto. Pulsa otra vez para hacerlo'; sure = setTimeout(off, 8000); return; } off(); const n = await WD.unlink(); DS.put('gpc', {}); toast(`Listo: ${n || 'todas las'} citas quedan como texto.`, 4000); };
+    if (!sure) { b.textContent = '¿Seguro? Todas las citas quedarán como texto. Pulsa otra vez para hacerlo'; sure = setTimeout(off, 8000); return; } off(); const n = await WD.unlink(); DS.put('gpc', {}); toast(n ? `Listo: ${n} citas quedan como texto.` : 'Listo: todas las citas quedan como texto.', 4000); };
   try { Office.context.officeTheme && Office.context.document.addHandlerAsync?.(Office.EventType?.OfficeThemeChanged || 'officeThemeChanged', themeApply); } catch (e) {}
   try { window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', themeApply); } catch (e) {}
 }

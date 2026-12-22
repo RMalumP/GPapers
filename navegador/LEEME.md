@@ -20,6 +20,7 @@ Una extensión para Chrome, Chromium, Edge, Brave y Firefox que hace lo del cone
 - **✎ Corregir los datos** antes de guardar (1.8.0): tipo, autores, año, revista, volumen, número, páginas y DOI. Avisa de lo que echa en falta tu estilo.
 - **Deshacer** lo último guardado y **Abrir en GPaper** un paper que ya tienes (1.8.0).
 - **❝ Copiar con su cita** (1.8.0): selecciona un texto y, en el clic derecho, se copia entre comillas con la cita del paper de la página.
+- **En español o en inglés** (1.10.0): sigue el idioma del navegador; se cambia en ⚙ → «Idioma de la extensión».
 - **Aviso de versión nueva** (1.8.0): lo mira en gpaper.es una vez al día; se quita en ⚙.
 - **🔓 Proxy de la universidad**: pon en ⚙ la dirección del proxy de tu biblioteca (p. ej. `https://proxy.tu-universidad.es/login?url=`, o con `{url}`) y abre la página o un enlace a través de él.
 - **Páginas web en la bibliografía**: una web que no es un paper se guarda como referencia de página web, con su dirección y la **fecha de consulta**.
