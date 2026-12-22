@@ -516,7 +516,7 @@ async function shareFiles() {
   try {
     const c = await caches.open('gp-share'), ks = await c.keys(), L = [];
     for (const k of ks) { const r = await c.match(k); if (r) { const b = await r.blob(), n = decodeURIComponent(r.headers.get('X-Name') || 'documento.pdf'); if (isDoc({name: n, type: b.type})) L.push({file: new File([b], n, {type: b.type})}); } await c.delete(k); }
-    if (L.length) { await inboxAdd(L); toast(`${L.length === 1 ? '1 documento recibido' : L.length + ' documentos recibidos'}: están en la bandeja «PDF por citar».`, [], 5000); }
+    if (L.length) { await inboxAdd(L); toast(`${L.length === 1 ? '1 documento recibido' : L.length + ' documentos recibidos'}: están en la bandeja «PDF por citar».`, [{t: 'Ver', fn: inboxShow}], 6000); }
     else toast('Lo compartido no es un PDF ni un EPUB.', [], 5000);
     return L.length;
   } catch (e) { toast('No se pudo leer lo compartido: ' + e.message, [], 5000); return 0; }

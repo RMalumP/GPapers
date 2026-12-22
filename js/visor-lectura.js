@@ -102,7 +102,7 @@ function lnUrlPop(url, R, k) {
   pp.hidden = false; lnPlace(pp, R, $(k === 'vw' ? '#vw' : '#ep'));
 }
 function lnUrlGo() { const u = LN.url; lnClose(); if (/^(https?|mailto):/i.test(u || '')) window.open(u, '_blank', 'noopener'); }
-async function lnUrlCopy() { const u = LN.url; lnClose(); if (u) { await clipText(u, $(VW.open ? '#vw' : '#ep')); toast('Enlace copiado.', [], 1500); } }
+async function lnUrlCopy() { const u = LN.url; lnClose(); if (u) copyOk(await clipText(u, $(VW.open ? '#vw' : '#ep')), 'Enlace copiado.'); }
 async function lnPrev(t, R) {   // la vista previa del destino: el trozo de la página donde lleva, pintado aparte (no se mueve lo que lees)
   const pp = lnPop('vwLk'), p = VW.pages[t.i], gen = VW.gen; LN.t = t;
   pp.innerHTML = `<div class="vwpoph"><span class="vwk">🔗 Página ${t.i + 1}</span><button class="vwib" data-onclick="lnClose()" aria-label="Cerrar">✕</button></div>

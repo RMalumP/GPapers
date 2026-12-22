@@ -48,7 +48,7 @@ const citarFmt = () => db.settings.citeFmt || 'word';
 function citarMake(c) { const S = c.on && c.sec?.w ? c.sec : null; return citarBuild(c.p, lcSecStrip(c.t, c.ins.filter(x => !x.after), S), c.pg ? c.loc : '', c.quote, citarFmt(), S); }
 async function citarDo() {   // hace la cita con lo elegido, la copia y la apunta en el subrayado
   const c = CT.c; if (!c) return; const r = c.r = citarMake(c), h = $(c.host);
-  try { await (citarFmt() === 'word' ? clipHtml(r.html, r.text, h) : clipText(r.text, h)); c.ok = true; } catch (e) { c.ok = false; }
+  try { c.ok = await (citarFmt() === 'word' ? clipHtml(r.html, r.text, h) : clipText(r.text, h)); } catch (e) { c.ok = false; }
   if (c.ok && citarMark(c.p)) c.nw = true;
   const a = c.a; if (!a) return;
   const sc = c.on && c.sec?.w ? {w: c.sec.w, y: c.sec.y || '', ...(c.sec.r ? {r: c.sec.r} : {})} : c.ins.length || a.sc ? {w: '', y: ''} : null, pg = /^[\w-]{1,12}$/.test(c.loc) && c.loc !== String(a.p + 1) ? c.loc : '';

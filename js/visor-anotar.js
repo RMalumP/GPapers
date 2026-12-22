@@ -151,7 +151,7 @@ function vwSelShow() {
 }
 function vwSelColor(i) { VW.color = i; vwColorShow(); vwFromSel(i); }
 function vwSelNote() { vwFromSel(VW.color, true); }
-async function vwSelCopy() { const r = vwSelRange(); if (!r) return; await clipText(vwRangeText(r), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; toast('Texto copiado.', [], 1500); }
+async function vwSelCopy() { const r = vwSelRange(); if (!r) return; const ok = await clipText(vwRangeText(r), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
 
 /* ===== Selección propia en táctil (PDF y EPUB) =====
    En Android, la pulsación larga abría el menú de Chrome (Volver, Descargar, Imprimir, Compartir, QR…) y, sobre el texto, su barra
@@ -400,7 +400,7 @@ async function vwPopDel() {
   const a = vwAnns().find(x => x.id === VW.pop); if (!a) return; $('#vwCm') && ($('#vwCm').value = a.m || '');
   vwPopClose(); vwDel(a.id); toast('Anotación borrada.', [{t: 'Deshacer', fn: () => undo()}], 4000);
 }
-async function vwPopCopy() { const a = vwAnns().find(x => x.id === VW.pop); if (a?.t) { await clipText(a.t, $('#vw')); toast('Texto copiado.', [], 1500); } }
+async function vwPopCopy() { const a = vwAnns().find(x => x.id === VW.pop); if (a?.t) copyOk(await clipText(a.t, $('#vw')), 'Texto copiado.'); }
 
 /* ---- Panel de anotaciones: lista por página, filtros, ir a cada una ---- */
 const vwSideOn = () => { try { return localStorage.getItem('gp-vw-side') !== '0'; } catch (e) { return true; } };

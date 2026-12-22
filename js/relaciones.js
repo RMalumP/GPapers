@@ -12,7 +12,7 @@ function trashPaper(id) {   // el paper sale de la lista pero se guarda en el JS
 }
 function trOpen() { db.trash = db.trash.filter(t => trashLeft(t) > 0); trDraw(); $('#tr').showModal(); }
 function trDraw() {
-  $('#tr').innerHTML = `<h2>Papelera</h2><p class="empty">Los papers eliminados se borran definitivamente a los ${TRASH_DAYS} días.</p>` + (db.trash.length ? [...db.trash].reverse().map(t => `<div class="irow"><span><b>${esc(t.paper.alias || t.paper.title)}</b><br><small>${esc(svAuth(t.paper))} · quedan ${trashLeft(t)} días</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="trashRestore('${t.paper.id}')">Restaurar</button><button class="sm" title="Borrar definitivamente" data-onclick="trashDelete('${t.paper.id}')">✕</button></span></div>`).join('') : '<p class="empty">La papelera está vacía.</p>')
+  $('#tr').innerHTML = `<h2>Papelera</h2><p class="empty">Los papers eliminados se borran definitivamente a los ${TRASH_DAYS} días.</p>` + (db.trash.length ? [...db.trash].reverse().map(t => `<div class="irow"><span><b>${esc(t.paper.alias || t.paper.title)}</b><br><small>${esc(svAuth(t.paper))} · ${trashLeft(t) === 1 ? 'queda 1 día' : `quedan ${trashLeft(t)} días`}</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="trashRestore('${t.paper.id}')">Restaurar</button><button class="sm" title="Borrar definitivamente" data-onclick="trashDelete('${t.paper.id}')">✕</button></span></div>`).join('') : '<p class="empty">La papelera está vacía.</p>')
     + `<div class="row" style="margin-top:12px">${db.trash.length ? '<button data-onclick="trashEmpty()">Vaciar papelera</button>' : ''}<button style="margin-left:auto" data-onclick="$('#tr').close()">Cerrar</button></div>`;
 }
 function trashRestore(id) {
@@ -185,7 +185,7 @@ function toggleS(id) { const i = D.sectionIds.indexOf(id); i < 0 ? D.sectionIds.
 function bibBlk() {
   const L = bibL(), cur = D.bibIds?.[0] || '';
   if (!bibOn() || !L.length) return `<button class="bibnew" data-onclick="bibStart()">＋ Secciones de bibliografía</button>`;
-  return `<div class="bibch" role="radiogroup" aria-label="Sección de bibliografía">${[{id: '', name: 'Ninguna'}, ...L].map(s => `<span role="radio" aria-checked="${s.id === cur}" tabindex="0" data-onkeydown="bibKey(event,this)">${chip({name: s.name, color: BIB_GRAY}, s.id === cur, `bibPick('${s.id}')`)}</span>`).join('')}</div>
+  return `<div class="bibch" role="radiogroup" aria-label="Sección de bibliografía">${[{id: '', name: 'Ninguna'}, ...L].map(s => `<span role="radio" aria-checked="${s.id === cur}" tabindex="0" data-onkeydown="bibKey(event,this)">${chip({name: s.name, color: BIB_GRAY}, s.id === cur, `bibPick('${s.id}')`).replace('tabindex="0"', 'tabindex="-1"')}</span>`).join('')}</div>
     <div class="row" style="margin-top:6px"><button class="sm" data-onclick="openMg('bibSecs')">✎ Gestionar</button></div>${uiSimple() ? '' : bibDocs()}`;
 }
 function bibDocs() {   // en cada documento con varias listas, en cuál va el paper; se cambia solo para ese documento (modo Completo)
@@ -196,27 +196,27 @@ function bibDocs() {   // en cada documento con varias listas, en cuál va el pa
 function bibKey(e, el) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.querySelector('.chip')?.click(); } }
 function bibPick(id) { if (id) D.bibIds = [id]; else delete D.bibIds; drawD(); }
 function bibStart() { if (bibL().length && !bibOn()) { db.settings.bibSecs = true; markDirty(); render(); } openMg('bibSecs'); $('#mg').addEventListener('close', () => { if ($('#dlg').open && D) drawD(); }, {once: true}); }   // con secciones ya creadas, la enciende; si no, al crear la primera
-function mgClose() { $('#mg').close(); render(); }
+function mgClose() { $('#mg').close(); }   // la lista se repinta al cerrarse, sea como sea (js/gestor.js)
 function toggleT(id) { const i = D.tagIds.indexOf(id); i < 0 ? D.tagIds.push(id) : D.tagIds.splice(i, 1); drawD(); }
 let CLOC = '';   // página o parte citada que se usa en la cita en el texto (no se guarda)
 const itHtml = k => STYLES[k].inText(D, ex(), CLOC).map((x, i) => `<div class="row" style="align-items:center"><small>${esc(x.k)}:</small> <span>${citeHtml(x.t)}</span><button data-onclick="copyIT('${k}',${i},0,this)">Copiar</button><button data-onclick="copyIT('${k}',${i},1,this)" title="Con cursiva, para pegar en Word o Docs">Copiar con formato</button></div>`).join('');
 function drawIT() { for (const k of Object.keys(STYLES)) { const e = $('#it_' + k); if (e) e.innerHTML = itHtml(k); } }
 async function copyIT(k, i, rich, b) {   // copia la cita en el texto (texto plano o con cursiva real)
   const t = STYLES[k].inText(D, ex(), CLOC)[i].t, host = $('#dlg');
-  if (rich) await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(t)}</p>`, citeTxt(t), host); else await clipText(citeTxt(t), host);
-  if (b) { const o = b.textContent; b.textContent = 'Copiado ✓'; setTimeout(() => b.textContent = o, 1400); }
+  const ok = rich ? await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(t)}</p>`, citeTxt(t), host) : await clipText(citeTxt(t), host);
+  if (b) { const o = b.textContent; b.textContent = ok ? 'Copiado ✓' : 'No se pudo copiar'; setTimeout(() => b.textContent = o, 1400); }
 }
 async function copyC(k, rich, b) {   // copia la cita sin marcas (texto) o con cursiva real (formato)
   const raw = citeRaw(k), host = $('#dlg');
-  if (rich) await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), host); else await clipText(citeTxt(raw), host);
-  if (b) { const t = b.textContent; b.textContent = 'Copiado ✓'; setTimeout(() => b.textContent = t, 1400); }
+  const ok = rich ? await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), host) : await clipText(citeTxt(raw), host);
+  if (b) { const t = b.textContent; b.textContent = ok ? 'Copiado ✓' : 'No se pudo copiar'; setTimeout(() => b.textContent = t, 1400); }
 }
 async function keyCopy(kind) {   // copia \cite{clave} o [@clave] y fija la clave (en la ficha y, si el paper ya existe, en la biblioteca)
   let k = String(D.key || '').trim(); if (k && !KEY_RX.test(k)) return say('La clave de cita solo admite letras sin tilde, números y _ : . + - (sin espacios).');
   if (k && keysUsed(D.id).has(k.toLowerCase())) return say(`Otro paper ya usa la clave «${k}».`);
   if (!k) k = keyNew(D); D.key = k; const i = $('#dKey'); if (i) i.value = k;
   const p = db.papers.find(x => x.id === D.id); if (p && p.key !== k) { p.key = k; markDirty(); }
-  const t = kind === 'tex' ? `\\cite{${k}}` : `[@${k}]`; await copyText(t, $('#dlg')); toast(`Copiado: ${t}`, [], 2500);
+  const t = kind === 'tex' ? `\\cite{${k}}` : `[@${k}]`; copyOk(await copyText(t, $('#dlg')), `Copiado: ${t}`, 2500);
 }
 function paperFix(p) {   // comprueba y arregla los datos de un paper antes de guardarlo; lo usan el editor (commit) y la ficha del panel (js/panel.js). Devuelve null o {k: campo, msg}
   if (!p.title.trim()) return {k: 'title', msg: 'El título es obligatorio.'};
@@ -237,7 +237,7 @@ function dSync(id, ks) {   // un dato cambiado fuera del editor (la ficha, las e
   D.history = structuredClone(p.history || []); drawD();
 }
 function commit() {
-  const bad = paperFix(D); if (bad) { if (bad.k !== 'url') { tab = 'data'; drawD(); } return say(bad.msg); }
+  const bad = paperFix(D); if (bad) { tab = 'data'; if (bad.k === 'url') DATA_FOLD.delete('links'); drawD(); $(`#dlg [data-k="${bad.k}"]`)?.focus(); return say(bad.msg); }
   if (D.bibIds) { D.bibIds = D.bibIds.filter(x => bibL().some(y => y.id === x)).slice(0, 1); if (!D.bibIds.length) delete D.bibIds; }   // sin secciones de bibliografía borradas mientras estaba abierta
   D.modified = new Date().toISOString();
   const i = db.papers.findIndex(p => p.id === D.id), old = i < 0 ? null : db.papers[i];

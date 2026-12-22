@@ -267,7 +267,7 @@ async function shRemove(pid) {
   try { const tok = await syToken(false); await syDrive(tok, `/drive/v3/files/${encodeURIComponent(p.sh)}/permissions/${encodeURIComponent(pid)}?supportsAllDrives=true`, {method: 'DELETE'}); shDlg(); }
   catch (e) { toast(syErr(e), [], 5000); }
 }
-async function shCopy() { const v = $('#shLink')?.value; if (v && await copyText(v, $('#sh'))) toast('Enlace copiado.', [], 2000); }
+async function shCopy() { const v = $('#shLink')?.value; if (v) copyOk(await copyText(v, $('#sh')), 'Enlace copiado.', 2000); }
 
 /* ---- Unirse a un proyecto que te han compartido: elegir su archivo en el selector de Google (Picker) ---- */
 function shJoinDlg(fid) {

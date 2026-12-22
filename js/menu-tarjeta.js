@@ -68,7 +68,7 @@ function pmSec(sid) {
   pmSet(p => { const i = p.sectionIds.indexOf(sid), n = secById(sid)?.name || '?'; i < 0 ? p.sectionIds.push(sid) : p.sectionIds.splice(i, 1); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${n}`); return true; });
   render(); pmDraw('sec');   // puede entrar o salir de la lista (secciones elegidas en la barra) y cambian las cuentas
 }
-async function pmCopy(text, msg) { ctxClose(); await annCopy(text); toast(msg, [], 1800); }
+async function pmCopy(text, msg) { ctxClose(); copyOk(await annCopy(text), msg, 1800); }
 function pmCopyBib(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(bibtex([p]), 'BibTeX copiado.'); }
 function pmCopyLink(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(p.doi ? `https://doi.org/${p.doi}` : p.url, p.doi ? 'DOI copiado.' : 'Enlace copiado.'); }
 function pmWeb(id) { const p = db.papers.find(x => x.id === id); ctxClose(); if (p?.url && /^https?:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener'); }
