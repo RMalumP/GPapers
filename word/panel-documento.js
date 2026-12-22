@@ -3,7 +3,7 @@
    Se carga justo después de panel.js (el mapa está en su cabecera). */
 /* ---- Pestaña Subrayados ---- */
 const annsOf = p => PDF_N.map(pdfF).flatMap(k => (p?.[k]?.ann || []).filter(a => a.t).map(a => ({...a, ep: isEpub(p[k].name)}))).sort((a, b) => a.p - b.p || Math.max(...b.q.filter((_, i) => i % 2)) - Math.max(...a.q.filter((_, i) => i % 2)));
-const mdPlain = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/^>\s?/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+const mdPlain = t => String(t || '').replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/^>\s?/gm, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 /* v0.53: la nota «Anotaciones del PDF» (la hace GPaper con tus subrayados) no se repite aquí si ya salen los subrayados, uno a uno, con su cita */
 const isAnnNote = n => /^annpdf\d/.test(n.id || '') || /^\W*Anotaciones del (PDF|EPUB)\b/.test(n.content || '');
 const notesOf = p => [...(String(p?.general || '').trim() ? [{id: 'gen', k: 'Tuya', t: mdPlain(p.general), s: 'Notas generales'}] : []), ...(p?.notes || []).filter(n => mdPlain(n.content) && !(isAnnNote(n) && annsOf(p).length)).map(n => ({id: n.id, k: isAnnNote(n) ? 'Del PDF' : 'Tuya', t: mdPlain(n.content), s: db.sections.find(x => x.id === n.sectionId)?.name || 'Sin sección'}))];

@@ -108,7 +108,7 @@ function openCred() {
 /* ===== Buscar duplicados y fusionar =====
    Dos papers son posibles duplicados si comparten DOI o título (sin tildes ni signos). Al fusionar, el elegido conserva sus datos,
    completa los campos vacíos con los del otro, une etiquetas, secciones, notas y relaciones (también en las notas que enlazan
-   con él) y el otro va a la papelera, por si acaso. */
+   con él) y el otro va a la papelera, por si acaso. Sus PDF pasan a los huecos libres, con sus anotaciones; si no caben, se avisa antes. */
 const DP_IGN = new Set();   // grupos marcados «no son duplicados» (hasta cerrar la aplicación)
 function dpGroups() {
   const P = db.papers, par = P.map((_, i) => i), f = i => par[i] === i ? i : (par[i] = f(par[i])), u = (a, b) => { par[f(a)] = f(b); }, byD = new Map(), byT = new Map();
@@ -120,14 +120,20 @@ function dpGroups() {
   return [...g.values()].filter(a => a.length > 1 && !DP_IGN.has(a.map(p => p.id).sort().join()));
 }
 const dpEmpty = v => v == null || v === '' || v === false || v === 'auto' || (Array.isArray(v) && !v.length);
-function dpMerge(keepId, ids) {
+const dpSame = (a, b) => a.name === b.name && !annN(b) && !b.bm?.length;   // el mismo archivo y b no añade nada
+async function dpMerge(keepId, ids) {
   ids.forEach(i => i !== keepId && edDrop(i));   // si uno de los que se van está abierto en el editor, antes se guarda y se cierra
-  const k = db.papers.find(p => p.id === keepId), gone = ids.filter(i => i !== keepId).map(i => db.papers.find(p => p.id === i)).filter(Boolean); if (!k) return;
-  const SKIP = new Set(['id', 'history', 'created', 'modified', 'notes', 'tagIds', 'sectionIds', 'bibIds', 'related', 'refTo', 'cites', 'general', 'rating', 'reading']), G = new Set(gone.map(q => q.id)), uniq = a => [...new Set(a)], moved = [];
+  const k = db.papers.find(p => p.id === keepId), gone = ids.filter(i => i !== keepId).map(i => db.papers.find(p => p.id === i)).filter(Boolean); if (!k || !gone.length) return;
+  const slots = PDF_N.map(n => k[pdfF(n)]).filter(Boolean), out = [], docs = [];   // docs: [paper, hueco] de cada PDF que pasa · out: los que no caben
+  for (const q of gone) for (const n of pdfsOf(q)) { const pf = q[pdfF(n)]; if (slots.some(x => dpSame(x, pf))) continue; if (slots.length < PDF_N.length) { slots.push(pf); docs.push([q, n]); } else out.push(pf); }
+  if (out.length && !await askOk(`«${shortTxt(k.alias || k.title)}» no tiene sitio para ${out.map(pf => `«${pf.name}»${annN(pf) ? ` (${annN(pf)} ${annN(pf) === 1 ? 'anotación' : 'anotaciones'})` : ''}`).join(', ')}: cada paper admite dos documentos. Si sigues, se ${out.length === 1 ? 'queda' : 'quedan'} en la papelera, que se vacía a los ${TRASH_DAYS} días.`, {ok: 'Fusionar igualmente', danger: true})) return;
+  if (!db.papers.includes(k) || gone.some(q => !db.papers.includes(q))) return;   // cambió algo mientras se preguntaba
+  recFlush(); lastRecAt = 0;
+  const SKIP = new Set(['id', 'history', 'created', 'modified', 'notes', 'tagIds', 'sectionIds', 'bibIds', 'related', 'refTo', 'cites', 'general', 'rating', 'reading', 'pdf', 'pdf2', 'shots']), G = new Set(gone.map(q => q.id)), uniq = a => [...new Set(a)], moved = [];
   for (const q of gone) {
     for (const key of Object.keys(q)) if (!SKIP.has(key) && dpEmpty(k[key]) && !dpEmpty(q[key])) { k[key] = structuredClone(q[key]);
-      const n = PDF_N.find(x => pdfF(x) === key); if (n) { const from = pdfKey(q.id, n); k[key].from ||= from; moved.push([from, pdfKey(k.id, n)]); }   // el archivo del PDF va con sus datos (como al citar desde la bandeja)
       if (key === 'image' && q.image.kind === 'file') moved.push(['img:' + q.id, 'img:' + k.id]); }
+    if (q.shots?.length) k.shots = [...(k.shots || []), ...q.shots.filter(s => !(k.shots || []).some(x => x.key === s.key)).map(s => ({...s}))];
     k.tagIds = uniq([...k.tagIds, ...q.tagIds]); k.sectionIds = uniq([...(k.sectionIds || []), ...(q.sectionIds || [])]); k.notes.push(...q.notes.map(n => ({...n})));
     if (!k.bibIds?.length && q.bibIds?.length) k.bibIds = [...q.bibIds];   // su sección de bibliografía, si el que se queda no tenía
     for (const [s, v] of Object.entries(q.cites || {})) if (!(s in k.cites)) k.cites[s] = v;
@@ -136,6 +142,7 @@ function dpMerge(keepId, ids) {
     if (q.created && (!k.created || q.created < k.created)) k.created = q.created;
     k.related = uniq([...k.related, ...q.related]); k.refTo = uniq([...(k.refTo || []), ...(q.refTo || [])]);
   }
+  for (const [q, m] of docs) { const n = PDF_N.find(x => !k[pdfF(x)]), from = pdfKey(q.id, m), pf = k[pdfF(n)] = structuredClone(q[pdfF(m)]); pdfCopy(from, pdfKey(k.id, n), !!pf.from); pf.from ||= from; }   // el archivo del PDF va con sus datos (como al citar desde la bandeja)
   const map = a => uniq((a || []).map(x => G.has(x) ? k.id : x));
   for (const p of db.papers) {
     p.related = map(p.related).filter(x => x !== p.id && !G.has(x)); p.refTo = map(p.refTo).filter(x => x !== p.id && !G.has(x));
@@ -144,18 +151,20 @@ function dpMerge(keepId, ids) {
   k.related.forEach(r => { const q = db.papers.find(x => x.id === r); if (q && !q.related.includes(k.id)) q.related.push(k.id); });
   logChange(k, 'Fusionado con: ' + gone.map(q => '«' + shortTxt(q.title) + '»').join(', ')); k.modified = new Date().toISOString();
   gone.forEach(q => trashPaper(q.id)); markDirty(); render();
-  if (moved.length) {   // se copian (no se mueven: el paper descartado sigue en la papelera con los suyos) el enlace y la portada; la copia de este navegador se encuentra por «from»
-    for (const [a, b] of moved) { if (a.startsWith('img:')) { if (PEND.has(a.slice(4))) PEND.set(b.slice(4), PEND.get(a.slice(4))); } else if (PDF_FILES.has(a)) PDF_FILES.set(b, PDF_FILES.get(a)); }
-    idb('readwrite', st => { for (const [a, b] of moved) for (const pre of a.startsWith('img:') ? [''] : ['pdf:', 'pdft:']) { const g = st.get(pre + a); g.onsuccess = () => { if (g.result != null) st.put(g.result, pre + b); }; } return null; }).catch(() => {});
+  if (moved.length) {   // la imagen enlazada se copia (no se mueve: el paper descartado sigue en la papelera con la suya)
+    for (const [a, b] of moved) if (PEND.has(a.slice(4))) PEND.set(b.slice(4), PEND.get(a.slice(4)));
+    idb('readwrite', st => { for (const [a, b] of moved) { const g = st.get(a); g.onsuccess = () => { if (g.result != null) st.put(g.result, b); }; } return null; }).catch(() => {});
   }
+  const draw = () => { if ($('#dp').open) dpDraw(); }; draw();
+  toast(gone.length === 1 ? 'Papers fusionados: el otro está en la papelera.' : 'Papers fusionados: los demás están en la papelera.', [{t: 'Deshacer', fn: () => { undo(); draw(); }}], 8000);
 }
 function dpOpen() { dpDraw(); if (!$('#dp').open) $('#dp').showModal(); }
 function dpDraw() {
   const G = dpGroups();
   $('#dp').innerHTML = `<div class="dh"><h2>Posibles duplicados</h2><div class="dbtn"><button data-onclick="$('#dp').close()">Cerrar ✕</button></div></div>
-    <p class="empty">Papers con el mismo DOI, el mismo título o un título casi igual (una errata, un subtítulo de más). «Quedarme con este» lo conserva, le añade lo que falte de los otros (campos vacíos, etiquetas, secciones, notas, relaciones) y manda los demás a la papelera.</p>
+    <p class="empty">Papers con el mismo DOI, el mismo título o un título casi igual (una errata, un subtítulo de más). «Quedarme con este» lo conserva, le añade lo que falte de los otros (campos vacíos, PDF con sus subrayados, etiquetas, secciones, notas, relaciones) y manda los demás a la papelera.</p>
     ${G.length ? G.map((g, gi) => `<div class="dpg"><div class="dpt">${g.length} papers · ${g.some((p, i) => g.some((q, j) => i < j && normDoi(p.doi) && normDoi(p.doi) === normDoi(q.doi))) ? 'mismo DOI' : g.some((p, i) => g.some((q, j) => i < j && normTitle(p.title) === normTitle(q.title))) ? 'mismo título' : 'título parecido'}</div>
-      ${g.map(p => `<div class="irow"><span><b>${esc(p.alias || p.title)}</b><br><small>${esc(svAuth(p))}${p.venue ? ' · ' + esc(p.venue) : ''}${p.doi ? ' · ' + esc(p.doi) : ''}<br>${p.notes.length} notas · ${p.tagIds.length} etiquetas · ${p.related.length} relaciones</small></span><button class="sm" style="margin-left:auto" data-onclick="dpMerge('${p.id}', ${esc(JSON.stringify(g.map(x => x.id)).replace(/"/g, '&quot;'))});dpDraw()">Quedarme con este</button></div>`).join('')}
+      ${g.map(p => `<div class="irow"><span><b>${esc(p.alias || p.title)}</b><br><small>${esc(svAuth(p))}${p.venue ? ' · ' + esc(p.venue) : ''}${p.doi ? ' · ' + esc(p.doi) : ''}<br>${p.notes.length} notas · ${p.tagIds.length} etiquetas · ${p.related.length} relaciones</small></span><button class="sm" style="margin-left:auto" data-onclick="dpMerge('${p.id}', ${esc(JSON.stringify(g.map(x => x.id)))})">Quedarme con este</button></div>`).join('')}
       <div class="row"><button class="sm" data-onclick="DP_IGN.add('${g.map(p => p.id).sort().join()}');dpDraw()">No son duplicados</button></div></div>`).join('') : '<p class="empty">No hay papers duplicados.</p>'}`;
 }
 
@@ -201,7 +210,7 @@ function favApply(v) {
   F.inNotes = !!f.inNotes; F.mode = f.mode === 'all' ? 'all' : 'any'; fExtraLoad(f); const so = (f.sorts || []).filter(x => x && Object.hasOwn(sortOpts(), x.k) && (x.d === 1 || x.d === -1)).slice(0, 3); if (so.length) F.sorts = so.map(x => ({k: x.k, d: x.d}));
   document.querySelector('#sg-search .sb input[type=checkbox]').checked = F.inNotes; render();
 }
-async function favDel(i) { if (!FAV[i] || !await askOk(`¿Borrar la vista «${FAV[i].name}»?`)) return; FAV.splice(i, 1); favPut(); favDraw(); }
+async function favDel(i) { if (!FAV[i] || !await askOk(`¿Borrar la vista «${FAV[i].name}»?`, {ok: 'Borrar vista', danger: true})) return; FAV.splice(i, 1); favPut(); favDraw(); }
 let REC = [];   // papers abiertos hace poco en este proyecto (solo en este navegador), el último primero
 const recPut = () => idb('readwrite', st => st.put(REC, 'rec:' + PJ.cur)).catch(() => {});
 function recPush(id) { REC = [id, ...REC.filter(x => x !== id)].slice(0, 20); recPut(); recDraw(); }
@@ -267,10 +276,14 @@ const pdfKeep = (key, file) => { if (!file) return;
   idb('readwrite', st => st.put(new Blob([file], {type: docMime(file.name)}), 'pdfb:' + key)).then(() => keptMark(key, true),
     e => pdfKeepWarn(e?.name === 'QuotaExceededError' ? 'no le queda espacio a la app' : 'error ' + (e?.name || e?.message || 'desconocido'))); };
 const pdfKept = async (key, name) => { const b = await idb('readonly', st => st.get('pdfb:' + key)).catch(() => null); return b instanceof Blob ? new File([b], name || 'documento.pdf', {type: docMime(name)}) : null; };
-const pdfForget = key => { keptMark(key, false); return idb('readwrite', st => { st.delete('pdf:' + key); st.delete('pdfb:' + key); return st.delete('pdft:' + key); }).catch(() => {}); };
+function pdfCopy(from, to, all) {   // el archivo de un hueco (o de la bandeja) pasa a otro: se copian el enlace y la portada y se quita lo que quedara allí de un PDF anterior; la copia del navegador se encuentra por «from» (all: ese campo ya lleva a otro sitio, así que se copia también)
+  if (PDF_FILES.has(from)) PDF_FILES.set(to, PDF_FILES.get(from)); else PDF_FILES.delete(to);
+  if (PEND_PDF.has(from)) PEND_PDF.set(to, PEND_PDF.get(from)); else PEND_PDF.delete(to);
+  keptMark(to, false);
+  return idb('readwrite', st => { if (!all) st.delete('pdfb:' + to); for (const pre of ['pdf:', 'pdft:', ...(all ? ['pdfb:'] : [])]) { const q = st.get(pre + from); q.onsuccess = () => q.result != null ? st.put(q.result, pre + to) : st.delete(pre + to); } return null; }).catch(() => {});
+}
 async function pdfPick(n = 1) {
-  const f = pdfF(n);
-  try { const {file} = await pdfChoose(pdfKey(D.id, n)); const o = D[f]; D[f] = o && o.name === file.name ? {...o} : {name: file.name, ...(pdfPage(o?.page) ? {page: o.page} : {}), ...(o?.vis ? {vis: o.vis} : {})}; drawD(); docOffer(file); }   // el mismo archivo (movido): se quedan sus anotaciones
+  try { const {file, h} = await docPick(); await docDraft(file, h, n); }
   catch (e) { if (e.name !== 'AbortError') say('No se pudo elegir el archivo: ' + e.message); }
 }
 const pdfRmAsk = async o => !o?.ann?.length || await askOk(`Este PDF tiene ${o.ann.length} ${o.ann.length === 1 ? 'anotación' : 'anotaciones'} (subrayados, notas y comentarios). Si quitas el enlace, se pierden.`, {ok: 'Quitar el PDF', danger: true});   // con anotaciones, se pregunta antes de quitarlo
@@ -402,9 +415,11 @@ async function docAttach(pid, file, h) {   // soltado sobre una tarjeta o una fi
 async function docDraft(file, h, n) {   // soltado o pegado en la ficha abierta: en ese hueco o en el primero libre del borrador
   if (!D || !$('#dlg').open || !isDoc(file)) return; n = n === 1 || n === 2 ? n : !D.pdf ? 1 : !D.pdf2 ? 2 : 0;
   if (!n) { const a = annN(D.pdf2); if (!await askOk(`Este paper ya tiene dos documentos. ¿Sustituir el segundo, «${D.pdf2.name}»?${a ? ` Tiene ${a} ${a === 1 ? 'anotación' : 'anotaciones'}.` : ''}`, {ok: 'Sustituir', danger: !!a})) return; n = 2; }
+  else { const o = D[pdfF(n)], a = o && o.name !== file.name ? annN(o) : 0, id = D.id;   // un hueco concreto, ya ocupado; el mismo archivo (movido) conserva sus anotaciones
+    if (a && (!await askOk(`¿Sustituir «${o.name}» por «${file.name}»? Tiene ${a} ${a === 1 ? 'anotación, que se perderá' : 'anotaciones, que se perderán'}.`, {ok: 'Sustituir', danger: true}) || D?.id !== id)) return; }
   if (n === 2 && !D.pdf) n = 1;
   const key = pdfKey(D.id, n), o = D[pdfF(n)]; PDF_FILES.set(key, file); if (h) PEND_PDF.set(key, h); else { PEND_PDF.delete(key); pdfKeep(key, file); }
-  D[pdfF(n)] = o && o.name === file.name ? {...o} : {name: file.name.slice(0, 260), ...(o?.vis ? {vis: o.vis} : {})}; drawD();
+  D[pdfF(n)] = o && o.name === file.name ? {...o} : {name: file.name.slice(0, 260), ...(pdfPage(o?.page) ? {page: o.page} : {}), ...(o?.vis ? {vis: o.vis} : {})}; drawD();
   toast(`${docKind(file.name)} enlazado: se guarda al guardar la ficha.`, [], 3000); docOffer(file);
 }
 document.addEventListener('paste', e => {   // Ctrl+V con un PDF o EPUB copiado, con la ficha abierta

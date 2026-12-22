@@ -280,7 +280,7 @@ const tplUI = () => `<div class="sct"><small>({fecha} y {paper} se sustituyen al
 function setTpl(id, k, v) { const t = db.settings.templates.find(x => x.id === id); if (t) { t[k] = v; markDirty(); } }
 function addTpl() { db.settings.templates.push({id: uid(), name: 'Nueva plantilla', text: ''}); markDirty(); drawCfg(); }
 async function delTpl(id) { if (!await askOk('¿Borrar esta plantilla?', {ok: 'Borrar', danger: 1})) return; db.settings.templates = db.settings.templates.filter(x => x.id !== id); markDirty(); drawCfg(); }
-async function resetTpl() { if (!await askOk('Se restablecerán las plantillas de serie y se perderán las que hayas creado o modificado. ¿Continuar?')) return; db.settings.templates = TPL_DEF.map(t => ({...t})); markDirty(); drawCfg(); }
+async function resetTpl() { if (!await askOk('Se restablecerán las plantillas de serie y se perderán las que hayas creado o modificado. ¿Continuar?', {ok: 'Restablecer plantillas', danger: true})) return; db.settings.templates = TPL_DEF.map(t => ({...t})); markDirty(); drawCfg(); }
 
 /* ===== Enlaces entre notas ([[p:id]] = paper, [[n:id]] = nota) ===== */
 const LINK_RX = /\[\[([pn]):([\w-]+)\]\]/g;

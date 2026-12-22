@@ -26,7 +26,7 @@ function askDlg(msg, btns) {   // btns: [{t, v, cls, cancel}] → promesa con el
     let done = false; const end = v => { if (done) return; done = true; d.close(); d.remove(); res(v); };
     d.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) end(btns[+b.dataset.i].v); });
     d.addEventListener('cancel', e => { e.preventDefault(); end(cancelV); });
-    document.body.appendChild(d); d.showModal(); d.querySelector('button').focus();
+    document.body.appendChild(d); d.showModal(); const c = btns.findIndex(b => b.cancel); d.querySelector(c >= 0 && btns.some(b => /\bdanger\b/.test(b.cls || '')) ? `button[data-i="${c}"]` : 'button').focus();   // si borra algo, Intro cancela
   });
   return (ASK_Q = ASK_Q.then(run, run));
 }

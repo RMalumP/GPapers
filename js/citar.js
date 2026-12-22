@@ -31,7 +31,7 @@ async function citarCopy(src, i) {   // src: 'vws' y 'eps', lo elegido con el ra
     c.ins = ecInside(q); c.loc = c.a?.pg || ecPg(q) || 'cap. ' + (q.i + 1); c.bib = () => EC.bib || [];
   } else if (src === 'note') {
     const n = D?.notes?.[i]; if (!n) return; c.p = D; c.host = '#dlg';
-    const raw = String(n.content || '').replace(/<[^>]*>/g, ' ').trim(), m = CITAR_RX.exec(raw);
+    const raw = mdPlain(n.content).trim(), m = CITAR_RX.exec(raw);
     if (m) { c.t = m[1]; c.loc = m[2] === 'cap' ? 'cap. ' + m[3].trim() : m[3].trim(); } else { c.t = raw; c.quote = false; }
     if (!c.t) return toast('La nota está vacía.', [], 2500);
   }

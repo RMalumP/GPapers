@@ -30,7 +30,7 @@ function mgOrdSave() {
   MGO_FORM = null; markDirty(); drawMg(); render();
 }
 async function mgOrdDel() {
-  const o = ordOf(MG).find(x => x.id === MGO); if (!o || !await askOk(`¿Borrar la clasificación «${o.name}»? Se quitan sus valores de ${MG === 'tags' ? 'las etiquetas' : 'las secciones'}; las ${MG === 'tags' ? 'etiquetas' : 'secciones'} no se tocan.`)) return;
+  const o = ordOf(MG).find(x => x.id === MGO); if (!o || !await askOk(`¿Borrar la clasificación «${o.name}»? Se quitan sus valores de ${MG === 'tags' ? 'las etiquetas' : 'las secciones'}; las ${MG === 'tags' ? 'etiquetas' : 'secciones'} no se tocan.`, {ok: 'Borrar clasificación', danger: true})) return;
   db.orders = db.orders.filter(x => x.id !== o.id); db[MG].forEach(x => { if (x.rk) { delete x.rk[o.id]; if (!Object.keys(x.rk).length) delete x.rk; } });
   MGO = ''; markDirty(); drawMg(); render();
 }
@@ -64,7 +64,7 @@ function mgMergeMenu(e, id) {   // juntar dos etiquetas o secciones en una
 }
 async function mgMerge(from, to) {
   const T = MG === 'tags', B = MG === 'bibSecs', fld = mgFld(), a = db[MG].find(y => y.id === from), b = db[MG].find(y => y.id === to); if (!a || !b) return;
-  if (!await askOk(`¿Juntar «${a.name}» con «${b.name}»? Los papers ${T ? 'con' : 'de'} «${a.name}» pasan a «${b.name}»${T || B ? '' : ', con sus notas'}, y «${a.name}» desaparece. Se puede deshacer.`, {ok: 'Juntar'})) return;
+  if (!await askOk(`¿Juntar «${a.name}» con «${b.name}»? Los papers ${T ? 'con' : 'de'} «${a.name}» pasan a «${b.name}»${T || B ? '' : ', con sus notas'}, y «${a.name}» desaparece. Se puede deshacer.`, {ok: 'Juntar', danger: true})) return;
   let n = 0;
   for (const p of db.papers.concat(db.trash.map(t => t.paper))) {   // también las notas de esa sección en papers que no la tienen marcada, y los de la papelera
     const L = p[fld] || [], has = L.includes(from), hasN = !T && !B && p.notes.some(q => q.sectionId === from); if (!has && !hasN) continue;
@@ -161,7 +161,7 @@ function secMove(id, how) {
 }
 async function delM(id) {
   const x = db[MG].find(y => y.id === id);
-  if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.${secKids(id).length ? ' Sus subsecciones no se borran: suben un nivel.' : ''}`)) return;
+  if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.${secKids(id).length ? ' Sus subsecciones no se borran: suben un nivel.' : ''}`, {ok: MG === 'tags' ? 'Eliminar etiqueta' : 'Eliminar sección', danger: true})) return;
   db[MG] = db[MG].filter(y => y.id !== id);
   if (MG === 'tags') { db.papers.forEach(p => p.tagIds = p.tagIds.filter(t => t !== id)); F.tags.delete(id); F.exTags.delete(id); db.sections.forEach(s => s.tagIds = s.tagIds.filter(t => t !== id)); }
   else if (MG === 'bibSecs') { if (db.bibRules) { db.bibRules = db.bibRules.filter(r => r.sec !== id); if (!db.bibRules.length) delete db.bibRules; } db.papers.concat(db.trash.map(t => t.paper)).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } }); }   // v40.40

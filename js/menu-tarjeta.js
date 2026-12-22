@@ -72,7 +72,7 @@ async function pmCopy(text, msg) { ctxClose(); await annCopy(text); toast(msg, [
 function pmCopyBib(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(bibtex([p]), 'BibTeX copiado.'); }
 function pmCopyLink(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(p.doi ? `https://doi.org/${p.doi}` : p.url, p.doi ? 'DOI copiado.' : 'Enlace copiado.'); }
 function pmWeb(id) { const p = db.papers.find(x => x.id === id); ctxClose(); if (p?.url && /^https?:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener'); }
-const pmPlain = s => { const d = document.createElement('div'); d.innerHTML = String(s || '').replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '$&\n'); return d.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
+const pmPlain = s => mdPlain(s).replace(/\n{3,}/g, '\n\n').trim();   // la nota es texto con marcas, no HTML: «p < 0,05 y r > 0,3» se copia entero
 function pmCopyNotes(id) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
   const t = [String(p.general || '').trim() && 'Notas generales\n' + pmPlain(p.general), ...p.notes.map(n => (secById(n.sectionId)?.name || 'Sin sección') + '\n' + pmPlain(n.content))].filter(Boolean).join('\n\n');

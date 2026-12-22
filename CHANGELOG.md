@@ -2,6 +2,27 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.55.0: tus datos, tus PDF y tu privacidad
+
+**Textos**
+- **«p < 0,05 y r > 0,3» ya no se queda en «p 0,3»**: ni al copiar una nota con su cita, ni en su vista previa, ni en Lecturas de Word, ni al importar resúmenes y títulos. Solo se quitan las etiquetas de verdad (`<sub>`, `<jats:p>`…).
+
+**PDF y subrayados**
+- **Elegir o soltar otro archivo** en un hueco con subrayados pregunta antes de perderlos.
+- **Fusionar duplicados**: el PDF del otro paper pasa al hueco libre con sus subrayados, y las capturas se juntan. Si no cabe, lo dice antes; y siempre hay «Deshacer». El botón «Quedarme con este» no respondía al pulsarlo.
+- **Quitar un PDF** ya no borra el archivo que usa la copia del paper en otro proyecto, y Ctrl+Z lo devuelve entero.
+
+**Borrar**
+- **Las preguntas de borrar** tienen «Cancelar» elegido (Intro no borra) y un botón rojo que dice qué hace. Borrar una copia de seguridad también pregunta.
+- **«Olvidar la copia de sesión»** (Ayuda) borra de este navegador todo lo de GPapers, también el texto de los PDF, y cierra la sesión de Google Drive.
+- **La limpieza diaria** incluye el texto reconocido, las bibliografías leídas, las capturas y lo de proyectos compartidos que ya no se usan. Configuración → Datos enseña también el texto reconocido y las capturas.
+
+**Google Drive y autoguardado**
+- **Cambiar el nombre de un proyecto** cambia el de su carpeta en «GPapers», en vez de crear otra. Si se lo cambiaste tú en Drive, se respeta.
+- **Dos dispositivos que rehacen a la vez la copia completa** ya no se pisan: antes de escribir se comprueba que nadie la ha cambiado.
+- **«No hay conexión con Google»** solo sale cuando es verdad.
+- **Si Chrome retira el permiso del archivo**, el autoguardado se pone en pausa con un aviso y un botón, en vez de dar error con cada cambio.
+
 ## v0.54.0: el editor no pierde nada al guardar
 
 - **Lo que cambias fuera con el editor abierto se queda**: etiquetas, secciones, bibliografía, lectura, estrellas, relaciones, acciones en bloque, capturas y lo que llega de la extensión, de Word o de Google Drive. Antes, al guardar en el editor del panel derecho volvía lo de antes. Si lo mismo cambia en los dos sitios, gana lo escrito en el editor.
