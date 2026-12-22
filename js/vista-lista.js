@@ -14,7 +14,7 @@ function viewMenu(e) { ctxShow(e, '<div class="ctxh">Vista de la lista</div>' + 
 const ZX = new Set();   // papers desplegados en la lista (sus notas y documentos debajo)
 const LST_HID0 = ['venue', 'reading', 'rating', 'sections', 'tags', 'notes', 'bib'];   // columnas ocultas de serie: título, autor, año y 📎
 const ZL_W = {author: '22%', year: '58px', att: '38px', venue: '16%', reading: '86px', rating: '92px', sections: '12%', tags: '12%', bib: '12%', notes: '62px'};
-const ZL_IC = {preprint: '📝', magacin: '🗞️', resena: '🔍', entrevista: '🎙️', articulo: '📄', libro: '📕', capitulo: '📑', congreso: '🎤', tesis: '🎓', web: '🌐', prensa: '📰', blog: '✍️', informe: '📋', norma: '📏', patente: '💡', mapa: '🗺️', dataset: '🗃️', software: '💾',
+const ZL_IC = {preprint: '📝', magacin: '🗞️', resena: '🧐', entrevista: '🎙️', articulo: '📄', libro: '📕', capitulo: '📑', congreso: '🎤', tesis: '🎓', web: '🌐', prensa: '📰', blog: '✍️', informe: '📋', norma: '📏', patente: '💡', mapa: '🗺️', dataset: '🗃️', software: '💿',
   basedatos: '🗄️', audiovisual: '🎬', audio: '🎧', redsocial: '💬', ia: '🤖', diccionario: '📖', presentacion: '📊', personal: '✉️', legislacion: '⚖️', jurisprudencia: '⚖️'};
 const zlIcon = p => ZL_IC[p.type] || '📄';
 function zlAu(p) {   // como en los gestores de escritorio: «Bader», «Weir y Kessler», «Hare et al.»

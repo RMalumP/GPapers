@@ -108,6 +108,43 @@ const GI_E = {
   stetho: giS('<path d="M6 3.5v5a4.5 4.5 0 0 0 9 0v-5" stroke="#475569" stroke-width="1.9" fill="none"/><path d="M10.5 13v2.5a4.5 4.5 0 0 0 9 0V13.5" stroke="#0f766e" stroke-width="1.9" fill="none"/><circle cx="19.5" cy="11" r="2.5" fill="url(#gi_Silver)" stroke="#475569" stroke-width=".9"/><path d="M4.5 3.5h3M13.5 3.5h3" stroke="#475569" stroke-width="1.9"/>'),
   idcard: giS('<rect x="2.5" y="5" width="19" height="14" rx="2.2" fill="url(#gi_Sky)" stroke="#0369a1" stroke-width=".9"/><circle cx="8.3" cy="10.6" r="2.2" fill="#0369a1"/><path d="M5 16.2c.7-1.8 1.9-2.6 3.3-2.6s2.6.8 3.3 2.6" fill="#0369a1"/><path d="M14 10h4.5M14 13h4.5" stroke="#0369a1" stroke-width="1.4"/>'),
   mail: giS('<rect x="3" y="5.5" width="18" height="13" rx="2" fill="url(#gi_Page)" stroke="#94a3b8" stroke-width=".9"/><path d="M3.5 7l8.5 6 8.5-6" stroke="#94a3b8" stroke-width=".9" fill="none"/>'),
+  scale: giS('<path d="M12 4v16M7 20.5h10M5 7h14" fill="none" stroke="#92400e" stroke-width="1.6"/><path d="M5 7l-2.8 6.5h5.6zM19 7l-2.8 6.5h5.6z" fill="url(#gi_Gold)" stroke="#92400e" stroke-width=".9"/><circle cx="12" cy="4" r="1" fill="#92400e"/>'),
+  robot: giS('<rect x="4.5" y="8" width="15" height="12" rx="3" fill="url(#gi_Silver)" stroke="#4b5563" stroke-width=".9"/><path d="M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9 17h6" fill="none" stroke="#1d4ed8" stroke-width="1.6"/><circle cx="12" cy="3.8" r="1.2" fill="url(#gi_Red)" stroke="#991b1b" stroke-width=".9"/><circle cx="9" cy="12.5" r="1.3" fill="#1d4ed8"/><circle cx="15" cy="12.5" r="1.3" fill="#1d4ed8"/>'),
+  map: giS('<path d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5z" fill="url(#gi_N4)" stroke="#166534" stroke-width=".9"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="#166534" stroke-width="1.6"/>'),
+  mic: giS('<circle cx="15.5" cy="8.5" r="5" fill="url(#gi_Gear)" stroke="#374151" stroke-width=".9"/><path d="M11.8 12L4 20.5M13 5.5l5.5 5.5M5.5 19l-1-1" fill="none" stroke="#374151" stroke-width="1.6"/>'),
+  clapper: giS('<rect x="3.5" y="10" width="17" height="10" rx="1.5" fill="url(#gi_Dark)" stroke="#111827" stroke-width=".9"/><path d="M3.5 10l-.6-3.6 16.4-3 .7 3.6zM7.5 5.6l2.6 3M12.6 4.7l2.6 3" fill="none" stroke="#4b5563" stroke-width="1.6"/>'),
+  magazine: giS('<rect x="5" y="3" width="14" height="18" rx="1.5" fill="url(#gi_N2)" stroke="#1e40af" stroke-width=".9"/><path d="M8 7h8M8 17.5h8M8 20" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="8" y="9.5" width="8" height="5" rx="0.8" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  phones: giS('<path d="M4 16v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#4b5563" stroke-width="1.6"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="2" fill="url(#gi_N1)" stroke="#5b21b6" stroke-width=".9"/><rect x="16" y="14" width="4.5" height="6.5" rx="2" fill="url(#gi_N1)" stroke="#5b21b6" stroke-width=".9"/>'),
+  studiomic: giS('<rect x="9" y="3" width="6" height="11" rx="3" fill="url(#gi_Silver)" stroke="#4b5563" stroke-width=".9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="#4b5563" stroke-width="1.6"/>'),
+  knobs: giS('<rect x="3" y="3.5" width="18" height="17" rx="2.5" fill="url(#gi_Tray)" stroke="#6b7280" stroke-width=".9"/><circle cx="8.5" cy="9" r="2.5" fill="none" stroke="#374151" stroke-width="1.6"/><circle cx="15.5" cy="9" r="2.5" fill="none" stroke="#374151" stroke-width="1.6"/><path d="M8.5 9V6.5M15.5 9l1.8 1.8M7 16.5h10" fill="none" stroke="#374151" stroke-width="1.6"/><circle cx="10" cy="16.5" r="1.4" fill="#374151"/>'),
+  person: giS('<circle cx="12" cy="8" r="4.2" fill="url(#gi_N2)" stroke="#1e40af" stroke-width=".9"/><path d="M4.5 20.5c.5-4.5 3.5-6.5 7.5-6.5s7 2 7.5 6.5z" fill="url(#gi_N2)" stroke="#1e40af" stroke-width=".9"/>'),
+  temple: giS('<path d="M3 9l9-5.5L21 9z" fill="url(#gi_Box)" stroke="#7c4f1f" stroke-width=".9"/><path d="M5.5 11.5v6M10 11.5v6M14 11.5v6M18.5 11.5v6M3.5 20.5h17" fill="none" stroke="#7c4f1f" stroke-width="1.6"/>'),
+  dupes: giS('<rect x="3.5" y="3.5" width="11" height="14" rx="1.5" fill="url(#gi_Page)" stroke="#9aa5b5" stroke-width=".9"/><rect x="9.5" y="7" width="11" height="14" rx="1.5" fill="url(#gi_N1)" stroke="#5b21b6" stroke-width=".9"/><path d="M12.5 12h5M12.5 15.5h5" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  buoy: giS('<circle cx="12" cy="12" r="8.8" fill="url(#gi_Red)" stroke="#991b1b" stroke-width=".9"/><circle cx="12" cy="12" r="3.8" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M5.8 5.8l3.5 3.5M18.2 5.8l-3.5 3.5M5.8 18.2l3.5-3.5M18.2 18.2l-3.5-3.5" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  hands: giS('<path d="M2.5 7.5l4-1.5 5 1.5 4-1.5 6 2v7l-3 1-5 4.5-6-5-5-1z" fill="url(#gi_Tag)" stroke="#a8641c" stroke-width=".9"/><path d="M11.5 7.5l-3 4c1 1.3 2.8 1 4-.5l1.5-1 5 5" fill="none" stroke="#a8641c" stroke-width="1.6"/>'),
+  tap: giS('<path d="M9 12.5V5a1.7 1.7 0 0 1 3.4 0v6l4.6 1a2 2 0 0 1 1.5 2.3l-1 6.2H10l-4.5-5.5a1.6 1.6 0 0 1 2.3-2.1z" fill="url(#gi_Tag)" stroke="#a8641c" stroke-width=".9"/><path d="M5.5 6a5.5 5.5 0 0 1 1-2.5M16 6a5.5 5.5 0 0 0-1-2.5" fill="none" stroke="#2563eb" stroke-width="1.6"/>'),
+  target: giS('<circle cx="12" cy="12" r="8.8" fill="url(#gi_Red)" stroke="#991b1b" stroke-width=".9"/><circle cx="12" cy="12" r="4.8" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="1.6" fill="#fff"/>'),
+  pinch: giS('<path d="M4 13c0-4 3-6.5 6.5-6.5L15 9l-2 2.5-3-1c-1 2 .5 3.5 3 3.5l3-1 1.5 3c-2 3-4 4.5-7 4.5-4 0-6.5-3-6.5-7.5z" fill="url(#gi_Tag)" stroke="#a8641c" stroke-width=".9"/><path d="M17.5 5.5l1.5-2M19 9.5l2.5-.500000000000001" fill="none" stroke="#2563eb" stroke-width="1.6"/>'),
+  bolt: giS('<path d="M13.5 2.5L5 13.5h6l-1 8 9-11.5h-6.5z" fill="url(#gi_Star)" stroke="#d08a00" stroke-width=".9"/>'),
+  turtle: giS('<path d="M4 15c0-4.5 3-7.5 7-7.5s7 3 7 7.5z" fill="url(#gi_N4)" stroke="#166534" stroke-width=".9"/><circle cx="20" cy="12.5" r="2.2" fill="url(#gi_N4)" stroke="#166534" stroke-width=".9"/><path d="M6.5 15v3M15.5 15v3M4 15l-2 1M9 8.5l-1 6.5M13 8l1.5 7" fill="none" stroke="#166534" stroke-width="1.6"/>'),
+  rabbit: giS('<path d="M10 11C7 7 6.5 3 8.5 3s3 3 3.5 7.5C12.5 6 13.5 3 15.5 3S17 7 14 11" fill="url(#gi_Silver)" stroke="#64748b" stroke-width=".9"/><circle cx="12" cy="15.5" r="5.5" fill="url(#gi_Silver)" stroke="#64748b" stroke-width=".9"/><circle cx="10" cy="14.5" r="0.9" fill="#374151"/><circle cx="14" cy="14.5" r="0.9" fill="#374151"/><path d="M11 18h2" fill="none" stroke="#374151" stroke-width="1.6"/>'),
+  zen: giS('<circle cx="12" cy="5.5" r="2.8" fill="url(#gi_Tag)" stroke="#a8641c" stroke-width=".9"/><path d="M12 10c-3 0-4 2-4.5 5L12 16l4.5-1c-.500000000000001-3-1.5-5-4.5-5z" fill="url(#gi_N1)" stroke="#5b21b6" stroke-width=".9"/><path d="M3.5 19.5c3-3 6-3.5 8.5-1 2.5-2.5 5.5-2 8.5 1zM7.5 13l-3.5 3M16.5 13l3.5 3" fill="none" stroke="#5b21b6" stroke-width="1.6"/>'),
+  joker: giS('<rect x="5" y="3" width="14" height="18" rx="2" fill="url(#gi_Page)" stroke="#9aa5b5" stroke-width=".9"/><path d="M12 7.5l3.5 4.5-3.5 4.5-3.5-4.5z" fill="none" stroke="#dc2626" stroke-width="1.6"/><circle cx="7.8" cy="6" r="0.8" fill="#dc2626"/><circle cx="16.2" cy="18" r="0.8" fill="#dc2626"/>'),
+  rocket: giS('<path d="M12 2.5c4 3 5 8 3.5 14h-7C7 10.5 8 5.5 12 2.5z" fill="url(#gi_Silver)" stroke="#4b5563" stroke-width=".9"/><path d="M8.5 12.5L5 16v3.5l4-2M15.5 12.5L19 16v3.5l-4-2M12 18.5v3" fill="none" stroke="#dc2626" stroke-width="1.6"/><circle cx="12" cy="9" r="1.8" fill="none" stroke="#dc2626" stroke-width="1.6"/>'),
+  toolbox: giS('<rect x="3" y="8.5" width="18" height="12" rx="2" fill="url(#gi_Red)" stroke="#991b1b" stroke-width=".9"/><path d="M8.5 8.5v-3a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v3M3 13.5h18M8 12v3M16 12v3" fill="none" stroke="#374151" stroke-width="1.6"/>'),
+  puzzle: giS('<path d="M4 7h5a2.5 2.5 0 1 1 5 0h4v5a2.5 2.5 0 1 1 0 5v3.5H4v-4a2.5 2.5 0 1 0 0-5z" fill="url(#gi_N4)" stroke="#166534" stroke-width=".9"/>'),
+  setsquare: giS('<path d="M4 3.5v17h17z" fill="url(#gi_Star)" stroke="#a16207" stroke-width=".9"/><path d="M8 13v3.5h3.5zM4 8h2M4 12h2" fill="none" stroke="#a16207" stroke-width="1.6"/>'),
+  flask: giS('<path d="M9.5 3.5v6L4.5 18a1.7 1.7 0 0 0 1.5 2.5h12a1.7 1.7 0 0 0 1.5-2.5l-5-8.5v-6" fill="url(#gi_Sky)" stroke="#0f766e" stroke-width=".9"/><path d="M8 3.5h8M7 14h10" fill="none" stroke="#0f766e" stroke-width="1.6"/><circle cx="10.5" cy="17.5" r="0.9" fill="#0f766e"/><circle cx="14" cy="16" r="0.9" fill="#0f766e"/>'),
+  up: GI_SQ + `<path d="M16 23.5v-13M10.5 15.5L16 10l5.5 5.5" ${GI_W}/>`,
+  done: GI_SQ.replace('url(#gi_BlueSq)', 'url(#gi_N4)').replace('#1e40af', '#166534') + `<path d="M9 16.5l4.5 4.5 9.5-10" ${GI_W}/>`,
+  nib: giS('<path d="M12 3l6 9-3 6.5H9L6 12z" fill="url(#gi_Silver)" stroke="#27325a" stroke-width=".9"/><path d="M12 3v8M8.5 21h7" fill="none" stroke="#27325a" stroke-width="1.6"/><circle cx="12" cy="12.5" r="1.5" fill="none" stroke="#27325a" stroke-width="1.6"/>'),
+  restore: giS('<rect x="3.5" y="9" width="11.5" height="11.5" rx="1.5" fill="url(#gi_N2)" stroke="#1e40af" stroke-width=".9"/><path d="M9 9V5a1.5 1.5 0 0 1 1.5-1.5H19A1.5 1.5 0 0 1 20.5 5v8.5a1.5 1.5 0 0 1-1.5 1.5h-4" fill="none" stroke="#4b5563" stroke-width="1.6"/>'),
+  disc: giS('<circle cx="12" cy="12" r="8.8" fill="url(#gi_N1)" stroke="#5b21b6" stroke-width=".9"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M6.5 11a5.8 5.8 0 0 1 4.5-4.5" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  review: giS('<path d="M6 3h8l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19.5V4.5A1.5 1.5 0 0 1 6 3z" fill="url(#gi_Page)" stroke="#9aa5b5" stroke-width=".9"/><path d="M12 9.5l1.3 2.7 3 .400000000000001-2.2 2.1.500000000000001 3L12 16.3l-2.6 1.4.500000000000001-3-2.2-2.1 3-.400000000000001z" fill="none" stroke="#d97706" stroke-width="1.6"/>'),
+  marker: giS('<path d="M12 21.5s-6.5-6.2-6.5-11.5a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11.5-6.5 11.5z" fill="url(#gi_Red)" stroke="#991b1b" stroke-width=".9"/><circle cx="12" cy="10" r="2.4" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  noentry: giS('<circle cx="12" cy="12" r="8.8" fill="url(#gi_Red)" stroke="#991b1b" stroke-width=".9"/><rect x="6.5" y="10.5" width="11" height="3" rx="1" fill="none" stroke="#fff" stroke-width="1.6"/>'),
+  funnel: giS('<path d="M3.5 4.5h17L14 12.5v6l-4 2.5v-8.5z" fill="url(#gi_Gear)" stroke="#4b5563" stroke-width=".9"/>'),
+  snapshot: giS('<path d="M4 8h3l1.5-2h5l1.5 2h3.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8z" fill="url(#gi_C)" stroke="#1f2937" stroke-width=".9"/><circle cx="11.5" cy="13.8" r="3.2" fill="none" stroke="#fde047" stroke-width="1.6"/><path d="M19.5 2.5v4M17.5 4.5h4" fill="none" stroke="#fde047" stroke-width="1.6"/>'),
 };
 /* ---- Estilos de trazo (rejilla de 24): [color propio (Color suave), formas]. Forma = [etiqueta, atributos, papel]:
    b cuerpo (se rellena en Duotono y Color suave), l trazo, f punto relleno, t texto */
@@ -189,17 +226,56 @@ const GI_L = {
   stetho: ['#0d9488', [['path', {d: 'M6 3.5v5a4.5 4.5 0 0 0 9 0v-5M10.5 13v2.5a4.5 4.5 0 0 0 9 0V13.5M4.5 3.5h3M13.5 3.5h3'}, 'l'], ['circle', {cx: 19.5, cy: 11, r: 2.2}, 'b']]],
   idcard: ['#0ea5e9', [['rect', {x: 3, y: 5.5, width: 18, height: 13, rx: 2}, 'b'], ['circle', {cx: 8.5, cy: 10.8, r: 2}, 'l'], ['path', {d: 'M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h4'}, 'l']]],
   mail: ['#64748b', [['rect', {x: 3, y: 5.5, width: 18, height: 13, rx: 2}, 'b'], ['path', {d: 'M3.5 7l8.5 6 8.5-6'}, 'l']]],
+  scale: ['#b45309', [['path', {d: 'M12 4v16M7 20.5h10M5 7h14'}, 'l'], ['path', {d: 'M5 7l-2.8 6.5h5.6zM19 7l-2.8 6.5h5.6z'}, 'b'], ['circle', {cx: 12, cy: 4, r: 1}, 'f']]],
+  robot: ['#6366f1', [['rect', {x: 4.5, y: 8, width: 15, height: 12, rx: 3}, 'b'], ['path', {d: 'M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9 17h6'}, 'l'], ['circle', {cx: 12, cy: 3.8, r: 1.2}, 'b'], ['circle', {cx: 9, cy: 12.5, r: 1.3}, 'f'], ['circle', {cx: 15, cy: 12.5, r: 1.3}, 'f']]],
+  map: ['#10b981', [['path', {d: 'M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5z'}, 'b'], ['path', {d: 'M9 4v13.5M15 6.5V20'}, 'l']]],
+  mic: ['#ec4899', [['circle', {cx: 15.5, cy: 8.5, r: 5}, 'b'], ['path', {d: 'M11.8 12L4 20.5M13 5.5l5.5 5.5M5.5 19l-1-1'}, 'l']]],
+  clapper: ['#64748b', [['rect', {x: 3.5, y: 10, width: 17, height: 10, rx: 1.5}, 'b'], ['path', {d: 'M3.5 10l-.6-3.6 16.4-3 .7 3.6zM7.5 5.6l2.6 3M12.6 4.7l2.6 3'}, 'l']]],
+  magazine: ['#0ea5e9', [['rect', {x: 5, y: 3, width: 14, height: 18, rx: 1.5}, 'b'], ['path', {d: 'M8 7h8M8 17.5h8M8 20'}, 'l'], ['rect', {x: 8, y: 9.5, width: 8, height: 5, rx: 0.8}, 'l']]],
+  phones: ['#8b5cf6', [['path', {d: 'M4 16v-3a8 8 0 0 1 16 0v3'}, 'l'], ['rect', {x: 3.5, y: 14, width: 4.5, height: 6.5, rx: 2}, 'b'], ['rect', {x: 16, y: 14, width: 4.5, height: 6.5, rx: 2}, 'b']]],
+  studiomic: ['#ef4444', [['rect', {x: 9, y: 3, width: 6, height: 11, rx: 3}, 'b'], ['path', {d: 'M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7'}, 'l']]],
+  knobs: ['#64748b', [['rect', {x: 3, y: 3.5, width: 18, height: 17, rx: 2.5}, 'b'], ['circle', {cx: 8.5, cy: 9, r: 2.5}, 'l'], ['circle', {cx: 15.5, cy: 9, r: 2.5}, 'l'], ['path', {d: 'M8.5 9V6.5M15.5 9l1.8 1.8M7 16.5h10'}, 'l'], ['circle', {cx: 10, cy: 16.5, r: 1.4}, 'f']]],
+  person: ['#3b82f6', [['circle', {cx: 12, cy: 8, r: 4.2}, 'b'], ['path', {d: 'M4.5 20.5c.5-4.5 3.5-6.5 7.5-6.5s7 2 7.5 6.5z'}, 'b']]],
+  temple: ['#a16207', [['path', {d: 'M3 9l9-5.5L21 9z'}, 'b'], ['path', {d: 'M5.5 11.5v6M10 11.5v6M14 11.5v6M18.5 11.5v6M3.5 20.5h17'}, 'l']]],
+  dupes: ['#8b5cf6', [['rect', {x: 3.5, y: 3.5, width: 11, height: 14, rx: 1.5}, 'b'], ['rect', {x: 9.5, y: 7, width: 11, height: 14, rx: 1.5}, 'b'], ['path', {d: 'M12.5 12h5M12.5 15.5h5'}, 'l']]],
+  buoy: ['#ef4444', [['circle', {cx: 12, cy: 12, r: 8.8}, 'b'], ['circle', {cx: 12, cy: 12, r: 3.8}, 'l'], ['path', {d: 'M5.8 5.8l3.5 3.5M18.2 5.8l-3.5 3.5M5.8 18.2l3.5-3.5M18.2 18.2l-3.5-3.5'}, 'l']]],
+  hands: ['#f59e0b', [['path', {d: 'M2.5 7.5l4-1.5 5 1.5 4-1.5 6 2v7l-3 1-5 4.5-6-5-5-1z'}, 'b'], ['path', {d: 'M11.5 7.5l-3 4c1 1.3 2.8 1 4-.5l1.5-1 5 5'}, 'l']]],
+  tap: ['#f59e0b', [['path', {d: 'M9 12.5V5a1.7 1.7 0 0 1 3.4 0v6l4.6 1a2 2 0 0 1 1.5 2.3l-1 6.2H10l-4.5-5.5a1.6 1.6 0 0 1 2.3-2.1z'}, 'b'], ['path', {d: 'M5.5 6a5.5 5.5 0 0 1 1-2.5M16 6a5.5 5.5 0 0 0-1-2.5'}, 'l']]],
+  target: ['#ef4444', [['circle', {cx: 12, cy: 12, r: 8.8}, 'b'], ['circle', {cx: 12, cy: 12, r: 4.8}, 'l'], ['circle', {cx: 12, cy: 12, r: 1.6}, 'f']]],
+  pinch: ['#f59e0b', [['path', {d: 'M4 13c0-4 3-6.5 6.5-6.5L15 9l-2 2.5-3-1c-1 2 .5 3.5 3 3.5l3-1 1.5 3c-2 3-4 4.5-7 4.5-4 0-6.5-3-6.5-7.5z'}, 'b'], ['path', {d: 'M17.5 5.5l1.5-2M19 9.5l2.5-.500000000000001'}, 'l']]],
+  bolt: ['#eab308', [['path', {d: 'M13.5 2.5L5 13.5h6l-1 8 9-11.5h-6.5z'}, 'b']]],
+  turtle: ['#10b981', [['path', {d: 'M4 15c0-4.5 3-7.5 7-7.5s7 3 7 7.5z'}, 'b'], ['circle', {cx: 20, cy: 12.5, r: 2.2}, 'b'], ['path', {d: 'M6.5 15v3M15.5 15v3M4 15l-2 1M9 8.5l-1 6.5M13 8l1.5 7'}, 'l']]],
+  rabbit: ['#64748b', [['path', {d: 'M10 11C7 7 6.5 3 8.5 3s3 3 3.5 7.5C12.5 6 13.5 3 15.5 3S17 7 14 11'}, 'b'], ['circle', {cx: 12, cy: 15.5, r: 5.5}, 'b'], ['circle', {cx: 10, cy: 14.5, r: 0.9}, 'f'], ['circle', {cx: 14, cy: 14.5, r: 0.9}, 'f'], ['path', {d: 'M11 18h2'}, 'l']]],
+  zen: ['#8b5cf6', [['circle', {cx: 12, cy: 5.5, r: 2.8}, 'b'], ['path', {d: 'M12 10c-3 0-4 2-4.5 5L12 16l4.5-1c-.500000000000001-3-1.5-5-4.5-5z'}, 'b'], ['path', {d: 'M3.5 19.5c3-3 6-3.5 8.5-1 2.5-2.5 5.5-2 8.5 1zM7.5 13l-3.5 3M16.5 13l3.5 3'}, 'l']]],
+  joker: ['#ef4444', [['rect', {x: 5, y: 3, width: 14, height: 18, rx: 2}, 'b'], ['path', {d: 'M12 7.5l3.5 4.5-3.5 4.5-3.5-4.5z'}, 'l'], ['circle', {cx: 7.8, cy: 6, r: 0.8}, 'f'], ['circle', {cx: 16.2, cy: 18, r: 0.8}, 'f']]],
+  rocket: ['#3b82f6', [['path', {d: 'M12 2.5c4 3 5 8 3.5 14h-7C7 10.5 8 5.5 12 2.5z'}, 'b'], ['path', {d: 'M8.5 12.5L5 16v3.5l4-2M15.5 12.5L19 16v3.5l-4-2M12 18.5v3'}, 'l'], ['circle', {cx: 12, cy: 9, r: 1.8}, 'l']]],
+  toolbox: ['#ef4444', [['rect', {x: 3, y: 8.5, width: 18, height: 12, rx: 2}, 'b'], ['path', {d: 'M8.5 8.5v-3a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v3M3 13.5h18M8 12v3M16 12v3'}, 'l']]],
+  puzzle: ['#10b981', [['path', {d: 'M4 7h5a2.5 2.5 0 1 1 5 0h4v5a2.5 2.5 0 1 1 0 5v3.5H4v-4a2.5 2.5 0 1 0 0-5z'}, 'b']]],
+  setsquare: ['#eab308', [['path', {d: 'M4 3.5v17h17z'}, 'b'], ['path', {d: 'M8 13v3.5h3.5zM4 8h2M4 12h2'}, 'l']]],
+  flask: ['#14b8a6', [['path', {d: 'M9.5 3.5v6L4.5 18a1.7 1.7 0 0 0 1.5 2.5h12a1.7 1.7 0 0 0 1.5-2.5l-5-8.5v-6'}, 'b'], ['path', {d: 'M8 3.5h8M7 14h10'}, 'l'], ['circle', {cx: 10.5, cy: 17.5, r: 0.9}, 'f'], ['circle', {cx: 14, cy: 16, r: 0.9}, 'f']]],
+  up: ['#3b82f6', [['path', {d: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'}, 'l']]],
+  done: ['#16a34a', [['circle', {cx: 12, cy: 12, r: 8.8}, 'b'], ['path', {d: 'M7.5 12.3l3.2 3.2L16.7 9'}, 'l']]],
+  nib: ['#6366f1', [['path', {d: 'M12 3l6 9-3 6.5H9L6 12z'}, 'b'], ['path', {d: 'M12 3v8M8.5 21h7'}, 'l'], ['circle', {cx: 12, cy: 12.5, r: 1.5}, 'l']]],
+  restore: ['#64748b', [['rect', {x: 3.5, y: 9, width: 11.5, height: 11.5, rx: 1.5}, 'b'], ['path', {d: 'M9 9V5a1.5 1.5 0 0 1 1.5-1.5H19A1.5 1.5 0 0 1 20.5 5v8.5a1.5 1.5 0 0 1-1.5 1.5h-4'}, 'l']]],
+  disc: ['#8b5cf6', [['circle', {cx: 12, cy: 12, r: 8.8}, 'b'], ['circle', {cx: 12, cy: 12, r: 2.5}, 'l'], ['path', {d: 'M6.5 11a5.8 5.8 0 0 1 4.5-4.5'}, 'l']]],
+  review: ['#f59e0b', [['path', {d: 'M6 3h8l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19.5V4.5A1.5 1.5 0 0 1 6 3z'}, 'b'], ['path', {d: 'M12 9.5l1.3 2.7 3 .400000000000001-2.2 2.1.500000000000001 3L12 16.3l-2.6 1.4.500000000000001-3-2.2-2.1 3-.400000000000001z'}, 'l']]],
+  marker: ['#ef4444', [['path', {d: 'M12 21.5s-6.5-6.2-6.5-11.5a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11.5-6.5 11.5z'}, 'b'], ['circle', {cx: 12, cy: 10, r: 2.4}, 'l']]],
+  noentry: ['#ef4444', [['circle', {cx: 12, cy: 12, r: 8.8}, 'b'], ['rect', {x: 6.5, y: 10.5, width: 11, height: 3, rx: 1}, 'l']]],
+  funnel: ['#64748b', [['path', {d: 'M3.5 4.5h17L14 12.5v6l-4 2.5v-8.5z'}, 'b']]],
+  snapshot: ['#0ea5e9', [['path', {d: 'M4 8h3l1.5-2h5l1.5 2h3.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8z'}, 'b'], ['circle', {cx: 11.5, cy: 13.8, r: 3.2}, 'l'], ['path', {d: 'M19.5 2.5v4M17.5 4.5h4'}, 'l']]],
 };
 /* ---- Qué emoji va con qué icono (sin el selector de variante FE0F, que se quita igual) ---- */
 const GI_K = {'☰': 'menu', '🔍': 'search', '🔎': 'search', '⇅': 'sort', '🎚': 'sliders', '📁': 'folder', '🗂': 'folder', '🏷': 'tag', '📖': 'book', '⭐': 'star',
-  '📅': 'cal', '📆': 'cal', '🔖': 'bookmark', '🕘': 'clock', '⏱': 'clock', '⏳': 'clock', '🧠': 'brain', '📊': 'chart', '🕸': 'graph', '🗑': 'trash', '⚙': 'gear',
+  '📅': 'cal', '🔖': 'bookmark', '🕘': 'clock', '⏱': 'clock', '⏳': 'clock', '🧠': 'brain', '📊': 'chart', '🕸': 'graph', '🗑': 'trash', '⚙': 'gear',
   'ℹ': 'info', '❓': 'help', '❔': 'help', '⬇': 'down', '⏬': 'dblDown', '🔄': 'sync', '💾': 'save', '📥': 'inbox', '📤': 'outbox', '📂': 'open', '📄': 'doc',
   '📑': 'doc', '📜': 'doc', '📰': 'doc', '📋': 'clipboard', '🔗': 'link', '🗃': 'cardbox', '🗄': 'cardbox', '🌐': 'globe', '📚': 'books', '▥': 'panel', '☑': 'check',
   '✅': 'check', '✎': 'pencil', '✏': 'pencil', '✍': 'pencil', '📝': 'memo', '🗒': 'memo', '📒': 'memo', '📌': 'pin', '➕': 'plus', '💡': 'bulb',
   '🖍': 'crayon', '💬': 'chat', '⚠': 'warn', '🖼': 'image', '🔒': 'lock', '🔓': 'unlock', '📘': 'bookc', '📕': 'bookc', '📎': 'clip', '🔤': 'abc', '🔠': 'ABC',
   '🌙': 'moon', '🧹': 'broom', '✂': 'scissors', '📏': 'ruler', '🔊': 'speaker', '☁': 'cloud', '⏸': 'pause', '⏹': 'stop', '⏮': 'prev', '⏭': 'next', '⏩': 'ffwd',
   '⌨': 'keyboard', '📲': 'phone', '📱': 'phone', '📦': 'box', '🚪': 'door', '🎨': 'palette', '🎓': 'cap', '📷': 'camera', '🚫': 'forbid', '☀': 'sun', '🔆': 'sun',
-  '✨': 'sparkle', '🔑': 'key', '👁': 'eye', '🔵': 'dot', '🩺': 'stetho', '🪪': 'idcard', '✉': 'mail', '©\uFE0F': 'copy'};   // «©» solo con FE0F (el botón Créditos): el © de un texto se queda
+  '✨': 'sparkle', '🔑': 'key', '👁': 'eye', '🔵': 'dot', '🩺': 'stetho', '🪪': 'idcard', '✉': 'mail',
+  '⚖': 'scale', '🤖': 'robot', '🗺': 'map', '🎤': 'mic', '🎬': 'clapper', '🗞': 'magazine', '🎧': 'phones', '🎙': 'studiomic', '🎛': 'knobs', '👤': 'person', '🏛': 'temple', '🧬': 'dupes', '🛟': 'buoy', '🤝': 'hands', '👆': 'tap', '🎯': 'target', '🤏': 'pinch', '⚡': 'bolt', '🐢': 'turtle', '🐇': 'rabbit', '🧘': 'zen', '🃏': 'joker', '🚀': 'rocket', '🧰': 'toolbox', '🧩': 'puzzle', '📐': 'setsquare', '🧪': 'flask', '⬆': 'up', '✔': 'done', '✒': 'nib', '🗗': 'restore', '💿': 'disc', '🧐': 'review', '📍': 'marker', '⛔': 'noentry', '⚲': 'funnel', '📸': 'snapshot',
+  '©\uFE0F': 'copy'};   // «©» solo con FE0F (el botón Créditos): el © de un texto se queda
 const GI_RE = new RegExp('(' + Object.keys(GI_K).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\uFE0F?', 'gu');
 const GI_SKIP = 'script,style,textarea,option,select,input,title,svg,[contenteditable],.textLayer,#epDoc,[translate="no"],.nogi';
 const giAt = o => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');
@@ -209,16 +285,16 @@ function giSym(n, st) {
   if (st === 'color') {   // «Color»: cuerpo relleno de su color con borde más oscuro; los trazos sueltos, de su color (o del oscuro sobre un cuerpo)
     const dk = `color-mix(in srgb,${col} 62%,var(--gi-dk))`, ln = `color-mix(in srgb,${col} var(--gi-lp),#fff)`, hasB = sh.some(x => x[2] === 'b');
     const b = sh.map(([t, a, r, txt]) => r === 't' ? `<text ${giAt(a)} fill="currentColor" stroke="none">${txt}</text>` : r === 'f' ? `<${t} ${giAt(a)} fill="currentColor" stroke="none"/>`
-      : r === 'b' ? `<${t} ${giAt(a)} style="fill:${col};stroke:${dk}"/>` : `<${t} ${giAt(a)} style="stroke:${hasB ? dk : ln}"/>`).join('');
-    return `<symbol id="gi-${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:${dk}">${b}</symbol>`;
+      : r === 'b' ? `<${t} ${giAt(a)} style="fill:var(--gi-f,${col});stroke:var(--gi-c,${dk})"/>` : `<${t} ${giAt(a)} style="stroke:var(--gi-c,${hasB ? dk : ln})"/>`).join('');
+    return `<symbol id="gi-${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--gi-c,${dk})">${b}</symbol>`;
   }
   const body = sh.map(([t, a, r, txt]) => {
     if (r === 't') return `<text ${giAt(a)} fill="currentColor" stroke="none">${txt}</text>`;
     if (r === 'f') return `<${t} ${giAt(a)} fill="currentColor" stroke="none"/>`;
-    const fill = r !== 'b' ? '' : st === 'duo' ? ' style="fill:var(--pri);fill-opacity:.22"' : st === 'soft' ? ` style="fill:${col};fill-opacity:.2"` : '';
+    const fill = r !== 'b' ? '' : st === 'duo' ? ' style="fill:var(--pri);fill-opacity:.22"' : st === 'soft' ? ` style="fill:var(--gi-f,${col});fill-opacity:.2"` : '';
     return `<${t} ${giAt(a)}${fill}/>`;
   }).join('');
-  return `<symbol id="gi-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${st === 'soft' ? ` style="color:${soft}"` : ''}>${body}</symbol>`;
+  return `<symbol id="gi-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${st === 'soft' ? ` style="color:var(--gi-c,${soft})"` : ''}>${body}</symbol>`;
 }
 function giSprite() {   // el <svg> con todos los dibujos del estilo elegido (se rehace al cambiar de estilo)
   const st = giStyle(); if (st === 'sys' || !document.body) return;

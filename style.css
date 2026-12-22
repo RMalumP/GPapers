@@ -799,6 +799,7 @@ html:not(.mv) main>.row.cmp>button.pri:first-child .bl{display:inline}html:not(.
 #side .fs+.fs{margin-top:6px}#side #sbMain>.sg+.sg{margin-top:2px}
 /* v40.77: iconos propios (js/iconos.js): ocupan lo mismo que el emoji al que sustituyen */
 svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;overflow:visible;pointer-events:none}
+.pri svg.gi{--gi-c:currentColor;--gi-f:transparent}   /* v0.60: en los botones azules, el icono del color del texto (antes casi no se veía) */
 :root{--gi-ink:#000;--gi-dk:#000;--gi-lp:100%}:root[data-theme=dark]{--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%}}   /* en oscuro, los contornos de los iconos van hacia el blanco (v0.43): antes el azul y el morado se perdían */
 .cgi{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cgi .gip{font-size:calc(20px * var(--fz,1));letter-spacing:2px}
 /* v40.80: menú ⋯ de cada tarjeta (js/menu-tarjeta.js) */

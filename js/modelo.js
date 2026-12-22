@@ -22,7 +22,7 @@ function askDlg(msg, btns) {   // btns: [{t, v, cls, cancel}] → promesa con el
   if (auto) return Promise.resolve(auto === 'dismiss' ? cancelV : btns[0].v);
   const run = () => new Promise(res => {
     const d = document.createElement('dialog'); d.className = 'ask'; d.setAttribute('role', 'alertdialog');
-    d.innerHTML = `<p>${esc(msg).replace(/\n/g, '<br>')}</p><div class="row">${btns.map((b, i) => `<button data-i="${i}" class="${b.cls || ''}">${esc(b.t)}</button>`).join('')}</div>`;
+    d.innerHTML = `<p>${esc(typeof trLines === 'function' ? trLines(msg) : msg).replace(/\n/g, '<br>')}</p><div class="row">${btns.map((b, i) => `<button data-i="${i}" class="${b.cls || ''}">${esc(b.t)}</button>`).join('')}</div>`;
     let done = false; const end = v => { if (done) return; done = true; d.close(); d.remove(); res(v); };
     d.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) end(btns[+b.dataset.i].v); });
     d.addEventListener('cancel', e => { e.preventDefault(); end(cancelV); });
@@ -277,7 +277,7 @@ const VF = [
   ['ustyle', 'an', 'U̲ Línea debajo y S̶ tachado', 0, 'Otros estilos de subrayado'],
   ['lbl', 'an', '🏷 Significado de los colores', 0, 'Un nombre para cada color'],
   ['bm', 'an', '🔖 Marcadores', 0, 'Teclas B, [ y ]'],
-  ['two', 'rd', '▯▯ Doble página', 1, 'Tecla D'],
+  ['two', 'rd', '📖 Doble página', 1, 'Tecla D'],
   ['flip', 'rd', '👆 Página a página, con toques', 1, 'Tecla P'],
   ['auto', 'rd', '⏬ Desplazamiento automático', 1, 'Tecla A'],
   ['fs', 'rd', '⛶ Pantalla completa', 1, 'Tecla F'],

@@ -144,7 +144,7 @@ function rbOffer(props, title, intro, what) {   // según Configuración: pregun
   if (!props.length || relPdfMode() === 'off') return;
   const hi = props.filter(x => x.cf === 'alta'), lo = props.filter(x => x.cf !== 'alta');
   if (relPdfMode() === 'auto' && hi.length) {
-    relApply(hi); toast(`${hi.length === 1 ? 'Enlazada 1 relación' : `Enlazadas ${hi.length} relaciones`} «cita a» ${what}.${lo.length ? ` ${lo.length === 1 ? 'Hay 1 dudosa' : `Hay ${lo.length} dudosas`} por revisar.` : ''}`,
+    relApply(hi); toast(tr(`${hi.length === 1 ? 'Enlazada 1 relación' : `Enlazadas ${hi.length} relaciones`} «cita a» ${what}.`) + (lo.length ? ' ' + tr(lo.length === 1 ? 'Hay 1 dudosa por revisar.' : `Hay ${lo.length} dudosas por revisar.`) : ''),
       [{t: 'Deshacer', fn: undo}, ...lo.length ? [{t: 'Revisar', fn: () => prpOpen(lo, title, intro)}] : []], 9000);
     return;
   }
@@ -189,7 +189,7 @@ async function rbScanAll() {   // «Buscar en tus PDF»: la bibliografía de tod
   }
   const A = await rbAll(), props = []; for (const e of A.values()) props.push(...rbProps(e.pid, e.refs));
   const read = [...A.values()].filter(e => e.refs.length).length;
-  toast(`Bibliografías leídas: ${read} de ${L.length} PDF.${miss ? ` ${miss} sin copia en este navegador (se leerán al abrirlos).` : ''}${bad ? ` ${bad} no se pudieron leer.` : ''}${RB_STOP ? ' Parado a medias.' : ''}`, [], 6000);
+  toast([tr(`Bibliografías leídas: ${read} de ${L.length} PDF.`), miss ? tr(`${miss} sin copia en este navegador (se leerán al abrirlos).`) : '', bad ? tr(`${bad} no se pudieron leer.`) : '', RB_STOP ? tr('Parado a medias.') : ''].filter(Boolean).join(' '), [], 6000);
   if (props.length) prpOpen(props, 'Relaciones «cita a» desde tus PDF', `Lo que citan tus PDF y está en tu biblioteca sin enlazar (${props.length}). Las seguras van marcadas; las dudosas, sin marcar y con el motivo.`);
   else if (!RB_STOP) say(read ? 'Tus PDF no citan ningún otro paper de tu biblioteca que no esté ya enlazado.' : 'No he encontrado la bibliografía de ningún PDF (busco un título como «References» o «Bibliografía» en las últimas páginas).');
 }

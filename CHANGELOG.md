@@ -2,6 +2,16 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.60.0: iconos y textos en inglés (extensión 1.8.1)
+
+- **Iconos en los botones azules:** con «Color» y «Color suave», 💾 Guardar, Word, «Abrir todas las notas» y los demás salían casi del color del botón. Ahora toman el color del texto.
+- **Iconos nuevos** para los emojis que aún salían con el dibujo del sistema: tipos de documento de la vista «Lista», persona y entidad, «Detalles», gestos y opciones del visor, duplicados, copias, compartir, Instalar y ayuda.
+- **Un icono por función:** duplicados y copias de seguridad tienen el suyo; «Software» y «Reseña» ya no usan los de Guardar y Buscar; marcadores, «Página a página» y «Doble página» se ven igual en PDF y EPUB.
+- **Word y la extensión** usan los mismos iconos que la aplicación.
+- **Accesos directos** de la app instalada, cada uno con su icono.
+- Sin dibujos donde el navegador no puede ponerlos (desplegables y cuadros de búsqueda).
+- **En inglés:** los avisos de varias líneas (salir o borrar un proyecto compartido, cerrar sesión, restaurar una copia…) ya salen traducidos, igual que los textos que faltaban, y las fechas y números se escriben al estilo inglés.
+
 ## v0.53.0: extensión en local, y Word y VS Code al día
 
 **Extensión del navegador 1.8.0**

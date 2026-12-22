@@ -218,7 +218,7 @@ function detReset(st, w) { const o = ex(); for (const x of styOptsOf(st, o)) o[x
 const DET_OPEN = new Set();   // estilos con los detalles abiertos en la pestaña Cita
 function detTog(k) { setHas(DET_OPEN, k, !DET_OPEN.has(k)); drawD(); }
 function citeOpt(k, v) { CFG_OPEN.add('citeopt'); ex()[k] = v; foldSnap(); dirty = true; touch(); drawD(); }   // mismo ajuste que en Exportar (sin pasos de deshacer)
-const tplText = (t, p = D) => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString('es-ES')).replace(/\{paper\}/g, p?.title || '');
+const tplText = (t, p = D) => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString(uiLoc())).replace(/\{paper\}/g, p?.title || '');
 function tplMenu(e, key) {
   ctxShow(e, '<div class="ctxh">Insertar plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="tplInsert('${key}','${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
 }

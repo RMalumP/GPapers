@@ -15,6 +15,7 @@ const langPref = () => { try { const v = localStorage.getItem(LANG_KEY); return 
 const langSys = () => { const L = navigator.languages?.length ? navigator.languages : [navigator.language || 'es']; return /^(es|ca|gl|eu)\b/i.test(L[0] || '') ? 'es' : 'en'; };
 const UI_LANG = langPref() === 'auto' ? langSys() : langPref();
 const isEn = () => UI_LANG === 'en';
+const uiLoc = () => isEn() ? 'en-GB' : 'es-ES';   // fechas y números de la interfaz, en su idioma
 function langSet(v) {   // cambia el idioma y recarga (la copia de trabajo se guarda antes)
   try { if (v === 'es' || v === 'en') localStorage.setItem(LANG_KEY, v); else localStorage.removeItem(LANG_KEY); } catch (e) {}
   if ((v === 'auto' ? langSys() : v) === UI_LANG) { if (typeof drawCfg === 'function' && document.querySelector('#cfg')?.open) drawCfg(); return; }
@@ -27,6 +28,11 @@ const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt', 'data-short']; 
 const I18N = {D: null, P: new Map(), cache: new Map(), miss: new Set()};
 const i18nMissing = () => [...I18N.miss];   // textos en español que se han visto sin traducción (pueden ser datos del usuario)
 const tr = s => I18N.D ? i18nTr(s) : s;   // para el código: traduce un texto suelto (en español no hace nada)
+function trLines(s) {   // un aviso de varias líneas: se traduce entero y los saltos se ponen tras las mismas frases
+  const t = tr(s); if (t === s || !s.includes('\n') || t.includes('\n')) return t;
+  const ends = x => (x.match(/[.?!](?=\s|$)/g) || []).length, cut = s.split('\n').slice(0, -1).map((_, i, a) => ends(a.slice(0, i + 1).join(' ')));
+  let n = 0; return t.replace(/([.?!])\s+/g, (m, p) => cut.includes(++n) ? p + '\n' : m);
+}
 function i18nTr(s, deep) {
   if (typeof s !== 'string' || !s || !/[A-Za-zÀ-ÿ]{2}/.test(s) && !I18N.D.has(s.trim())) return s;
   let r = I18N.cache.get(s); if (r !== undefined) return r;

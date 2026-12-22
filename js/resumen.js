@@ -32,7 +32,7 @@ async function sumSave(fmt) {
   } catch (e) { say('No se pudo crear el resumen: ' + e.message); }
 }
 function sumMd(D) {
-  const out = [`# Resumen de anotaciones`, '', `_${D.length} ${D.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')}_`];
+  const out = [`# Resumen de anotaciones`, '', `_${D.length} ${D.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString(uiLoc())}_`];
   for (const x of D) {
     out.push('', `## ${x.cite}`);
     for (const f of x.pdfs) {
@@ -45,7 +45,7 @@ function sumMd(D) {
 }
 function sumDocx(D) {
   const P = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`, R = (t, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
-  const body = [P(R('Resumen de anotaciones'), '<w:pStyle w:val="Heading1"/>'), P(R(`${D.length} ${D.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
+  const body = [P(R('Resumen de anotaciones'), '<w:pStyle w:val="Heading1"/>'), P(R(`${D.length} ${D.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString(uiLoc())}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
   for (const x of D) {
     body.push(P(docxRuns(x.cite), '<w:keepNext/><w:spacing w:before="280" w:after="100"/><w:ind w:left="720" w:hanging="720"/>'));
     for (const f of x.pdfs) {
@@ -72,7 +72,7 @@ function drQuote(p, a, ep) {   // [texto, cita, bloque]: «subrayado» (Autor, a
 function drSave() {
   const X = drData(); if (!X.length) return;
   const P = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`, R = (t, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
-  const o = ex(), st = mainSty(), body = [P(R('Borrador'), '<w:pStyle w:val="Heading1"/>'), P(R(`${X.length} ${X.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')} · citas en ${STYLES[st]?.name || st}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
+  const o = ex(), st = mainSty(), body = [P(R('Borrador'), '<w:pStyle w:val="Heading1"/>'), P(R(`${X.length} ${X.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString(uiLoc())} · citas en ${STYLES[st]?.name || st}`, '<w:i/><w:sz w:val="20"/>'), '<w:spacing w:after="240"/>')];
   for (const x of X) {
     const head = STYLES[st].inText(x.p, o, '').slice(-1)[0]?.t || '';   // la forma narrativa (García y López (2021)) como título del apartado
     body.push(P(R(citeTxt(head) + ' · ') + docxRuns(x.p.alias || x.p.title), '<w:pStyle w:val="Heading2"/>'));
@@ -120,7 +120,7 @@ async function sumPdf(D) {   // PDF con pdf-lib y las letras estándar (Times): 
   const hex = c => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || ''); return m ? rgb(parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255) : rgb(1, .83, 0); };
   newPage();
   para([{t: 'Resumen de anotaciones', f: 'b'}], {size: 18, after: 2});
-  para([{t: `${D.length} ${D.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString('es-ES')}`, f: 'i'}], {size: 10, after: 10});
+  para([{t: `${D.length} ${D.length === 1 ? 'paper' : 'papers'} · ${new Date().toLocaleDateString(uiLoc())}`, f: 'i'}], {size: 10, after: 10});
   for (const x of D) {
     para(runs(x.cite), {size: 12, left: 36, hang: 36, before: 14, after: 5});
     for (const f of x.pdfs) {
@@ -236,7 +236,7 @@ function rlDraw() {
   const d = $('#rl'); if (!d) return; const A = rlAgg(), T = rlSum(A, 1), W = rlSum(A, 7), M = rlSum(A, 30), streak = rlStreak(A);
   const tile = (lbl, o, extra = '') => `<div class="rlt"><small>${lbl}</small><b>${rlFmt(o.s)}</b><span>${o.p} pág. · ${o.d.size} ${o.d.size === 1 ? 'paper' : 'papers'}${extra}</span></div>`;
   const days = [...Array(30)].map((_, i) => { const t = rlBack(29 - i), e = A.get(rlDay(t)); return {t, s: e?.s || 0, p: e?.p || 0, n: e?.d.size || 0}; });
-  const max = Math.max(600, ...days.map(x => x.s)), fd = t => t.toLocaleDateString('es', {day: 'numeric', month: 'short'});
+  const max = Math.max(600, ...days.map(x => x.s)), fd = t => t.toLocaleDateString(uiLoc(), {day: 'numeric', month: 'short'});
   const bars = days.map(x => { const tip = `${fd(x.t)}: ${x.s ? `${rlFmt(x.s)} · ${x.p} pág.` : 'sin lectura'}`;
     return `<div class="rlb" title="${esc(tip)}" aria-label="${esc(tip)}" role="img"><i style="height:${x.s ? Math.max(3, Math.round(x.s / max * 100)) : 0}%"></i></div>`; }).join('');
   const cnt = new Map(); for (let i = 0; i < 30; i++) A.get(rlDay(rlBack(i)))?.d.forEach(id => cnt.set(id, (cnt.get(id) || 0) + 1));
@@ -244,7 +244,7 @@ function rlDraw() {
   const empty = !A.size, mon = [...Array(6)].map((_, i) => { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - 5 + i); return t; }), byM = new Map();
   for (const [day, e] of A) { const k = day.slice(0, 7); const S = byM.get(k) || byM.set(k, new Set()).get(k); e.d.forEach(x => S.add(x)); }
   const mk = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`, mMax = Math.max(1, ...mon.map(t => byM.get(mk(t))?.size || 0));
-  const months = `<h3 class="rlh">Papers leídos cada mes</h3><div class="rlm">${mon.map(t => { const v = byM.get(mk(t))?.size || 0, lb = t.toLocaleDateString('es', {month: 'short'});
+  const months = `<h3 class="rlh">Papers leídos cada mes</h3><div class="rlm">${mon.map(t => { const v = byM.get(mk(t))?.size || 0, lb = t.toLocaleDateString(uiLoc(), {month: 'short'});
     return `<div title="${esc(lb)}: ${v} ${v === 1 ? 'paper' : 'papers'}"><span>${esc(lb)}</span><i style="width:${v / mMax * 100}%"></i><b>${v}</b></div>`; }).join('')}</div>`;
   const secs = secTreeV(0).map(x => x.s).map(sc => {   // v40.59: cada sección con sus subsecciones
     const D2 = new Set(secDesc(sc.id)), L = db.papers.filter(p => p.sectionIds.some(i => D2.has(i))); return [sc, L.length, L.filter(p => p.reading === 'leido').length]; }).filter(x => x[1]);

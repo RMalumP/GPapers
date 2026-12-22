@@ -13,6 +13,7 @@ on:
       - 'navegador/extension/**'
       - 'navegador/empaquetar.py'
       - 'navegador/motor.plantilla.js'
+      - 'js/iconos.js'
       - 'navegador/clave-publica.txt'
 permissions:
   contents: write
