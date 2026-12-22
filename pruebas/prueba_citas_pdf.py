@@ -13,7 +13,7 @@ def eq(name, got, want):
         fail += 1; print('FALLA', name, '\n  got :', json.dumps(got, ensure_ascii=False), '\n  want:', json.dumps(want, ensure_ascii=False))
 PAPER = "(id, t, o = {}) => NEWF({id, title: t, authors: ['Pérez, Juan'], year: 2024, venue: '', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], reading: 'por_leer', rating: 0, sectionIds: [], created: '2026-01-01T00:00:00.000Z', ...o})"
 FILE = "(async f => new File([await (await fetch('pruebas/' + f)).blob()], f, {type: 'application/pdf'}))"
-PORT = 8798
+PORT = 8833
 SEED = """(async () => { db.settings.pdfTab = 'app'; db.settings.vwMode = 'full'; db.papers.length = 0;
   db.papers.push(P('s', 'Volados', {pdf: {name: 'prueba_citas.pdf'}}), P('q', 'Paréntesis', {pdf: {name: 'prueba_citas_par.pdf'}}));
   PDF_FILES.set('s', await FILE('prueba_citas.pdf')); PDF_FILES.set('q', await FILE('prueba_citas_par.pdf')); markDirty(); render(); })()"""

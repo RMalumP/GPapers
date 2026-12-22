@@ -53,7 +53,7 @@ async function inboxAdd(L) {   // L: [{file, h?}]
     add.push(it);
   }
   db.inbox = [...(db.inbox || []), ...add]; markDirty(); IB.i = db.inbox.length - add.length; inboxDraw();
-  toast(`${add.length === 1 ? '1 ' + docKind(add[0].name) : add.length + ' archivos'} en la bandeja «PDF por citar».`, [{t: 'Deshacer', fn: undo}], 5000);
+  toast(`${add.length === 1 ? '1 ' + docKind(add[0].name) : add.length + ' archivos'} en la bandeja «PDF por citar».`, [{t: 'Ver', fn: inboxShow}, {t: 'Deshacer', fn: undo}], 6000);
   if (db.settings.showInbox === false) toast('La sección «PDF por citar» está oculta: actívala en Configuración → Apariencia.', [], 5000);
   for (const it of add) if (vwCan() || isEpub(it.name)) await inboxScan(it.id, PDF_FILES.get(inKey(it.id)));   // el EPUB se lee sin PDF.js (también desde file://)
 }
@@ -183,6 +183,9 @@ async function inboxOpen(id, ev) {
   catch (e) { if (e.name !== 'AbortError') say(`No se pudo abrir el ${docKind(it.name)}: ` + e.message); }
 }
 function inboxOpenSide(id, ev) { VW.sideNext = true; return inboxOpen(id, ev); }   // con el panel de anotaciones abierto
+function inboxShow() {   // «Ver» del aviso: abre la bandeja y la pone a la vista, esté arriba o al final de la lista
+  if (db.settings.inboxBtn) IB.shown = true; ibFoldSet(false); setTimeout(() => $('#inbox')?.scrollIntoView({block: 'center', behavior: 'smooth'}), 30);
+}
 function ibToggle() { IB.shown = !IB.shown; inboxDraw(); if (IB.shown) setTimeout(() => $('#inbox')?.scrollIntoView({block: 'nearest', behavior: 'smooth'}), 30); }
 async function inboxDel(id) {
   const it = (db.inbox || []).find(x => x.id === id); if (!it) return;
@@ -192,8 +195,7 @@ async function inboxDel(id) {
 async function ibMove(it, pid, n) {   // el archivo de la bandeja pasa al hueco de un paper: se copian el enlace y la miniatura; la copia del navegador se queda con la clave de la bandeja
   // (pdfFile la encuentra por «from»). Nada se borra aquí: así «Deshacer» devuelve el PDF a la bandeja con su archivo; lo que sobre lo quita pdfGc
   const from = inKey(it.id), to = pdfKey(pid, n);
-  if (PDF_FILES.has(from)) PDF_FILES.set(to, PDF_FILES.get(from));
-  await idb('readwrite', st => { for (const pre of ['pdf:', 'pdft:']) { const q = st.get(pre + from); q.onsuccess = () => { if (q.result != null) st.put(q.result, pre + to); }; } return null; }).catch(() => {});
+  await pdfCopy(from, to);
   return {name: it.name, ...(it.page ? {page: it.page} : {}), ...(it.ann?.length ? {ann: structuredClone(it.ann)} : {}), ...(it.bm?.length ? {bm: [...it.bm]} : {}), ...(it.vis ? {vis: it.vis} : {}), ...(it.vid ? {vid: it.vid} : {}), from};   // from: la copia de Drive sigue con el nombre de la bandeja
 }
 const ibDup = it => { const d = it && normDoi(it.doi); return d ? db.papers.find(p => normDoi(p.doi) === d) || null : null; };   // ese DOI ya es un paper de la biblioteca
@@ -281,6 +283,23 @@ async function syVisSub(tok, name) {   // la subcarpeta «name» de «GPapers» 
   const id = j.files?.[0]?.id || (await (await syDrive(tok, '/drive/v3/files?fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({name, mimeType: 'application/vnd.google-apps.folder', parents: [root]})})).json()).id;
   VIS_SUB.set(k, id); return id;
 }
+/* La subcarpeta de un proyecto se recuerda («gp-vis-pj-<proyecto>»: su id y el nombre que le puso la aplicación): si el proyecto cambia de nombre, se le cambia
+   también a ella, en vez de crear otra y dejar lo de antes en la vieja. Si el nombre se lo cambiaste tú en Drive, se queda como la dejaste. */
+const visPjK = pj => 'gp-vis-pj-' + pj, visPjGet = pj => { try { return JSON.parse(localStorage.getItem(visPjK(pj))) || null; } catch (e) { return null; } };
+async function syVisPj(tok, pj) {
+  const name = visPjName(pj), r = visPjGet(pj), put = id => { VIS_SUB.set('pj:' + pj, name); try { localStorage.setItem(visPjK(pj), JSON.stringify({id, name})); } catch (e) {} return id; };
+  const forget = () => { for (const [k, v] of VIS_SUB) if (v === r.id) VIS_SUB.delete(k); };   // su nombre de antes ya no lleva a ella
+  if (r?.id && VIS_SUB.get('pj:' + pj) === name) return r.id;   // ya comprobada en esta sesión
+  if (r?.id && r.name !== VIS_SHARED && !PJ.list.some(p => p.id !== pj && visPjGet(p.id)?.id === r.id)) {
+    let j = null; try { j = await (await syDrive(tok, `/drive/v3/files/${encodeURIComponent(r.id)}?fields=id,name,trashed`)).json(); } catch (e) { if (e.estado !== 404) throw e; }   // 404: la borraste
+    if (j?.id && !j.trashed) {
+      if (j.name === r.name && r.name !== name) await syDrive(tok, `/drive/v3/files/${encodeURIComponent(r.id)}?fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json; charset=UTF-8'}, body: JSON.stringify({name})});
+      forget(); return put(r.id);
+    }
+    forget();
+  }
+  return put(await syVisSub(tok, name));
+}
 async function syVisPlace(tok, id, to) {   // si el archivo está suelto en «GPapers», a su subcarpeta (una vez por archivo y dispositivo); to: el id o una función que lo da
   if (!id || !to) return; const k = 'visPlaced:' + id;
   if (await idb('readonly', st => st.get(k)).catch(() => null)) return;
@@ -299,11 +318,12 @@ async function syVisUp(tok, id, folder, name, bytes) {
   return u.json();
 }
 const visName = s => { if (s.it) return s.it.name; const p = s.p, a = (p.authors[0] || '').split(',')[0].trim();
-  return `${[a, p.year].filter(Boolean).join(' ')}${a || p.year ? ' - ' : ''}${p.alias || p.title}`.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + (s.n === 2 ? ' (2)' : '') + (isEpub(s.pf.name) ? '.epub' : '.pdf'); };
+  return `${[a, p.year].filter(Boolean).join(' ')}${a || p.year ? ' - ' : ''}${p.alias || p.title}`.replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + (s.n > 1 ? ` (${s.n})` : '') + (isEpub(s.pf.name) ? '.epub' : '.pdf'); };
 let VIS_RUN = null; const VIS_IDS = new Map();   // una sola subida a la vez; el id de lo ya creado en esta sesión (para no duplicar si la ficha aún no lo tiene)
 function syPdfsVis(tok, m, pj = PJ.cur) { const run = (VIS_RUN || Promise.resolve()).then(() => syPdfsVis1(tok, m, pj)); VIS_RUN = run.catch(() => {}); return run; }
 async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive normal», ya anotado, si cambió desde la última vez (y no está abierto en el visor)
-  if (!syP().fileScope || !vwCan()) return; const L = pdfSlots(m, false).filter(s => pdfVisOf(s.pf)); if (!L.length) return;
+  if (!syP().fileScope) return; const vf = visPjGet(pj); if (vf && vf.name !== visPjName(pj)) try { await syVisPj(tok, pj); } catch (e) { if (e.estado === 401) throw e; }   // el proyecto cambió de nombre
+  if (!vwCan()) return; const L = pdfSlots(m, false).filter(s => pdfVisOf(s.pf)); if (!L.length) return;
   const openKey = VW.open && VW.src ? (VW.src.kind === 'inbox' ? inKey(VW.src.id) : pdfKey(VW.src.id, VW.src.n)) : '';
   let folder = null;
   for (const s of L) {
@@ -311,9 +331,9 @@ async function syPdfsVis1(tok, m, pj) {   // cada PDF con «también en mi Drive
     try {
       const file = await pdfLocal(s.key) || (s.pf.from && await pdfLocal(s.pf.from)) || await pdfFromDrive(s.key, s.pf.name, true); if (!file || file.size > SY_CFG.pdfMax) continue;
       const name = visName(s), sig = syHash(JSON.stringify(s.pf.ann || []) + '|' + file.size + '|' + name), k = `pdfVis:${pj}:${s.key}`, rec = await idb('readonly', st => st.get(k)).catch(() => null);
-      const vid = s.pf.vid || VIS_IDS.get(pj + ':' + s.key); if (rec === sig && vid) { await syVisPlace(tok, vid, async () => folder ||= await syVisSub(tok, visPjName(pj))); continue; }
+      const vid = s.pf.vid || VIS_IDS.get(pj + ':' + s.key); if (rec === sig && vid) { await syVisPlace(tok, vid, async () => folder ||= await syVisPj(tok, pj)); continue; }
       let bytes; try { if (isEpub(s.pf.name)) throw 0; bytes = await vwPdfOut(file, s.pf.ann || []); } catch (e) { bytes = new Uint8Array(await file.arrayBuffer()); }   // cifrado (o EPUB): se sube tal cual
-      folder ||= await syVisSub(tok, visPjName(pj));
+      folder ||= await syVisPj(tok, pj);
       let r; try { r = await syVisUp(tok, vid, folder, name, bytes); } catch (e) { if (vid && e.estado === 404) r = await syVisUp(tok, null, folder, name, bytes); else throw e; }   // la borraste de Drive: se crea otra
       if (r.id) VIS_IDS.set(pj + ':' + s.key, r.id); await idb('readwrite', st => st.put(sig, k)).catch(() => {}); if (vid && r.id) await syVisPlace(tok, r.id, folder);
       if (r.id && r.id !== s.pf.vid) { const live = PJ.cur === pj && pdfSlots(db, false).find(x => x.key === s.key); if (live && live.pf.vid !== r.id) { live.pf.vid = r.id; if (live.it) live.it.up = new Date().toISOString(); else live.p.modified = new Date().toISOString(); markDirty(); } }
@@ -347,8 +367,8 @@ async function syBibVis(tok, pj = PJ.cur) {
   try {
     const text = bibVisText(), name = bibVisName(), sig = syHash(text + '|' + name), k = 'bibVis:' + pj, lk = 'gp-bib-' + pj;
     let id = null; try { id = localStorage.getItem(lk); } catch (e) {}
-    const rec = await idb('readonly', st => st.get(k)).catch(() => null); if (rec === sig && id) return syVisPlace(tok, id, () => syVisSub(tok, visPjName(pj)));
-    const folder = await syVisSub(tok, visPjName(pj));
+    const rec = await idb('readonly', st => st.get(k)).catch(() => null); if (rec === sig && id) return syVisPlace(tok, id, () => syVisPj(tok, pj));
+    const folder = await syVisPj(tok, pj);
     let r; try { r = await syBibUp(tok, id, folder, name, text); } catch (e) { if (id && e.estado === 404) r = await syBibUp(tok, null, folder, name, text); else throw e; }   // lo borraste de Drive: se crea otro
     if (r.id) try { localStorage.setItem(lk, r.id); } catch (e) {}
     if (id && r.id) await syVisPlace(tok, r.id, folder);
@@ -386,7 +406,7 @@ async function wordCitesLoad(tok, pj = PJ.cur, ls) {   // ls: el listado ya hech
   }
   if (PJ.cur !== pj) return;
   WC.pj = pj; WC.docs = docs; await idb('readwrite', st => st.put(docs, 'wc:' + pj)).catch(() => {});
-  const d = new Date().toISOString().slice(0, 10); let n = 0;
+  const d = dayISO(); let n = 0;
   for (const p of db.papers) if (!p.cited && docs.some(x => x.cites[p.id])) { p.cited = d; logChange(p, 'Citado en Word'); n++; }
   for (const f of notes) {   // cada nota de Word pasa a las notas de su paper y su archivo se borra (así no entra dos veces, tampoco en otro dispositivo)
     try { const j = await syGet(tok, f.id), p = syOk(j) && j.kind === 'wordnote' && db.papers.find(x => x.id === j.pid);
@@ -470,7 +490,8 @@ const SHOT_MT = {png: 'image/png', pdf: 'application/pdf', html: 'text/html'};
 function shotMenu(e, id) {
   const p = db.papers.find(x => x.id === id); if (!p?.shots?.length) return;
   ctxShow(e, `<div class="ctxh">🖼 Capturas de páginas web</div>` + p.shots.map((s, i) => `<div class="ctxh" style="font-weight:normal">${esc(s.name)}</div>`
-    + (shotF(s).includes('png') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>` : '')
+    + (shotF(s).includes('png') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'png')">🖼 Ver la imagen</button>` : '')
+    + (shotF(s).includes('pdf') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>` : '')
     + (shotF(s).includes('html') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'html')" title="La página tal como la guardaste, con sus estilos e imágenes y sin scripts">🌐 Abrir el HTML guardado</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'html',1)">⬇ Descargar el HTML</button>` : '')
     + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
     + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
@@ -521,7 +542,7 @@ async function shotVis(tok, pj = PJ.cur) {
       let n = 0;
       for (const ext of shotF(s)) { const mt = SHOT_MT[ext];
         const [f] = await syLs(tok, `name = '${shotPre(pj)}${s.key}.${ext}'`); if (!f) continue;
-        const bytes = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob(), folder = await syVisSub(tok, visPjName(pj));
+        const bytes = await (await syDrive(tok, `/drive/v3/files/${f.id}?alt=media`)).blob(), folder = await syVisPj(tok, pj);
         const r = await syDrive(tok, '/upload/drive/v3/files?uploadType=resumable&fields=id', {method: 'POST', headers: {'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mt}, body: JSON.stringify({name: `${s.name}.${ext}`, parents: [folder], mimeType: mt})});
         const loc = r.headers.get('Location'); if (!loc) continue;
         if ((await fetch(loc, {method: 'PUT', headers: {'Content-Type': mt}, body: bytes, cache: 'no-store'})).ok) n++;
@@ -675,7 +696,7 @@ function tyLect(P, keyOf) {
   const st = mainSty(), out = {};
   for (const p of P) { const k = keyOf(p); if (!k) continue; const L = PDF_N.flatMap(n => (p[pdfF(n)]?.ann || []).filter(a => a.t).map(a => ({t: String(a.t).replace(/\s+/g, ' ').trim(), ...a.m ? {m: String(a.m)} : {}, pg: isEpub(p[pdfF(n)].name) && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), fp: a.p + 1, n, ...annLbl(a.c) ? {l: annLbl(a.c)} : {}})));
     const N = p.notes.filter(x => String(x.content || '').trim() && !/^annpdf\d/.test(x.id || '')).map(x => ({s: db.sections.find(s => s.id === x.sectionId)?.name || '', t: mdPlain(x.content).trim().slice(0, 4000)}));
-    out[k] = {id: p.id, ...p.pdf ? {pdf: 1} : p.pdf2 ? {pdf: 2} : {}, ...p.retracted ? {ret: true} : {}, falta: styMiss(p, st), ann: L, notas: N}; }
+    out[k] = {id: p.id, ...p.pdf ? {pdf: 1} : p.pdf2 ? {pdf: 2} : p.pdf3 ? {pdf: 3} : {}, ...p.retracted ? {ret: true} : {}, falta: styMiss(p, st), ann: L, notas: N}; }
   return JSON.stringify({app: 'gpapers', kind: 'lecturas', v: 1, web: location.href.split(/[?#]/)[0], pj: PJ.cur, estilo: styName(st), papers: out}, null, 1);
 }
 const tyAllK = () => 'tyAll:' + PJ.cur, tyAll = () => idb('readonly', st => st.get(tyAllK())).then(v => !!v, () => false);
@@ -722,7 +743,7 @@ async function tyDraw() {   // el bloque «Typst» de Configuración → Citas
     + (TY.note ? `<p class="cfgnote2"><small>${esc(TY.note)}</small></p>` : '');
 }
 function wcHTML(id) {
-  return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString('es-ES'))})</small>` : ''}</p>`
+  return wcOf(id).map(x => `<p><b>${esc(x.doc)}</b> · ${x.n} ${x.n === 1 ? 'vez' : 'veces'}${x.when ? ` <small>(${esc(new Date(x.when).toLocaleDateString(uiLoc()))})</small>` : ''}</p>`
     + (x.at?.length || x.locs?.length ? `<ul class="wcl">${(Array.isArray(x.at) ? x.at : []).map(h => `<li>${esc(h)}</li>`).join('')}${x.locs?.length ? `<li><small>Páginas citadas: ${esc([...new Set(x.locs)].join(', '))}</small></li>` : ''}</ul>` : '')).join('')
     + '<p><small>Lo cuenta el complemento GPaper para Word al actualizar el documento.</small></p>';
 }
@@ -731,7 +752,7 @@ function setShowInbox(on) { setCfg('showInbox', on); inboxDraw(); }
 
 /* ---- Del visor a las notas del paper ---- */
 function vwToNote() {
-  vwSaveComment(); const a = vwAnns().find(x => x.id === VW.pop), p = vwPaper(); if (!a || !p) return;
+  vwSaveComment(); const a0 = vwAnns().find(x => x.id === VW.pop), a = a0 && rdFull(VW, a0), p = vwPaper(); if (!a || !p) return; rdPgSave(VW, [a]);
   const content = [a.t ? `«${a.t}» (p. ${annPp(a)})` : `(p. ${annPp(a)})`, a.m].filter(Boolean).join('\n\n');
   const note = {id: uid(), sectionId: p.sectionIds?.[0] || '', content};
   if (TAB.sat) { p.notes.push(note); vwBc({t: 'note', pj: PJ.cur, pid: p.id, note, what: 'Nota desde el PDF (p. ' + (a.p + 1) + ')'}); return toast('Añadido a las notas del paper.', [], 3000); }   // pestaña aparte: lo guarda la principal
@@ -746,9 +767,9 @@ function vwToNote() {
 const ANN_FMTS = [['txt', 'Texto'], ['md', 'Markdown'], ['cite', 'Con cita (autor, año, p.)']];
 const annY = a => Math.max(...a.q.filter((_, i) => i % 2));
 const annSorted = L => [...L].sort((a, b) => a.p - b.p || annY(b) - annY(a));   // por página y de arriba abajo
-const annNoteId = (p, n) => `annpdf${n === 2 ? 2 : 1}${p.id}`;
-function annCite(p, a, ep) {   // la cita de un subrayado, en el estilo principal; en los numéricos y de notas (aquí no hay lista ni pie de página), autor y año
-  const m = mainSty(), o = ex(), loc = ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), t0 = STYLES[m].inText(p, o, loc)[0]?.t || '', st = m === 'chicago_nb' ? 'chicago_af' : /^\(.*\)$/s.test(t0) && !/^\(n(?=[\s,)])/.test(t0) ? m : 'apa';
+const annNoteId = (p, n) => `annpdf${n > 1 ? n : 1}${p.id}`;
+function annCite(p, a, ep, nopg) {   // la cita de un subrayado, en el estilo principal; en los numéricos y de notas (aquí no hay lista ni pie de página), autor y año
+  const m = mainSty(), o = ex(), loc = nopg ? '' : ep && !a.pg ? 'cap. ' + (a.p + 1) : annPp(a), t0 = STYLES[m].inText(p, o, loc)[0]?.t || '', st = m === 'chicago_nb' ? 'chicago_af' : /^\(.*\)$/s.test(t0) && !/^\(n(?=[\s,)])/.test(t0) ? m : 'apa';
   return citeTxt(secCite(st === m ? t0 : STYLES[st].inText(p, o, loc)[0]?.t || '', a.sc?.w ? a.sc : null, o, st));
 }
 function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotaciones de un EPUB (capítulos, no páginas)
@@ -759,13 +780,13 @@ function annText(p, L, fmt = db.settings.annFmt, ep = false) {   // ep: anotacio
 function annText1(p, L, fmt, ep) {
   const name = new Proxy({}, {get: (_, c) => typeof annColName === 'function' ? annColName(c) : c}), one = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
   L = annSorted(L);
-  if (fmt === 'md') return L.map(a => `- **${annPg(a, ep)}** · ${a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado'} (${name[a.c] || a.c})${a.t ? `\n  > ${one(a.t)}` : ''}${a.m ? `\n  ${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`).join('\n');
+  if (fmt === 'md') return L.map(a => `- **${annPg(a, ep)}** · ${annKind(a)} (${name[a.c] || a.c})${a.t ? `\n  > ${one(a.t)}` : ''}${a.m ? `\n  ${a.m.trim().replace(/\n/g, '\n  ')}` : ''}`).join('\n');
   return L.map(a => { const ref = fmt === 'cite' && p ? annCite(p, a, ep) : `(${annPg(a, ep)})`;
     return (a.t ? `«${one(a.t)}» ${ref}` : ref) + (a.m ? '\n' + a.m.trim() : ''); }).join('\n\n');
 }
 async function annCopy(text) {
-  try { await navigator.clipboard.writeText(text); }
-  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (document.querySelector('dialog[open]') || document.body).append(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove(); }
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; (dlgTop() || document.body).append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove(); return ok; }
 }
 function annNoteSet(P, n, L, fmt) {   // la nota «Anotaciones del PDF» de ese PDF (en el paper y, si su ficha está abierta, en el borrador)
   const id = annNoteId(P, n), pf = P[pdfF(n)], ep = isEpub(pf?.name), head = `Anotaciones del ${ep ? 'EPUB' : 'PDF'}${pf?.name ? ' «' + pf.name + '»' : ''}`;
@@ -782,13 +803,13 @@ function annNoteSet(P, n, L, fmt) {   // la nota «Anotaciones del PDF» de ese 
 function annAutoSync(src) {   // «Mantener al día»: tras cada cambio de las anotaciones de un paper
   if (!db.settings.annAuto || !src || src.kind !== 'paper' || TAB.sat) return false;
   const P = db.papers.find(p => p.id === src.id), pf = P && P[pdfF(src.n)]; if (!pf) return false;
-  return annNoteSet(P, src.n || 1, pf.ann || []);
+  return annNoteSet(P, src.n || 1, rdFullOf(src, pf.ann || []));
 }
 /* en el visor */
-function vwExpList() { const all = vwAnns(); if (VW.pick?.size) return {L: all.filter(a => VW.pick.has(a.id)), part: true}; const f = VW.filt; return {L: f ? all.filter(a => f === 'cm' ? a.m : a.c === f) : all, part: !!f}; }
-async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; await annCopy(annText(vwPaper(), L)); toast(`${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, [], 2500); }
+function vwExpList() { vwSaveComment(); const all = vwAnns().map(a => rdFull(VW, a)); if (VW.pick?.size) return {L: all.filter(a => VW.pick.has(a.id)), part: true}; const f = VW.filt; return {L: f ? all.filter(a => f === 'cm' ? a.m : a.c === f) : all, part: !!f}; }
+async function vwExpCopy() { const {L} = vwExpList(); if (!L.length) return; copyOk(await annCopy(annText(vwPaper(), L)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'} al portapapeles.`, 2500); }
 function vwExpNotes() {
-  const {L, part} = vwExpList(), P = vwPaper(); if (!L.length) return;
+  const {L, part} = vwExpList(), P = vwPaper(); if (!L.length) return; if (P) rdPgSave(VW, L);
   if (!P || VW.src.kind !== 'paper') return toast('Este PDF aún no tiene cita: créala primero (⋯ → Crear la cita) para tener sus notas.', [], 4500);
   if (part) {   // una parte: nota nueva
     const note = {id: uid(), sectionId: P.sectionIds?.[0] || db.sections[0]?.id || '', content: annText(P, L)};
@@ -804,8 +825,8 @@ function vwExpNotes() {
 function vwExpMd() { const {L} = vwExpList(); if (!L.length) return; const P = vwPaper(), head = `# ${vwTitle()}\n\n${P?.authors?.length ? P.authors.join('; ') + (P.year ? ` (${P.year})` : '') + '\n\n' : ''}`;
   download(head + annText(P, L, 'md') + '\n', (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown'); }
 function vwExpFmt(v) { setCfg('annFmt', v); }
-function vwPickToggle() { VW.pick = VW.pick ? null : new Set(); vwSideDraw(); }
-function vwPick(id) { if (!VW.pick) return vwJump(id); VW.pick.has(id) ? VW.pick.delete(id) : VW.pick.add(id); vwSideDraw(); }
+function vwPickToggle() { if (VW.popS) vwPopClose(); VW.pick = VW.pick ? null : new Set(); vwSideDraw(); }
+function vwPick(id) { if (!VW.pick) return vwJump(id, true); VW.pick.has(id) ? VW.pick.delete(id) : VW.pick.add(id); vwSideDraw(); }
 /* en la ficha del paper, sin abrir el PDF */
 async function annFromDraft(n) {   // v0.40.85: antes, vuelve a leer del PDF el texto de los subrayados (arregla palabras pegadas o cortadas)
   const pf = D && D[pdfF(n)]; if (!pf || !annN(pf)) return; const id = D.id;

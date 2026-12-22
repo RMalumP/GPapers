@@ -9,12 +9,15 @@
    - Cada texto se busca entero en el diccionario; las claves con «#» son patrones (el «#» vale por un número o un nombre). Con «#1», «#2»…
      la traducción puede cambiar el orden de lo que va en cada «#».
    - Nunca se tocan las notas editables, los cuadros de texto, el texto de los PDF ni el de los EPUB (I18N_SKIP), ni lo que lleve translate="no".
-   - Las citas exportadas tienen su propio idioma (en cada estilo): esto no las cambia. */
+   - Las citas exportadas tienen su propio idioma (en cada estilo): esto no las cambia.
+   También lo usan el complemento de Word, la extensión del navegador (navegador/empaquetar.py copia este archivo dentro) y su página de conectar:
+   cada uno dice su diccionario con data-dict en su <script> (varios, separados por espacios; el último manda; vacío = ninguno). */
 const LANG_KEY = 'gp-lang';
 const langPref = () => { try { const v = localStorage.getItem(LANG_KEY); return v === 'es' || v === 'en' ? v : 'auto'; } catch (e) { return 'auto'; } };
 const langSys = () => { const L = navigator.languages?.length ? navigator.languages : [navigator.language || 'es']; return /^(es|ca|gl|eu)\b/i.test(L[0] || '') ? 'es' : 'en'; };
 const UI_LANG = langPref() === 'auto' ? langSys() : langPref();
 const isEn = () => UI_LANG === 'en';
+const uiLoc = () => isEn() ? 'en-GB' : 'es-ES';   // fechas y números de la interfaz, en su idioma
 function langSet(v) {   // cambia el idioma y recarga (la copia de trabajo se guarda antes)
   try { if (v === 'es' || v === 'en') localStorage.setItem(LANG_KEY, v); else localStorage.removeItem(LANG_KEY); } catch (e) {}
   if ((v === 'auto' ? langSys() : v) === UI_LANG) { if (typeof drawCfg === 'function' && document.querySelector('#cfg')?.open) drawCfg(); return; }
@@ -27,6 +30,11 @@ const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt', 'data-short']; 
 const I18N = {D: null, P: new Map(), cache: new Map(), miss: new Set()};
 const i18nMissing = () => [...I18N.miss];   // textos en español que se han visto sin traducción (pueden ser datos del usuario)
 const tr = s => I18N.D ? i18nTr(s) : s;   // para el código: traduce un texto suelto (en español no hace nada)
+function trLines(s) {   // un aviso de varias líneas: se traduce entero y los saltos se ponen tras las mismas frases
+  const t = tr(s); if (t === s || !s.includes('\n') || t.includes('\n')) return t;
+  const ends = x => (x.match(/[.?!](?=\s|$)/g) || []).length, cut = s.split('\n').slice(0, -1).map((_, i, a) => ends(a.slice(0, i + 1).join(' ')));
+  let n = 0; return t.replace(/([.?!])\s+/g, (m, p) => cut.includes(++n) ? p + '\n' : m);
+}
 function i18nTr(s, deep) {
   if (typeof s !== 'string' || !s || !/[A-Za-zÀ-ÿ]{2}/.test(s) && !I18N.D.has(s.trim())) return s;
   let r = I18N.cache.get(s); if (r !== undefined) return r;
@@ -67,14 +75,14 @@ function i18nPat(s, d, any) {   // claves con «#»: se prueban las que comparte
     let i = 0; return p.v.replace(/#(\d)?/g, (_, n) => n ? g[n - 1] ?? '' : g[i++] ?? '');
   }
 }
-function i18nLoad(dict) {
-  I18N.D = new Map();
+function i18nLoad(dict) {   // se puede llamar varias veces: lo último manda (el diccionario de Word va encima del de la app)
+  const mas = !!I18N.D; if (mas) I18N.cache.clear(); else I18N.D = new Map();
   for (const [k, v] of Object.entries(dict)) {
     if (!k.includes('#') || /^#[^\s#]/.test(k) && !/\s/.test(k)) { I18N.D.set(k, v); continue; }
     const lit = k.split('#').join(' ').toLowerCase().match(/[a-záéíóúüñ]{2,}/g); if (!lit) continue;
     const re = new RegExp('^' + k.split('#').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$');
     const p = {re, v, n: k.replace(/#/g, '').length}; let best = lit[0]; for (const w of lit) if (w.length > best.length) best = w;
-    if (!I18N.P.has(best)) I18N.P.set(best, []); I18N.P.get(best).push(p);
+    if (!I18N.P.has(best)) I18N.P.set(best, []); I18N.P.get(best)[mas ? 'unshift' : 'push'](p);
   }
 }
 /* ---- Traducir el DOM ---- */
@@ -120,4 +128,5 @@ function i18nStart() {
   mo.observe(document.documentElement, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS});
   i18nTree(document.documentElement);
 }
-if (isEn()) document.write('<script src="js/i18n-en.js"><\/script>');   // el diccionario (solo en inglés); al cargarse llama a i18nLoad e i18nStart
+/* El diccionario (solo en inglés); al cargarse llama a i18nLoad e i18nStart. En el proceso de fondo de la extensión y dentro de una página ajena no hay <script> propio: lo carga navegador/extension/idioma.js */
+if (isEn() && typeof document !== 'undefined' && document.currentScript) for (const d of (document.currentScript.dataset.dict ?? 'js/i18n-en.js').split(' ').filter(Boolean)) document.write(`<script src="${d}"><\/script>`);

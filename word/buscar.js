@@ -13,9 +13,9 @@ function draw() {
   FD.L = db.papers.filter(p => { const h = norm([p.title, p.alias, p.year, p.key, ...(p.authors || [])].join(' ')); return W.every(w => h.includes(w)); })
     .sort((a, b) => (b.cited ? 1 : 0) - (a.cited ? 1 : 0) || String(a.authors[0] || a.title).localeCompare(String(b.authors[0] || b.title), 'es') || (+a.year || 0) - (+b.year || 0)).slice(0, 40);
   FD.i = Math.min(FD.i, Math.max(0, FD.L.length - 1));
-  $('#list').innerHTML = FD.L.map((p, i) => `<div class="it${i === FD.i ? ' sel' : ''}" data-i="${i}"><div class="itx"><b>${esc(label(p))}</b><br><span>${esc(p.alias || p.title)}</span></div></div>`).join('') || '<p class="small">Nada con esa búsqueda.</p>';
+  $('#list').innerHTML = FD.L.map((p, i) => `<div class="it${i === FD.i ? ' sel' : ''}" data-i="${i}"><div class="itx"><b translate="no">${esc(label(p))}</b><br><span translate="no">${esc(p.alias || p.title)}</span></div></div>`).join('') || '<p class="small">Nada con esa búsqueda.</p>';
   $('#list .sel')?.scrollIntoView({block: 'nearest'});
-  const g = $('#grp'); g.hidden = !FD.group.length; g.innerHTML = FD.group.map(x => `<span class="chip">${esc(label(db.papers.find(p => p.id === x.id)))}${x.loc ? ', ' + esc(x.loc) : ''}</span>`).join(' ') + ' <small>Enter inserta el grupo</small>';
+  const g = $('#grp'); g.hidden = !FD.group.length; g.innerHTML = FD.group.map(x => `<span class="chip" translate="no">${esc(label(db.papers.find(p => p.id === x.id)))}${x.loc ? ', ' + esc(x.loc) : ''}</span>`).join(' ') + ' <small>Enter inserta el grupo</small>';
 }
 function pick(i, add) {
   const p = FD.L[i]; if (!p && !FD.group.length) return;
@@ -28,7 +28,7 @@ function start() {
   const U = new URLSearchParams(location.search), pj = U.get('pj') || 'main'; FD.m = U.get('m') || 'p';
   try { const t = localStorage.getItem('gpw-theme') || ''; document.body.classList.toggle('dark', t === 'dark' || (!t && !!matchMedia('(prefers-color-scheme: dark)').matches)); } catch (e) {}   // como el panel
   const r = document.querySelector(`input[name=mode][value="${FD.m}"]`); if (r) r.checked = true;
-  if (U.get('nc')) { document.title = 'Añadir a la bibliografía · GPaper'; $('#q').placeholder = 'Busca la obra que quieres en la bibliografía (sin citarla)'; document.querySelector('.seg').hidden = true; const h = document.querySelector('main > p.small'); if (h) h.innerHTML = '↑↓ elegir · <b>Enter</b> añadir a la bibliografía · <b>Mayús+Enter</b> elegir varias · <b>Esc</b> cerrar'; }   // v40.31
+  if (U.get('nc')) { document.title = tr('Añadir a la bibliografía · GPaper'); $('#q').placeholder = 'Busca la obra que quieres en la bibliografía (sin citarla)'; document.querySelector('.seg').hidden = true; const h = document.querySelector('main > p.small'); if (h) h.innerHTML = '↑↓ elegir · <b>Enter</b> añadir a la bibliografía · <b>Mayús+Enter</b> elegir varias · <b>Esc</b> cerrar'; }   // v40.31
   idb('readonly', st => st.get('gpw-lib:' + pj)).catch(() => null).then(c => {
     if (!c?.w) { $('#list').innerHTML = '<p class="small">Abre primero el panel de GPaper para que lea tu biblioteca.</p>'; return; }
     const S = c.idx?.settings || {};

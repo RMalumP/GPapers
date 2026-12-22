@@ -3,7 +3,7 @@
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '0.53.0';   // debe coincidir con la versión de sw.js
+const APP_V = '0.66.0';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
@@ -16,7 +16,7 @@ function sesWarn(e) {   // antes el fallo se callaba: con el disco lleno la copi
 }
 const sessionSoon = () => { clearTimeout(tSes); tSes = setTimeout(() => sessionNow(true), 700); };
 const uiState = () => ({v: 1, F: {sorts: F.sorts, group: F.group, secs: [...F.secs], sec: sec1(), tags: [...F.tags], read: F.read, minRating: F.minRating, inNotes: F.inNotes, mode: F.mode, tbSec: F.tbSec, tbTag: F.tbTag, ...fExtra()},
-  side: {min: $('#side').classList.contains('min') && !RP.sbm, w: sbW(), fold: [...document.querySelectorAll('#side .sg.fold')].map(e => e.id), more: !$('#sg-more').classList.contains('fold'), sortOpen: !$('#sg-sort').classList.contains('fold'), ff: [...document.querySelectorAll('#side .fs.fold')].filter(e => e.id !== 'fs-adv').map(e => e.id), adv: !$('#fs-adv').classList.contains('fold')}, cite: CITE_SEL, dataAll: DATA_ALL, dataFold: [...DATA_FOLD], citeOpen: [...CITE_OPEN], allFold: [...ALL_FOLD], cfg: [...CFG_OPEN], help: [...HELP_OPEN], rp: {on: RP.on, w: RP.w, pin: RP.pin, fold: [...RP.fold], id: RP.id}, sv: {group: SV.group, order: SV.order, ptag: SV.ptag, ntag: SV.ntag, read: SV.read, kind: SV.kind, list: SV.list, dens: SV.dens}});
+  side: {min: $('#side').classList.contains('min') && !RP.sbm, w: sbW(), fold: [...document.querySelectorAll('#side .sg.fold')].map(e => e.id), more: !$('#sg-more').classList.contains('fold'), sortOpen: !$('#sg-sort').classList.contains('fold'), ff: [...document.querySelectorAll('#side .fs.fold')].filter(e => e.id !== 'fs-adv').map(e => e.id), adv: !$('#fs-adv').classList.contains('fold')}, cite: CITE_SEL, dataAll: DATA_ALL, dataFold: [...DATA_FOLD], citeOpen: [...CITE_OPEN], allFold: [...ALL_FOLD], cfg: [...CFG_OPEN], help: [...HELP_OPEN], rp: {on: RP.on, w: RP.w, pin: RP.pin, fold: [...RP.fold], id: RP.id}, sv: {group: SV.group, order: SV.order, ptag: SV.ptag, ntag: SV.ntag, read: SV.read, kind: SV.kind, list: SV.list, dens: SV.dens}, rvt: rvtState()});
 const uiNow = () => { clearTimeout(tUi); if (!BOOTED || TAB.sat) return Promise.resolve(); const s = JSON.stringify(uiState()); if (s === lastUi) return Promise.resolve(); lastUi = s; return idb('readwrite', st => st.put(JSON.parse(s), 'ui')).catch(() => {}); };
 const uiSoon = () => { clearTimeout(tUi); tUi = setTimeout(uiNow, 500); };
 function applyUI(u) {   // lo guardado nunca se fía: cada dato se valida contra el estado actual (un paper o etiqueta borrados no rompen nada)
@@ -29,11 +29,12 @@ function applyUI(u) {   // lo guardado nunca se fía: cada dato se valida contra
   CITE_SEL = typeof u.cite === 'string' && STYLES[u.cite] ? u.cite : ''; DATA_ALL = u.dataAll === true; strs(u.citeOpen).filter(g => STY_G.some(([x]) => (x || 'gen') === g)).forEach(g => CITE_OPEN.add(g)); strs(u.allFold).forEach(x => ALL_FOLD.add(x)); strs(u.dataFold).filter(g => DGRP.some(([x]) => x === g)).forEach(g => DATA_FOLD.add(g)); strs(u.cfg).forEach(x => CFG_OPEN.add(x)); strs(u.help).forEach(x => HELP_OPEN.add(x));
   const sv = u.sv || {}; if (Object.hasOwn(SV_G, sv.group)) SV.group = sv.group; if (Object.hasOwn(SV_O, sv.order)) SV.order = sv.order;
   if (typeof sv.ptag === 'string' && tagById(sv.ptag)) SV.ptag = sv.ptag; if (typeof sv.ntag === 'string' && sv.ntag.length < 80) SV.ntag = sv.ntag; if (Object.hasOwn(READ, sv.read)) SV.read = sv.read; if (Object.hasOwn(SV_KIND, sv.kind)) SV.kind = sv.kind; SV.list = sv.list === true; SV.dens = sv.dens === 'short' ? 'short' : 'full';   // la vista de notas: cómo se agrupan y ordenan
+  rvtLoad(u.rvt);   // la tabla de revisión (js/tabla.js)
   const rp = u.rp || {}; RP.on = rp.on === true && rpCan(); RP.w = Number.isFinite(rp.w) && rp.w >= 0 && rp.w < 5000 ? rp.w : 0; RP.pin = rp.pin === true; RP.fold = new Set(strs(rp.fold)); RP.id = typeof rp.id === 'string' && db.papers.some(p => p.id === rp.id) ? rp.id : ''; if (RP.on && RP.id && !KCUR) KCUR = RP.id; rpShow();   // panel derecho (js/panel.js)
   $('#grpChk').checked = F.group; render();
 }
 function toastHome(t) {   // el aviso va dentro de la ventana abierta encima (el visor, la ficha…): si no, no se podría pulsar «Deshacer»
-  const top = [...document.querySelectorAll('dialog[open]')].filter(d => d.matches(':modal')).pop() || document.body; if (t.parentNode !== top) top.appendChild(t);
+  const top = dlgTop() || document.body; if (t.parentNode !== top) top.appendChild(t);
 }
 document.addEventListener('close', e => { const t = $('#toast'); if (t && e.target.contains?.(t)) toastHome(t); }, true);   // se cierra la ventana: el aviso sigue a la vista
 function toast(msg, acts = [], ms = 8000, tag = '') {   // tag: 'sy' = aviso de reconectar con Google (se quita solo al reconectar)
@@ -43,19 +44,12 @@ function toast(msg, acts = [], ms = 8000, tag = '') {   // tag: 'sy' = aviso de 
   t.dataset.tag = tag; t.onclick = e => { const b = e.target.closest('button'); if (!b) return; t.hidden = true; if (b.dataset.x == null) acts[+b.dataset.i].fn(); };   // un botón del aviso lo cierra
   if (ms) t.tm = setTimeout(() => t.hidden = true, ms);
 }
-async function forgetAppData() {
+async function forgetAppData() {   // todo lo de GPaper en este navegador: IndexedDB entera y los gp-* (también la sesión de Google Drive)
   const n = PJ.list.filter(p => !p.remote).length;
-  if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} (copias de trabajo) y el estado de la interfaz. Tus archivos JSON y tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`)) return;
-  BOOTED = false; clearTimeout(tSes); clearTimeout(tUi);
-  try {   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
-    const ks = await idb('readonly', st => st.getAllKeys());
-    await idb('readwrite', st => { ks.filter(k => typeof k === 'string' && /^(session$|last$|ui|projects|proj:|projbad:|imgd:|img:|pdf:|pdfb:|pdft:|pdfUp:|pdfVis:|h:|bk:|bkd:|fav:|rec:|sync)/.test(k)).forEach(k => st.delete(k)); return st.count(); });
-  } catch (e) {
-    console.warn('forgetAppData', e); BOOTED = true; sessionSoon(); uiSoon();
-    return toast(`No se pudieron borrar los datos de este navegador (${e?.name || e?.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000);
-  }
-  try { localStorage.removeItem('gp-kept'); } catch (e) {}
-  toast('Datos de este navegador borrados. La próxima vez la aplicación arrancará limpia.');   // en esta pestaña ya no se guarda nada más
+  if (!await askOk(`Se borrarán de este navegador ${n === 1 ? 'el proyecto' : `los ${n} proyectos`} y todo lo demás de GPaper: PDF guardados aquí y su texto, copias de seguridad y ajustes.${syOn() ? ' También se cerrará la sesión de Google Drive.' : ''} Tus archivos JSON y lo que hay en tu Google Drive no se tocan: guarda antes lo que no tengas guardado. ¿Continuar?`, {ok: 'Borrar los datos', danger: true})) return;
+  if (syAuto() && dirty && !SY.busy) await syRun(false);   // sube lo último antes de salir, como al cerrar la sesión
+  await pjIdle(); const e = await appWipe();   // si IndexedDB falla no se dice que se borró: la aplicación sigue guardando como antes
+  if (e) { console.warn('forgetAppData', e); toast(`No se pudieron borrar los datos de este navegador (${e.name || e.message || 'error de IndexedDB'}). No se ha borrado nada; prueba otra vez o bórralos desde los ajustes del navegador.`, [], 12000); }
 }
 const reloadApp = async () => { RELOADING = true; await sessionNow(); await uiNow(); location.reload(); };
 function checkUpdate() {
@@ -117,8 +111,15 @@ document.addEventListener('scroll', e => {   // la cabecera fija de un diálogo 
 }, true);
 /* un botón que solo lleva un emoji o un símbolo (📋, ✕, ⋯, 🔖…) se lee en voz alta con su descripción (title), no con el nombre del dibujo */
 const A11Y_TXT = /[\p{L}\p{N}]/u;
+let LBL_N = 0;
+function lblFix(l) {   // <label> con ⓘ: el navegador la une a ese botón (el primero que encuentra) y el campo se queda sin nombre; aquí se une a su campo
+  if (!l.control?.matches('.hlp')) return; const c = l.querySelector('input,select,textarea'); if (!c) return;
+  const k = l.cloneNode(true); k.querySelectorAll('button,input,select,textarea,datalist,small').forEach(x => x.remove());
+  c.id ||= 'lb' + ++LBL_N; l.htmlFor = c.id; if (!c.hasAttribute('aria-label')) c.setAttribute('aria-label', k.textContent.replace(/\s+/g, ' ').trim());
+}
 function a11yFix(root) {
   if (!root?.querySelectorAll) return; const L = [...root.querySelectorAll('button[title]:not([aria-label])')]; if (root.matches?.('button[title]:not([aria-label])')) L.push(root);
+  if (root.closest?.('label')) lblFix(root.closest('label')); root.querySelectorAll('label .hlp').forEach(h => lblFix(h.closest('label')));
   for (const b of L) if (!A11Y_TXT.test(b.textContent)) { const t = b.title.split(' · ')[0].trim(); if (t) b.setAttribute('aria-label', t); }
 }
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) a11yFix(n); }).observe(document.documentElement, {childList: true, subtree: true});

@@ -2,6 +2,12 @@
 /* Gestor de etiquetas, secciones y secciones de bibliografía. Se carga justo después de js/edicion.js. */
 /* ===== Gestor de etiquetas y secciones ===== */
 function openMg(k) { if (k === 'bibSecs') bibL(); MG = k; MGO_FORM = null; if (!ordOf(k).some(o => o.id === MGO)) MGO = ''; drawMg(); $('#mg').showModal(); }
+$('#mg').addEventListener('close', () => render());   // también al salir con Esc o con un clic fuera: la barra y la lista, al día
+function mgManual(from, to) {   // el orden manual (y las posiciones guardadas) de una sección que se borra o se junta con otra
+  for (const M of [db.manual, ...(db.posSaves || []).map(x => x.manual)]) { if (!M?.[from]) continue; if (to) M[to] = [...new Set([...(M[to] || []), ...M[from]])]; delete M[from]; }
+  if (db.manual && !Object.keys(db.manual).length) delete db.manual;
+}
+function mgRules(fn) { if (!db.bibRules) return; db.bibRules = db.bibRules.filter(fn); if (!db.bibRules.length) delete db.bibRules; }   // reglas de bibliografía sin lo que ya no existe
 let MGO = '', MGO_FORM = null;   // clasificación elegida en el gestor · formulario de crear o editar una ({id, name, fmt})
 function mgOrdHTML() {   // barra de clasificaciones del gestor: elegir, crear, editar, borrar y aplicar
   const L = ordOf(MG), o = L.find(x => x.id === MGO), w = MG === 'tags' ? 'etiqueta' : 'sección';
@@ -30,7 +36,7 @@ function mgOrdSave() {
   MGO_FORM = null; markDirty(); drawMg(); render();
 }
 async function mgOrdDel() {
-  const o = ordOf(MG).find(x => x.id === MGO); if (!o || !await askOk(`¿Borrar la clasificación «${o.name}»? Se quitan sus valores de ${MG === 'tags' ? 'las etiquetas' : 'las secciones'}; las ${MG === 'tags' ? 'etiquetas' : 'secciones'} no se tocan.`)) return;
+  const o = ordOf(MG).find(x => x.id === MGO); if (!o || !await askOk(`¿Borrar la clasificación «${o.name}»? Se quitan sus valores de ${MG === 'tags' ? 'las etiquetas' : 'las secciones'}; las ${MG === 'tags' ? 'etiquetas' : 'secciones'} no se tocan.`, {ok: 'Borrar clasificación', danger: true})) return;
   db.orders = db.orders.filter(x => x.id !== o.id); db[MG].forEach(x => { if (x.rk) { delete x.rk[o.id]; if (!Object.keys(x.rk).length) delete x.rk; } });
   MGO = ''; markDirty(); drawMg(); render();
 }
@@ -64,7 +70,7 @@ function mgMergeMenu(e, id) {   // juntar dos etiquetas o secciones en una
 }
 async function mgMerge(from, to) {
   const T = MG === 'tags', B = MG === 'bibSecs', fld = mgFld(), a = db[MG].find(y => y.id === from), b = db[MG].find(y => y.id === to); if (!a || !b) return;
-  if (!await askOk(`¿Juntar «${a.name}» con «${b.name}»? Los papers ${T ? 'con' : 'de'} «${a.name}» pasan a «${b.name}»${T || B ? '' : ', con sus notas'}, y «${a.name}» desaparece. Se puede deshacer.`, {ok: 'Juntar'})) return;
+  if (!await askOk(`¿Juntar «${a.name}» con «${b.name}»? Los papers ${T ? 'con' : 'de'} «${a.name}» pasan a «${b.name}»${T || B ? '' : ', con sus notas'}, y «${a.name}» desaparece. Se puede deshacer.`, {ok: 'Juntar', danger: true})) return;
   let n = 0;
   for (const p of db.papers.concat(db.trash.map(t => t.paper))) {   // también las notas de esa sección en papers que no la tienen marcada, y los de la papelera
     const L = p[fld] || [], has = L.includes(from), hasN = !T && !B && p.notes.some(q => q.sectionId === from); if (!has && !hasN) continue;
@@ -73,7 +79,9 @@ async function mgMerge(from, to) {
     if (!T && !B) p.notes.forEach(q => { if (q.also?.includes(from)) q.also = [...new Set(q.also.map(i => i === from ? to : i))]; });   // v40.61
     if (db.papers.includes(p)) { n++; logChange(p, `${T ? 'Etiqueta' : B ? 'Bibliografía' : 'Sección'}: ${a.name} → ${b.name}`); } }
   if (T) { db.sections.forEach(s => { if (s.tagIds.includes(from)) s.tagIds = [...new Set(s.tagIds.map(i => i === from ? to : i))]; }); if (F.tags.delete(from)) F.tags.add(to); F.exTags.delete(from); }
+  else if (B && F.bibs.delete(from)) F.bibs.add(to);
   else if (!B && F.secs.delete(from)) F.secs.add(to);
+  if (T || B) { const seen = new Set(); mgRules(r => { if (T && r.k === 't' && r.v === from) r.v = to; if (B && r.sec === from) r.sec = to; const k = r.k + ':' + r.v; return !seen.has(k) && !!seen.add(k); }); } else mgManual(from, to);   // de dos reglas para lo mismo vale la primera
   if (!T && !B) { db.sections.forEach(s => { if (s.parentId !== from) return; if (s.id !== to) s.parentId = to; else if (a.parentId) s.parentId = a.parentId; else delete s.parentId; }); }   // v40.59: las subsecciones de la que desaparece pasan a la otra
   db[MG] = db[MG].filter(y => y.id !== from); if (!T && !B) secFix(db.sections); markDirty(); drawMg(); render();
   toast(`«${a.name}» se ha juntado con «${b.name}» (${n === 1 ? '1 paper' : n + ' papers'}).`, [{t: 'Deshacer', fn: () => { undo(); if ($('#mg').open) drawMg(); }}], 6000);
@@ -161,11 +169,14 @@ function secMove(id, how) {
 }
 async function delM(id) {
   const x = db[MG].find(y => y.id === id);
-  if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.${secKids(id).length ? ' Sus subsecciones no se borran: suben un nivel.' : ''}`)) return;
+  if (!await askOk(MG === 'tags' ? `¿Eliminar la etiqueta «${x.name}»? Se quitará de todos los papers y secciones.` : MG === 'bibSecs' ? `¿Eliminar la sección de bibliografía «${x.name}»? Sus papers se quedan sin sección de bibliografía.` : `¿Eliminar la sección «${x.name}»? Se borrarán las notas asociadas a ella.${secKids(id).length ? ' Sus subsecciones no se borran: suben un nivel.' : ''}`, {ok: MG === 'tags' ? 'Eliminar etiqueta' : 'Eliminar sección', danger: true})) return;
   db[MG] = db[MG].filter(y => y.id !== id);
-  if (MG === 'tags') { db.papers.forEach(p => p.tagIds = p.tagIds.filter(t => t !== id)); F.tags.delete(id); F.exTags.delete(id); db.sections.forEach(s => s.tagIds = s.tagIds.filter(t => t !== id)); }
-  else if (MG === 'bibSecs') { if (db.bibRules) { db.bibRules = db.bibRules.filter(r => r.sec !== id); if (!db.bibRules.length) delete db.bibRules; } db.papers.concat(db.trash.map(t => t.paper)).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } }); }   // v40.40
-  else { db.papers.forEach(p => { p.notes = p.notes.filter(n => n.sectionId !== id); p.sectionIds = p.sectionIds.filter(x => x !== id); }); F.secs.delete(id);
+  const trash = db.trash.map(t => t.paper);
+  if (MG === 'tags') { db.papers.concat(trash).forEach(p => p.tagIds = (p.tagIds || []).filter(t => t !== id)); mgRules(r => r.k !== 't' || r.v !== id); F.tags.delete(id); F.exTags.delete(id); db.sections.forEach(s => s.tagIds = s.tagIds.filter(t => t !== id)); }
+  else if (MG === 'bibSecs') { mgRules(r => r.sec !== id); F.bibs.delete(id); db.papers.concat(trash).forEach(p => { if (p.bibIds) { p.bibIds = p.bibIds.filter(x => x !== id); if (!p.bibIds.length) delete p.bibIds; } }); }   // v40.40
+  else { db.papers.forEach(p => { p.notes = p.notes.filter(n => n.sectionId !== id); p.sectionIds = p.sectionIds.filter(x => x !== id); }); F.secs.delete(id); mgManual(id);
+    trash.forEach(p => { p.sectionIds = (p.sectionIds || []).filter(x => x !== id); (p.notes || []).forEach(n => { if (n.sectionId === id) n.sectionId = ''; }); });   // en la papelera la nota se queda, sin sección
+    db.papers.concat(trash).forEach(p => (p.notes || []).forEach(n => { if (n.also) { n.also = n.also.filter(x => x !== id); if (!n.also.length) delete n.also; } }));
     db.sections.forEach(s => { if (s.parentId === id) { if (x.parentId) s.parentId = x.parentId; else delete s.parentId; } }); }   // v40.59: sus subsecciones suben un nivel
-  markDirty(); drawMg();
+  markDirty(); drawMg(); render();
 }

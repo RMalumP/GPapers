@@ -96,7 +96,7 @@ function ecPaint(i) {   // las citas de un capítulo, marcadas para poder tocarl
 }
 function ecSoon(src) {   // al abrir el libro, sin estorbar
   const gen = EP.gen; if (!vfOn('cites') && !vfOn('cite') && !vfOn('refs')) return;
-  setTimeout(async () => { if (gen !== EP.gen || !EP.open) return; const C = await ecCitesP(); if (!C || gen !== EP.gen) return; if (vfOn('cite')) citarJs().catch(() => {}); if (EP.side) epSideDraw();
+  setTimeout(async () => { if (gen !== EP.gen || !EP.open) return; const C = await ecCitesP(); if (!C || gen !== EP.gen) return; if (vfOn('cite')) citarJs().catch(() => {}); if (EP.side) epSideDraw(); if (rdFloat(EP)) rdCite(EP);
     if (src?.kind !== 'paper' || !C.bib.length) return; await rbPut(src, epHolders()[0]?.name || '', '', C.bib);
     if (!vfOn('relpdf') || gen !== EP.gen) return; const props = rbProps(src.id, C.bib), n = props.length; rbOffer(props, 'Relaciones «cita a» desde el EPUB', `Este EPUB cita ${n === 1 ? '1 paper' : n + ' papers'} de tu biblioteca aún sin enlazar.`, 'desde este EPUB'); }, 1200);
 }

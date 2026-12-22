@@ -8,6 +8,8 @@ function comboOf(e) {   // p. ej. «Ctrl+Shift+Z»; null si solo se ha pulsado u
   parts.push(e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
   return parts.join('+');
 }
+const SC_KEY = {Shift: 'Mayús', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Espacio', Enter: 'Intro', Escape: 'Esc', Delete: 'Supr', Backspace: 'Retroceso', PageUp: 'Re Pág', PageDown: 'Av Pág', Home: 'Inicio', End: 'Fin'};
+const scTxt = c => String(c || '').split(/\+(?=.)/).map(k => k === 'Shift' && isEn() ? k : SC_KEY[k] || k).join('+');   // cómo se lee un atajo (por dentro sigue «Alt+Shift+ArrowUp»)
 const SC_ACT = {
   open: () => doOpen(), save: () => save(false), newPaper: () => openPaper(), undo, redo, exportCites: () => openEx(), import: () => openImport('file'), side: () => sbToggle(), palette: () => cmdOpen(), uiBig: () => uiFzStep(1), uiSmall: () => uiFzStep(-1),
   find: () => { if (!$('#side').classList.contains('min')) $('#sg-search').classList.remove('fold'); $('#q').focus(); }   // con la barra plegada, la búsqueda ya está en la fila de «Nuevo paper»
@@ -20,7 +22,7 @@ document.addEventListener('keydown', e => {
   const inText = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   // Dentro de campos de texto o con una ventana abierta, solo funciona Guardar; lo demás es el comportamiento nativo (p. ej. Ctrl+Z en una nota)
   if (act === 'palette' && !inText && typeof rdOpen === 'function' && rdOpen() && !$('#cmdk').open) { e.preventDefault(); return vfOn('cmdk') ? cmdOpen(true) : undefined; }   // en el visor: sus órdenes
-  if (act !== 'save' && (inText || document.querySelector('dialog[open]') && !act.startsWith('ui'))) return;   // el tamaño del texto también con una ventana o el visor abiertos
+  if (act !== 'save' && (inText || (dlgTop() || e.target.closest?.('#vw')) && !act.startsWith('ui'))) return;   // el tamaño del texto también con una ventana o el visor abiertos
   e.preventDefault(); SC_ACT[act]();
 });
 window.addEventListener('keydown', e => {   // modo grabación: captura la siguiente combinación antes que el resto de atajos
@@ -57,7 +59,7 @@ function applySettings() {
   const t = themeGet(); if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
   const c = db.settings, root = document.documentElement.style, dark = isDark(), v = c.palette === 'custom' && c.custom ? c.custom : (PAL[c.palette] || PAL.azul)[dark ? 'd' : 'l'];
   VARS.forEach(k => v[k] ? root.setProperty('--' + k, v[k]) : root.removeProperty('--' + k));
-  $('#appName').textContent = c.appName || 'Papers';   // solo cambia la cabecera; el título «Gestor de papers» no se toca
+  $('#appName').textContent = c.appName || 'GPaper';   // solo cambia la cabecera; el título de la pestaña no se toca
   document.documentElement.classList.toggle('simple', c.uiMode === 'simple');   // modo Sencillo de toda la app (lo esconde movil/style.css)
   vfApply();   // funciones del visor (sigue al modo de la app mientras no se elige otro)
   const si = $('.sbinfo'); if (si) si.hidden = !!c.hideInfo;   // la línea de qué es la app, privacidad y condiciones (se oculta en Configuración)
@@ -114,12 +116,12 @@ function cfgBodies() {
       <small>${uiSimple() ? `Se esconde lo que menos se usa: ${UI_SIMPLE_HIDES}.` : 'Se ve todo.'}${hlp(`Sencillo esconde ${UI_SIMPLE_HIDES}. No se borra nada ni cambia ningún dato: Con «Completo» vuelve a verse todo, y Relaciones sigue en Ctrl+K. La elección se guarda en el JSON del proyecto y llega a tus otros dispositivos.`)}</small></div>`))
     + cfgBlk('look', 'Idioma y texto', ci(`<label><span class="lt"><span translate="no">Idioma · Language</span> ${cDev}${hlpB('«Automático» usa el idioma del sistema: español si está en español y, si no, inglés. Las citas tienen su propio idioma en cada estilo.')}</span>${hlpT('«Automático» usa el idioma del sistema: español si está en español y, si no, inglés. Las citas tienen su propio idioma en cada estilo.')}<select id="cfgLang" data-onchange="langSet(this.value)">${[['auto', `Automático (sistema: ${langSys() === 'es' ? 'Español' : 'English'})`], ['es', 'Español'], ['en', 'English']].map(([v, t]) => `<option value="${v}" ${langPref() === v ? 'selected' : ''} ${v === 'auto' ? '' : 'translate="no"'}>${t}</option>`).join('')}</select></label>`)
     + ci(`<label><span class="lt">Nombre de la aplicación</span><input value="${esc(c.appName)}" maxlength="30" data-oninput="setCfg('appName', this.value)"></label>`)
-    + ci(`<div class="row uifz"><span>Tamaño del texto de la interfaz ${cDev}${hlpB(`También con ${c.shortcuts.uiBig || '—'} y ${c.shortcuts.uiSmall || '—'}.`)}</span><span class="row" role="group" aria-label="Tamaño del texto de la interfaz">${UI_FZ.map(z => `<button class="${uiFz() === z ? 'pri' : ''}" aria-pressed="${uiFz() === z}" data-onclick="uiFzSet(${z})" style="font-size:${Math.round(13 * z)}px">${Math.round(z * 100)} %</button>`).join('')}</span>${hlpT(`También con ${c.shortcuts.uiBig || '—'} y ${c.shortcuts.uiSmall || '—'}.`)}</div>`))
+    + ci(`<div class="row uifz"><span>Tamaño del texto de la interfaz ${cDev}${hlpB(`También con ${scTxt(c.shortcuts.uiBig) || '—'} y ${scTxt(c.shortcuts.uiSmall) || '—'}.`)}</span><span class="row" role="group" aria-label="Tamaño del texto de la interfaz">${UI_FZ.map(z => `<button class="${uiFz() === z ? 'pri' : ''}" aria-pressed="${uiFz() === z}" data-onclick="uiFzSet(${z})" style="font-size:${Math.round(13 * z)}px">${Math.round(z * 100)} %</button>`).join('')}</span>${hlpT(`También con ${scTxt(c.shortcuts.uiBig) || '—'} y ${scTxt(c.shortcuts.uiSmall) || '—'}.`)}</div>`))
     + cfgBlk('inst', 'Instalar y avisos', cChk(!c.hideInstall, "setCfg('hideInstall', !this.checked); instShow()", 'Botón «Instalar» en la barra lateral', 'Instala la aplicación, la app para Android, el complemento de Word, la extensión del navegador y GPaper para Typst. Se guarda con tus datos. Aunque lo ocultes, se abre con el botón de aquí al lado.')
     + ci(`<div class="row cfgact"><button data-onclick="appInstall()">⬇️ Abrir «Instalar»</button><small>La aplicación, Android, Word, el navegador y Typst, también con el botón oculto.</small></div>`)
     + ci(c.hideInfo
       ? `<div class="row cchk"><span>Privacidad y condiciones en la barra lateral: <b>ocultas</b></span> <button data-onclick="setCfg('hideInfo', false);drawCfg()">Mostrar de nuevo</button></div>`
-      : `<div class="cinfo"><span>Ocultar la línea de la barra lateral con «Gestor papers…», la <a href="privacidad.html" data-onclick="event.preventDefault();openPriv()">política de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones del servicio</a>. Siguen aquí y en Ayuda.</span>
+      : `<div class="cinfo"><span>Ocultar la línea de la barra lateral con «GPaper: organiza…», la <a href="privacidad.html" data-onclick="event.preventDefault();openPriv()">política de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener">condiciones del servicio</a>. Siguen aquí y en Ayuda.</span>
         <div class="row cinfor"><label class="row cchk"><input type="checkbox" id="infoOk" data-onchange="infoOkSet(this.checked)"> <span>He leído y entiendo la política de privacidad y las condiciones del servicio</span></label>
         <button id="infoHide" disabled data-onclick="infoHide()">Ocultar</button></div></div>`)),
     ap: cfgBlk('pal', 'Colores', ci(`<div class="cpal"><label class="row thm">Tema <select data-onchange="setTheme(this.value)" aria-label="Tema">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${themeGet() === k ? 'selected' : ''}>${v}</option>`).join('')}</select> ${cDev}</label><div class="cpalc">${Object.entries(PAL).map(([k, p]) => chip({name: p.n, color: p.c}, c.palette === k, `setCfg('palette','${k}');drawCfg()`)).join('')}${chip({name: 'Personalizada', color: c.custom?.pri || '#888888'}, c.palette === 'custom', 'pickCustom()')}</div>${c.palette === 'custom' && c.custom ? `<div class="cpick">${LAB.map(([k, t]) => `<label class="row"><input type="color" value="${c.custom[k]}" data-oninput="setCustom('${k}', this.value)"> ${t}</label>`).join('')}<button data-onclick="resetPal()">Restablecer a Azul</button></div>` : ''}</div>`))
@@ -164,7 +166,7 @@ function cfgBodies() {
     + cChk(c.ntagsInTags, 'ntagsShowSet(this.checked)', 'Etiquetas de las notas también en «Etiquetas» de la barra', 'Cada nota puede llevar etiquetas propias (🏷 en la nota). Con esto, salen también en el filtro de etiquetas de la barra lateral, aparte: al elegir una, se ven los papers con alguna nota que la lleve.')
     + ci(cfgSec('tpl', 'Plantillas de nota', tplUI())))
     + cfgBlk('own', 'Tipos y estilos propios', ci(cfgSec('ct', 'Tipos de documento propios', ctUI())) + ci(cfgSec('cu', 'Estilos de cita personalizados', cuUI()))),
-    sc: cfgBlk('sc', 'Atajos de teclado', `<div class="sct"><p class="cfgnote2"><small>Clic en una combinación para cambiarla; Retroceso la quita.</small></p>${Object.keys(SC_NAMES).map(a => ci(`<div class="scr"><span>${SC_NAMES[a]}</span><span class="scb"><button class="${recAct === a ? 'rec' : ''}" data-onclick="recActSet('${a}')">${recAct === a ? 'Pulsa una tecla… (Esc cancela)' : esc(c.shortcuts[a]) || 'Sin asignar'}</button>${c.shortcuts[a] ? `<button title="Quitar" data-onclick="setSC('${a}','')">✕</button>` : ''}</span></div>`)).join('')}<p class="row"><button data-onclick="resetSC()">Restablecer atajos</button></p></div>`),
+    sc: cfgBlk('sc', 'Atajos de teclado', `<div class="sct"><p class="cfgnote2"><small>Clic en una combinación para cambiarla; Retroceso la quita.</small></p>${Object.keys(SC_NAMES).map(a => ci(`<div class="scr"><span>${SC_NAMES[a]}</span><span class="scb"><button class="${recAct === a ? 'rec' : ''}" data-onclick="recActSet('${a}')">${recAct === a ? 'Pulsa una tecla… (Esc cancela)' : esc(scTxt(c.shortcuts[a])) || 'Sin asignar'}</button>${c.shortcuts[a] ? `<button title="Quitar" data-onclick="setSC('${a}','')">✕</button>` : ''}</span></div>`)).join('')}<p class="row"><button data-onclick="resetSC()">Restablecer atajos</button></p></div>`),
     da: cfgBlk('drive', 'Google Drive', ci(`<p class="cfgnote2">${on ? `<b>Sesión iniciada</b>${p.who ? ' como ' + esc(p.who) : ''}.${hlp('Sincronizar ahora, autoguardado, cerrar sesión y borrar tus datos de Drive también están en el botón 🔄 de la cabecera.')}` : '<b>Sin conectar.</b> Conéctalo para sincronizar tus proyectos con tu Google Drive.'}</p>
       ${on ? `<p class="row cfgdr"><button data-onclick="syNow()">🔄 Sincronizar ahora</button><button data-onclick="syLogout()">🚪 Cerrar sesión</button><button class="danger" data-onclick="$('#cfg').close();syLeaveWipe()">🧹 Cerrar sesión y borrar este dispositivo</button></p>` : syAvail() ? `<p class="row cfgdr"><button data-onclick="$('#cfg').close();syIntro()">🔄 Conectar con Google Drive</button></p>` : ''}`)
     + cChk(c.pdfDrive, 'setPdfDrive(this.checked)', 'Subir a mi Google Drive los PDF enlazados', syOn() ? 'Cada PDF enlazado se copia solo a la carpeta privada y oculta de tu Google Drive (la misma de la sincronización) y se puede abrir desde otros dispositivos. Nadie más lo ve. Máx. 100 MB por PDF.' : 'Necesita la sesión de Google Drive iniciada (botón 🔄 de la cabecera).')
@@ -174,6 +176,8 @@ function cfgBodies() {
     + (mdEnVieja() ? ci(`<div class="row cfgact"><button data-onclick="$('#cfg').close();mdLlevar()">📦 Llevar mis datos a gpaper.es</button><small>Copia a gpaper.es lo que GPaper guarda en este navegador (proyectos, PDF guardados, copias y ajustes). Aquí no se borra nada.</small></div>`) : '')
     + ci(`<div class="row cfgact"><button data-onclick="bvRestore()">🧪 Recuperar el proyecto de prueba</button><small>Si borraste «Mi proyecto Prueba», con los papers de ejemplo, lo vuelve a crear y lo abre.</small></div>`)
     + ci(`<div class="row cfgact"><button data-onclick="retrCheck()">⚠ Comprobar retractados</button><small>Envía a OpenAlex los DOI de los papers de este proyecto y marca los que la revista retiró.</small></div>`)
+    + ci(`<div class="row cfgact"><button data-onclick="mfPub()">📰 Buscar preprints ya publicados</button><small>Pregunta a CrossRef, por el DOI o el título, si tus preprints tienen ya versión publicada, y ofrece sus datos.</small></div>`)
+    + sel('Días en la papelera', 'Los papers eliminados se borran definitivamente al pasar estos días.', 'trashDaysSet(this.value)', TRASH_OPT.map(n => [n, n + ' días']), trashDays())
     + cChk(c.jsonPretty, "setCfg('jsonPretty', this.checked)", 'Guardar el archivo JSON con sangría', 'Más fácil de leer a mano, pero más grande y algo más lento.'))};
 }
 function cfgBody() {   // con texto en el buscador: los ajustes de todas las pestañas que coinciden, con los bloques abiertos
@@ -203,7 +207,7 @@ function cfgQSet(v) { CFG_Q = v; $('#cfgB').innerHTML = cfgBody(); $('#cfg .ctab
 function drawCfg() {
   const q = !!norm(CFG_Q).trim();
   $('#cfg').innerHTML = `<div class="dh"><h2>Configuración</h2><div class="dbtn"><button data-onclick="$('#cfg').close()">Cerrar ✕</button></div></div>
-    <input id="cfgQ" type="search" placeholder="🔍 Buscar un ajuste (p. ej. PDF, color, Drive)" aria-label="Buscar un ajuste" value="${esc(CFG_Q)}" data-oninput="cfgQSet(this.value)">
+    <input id="cfgQ" type="search" placeholder="Buscar un ajuste (p. ej. PDF, color, Drive)" aria-label="Buscar un ajuste" value="${esc(CFG_Q)}" data-oninput="cfgQSet(this.value)">
     <div class="cfgw"><nav class="ctabs cnav" role="tablist" aria-label="Apartados de la configuración" ${q && mvOn() ? 'hidden' : ''}>${CFG_TABS.map(([k], i) => `<button role="tab" aria-selected="${CFG_TAB === k}" class="${CFG_TAB === k ? 'on' : ''}" data-onclick="cfgTab('${k}')">${cfgTabHtml(i)}</button>`).join('')}</nav>
     <div id="cfgB">${cfgBody()}</div></div>`;
   cfgFilter();
@@ -431,7 +435,7 @@ function ctReset() { const c = ctCur(); c.fields = ctFieldsOf(c.like); ctTouch()
 function ctDup() { const c = structuredClone(ctCur()); c.id = uid(); c.name += ' (copia)'; db.settings.customTypes.push(c); CTS.id = c.id; ctTouch(); drawCfg(); }
 async function ctDel() {
   const c = ctCur(), k = 'ct_' + c.id, n = db.papers.filter(p => p.type === k).length;
-  if (!c || !await askOk(`¿Eliminar el tipo «${c.name}»?${n ? ` ${n} paper${n > 1 ? 's pasarán' : ' pasará'} a «${TYPES[c.like]}».` : ''}`)) return;
+  if (!c || !await askOk(`¿Eliminar el tipo «${c.name}»?${n ? ` ${n} paper${n > 1 ? 's pasarán' : ' pasará'} a «${TYPES[c.like]}».` : ''}`, {ok: 'Eliminar tipo', danger: true})) return;
   for (const p of db.papers.concat(db.trash.map(t => t.paper))) if (p.type === k) p.type = c.like;
   for (const s of db.settings.customStyles) delete s.tpl[k];
   db.settings.customTypes = db.settings.customTypes.filter(x => x.id !== c.id); CTS.id = ''; ctTouch(); syncStyles(db.settings.customStyles, db.settings.export); render(); drawCfg();

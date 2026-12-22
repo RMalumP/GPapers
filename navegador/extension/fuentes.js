@@ -1,10 +1,12 @@
 /* GPaper para el navegador: buscadores especializados con resultados dentro de la extensión (además de Google Scholar).
    Todos tienen API abierta y sin clave: PubMed, Europe PMC, Semantic Scholar, OpenAlex, CrossRef, arXiv y DOAJ.
    Cada uno devuelve {items, total, hayMas, web}; cada item: {titulo, autores, fuente, anio, resumen, url, doi, pmid, pdf, citadoPor, docs}. */
-const txtL = s => String(s ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const txtL = s => String(s ?? '').replace(/<\/?[a-z][\w:.-]*(\s+[\w:.-]+\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))*\s*\/?>|<!--[\s\S]*?-->|<!\[CDATA\[|\]\]>|<[!?][a-z][^<>]*>/gi, '').replace(/\s+/g, ' ').trim();
 const nombres = L => { L = L.filter(Boolean); return L.length > 4 ? L.slice(0, 3).join(', ') + '…' : L.join(', '); };
 async function jget(u) { const r = await fetch(u); if (!r.ok) throw Error('respondió con un error (' + r.status + ')'); return r.json(); }
 const docsDe = it => [...(it.pdf ? [{txt: '[PDF] ' + (() => { try { return new URL(it.pdf).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(), url: it.pdf}] : []), ...(it.doi ? [{txt: 'DOI', url: 'https://doi.org/' + it.doi}] : [])];
+/* v1.9: los filtros de la ventana («Desde el año» y «Solo revisiones») que cada buscador aplica de verdad; los demás se apagan y no se apuntan en el registro */
+const FILTROS = {scholar: ['desde', 'rev'], pubmed: ['desde', 'rev'], europepmc: ['desde', 'rev'], semantic: ['desde', 'rev'], openalex: ['desde', 'rev'], crossref: ['desde']};
 const FUENTES = {
   async pubmed(q, start, n, o) {
     const term = q + (o.desde ? ` AND ${o.desde}:3000[dp]` : '') + (o.rev ? ' AND review[pt]' : '');

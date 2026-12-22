@@ -4,11 +4,11 @@
      Si tu Word no lo carga, usa manifest-basico.xml (el mismo complemento, sin botón ni atajos). -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>6f0c2a4e-8d1b-4b7e-9a35-3c2f1e9d7a10</Id>
-  <Version>1.5.0.0</Version>
+  <Version>1.6.0.0</Version>
   <ProviderName>GPaper</ProviderName>
   <DefaultLocale>es-ES</DefaultLocale>
   <DisplayName DefaultValue="GPaper"/>
-  <Description DefaultValue="Cita desde tu biblioteca de GPaper: citas y bibliografía que se actualizan solas, en tus estilos."/>
+  <Description DefaultValue="Cita desde tu biblioteca de GPaper: citas y bibliografía que se actualizan solas, en tus estilos."><Override Locale="en-US" Value="Cite from your GPaper library: citations and bibliography that update themselves, in your styles."/><Override Locale="en-GB" Value="Cite from your GPaper library: citations and bibliography that update themselves, in your styles."/></Description>
   <IconUrl DefaultValue="https://gpaper.es/icon-192.png"/>
   <HighResolutionIconUrl DefaultValue="https://gpaper.es/icon-512.png"/>
   <SupportUrl DefaultValue="https://github.com/rmalump/gpapers"/>
@@ -344,108 +344,108 @@
         <bt:Url id="Taskpane.Url" DefaultValue="https://gpaper.es/word/panel.html"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="GetStarted.Title" DefaultValue="GPaper está listo"/>
+        <bt:String id="GetStarted.Title" DefaultValue="GPaper está listo"><bt:Override Locale="en-US" Value="GPaper is ready"/><bt:Override Locale="en-GB" Value="GPaper is ready"/></bt:String>
         <bt:String id="Group.Label" DefaultValue="GPaper"/>
         <bt:String id="Button.Label" DefaultValue="GPaper"/>
-        <bt:String id="L.gpCitar" DefaultValue="Citar"/>
-        <bt:String id="L.gpBuscarB" DefaultValue="Buscar y citar"/>
-        <bt:String id="L.gpUpdB" DefaultValue="Actualizar todo"/>
-        <bt:String id="L.gpBibB" DefaultValue="Bibliografía"/>
-        <bt:String id="L.gpKeysB" DefaultValue="Convertir claves"/>
-        <bt:String id="L.gpRevB" DefaultValue="Revisar"/>
-        <bt:String id="L.gpEditB" DefaultValue="Editar cita"/>
-        <bt:String id="L.gpAddB" DefaultValue="Añadir a bibliografía"/>
-        <bt:String id="L.gpBibEB" DefaultValue="Editar bibliografía"/>
-        <bt:String id="L.gpPdfB" DefaultValue="Abrir PDF"/>
-        <bt:String id="L.gpHlB" DefaultValue="Subrayados"/>
-        <bt:String id="L.gpExpB" DefaultValue="Exportar"/>
-        <bt:String id="L.gpGCitas" DefaultValue="Citas"/>
-        <bt:String id="L.gpGDoc" DefaultValue="Documento"/>
-        <bt:String id="L.gpGLect" DefaultValue="Lectura"/>
-        <bt:String id="L.gpGSal" DefaultValue="Salida"/>
-        <bt:String id="L.gpEstilo" DefaultValue="Estilo"/>
+        <bt:String id="L.gpCitar" DefaultValue="Citar"><bt:Override Locale="en-US" Value="Cite"/><bt:Override Locale="en-GB" Value="Cite"/></bt:String>
+        <bt:String id="L.gpBuscarB" DefaultValue="Buscar y citar"><bt:Override Locale="en-US" Value="Search and cite"/><bt:Override Locale="en-GB" Value="Search and cite"/></bt:String>
+        <bt:String id="L.gpUpdB" DefaultValue="Actualizar todo"><bt:Override Locale="en-US" Value="Update all"/><bt:Override Locale="en-GB" Value="Update all"/></bt:String>
+        <bt:String id="L.gpBibB" DefaultValue="Bibliografía"><bt:Override Locale="en-US" Value="Bibliography"/><bt:Override Locale="en-GB" Value="Bibliography"/></bt:String>
+        <bt:String id="L.gpKeysB" DefaultValue="Convertir claves"><bt:Override Locale="en-US" Value="Convert keys"/><bt:Override Locale="en-GB" Value="Convert keys"/></bt:String>
+        <bt:String id="L.gpRevB" DefaultValue="Revisar"><bt:Override Locale="en-US" Value="Check"/><bt:Override Locale="en-GB" Value="Check"/></bt:String>
+        <bt:String id="L.gpEditB" DefaultValue="Editar cita"><bt:Override Locale="en-US" Value="Edit citation"/><bt:Override Locale="en-GB" Value="Edit citation"/></bt:String>
+        <bt:String id="L.gpAddB" DefaultValue="Añadir a bibliografía"><bt:Override Locale="en-US" Value="Add to bibliography"/><bt:Override Locale="en-GB" Value="Add to bibliography"/></bt:String>
+        <bt:String id="L.gpBibEB" DefaultValue="Editar bibliografía"><bt:Override Locale="en-US" Value="Edit bibliography"/><bt:Override Locale="en-GB" Value="Edit bibliography"/></bt:String>
+        <bt:String id="L.gpPdfB" DefaultValue="Abrir PDF"><bt:Override Locale="en-US" Value="Open PDF"/><bt:Override Locale="en-GB" Value="Open PDF"/></bt:String>
+        <bt:String id="L.gpHlB" DefaultValue="Subrayados"><bt:Override Locale="en-US" Value="Highlights"/><bt:Override Locale="en-GB" Value="Highlights"/></bt:String>
+        <bt:String id="L.gpExpB" DefaultValue="Exportar"><bt:Override Locale="en-US" Value="Export"/><bt:Override Locale="en-GB" Value="Export"/></bt:String>
+        <bt:String id="L.gpGCitas" DefaultValue="Citas"><bt:Override Locale="en-US" Value="Citations"/><bt:Override Locale="en-GB" Value="Citations"/></bt:String>
+        <bt:String id="L.gpGDoc" DefaultValue="Documento"><bt:Override Locale="en-US" Value="Document"/><bt:Override Locale="en-GB" Value="Document"/></bt:String>
+        <bt:String id="L.gpGLect" DefaultValue="Lectura"><bt:Override Locale="en-US" Value="Reading"/><bt:Override Locale="en-GB" Value="Reading"/></bt:String>
+        <bt:String id="L.gpGSal" DefaultValue="Salida"><bt:Override Locale="en-US" Value="Output"/><bt:Override Locale="en-GB" Value="Output"/></bt:String>
+        <bt:String id="L.gpEstilo" DefaultValue="Estilo"><bt:Override Locale="en-US" Value="Style"/><bt:Override Locale="en-GB" Value="Style"/></bt:String>
         <bt:String id="L.tab" DefaultValue="GPaper"/>
-        <bt:String id="L.gpOrdM" DefaultValue="Ordenar"/>
-        <bt:String id="L.gpNumM" DefaultValue="Números y autor"/>
-        <bt:String id="L.gpO_az" DefaultValue="Autor A → Z"/>
-        <bt:String id="L.gpO_za" DefaultValue="Autor Z → A"/>
-        <bt:String id="L.gpO_cite" DefaultValue="Por aparición en el texto"/>
-        <bt:String id="L.gpO_old" DefaultValue="Año: antiguo → reciente"/>
-        <bt:String id="L.gpO_new" DefaultValue="Año: reciente → antiguo"/>
-        <bt:String id="L.gpO_title" DefaultValue="Por título"/>
-        <bt:String id="L.gpO_style" DefaultValue="Como manda el estilo"/>
-        <bt:String id="L.gpOrdList" DefaultValue="Por lista o apartado…"/>
-        <bt:String id="L.gpN_yes" DefaultValue="Numerar (1., 2., 3.)"/>
-        <bt:String id="L.gpN_no" DefaultValue="Sin números"/>
-        <bt:String id="L.gpN_style" DefaultValue="Números como el estilo"/>
-        <bt:String id="L.gpD_off" DefaultValue="Autor repetido: entero"/>
-        <bt:String id="L.gpD_long" DefaultValue="Autor repetido: ———"/>
-        <bt:String id="L.gpD_em" DefaultValue="Autor repetido: —"/>
-        <bt:String id="L.gpD_hy" DefaultValue="Autor repetido: -"/>
-        <bt:String id="L.gpGBib" DefaultValue="Bibliografías"/>
-        <bt:String id="L.gpGHer" DefaultValue="Herramientas"/>
-        <bt:String id="L.gpHereB" DefaultValue="Bibliografía aquí"/>
-        <bt:String id="L.gpOtraB" DefaultValue="Otra bibliografía"/>
-        <bt:String id="L.gpApB" DefaultValue="Apartado"/>
-        <bt:String id="L.gpDestM" DefaultValue="Citas van a"/>
-        <bt:String id="L.gpDestPick" DefaultValue="Elegir lista o apartado…"/>
-        <bt:String id="L.gpDestAll" DefaultValue="Según cada lista"/>
-        <bt:String id="L.gpTblB" DefaultValue="Tabla de síntesis"/>
-        <bt:String id="L.gpOutB" DefaultValue="Títulos de secciones"/>
-        <bt:String id="L.gpCopyB" DefaultValue="Copia para entregar"/>
-        <bt:String id="L.gpCfgB" DefaultValue="Ajustes"/>
+        <bt:String id="L.gpOrdM" DefaultValue="Ordenar"><bt:Override Locale="en-US" Value="Sort"/><bt:Override Locale="en-GB" Value="Sort"/></bt:String>
+        <bt:String id="L.gpNumM" DefaultValue="Números y autor"><bt:Override Locale="en-US" Value="Numbers and author"/><bt:Override Locale="en-GB" Value="Numbers and author"/></bt:String>
+        <bt:String id="L.gpO_az" DefaultValue="Autor A → Z"><bt:Override Locale="en-US" Value="Author A → Z"/><bt:Override Locale="en-GB" Value="Author A → Z"/></bt:String>
+        <bt:String id="L.gpO_za" DefaultValue="Autor Z → A"><bt:Override Locale="en-US" Value="Author Z → A"/><bt:Override Locale="en-GB" Value="Author Z → A"/></bt:String>
+        <bt:String id="L.gpO_cite" DefaultValue="Por aparición en el texto"><bt:Override Locale="en-US" Value="By order in the text"/><bt:Override Locale="en-GB" Value="By order in the text"/></bt:String>
+        <bt:String id="L.gpO_old" DefaultValue="Año: antiguo → reciente"><bt:Override Locale="en-US" Value="Year: oldest → newest"/><bt:Override Locale="en-GB" Value="Year: oldest → newest"/></bt:String>
+        <bt:String id="L.gpO_new" DefaultValue="Año: reciente → antiguo"><bt:Override Locale="en-US" Value="Year: newest → oldest"/><bt:Override Locale="en-GB" Value="Year: newest → oldest"/></bt:String>
+        <bt:String id="L.gpO_title" DefaultValue="Por título"><bt:Override Locale="en-US" Value="By title"/><bt:Override Locale="en-GB" Value="By title"/></bt:String>
+        <bt:String id="L.gpO_style" DefaultValue="Como manda el estilo"><bt:Override Locale="en-US" Value="As the style says"/><bt:Override Locale="en-GB" Value="As the style says"/></bt:String>
+        <bt:String id="L.gpOrdList" DefaultValue="Por lista o apartado…"><bt:Override Locale="en-US" Value="By list or subsection…"/><bt:Override Locale="en-GB" Value="By list or subsection…"/></bt:String>
+        <bt:String id="L.gpN_yes" DefaultValue="Numerar (1., 2., 3.)"><bt:Override Locale="en-US" Value="Number (1., 2., 3.)"/><bt:Override Locale="en-GB" Value="Number (1., 2., 3.)"/></bt:String>
+        <bt:String id="L.gpN_no" DefaultValue="Sin números"><bt:Override Locale="en-US" Value="No numbers"/><bt:Override Locale="en-GB" Value="No numbers"/></bt:String>
+        <bt:String id="L.gpN_style" DefaultValue="Números como el estilo"><bt:Override Locale="en-US" Value="Numbers as in the style"/><bt:Override Locale="en-GB" Value="Numbers as in the style"/></bt:String>
+        <bt:String id="L.gpD_off" DefaultValue="Autor repetido: entero"><bt:Override Locale="en-US" Value="Repeated author: full"/><bt:Override Locale="en-GB" Value="Repeated author: full"/></bt:String>
+        <bt:String id="L.gpD_long" DefaultValue="Autor repetido: ———"><bt:Override Locale="en-US" Value="Repeated author: ———"/><bt:Override Locale="en-GB" Value="Repeated author: ———"/></bt:String>
+        <bt:String id="L.gpD_em" DefaultValue="Autor repetido: —"><bt:Override Locale="en-US" Value="Repeated author: —"/><bt:Override Locale="en-GB" Value="Repeated author: —"/></bt:String>
+        <bt:String id="L.gpD_hy" DefaultValue="Autor repetido: -"><bt:Override Locale="en-US" Value="Repeated author: -"/><bt:Override Locale="en-GB" Value="Repeated author: -"/></bt:String>
+        <bt:String id="L.gpGBib" DefaultValue="Bibliografías"><bt:Override Locale="en-US" Value="Bibliographies"/><bt:Override Locale="en-GB" Value="Bibliographies"/></bt:String>
+        <bt:String id="L.gpGHer" DefaultValue="Herramientas"><bt:Override Locale="en-US" Value="Tools"/><bt:Override Locale="en-GB" Value="Tools"/></bt:String>
+        <bt:String id="L.gpHereB" DefaultValue="Bibliografía aquí"><bt:Override Locale="en-US" Value="Bibliography here"/><bt:Override Locale="en-GB" Value="Bibliography here"/></bt:String>
+        <bt:String id="L.gpOtraB" DefaultValue="Otra bibliografía"><bt:Override Locale="en-US" Value="Another bibliography"/><bt:Override Locale="en-GB" Value="Another bibliography"/></bt:String>
+        <bt:String id="L.gpApB" DefaultValue="Apartado"><bt:Override Locale="en-US" Value="Subsection"/><bt:Override Locale="en-GB" Value="Subsection"/></bt:String>
+        <bt:String id="L.gpDestM" DefaultValue="Citas van a"><bt:Override Locale="en-US" Value="Citations go to"/><bt:Override Locale="en-GB" Value="Citations go to"/></bt:String>
+        <bt:String id="L.gpDestPick" DefaultValue="Elegir lista o apartado…"><bt:Override Locale="en-US" Value="Choose list or subsection…"/><bt:Override Locale="en-GB" Value="Choose list or subsection…"/></bt:String>
+        <bt:String id="L.gpDestAll" DefaultValue="Según cada lista"><bt:Override Locale="en-US" Value="According to each list"/><bt:Override Locale="en-GB" Value="According to each list"/></bt:String>
+        <bt:String id="L.gpTblB" DefaultValue="Tabla de síntesis"><bt:Override Locale="en-US" Value="Synthesis table"/><bt:Override Locale="en-GB" Value="Synthesis table"/></bt:String>
+        <bt:String id="L.gpOutB" DefaultValue="Títulos de secciones"><bt:Override Locale="en-US" Value="Section headings"/><bt:Override Locale="en-GB" Value="Section headings"/></bt:String>
+        <bt:String id="L.gpCopyB" DefaultValue="Copia para entregar"><bt:Override Locale="en-US" Value="Copy to hand in"/><bt:Override Locale="en-GB" Value="Copy to hand in"/></bt:String>
+        <bt:String id="L.gpCfgB" DefaultValue="Ajustes"><bt:Override Locale="en-US" Value="Settings"/><bt:Override Locale="en-GB" Value="Settings"/></bt:String>
         <bt:String id="L.st_apa" DefaultValue="APA 7"/>
         <bt:String id="L.st_ieee" DefaultValue="IEEE"/>
-        <bt:String id="L.st_chicago_af" DefaultValue="Chicago autor-fecha"/>
-        <bt:String id="L.st_chicago_nb" DefaultValue="Chicago notas"/>
+        <bt:String id="L.st_chicago_af" DefaultValue="Chicago autor-fecha"><bt:Override Locale="en-US" Value="Chicago author-date"/><bt:Override Locale="en-GB" Value="Chicago author-date"/></bt:String>
+        <bt:String id="L.st_chicago_nb" DefaultValue="Chicago notas"><bt:Override Locale="en-US" Value="Chicago notes"/><bt:Override Locale="en-GB" Value="Chicago notes"/></bt:String>
         <bt:String id="L.st_mla" DefaultValue="MLA"/>
         <bt:String id="L.st_vancouver" DefaultValue="Vancouver"/>
-        <bt:String id="L.st_une_nf" DefaultValue="ISO 690 autor-fecha"/>
+        <bt:String id="L.st_une_nf" DefaultValue="ISO 690 autor-fecha"><bt:Override Locale="en-US" Value="ISO 690 author-date"/><bt:Override Locale="en-GB" Value="ISO 690 author-date"/></bt:String>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="GetStarted.Description" DefaultValue="En la pestaña GPaper (o en Inicio → GPaper) tienes el panel para citar desde tu biblioteca."/>
-        <bt:String id="Button.Tooltip" DefaultValue="Abre el panel de GPaper: citar, subrayados, documento y bibliografía."/>
-        <bt:String id="T.gpCitar" DefaultValue="Abre el panel de GPaper para buscar un paper y citarlo donde está el cursor."/>
-        <bt:String id="T.gpBuscarB" DefaultValue="Una ventanita para buscar con el teclado: escribe, elige con las flechas y Enter (Ctrl+Alt+Mayús+C)."/>
-        <bt:String id="T.gpUpdB" DefaultValue="Vuelve a leer tu biblioteca, convierte las @claves y rehace todas las citas y la bibliografía."/>
-        <bt:String id="T.gpBibB" DefaultValue="Inserta la bibliografía donde está el cursor, o la rehace si ya está."/>
-        <bt:String id="T.gpKeysB" DefaultValue="Convierte en citas lo escrito como @clave o [@clave, p. 45]."/>
-        <bt:String id="T.gpRevB" DefaultValue="Repasa el documento antes de entregar: citas sin página, retractados, bibliografía…"/>
-        <bt:String id="T.gpEditB" DefaultValue="Abre en el panel la cita donde está el cursor: página, prefijo, sufijo, forma, añadir o quitar obras."/>
-        <bt:String id="T.gpAddB" DefaultValue="Busca una obra y la pone en la bibliografía sin citarla en el texto. Si lo seleccionado en Word es el título de un paper, lo añade directamente."/>
-        <bt:String id="T.gpBibEB" DefaultValue="Elige qué obras salen en la bibliografía: quita alguna citada o añade otras."/>
-        <bt:String id="T.gpPdfB" DefaultValue="Abre en GPaper el PDF de la cita donde está el cursor, en su página (Ctrl+Alt+Mayús+P)."/>
-        <bt:String id="T.gpHlB" DefaultValue="Tus subrayados y notas, para insertarlos con su cita."/>
-        <bt:String id="T.gpExpB" DefaultValue="Copia para entregar, Typst, LaTeX o solo la bibliografía."/>
-        <bt:String id="T.gpEstilo" DefaultValue="Cambia el estilo de cita de este documento y rehace citas y bibliografía."/>
-        <bt:String id="T.st" DefaultValue="Usar este estilo en este documento."/>
-        <bt:String id="T.gpOrdM" DefaultValue="Cómo se ordena la bibliografía (regla general; cada lista o apartado puede tener la suya en el panel)."/>
-        <bt:String id="T.gpNumM" DefaultValue="Numerar la bibliografía y poner una raya en vez del autor cuando se repite (regla general)."/>
-        <bt:String id="T.gpO_az" DefaultValue="Ordena por autor, de la A a la Z."/>
-        <bt:String id="T.gpO_za" DefaultValue="Ordena por autor, de la Z a la A."/>
-        <bt:String id="T.gpO_cite" DefaultValue="Ordena según el orden en que citas cada obra en el texto."/>
-        <bt:String id="T.gpO_old" DefaultValue="Ordena por año, del más antiguo al más reciente."/>
-        <bt:String id="T.gpO_new" DefaultValue="Ordena por año, del más reciente al más antiguo."/>
-        <bt:String id="T.gpO_title" DefaultValue="Ordena por título, de la A a la Z."/>
-        <bt:String id="T.gpO_style" DefaultValue="Usa el orden que manda el estilo de cita."/>
-        <bt:String id="T.gpOrdList" DefaultValue="Abre el panel para elegir el orden y los números de cada lista o apartado."/>
-        <bt:String id="T.gpN_yes" DefaultValue="Pone 1., 2., 3.… delante de cada obra."/>
-        <bt:String id="T.gpN_no" DefaultValue="Quita los números de la bibliografía."/>
-        <bt:String id="T.gpN_style" DefaultValue="Números solo si el estilo es numérico."/>
-        <bt:String id="T.gpD_off" DefaultValue="Cada obra lleva el nombre entero del autor."/>
-        <bt:String id="T.gpD_long" DefaultValue="Si una obra es del mismo autor que la anterior, sale ——— (2021) en vez del nombre."/>
-        <bt:String id="T.gpD_em" DefaultValue="Si una obra es del mismo autor que la anterior, sale — (2021) en vez del nombre."/>
-        <bt:String id="T.gpD_hy" DefaultValue="Si una obra es del mismo autor que la anterior, sale - (2021) en vez del nombre."/>
-        <bt:String id="T.gpHereB" DefaultValue="Pone (o mueve) la bibliografía donde está el cursor. Si el cursor está en tu propio título («Bibliografía»), usa ese y no añade otro."/>
-        <bt:String id="T.gpOtraB" DefaultValue="Otra bibliografía con su propio título donde está el cursor (por ejemplo «Fuentes primarias»). En el panel eliges qué obras lleva."/>
-        <bt:String id="T.gpApB" DefaultValue="Un apartado con su subtítulo dentro de una bibliografía (por ejemplo «Fuentes primarias» bajo «Bibliografía»)."/>
-        <bt:String id="T.gpDestM" DefaultValue="Elige a qué bibliografía o apartado van las citas que pongas desde ahora, hasta que lo cambies."/>
-        <bt:String id="T.gpDestPick" DefaultValue="Abre el panel para elegir la lista o el apartado al que irán las citas nuevas."/>
-        <bt:String id="T.gpDestAll" DefaultValue="Las citas nuevas vuelven a ir según lo que lleve cada lista."/>
-        <bt:String id="T.gpTblB" DefaultValue="Una tabla donde está el cursor con los papers de una sección o etiqueta y su cita viva."/>
-        <bt:String id="T.gpOutB" DefaultValue="Inserta un Título 1 por cada sección de GPaper, en su orden."/>
-        <bt:String id="T.gpCopyB" DefaultValue="Descarga un .docx con las citas y la bibliografía como texto normal, para entregar. Tu documento sigue vivo."/>
-        <bt:String id="T.gpCfgB" DefaultValue="Ajustes de este documento: proyecto, estilo, idioma, notas al pie, bibliografía automática…"/>
+        <bt:String id="GetStarted.Description" DefaultValue="En la pestaña GPaper (o en Inicio → GPaper) tienes el panel para citar desde tu biblioteca."><bt:Override Locale="en-US" Value="The GPaper tab (or Home → GPaper) has the panel to cite from your library."/><bt:Override Locale="en-GB" Value="The GPaper tab (or Home → GPaper) has the panel to cite from your library."/></bt:String>
+        <bt:String id="Button.Tooltip" DefaultValue="Abre el panel de GPaper: citar, subrayados, documento y bibliografía."><bt:Override Locale="en-US" Value="Opens the GPaper panel: cite, highlights, document and bibliography."/><bt:Override Locale="en-GB" Value="Opens the GPaper panel: cite, highlights, document and bibliography."/></bt:String>
+        <bt:String id="T.gpCitar" DefaultValue="Abre el panel de GPaper para buscar un paper y citarlo donde está el cursor."><bt:Override Locale="en-US" Value="Opens the GPaper panel to find a paper and cite it at the cursor."/><bt:Override Locale="en-GB" Value="Opens the GPaper panel to find a paper and cite it at the cursor."/></bt:String>
+        <bt:String id="T.gpBuscarB" DefaultValue="Una ventanita para buscar con el teclado: escribe, elige con las flechas y Enter (Ctrl+Alt+Mayús+C)."><bt:Override Locale="en-US" Value="A small window to search with the keyboard: type, choose with the arrows and Enter (Ctrl+Alt+Shift+C)."/><bt:Override Locale="en-GB" Value="A small window to search with the keyboard: type, choose with the arrows and Enter (Ctrl+Alt+Shift+C)."/></bt:String>
+        <bt:String id="T.gpUpdB" DefaultValue="Vuelve a leer tu biblioteca, convierte las @claves y rehace todas las citas y la bibliografía."><bt:Override Locale="en-US" Value="Reads your library again, converts the @keys and redoes all the citations and the bibliography."/><bt:Override Locale="en-GB" Value="Reads your library again, converts the @keys and redoes all the citations and the bibliography."/></bt:String>
+        <bt:String id="T.gpBibB" DefaultValue="Inserta la bibliografía donde está el cursor, o la rehace si ya está."><bt:Override Locale="en-US" Value="Inserts the bibliography at the cursor, or redoes it if it is already there."/><bt:Override Locale="en-GB" Value="Inserts the bibliography at the cursor, or redoes it if it is already there."/></bt:String>
+        <bt:String id="T.gpKeysB" DefaultValue="Convierte en citas lo escrito como @clave o [@clave, p. 45]."><bt:Override Locale="en-US" Value="Turns what you typed as @key or [@key, p. 45] into citations."/><bt:Override Locale="en-GB" Value="Turns what you typed as @key or [@key, p. 45] into citations."/></bt:String>
+        <bt:String id="T.gpRevB" DefaultValue="Repasa el documento antes de entregar: citas sin página, retractados, bibliografía…"><bt:Override Locale="en-US" Value="Goes over the document before you hand it in: citations without a page, retracted papers, bibliography…"/><bt:Override Locale="en-GB" Value="Goes over the document before you hand it in: citations without a page, retracted papers, bibliography…"/></bt:String>
+        <bt:String id="T.gpEditB" DefaultValue="Abre en el panel la cita donde está el cursor: página, prefijo, sufijo, forma, añadir o quitar obras."><bt:Override Locale="en-US" Value="Opens in the panel the citation at the cursor: page, prefix, suffix, form, add or remove works."/><bt:Override Locale="en-GB" Value="Opens in the panel the citation at the cursor: page, prefix, suffix, form, add or remove works."/></bt:String>
+        <bt:String id="T.gpAddB" DefaultValue="Busca una obra y la pone en la bibliografía sin citarla en el texto. Si lo seleccionado en Word es el título de un paper, lo añade directamente."><bt:Override Locale="en-US" Value="Finds a work and puts it in the bibliography without citing it in the text. If the selection in Word is a paper's title, it is added directly."/><bt:Override Locale="en-GB" Value="Finds a work and puts it in the bibliography without citing it in the text. If the selection in Word is a paper's title, it is added directly."/></bt:String>
+        <bt:String id="T.gpBibEB" DefaultValue="Elige qué obras salen en la bibliografía: quita alguna citada o añade otras."><bt:Override Locale="en-US" Value="Choose which works are in the bibliography: remove a cited one or add others."/><bt:Override Locale="en-GB" Value="Choose which works are in the bibliography: remove a cited one or add others."/></bt:String>
+        <bt:String id="T.gpPdfB" DefaultValue="Abre en GPaper el PDF de la cita donde está el cursor, en su página (Ctrl+Alt+Mayús+P)."><bt:Override Locale="en-US" Value="Opens in GPaper the PDF of the citation at the cursor, on its page (Ctrl+Alt+Shift+P)."/><bt:Override Locale="en-GB" Value="Opens in GPaper the PDF of the citation at the cursor, on its page (Ctrl+Alt+Shift+P)."/></bt:String>
+        <bt:String id="T.gpHlB" DefaultValue="Tus subrayados y notas, para insertarlos con su cita."><bt:Override Locale="en-US" Value="Your highlights and notes, to insert with their citation."/><bt:Override Locale="en-GB" Value="Your highlights and notes, to insert with their citation."/></bt:String>
+        <bt:String id="T.gpExpB" DefaultValue="Copia para entregar, Typst, LaTeX o solo la bibliografía."><bt:Override Locale="en-US" Value="Copy to hand in, Typst, LaTeX or just the bibliography."/><bt:Override Locale="en-GB" Value="Copy to hand in, Typst, LaTeX or just the bibliography."/></bt:String>
+        <bt:String id="T.gpEstilo" DefaultValue="Cambia el estilo de cita de este documento y rehace citas y bibliografía."><bt:Override Locale="en-US" Value="Changes this document's citation style and redoes citations and bibliography."/><bt:Override Locale="en-GB" Value="Changes this document's citation style and redoes citations and bibliography."/></bt:String>
+        <bt:String id="T.st" DefaultValue="Usar este estilo en este documento."><bt:Override Locale="en-US" Value="Use this style in this document."/><bt:Override Locale="en-GB" Value="Use this style in this document."/></bt:String>
+        <bt:String id="T.gpOrdM" DefaultValue="Cómo se ordena la bibliografía (regla general; cada lista o apartado puede tener la suya en el panel)."><bt:Override Locale="en-US" Value="How the bibliography is sorted (general rule; each list or subsection can have its own in the panel)."/><bt:Override Locale="en-GB" Value="How the bibliography is sorted (general rule; each list or subsection can have its own in the panel)."/></bt:String>
+        <bt:String id="T.gpNumM" DefaultValue="Numerar la bibliografía y poner una raya en vez del autor cuando se repite (regla general)."><bt:Override Locale="en-US" Value="Number the bibliography and use a dash instead of the author when repeated (general rule)."/><bt:Override Locale="en-GB" Value="Number the bibliography and use a dash instead of the author when repeated (general rule)."/></bt:String>
+        <bt:String id="T.gpO_az" DefaultValue="Ordena por autor, de la A a la Z."><bt:Override Locale="en-US" Value="Sorts by author, A to Z."/><bt:Override Locale="en-GB" Value="Sorts by author, A to Z."/></bt:String>
+        <bt:String id="T.gpO_za" DefaultValue="Ordena por autor, de la Z a la A."><bt:Override Locale="en-US" Value="Sorts by author, Z to A."/><bt:Override Locale="en-GB" Value="Sorts by author, Z to A."/></bt:String>
+        <bt:String id="T.gpO_cite" DefaultValue="Ordena según el orden en que citas cada obra en el texto."><bt:Override Locale="en-US" Value="Sorts by the order in which you cite each work in the text."/><bt:Override Locale="en-GB" Value="Sorts by the order in which you cite each work in the text."/></bt:String>
+        <bt:String id="T.gpO_old" DefaultValue="Ordena por año, del más antiguo al más reciente."><bt:Override Locale="en-US" Value="Sorts by year, oldest to newest."/><bt:Override Locale="en-GB" Value="Sorts by year, oldest to newest."/></bt:String>
+        <bt:String id="T.gpO_new" DefaultValue="Ordena por año, del más reciente al más antiguo."><bt:Override Locale="en-US" Value="Sorts by year, newest to oldest."/><bt:Override Locale="en-GB" Value="Sorts by year, newest to oldest."/></bt:String>
+        <bt:String id="T.gpO_title" DefaultValue="Ordena por título, de la A a la Z."><bt:Override Locale="en-US" Value="Sorts by title, A to Z."/><bt:Override Locale="en-GB" Value="Sorts by title, A to Z."/></bt:String>
+        <bt:String id="T.gpO_style" DefaultValue="Usa el orden que manda el estilo de cita."><bt:Override Locale="en-US" Value="Uses the order the citation style asks for."/><bt:Override Locale="en-GB" Value="Uses the order the citation style asks for."/></bt:String>
+        <bt:String id="T.gpOrdList" DefaultValue="Abre el panel para elegir el orden y los números de cada lista o apartado."><bt:Override Locale="en-US" Value="Opens the panel to choose the order and numbers of each list or subsection."/><bt:Override Locale="en-GB" Value="Opens the panel to choose the order and numbers of each list or subsection."/></bt:String>
+        <bt:String id="T.gpN_yes" DefaultValue="Pone 1., 2., 3.… delante de cada obra."><bt:Override Locale="en-US" Value="Puts 1., 2., 3.… before each work."/><bt:Override Locale="en-GB" Value="Puts 1., 2., 3.… before each work."/></bt:String>
+        <bt:String id="T.gpN_no" DefaultValue="Quita los números de la bibliografía."><bt:Override Locale="en-US" Value="Removes the numbers from the bibliography."/><bt:Override Locale="en-GB" Value="Removes the numbers from the bibliography."/></bt:String>
+        <bt:String id="T.gpN_style" DefaultValue="Números solo si el estilo es numérico."><bt:Override Locale="en-US" Value="Numbers only if the style is numeric."/><bt:Override Locale="en-GB" Value="Numbers only if the style is numeric."/></bt:String>
+        <bt:String id="T.gpD_off" DefaultValue="Cada obra lleva el nombre entero del autor."><bt:Override Locale="en-US" Value="Every work carries the author's full name."/><bt:Override Locale="en-GB" Value="Every work carries the author's full name."/></bt:String>
+        <bt:String id="T.gpD_long" DefaultValue="Si una obra es del mismo autor que la anterior, sale ——— (2021) en vez del nombre."><bt:Override Locale="en-US" Value="If a work has the same author as the previous one, it shows ——— (2021) instead of the name."/><bt:Override Locale="en-GB" Value="If a work has the same author as the previous one, it shows ——— (2021) instead of the name."/></bt:String>
+        <bt:String id="T.gpD_em" DefaultValue="Si una obra es del mismo autor que la anterior, sale — (2021) en vez del nombre."><bt:Override Locale="en-US" Value="If a work has the same author as the previous one, it shows — (2021) instead of the name."/><bt:Override Locale="en-GB" Value="If a work has the same author as the previous one, it shows — (2021) instead of the name."/></bt:String>
+        <bt:String id="T.gpD_hy" DefaultValue="Si una obra es del mismo autor que la anterior, sale - (2021) en vez del nombre."><bt:Override Locale="en-US" Value="If a work has the same author as the previous one, it shows - (2021) instead of the name."/><bt:Override Locale="en-GB" Value="If a work has the same author as the previous one, it shows - (2021) instead of the name."/></bt:String>
+        <bt:String id="T.gpHereB" DefaultValue="Pone (o mueve) la bibliografía donde está el cursor. Si el cursor está en tu propio título («Bibliografía»), usa ese y no añade otro."><bt:Override Locale="en-US" Value="Puts (or moves) the bibliography at the cursor. If the cursor is on your own heading («Bibliography»), it uses that one and adds no other."/><bt:Override Locale="en-GB" Value="Puts (or moves) the bibliography at the cursor. If the cursor is on your own heading («Bibliography»), it uses that one and adds no other."/></bt:String>
+        <bt:String id="T.gpOtraB" DefaultValue="Otra bibliografía con su propio título donde está el cursor (por ejemplo «Fuentes primarias»). En el panel eliges qué obras lleva."><bt:Override Locale="en-US" Value="Another bibliography with its own heading at the cursor (for example «Primary sources»). In the panel you choose which works it holds."/><bt:Override Locale="en-GB" Value="Another bibliography with its own heading at the cursor (for example «Primary sources»). In the panel you choose which works it holds."/></bt:String>
+        <bt:String id="T.gpApB" DefaultValue="Un apartado con su subtítulo dentro de una bibliografía (por ejemplo «Fuentes primarias» bajo «Bibliografía»)."><bt:Override Locale="en-US" Value="A subsection with its own subheading inside a bibliography (for example «Primary sources» under «Bibliography»)."/><bt:Override Locale="en-GB" Value="A subsection with its own subheading inside a bibliography (for example «Primary sources» under «Bibliography»)."/></bt:String>
+        <bt:String id="T.gpDestM" DefaultValue="Elige a qué bibliografía o apartado van las citas que pongas desde ahora, hasta que lo cambies."><bt:Override Locale="en-US" Value="Choose which bibliography or subsection the citations you insert from now on go to, until you change it."/><bt:Override Locale="en-GB" Value="Choose which bibliography or subsection the citations you insert from now on go to, until you change it."/></bt:String>
+        <bt:String id="T.gpDestPick" DefaultValue="Abre el panel para elegir la lista o el apartado al que irán las citas nuevas."><bt:Override Locale="en-US" Value="Opens the panel to choose the list or subsection new citations will go to."/><bt:Override Locale="en-GB" Value="Opens the panel to choose the list or subsection new citations will go to."/></bt:String>
+        <bt:String id="T.gpDestAll" DefaultValue="Las citas nuevas vuelven a ir según lo que lleve cada lista."><bt:Override Locale="en-US" Value="New citations go back to following what each list holds."/><bt:Override Locale="en-GB" Value="New citations go back to following what each list holds."/></bt:String>
+        <bt:String id="T.gpTblB" DefaultValue="Una tabla donde está el cursor con los papers de una sección o etiqueta y su cita viva."><bt:Override Locale="en-US" Value="A table at the cursor with the papers of a section or tag and their live citation."/><bt:Override Locale="en-GB" Value="A table at the cursor with the papers of a section or tag and their live citation."/></bt:String>
+        <bt:String id="T.gpOutB" DefaultValue="Inserta un Título 1 por cada sección de GPaper, en su orden."><bt:Override Locale="en-US" Value="Inserts a Heading 1 for each GPaper section, in order."/><bt:Override Locale="en-GB" Value="Inserts a Heading 1 for each GPaper section, in order."/></bt:String>
+        <bt:String id="T.gpCopyB" DefaultValue="Descarga un .docx con las citas y la bibliografía como texto normal, para entregar. Tu documento sigue vivo."><bt:Override Locale="en-US" Value="Downloads a .docx with the citations and bibliography as plain text, to hand in. Your document stays live."/><bt:Override Locale="en-GB" Value="Downloads a .docx with the citations and bibliography as plain text, to hand in. Your document stays live."/></bt:String>
+        <bt:String id="T.gpCfgB" DefaultValue="Ajustes de este documento: proyecto, estilo, idioma, notas al pie, bibliografía automática…"><bt:Override Locale="en-US" Value="This document's settings: project, style, language, footnotes, automatic bibliography…"/><bt:Override Locale="en-GB" Value="This document's settings: project, style, language, footnotes, automatic bibliography…"/></bt:String>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

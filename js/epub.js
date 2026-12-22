@@ -100,13 +100,46 @@ async function epMeta(file) {   // metadatos y portada (bandeja, completar la fi
 /* ---- Limpieza de cada capítulo: se crean elementos nuevos, con solo lo permitido ---- */
 const EP_KEEP = new Set('a abbr article aside b bdi bdo blockquote br caption cite code col colgroup dd del dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i img ins kbd li main mark nav ol p pre q rp rt ruby s samp section small span strong sub sup table tbody td tfoot th thead time tr u ul var wbr'.split(' '));
 const EP_AS = {center: 'div', font: 'span', big: 'span', tt: 'code', body: 'div', strike: 's', acronym: 'abbr', listing: 'pre', xmp: 'pre', blink: 'span', label: 'span', address: 'div', dir: 'ul', menu: 'ul', picture: 'span', details: 'div', summary: 'p'};
-const EP_SKIP = new Set('script style link meta title head iframe frame frameset object embed applet form input button select option textarea audio video source track canvas template noscript base param map area dialog math'.split(' '));
+const EP_SKIP = new Set('script style link meta title head iframe frame frameset object embed applet form input button select option textarea audio video source track canvas template noscript base param map area dialog'.split(' '));
+/* Fórmulas (MathML): también se crean de nuevo, solo con las etiquetas y los atributos de estas listas. Van en un shadow root: así su texto no cuenta en el del
+   capítulo y los subrayados que ya están hechos, que se guardan por su posición en ese texto, no se mueven. Si no hay nada que pintar, sale su texto alternativo. */
+const EP_MNS = 'http://www.w3.org/1998/Math/MathML', EP_MKEEP = new Set('math mi mn mo ms mtext mspace mrow mfrac msqrt mroot mstyle merror mpadded mphantom msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mtd'.split(' '));
+const EP_MATT = new Set('display mathvariant stretchy symmetric fence separator largeop movablelimits form minsize maxsize lspace rspace accent accentunder displaystyle scriptlevel linethickness width height depth voffset columnspan rowspan dir'.split(' '));
+function epMathCp(node, out) {
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { out.appendChild(document.createTextNode(n.data)); continue; }
+    if (n.nodeType !== 1) continue; const t = n.localName.toLowerCase();
+    if (/^(annotation|annotation-xml|script|style|maction)$/.test(t)) { if (t === 'maction' && n.firstElementChild) epMathCp({childNodes: [n.firstElementChild]}, out); continue; }
+    if (t === 'semantics') { if (n.firstElementChild) epMathCp({childNodes: [n.firstElementChild]}, out); continue; }   // lo que se pinta; el resto es la misma fórmula en LaTeX
+    const el = document.createElementNS(EP_MNS, EP_MKEEP.has(t) ? t : 'mrow'), mo = s => { const o = document.createElementNS(EP_MNS, 'mo'); o.textContent = s; el.appendChild(o); };
+    for (const a of n.attributes) if (EP_MATT.has(a.name) && /^[\w.%+ -]{1,40}$/.test(a.value)) el.setAttribute(a.name, a.value);
+    if (t === 'mfenced') { const sp = (n.getAttribute('separators') ?? ',').replace(/\s/g, ''), K = [...n.children]; mo((n.getAttribute('open') ?? '(').slice(0, 3)); K.forEach((k, i) => { if (i && sp) mo(sp[Math.min(i - 1, sp.length - 1)]); epMathCp({childNodes: [k]}, el); }); mo((n.getAttribute('close') ?? ')').slice(0, 3)); }
+    else epMathCp(n, el);
+    out.appendChild(el);
+  }
+}
+function epMath(n) {
+  const s = document.createElement('span'), alt = (n.getAttribute('alttext') || epTxt(epTags(n, 'annotation')[0])).trim().slice(0, 1000), box = document.createDocumentFragment(); s.className = 'epmath'; epMathCp({childNodes: [n]}, box);
+  const m = box.firstChild, txt = m.textContent.trim(); if (!txt && !alt) return null;
+  s.setAttribute('role', 'math'); s.setAttribute('aria-label', alt || txt); if (m.getAttribute('display') === 'block' || n.getAttribute('mode') === 'display') { m.setAttribute('display', 'block'); s.classList.add('epmathb'); }
+  s.attachShadow({mode: 'open'}).append(txt ? m : alt); return s;
+}
+function epSvg(n, ctx) {   // un dibujo SVG: como imagen (así no puede ejecutar nada ni pedir nada fuera); la carga epImgs, como las demás
+  const w = n.getAttribute('width') || '', h = n.getAttribute('height') || '', st = n.getAttribute('style') || '';
+  if (!n.firstElementChild || /display\s*:\s*none/i.test(st) || /^0(\D|$)/.test(w)) return null;   // vacío o solo definiciones
+  const c = n.cloneNode(true); for (const x of [...epTags(c, 'script'), ...epTags(c, 'foreignObject')]) x.remove();
+  const k = 'svg:' + ctx.i + '-' + ctx.svg.size; ctx.svg.set(k, new Blob([new XMLSerializer().serializeToString(c)], {type: 'image/svg+xml'}));
+  const im = document.createElement('img'), size = /^[\d.]+(px|pt|em|ex|rem|cm|mm|in|%)?$/, sw = (st.match(/(?:^|;)\s*width\s*:\s*([^;]+)/i) || [])[1]?.trim() || w, va = (st.match(/vertical-align\s*:\s*(-?[\d.]+(?:px|em|ex|pt)|middle|top|bottom)/i) || [])[1];
+  im.dataset.src = k; im.className = 'epsvg'; im.decoding = 'async'; im.alt = (epTxt([...n.children].find(x => x.localName === 'title')) || n.getAttribute('aria-label') || '').slice(0, 300);
+  if (size.test(sw)) im.style.width = /\d$/.test(sw) ? sw + 'px' : sw; if (va) im.style.verticalAlign = va; return im;
+}
 function epClean(node, ctx, out) {
   for (const n of node.childNodes) {
     if (n.nodeType === 3) { out.appendChild(document.createTextNode(n.data)); continue; }
     if (n.nodeType !== 1) continue;
     let t = n.localName.toLowerCase();
-    if (t === 'svg') { const h = epAttr(epTags(n, 'image')[0], 'href'); if (h) out.appendChild(epImg(h, ctx, '')); continue; }   // portadas en SVG: la imagen
+    if (t === 'svg') { const h = epAttr(epTags(n, 'image')[0], 'href'); const x = h ? epImg(h, ctx, '') : epSvg(n, ctx); if (x) out.appendChild(x); continue; }   // portadas en SVG: la imagen
+    if (t === 'math') { const x = epMath(n); if (x) out.appendChild(x); continue; }
     if (EP_SKIP.has(t)) continue;
     t = EP_AS[t] || t;
     if (!EP_KEEP.has(t)) { epClean(n, ctx, out); continue; }   // etiqueta desconocida: solo su contenido
@@ -138,7 +171,7 @@ async function epImgs(gen) {   // las imágenes, de una en una; mientras no haya
   const L = [...$('#epDoc').querySelectorAll('img[data-src]')], cache = new Map(), t0 = performance.now();
   for (const im of L) {
     if (gen !== EP.gen) return; const p = im.dataset.src; im.removeAttribute('data-src');
-    let url = cache.get(p); if (url === undefined) { const b = await EP.bk.z.bytes(p).catch(() => null); if (gen !== EP.gen) return; url = b ? URL.createObjectURL(new Blob([b], {type: epMime(p)})) : ''; if (url) EP.urls.push(url); cache.set(p, url); }
+    let url = cache.get(p); if (url === undefined) { const sv = EP.svg.get(p), b = sv || await EP.bk.z.bytes(p).catch(() => null); if (gen !== EP.gen) return; url = b ? URL.createObjectURL(sv || new Blob([b], {type: epMime(p)})) : ''; if (url) EP.urls.push(url); cache.set(p, url); }
     if (!url) continue; im.src = url; try { await im.decode(); } catch (e) {}
     if (gen !== EP.gen) return; EP.starts = null; if (!EP.moved && EP.anchor && performance.now() - t0 < 20000) epGoLoc(EP.anchor, true);
   }
@@ -194,7 +227,7 @@ const epAnns = () => { const h = epHolders()[0]; return h && Array.isArray(h.ann
 async function epOpen(src, file) {
   epBuild(); if (EP.open) epClose(true); if (VW.open) await vwClose();
   const gen = ++EP.gen, d = $('#ep');
-  Object.assign(EP, {open: true, src, file, bk: null, secs: [], len: [], cum: [], fold: [], pop: null, find: {q: '', hits: [], i: -1}, starts: null, pgs: null, urls: [], moved: false, anchor: null, auto: false});
+  Object.assign(EP, {open: true, src, file, bk: null, secs: [], len: [], cum: [], fold: [], pop: null, find: {q: '', hits: [], i: -1}, starts: null, pgs: null, urls: [], svg: new Map(), moved: false, anchor: null, auto: false});
   ep$('.vwt').textContent = ep$('.vwt').title = epTitle(); $('#epDoc').innerHTML = ''; $('#epLoad').hidden = false; $('#epLoad').textContent = 'Abriendo el EPUB…'; $('#epWhere').textContent = '';
   $('#epQ').value = ''; $('#epQn').textContent = ''; d.classList.remove('find', 'fs', 'conc'); epPopClose(); $('#epSel').hidden = true; ep$('.epnb').hidden = src?.kind !== 'paper';
   EP.side = !!VW.sideNext || !vwMv() && innerWidth > 1100 && vwSideOn() && epAnns().length > 0; if (VW.sideNext) EP.tab = 'ann'; VW.sideNext = false;
@@ -209,7 +242,7 @@ async function epOpen(src, file) {
       let x = new DOMParser().parseFromString(raw, /xhtml|xml/.test(s.type) ? 'application/xhtml+xml' : 'text/html');
       if (x.getElementsByTagName('parsererror').length) x = new DOMParser().parseFromString(raw, 'text/html');
       const sec = document.createElement('section'); sec.className = 'epc'; sec.dataset.i = i;
-      epClean(x.body || epTags(x, 'body')[0] || x.documentElement, {i, dir: epDir(s.path), idx: bk.idx}, sec); sec.normalize(); frag.appendChild(sec); EP.secs.push(sec);
+      epClean(x.body || epTags(x, 'body')[0] || x.documentElement, {i, dir: epDir(s.path), idx: bk.idx, svg: EP.svg}, sec); sec.normalize(); frag.appendChild(sec); EP.secs.push(sec);
     }
     $('#epDoc').appendChild(frag); $('#epLoad').hidden = true;
     EP.len = EP.secs.map(s => s.textContent.length); let c = 0; EP.cum = EP.len.map(n => (c += n) - n); EP.total = Math.max(1, c);
@@ -234,7 +267,8 @@ function epClose(keep) {
   if ($('#dlg').open && D && src?.kind === 'paper' && D.id === src.id) drawD();
   if (syAuto()) sySoon(1500);
 }
-function epDbChanged() { if (!EP.open || !EP.secs.length) return; epDrawAnn(); epBmShow(); if (EP.side) epSideDraw(); if (EP.pop && !epAnns().some(a => a.id === EP.pop)) epPopClose(); }
+function epDbChanged() { if (!EP.open || !EP.secs.length) return; epDrawAnn(); epBmShow(); if (EP.side) epSideDraw(); if (EP.pop && !epAnns().some(a => a.id === EP.pop)) epPopClose();
+  else if (rdFloat(EP) && !EP.cmD) { const t = $('#epCm'); if (t) t.value = epAnns().find(a => a.id === EP.pop).m || ''; if (!$('#epPop').contains(document.activeElement)) epPopOpen(EP.pop); } }
 function epDownload() { const f = EP.file; if (!f) return; const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name || 'libro.epub'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 async function epShare() { const f = EP.file; if (!f) return; try { await navigator.share({files: [new File([f], f.name || 'libro.epub', {type: 'application/epub+zip'})], title: epTitle()}); } catch (e) { if (e.name !== 'AbortError') epDownload(); } }
 const epCanShare = () => { try { return !!navigator.canShare && navigator.canShare({files: [new File([''], 'a.epub', {type: 'application/epub+zip'})]}); } catch (e) { return false; } };
@@ -354,7 +388,7 @@ function epClick(e) {
 function epNotePop(a, i, f) {   // las llamadas a nota: el texto de la nota en una ventanita, sin saltar
   const el = f && document.getElementById('ep' + i + '-' + f), box = el && (el.closest('li, aside, p, div, section') || el), t = box && box !== EP.secs[i] && epTxt(box);
   if (!t || t.length > 1500) return false;
-  const pp = $('#epPop'); EP.pop = null; pp.innerHTML = `<div class="vwpoph"><span class="vwk">Nota</span><button class="vwib" data-onclick="epPopClose()" aria-label="Cerrar">✕</button></div><p class="epnote">${esc(t)}</p><div class="row vwpopb"><button data-onclick="lnEpGo(${i},'${esc(f).replace(/'/g, '')}');epPopClose()">Ir a la nota</button></div>`;
+  const pp = $('#epPop'); if (EP.popS) epPopClose(); EP.pop = null; pp.innerHTML = `<div class="vwpoph"><span class="vwk">Nota</span><button class="vwib" data-onclick="epPopClose()" aria-label="Cerrar">✕</button></div><p class="epnote">${esc(t)}</p><div class="row vwpopb"><button data-onclick="lnEpGo(${i},'${esc(f).replace(/'/g, '')}');epPopClose()">Ir a la nota</button></div>`;
   pp.hidden = false; epPlace(pp, a.getBoundingClientRect()); return true;
 }
 function epPlace(el, r) {   // una ventanita flotante junto a un rectángulo de la pantalla
@@ -376,12 +410,12 @@ function epWrap(sec, a, b, mk) {   // envuelve el texto [a, b) del capítulo en 
 }
 function epUnwrap(sec, cls) { const L = sec.querySelectorAll('mark.' + cls); if (!L.length) return; L.forEach(m => m.replaceWith(...m.childNodes)); sec.normalize(); }
 const epAQ = a => [Math.round(a.q[0]), Math.round(a.q[2])];   // [inicio, fin] de un subrayado del EPUB
-function epDrawAnn() {
+function epDrawAnn(nos) {   // nos: sin repintar el panel (se está escribiendo en él)
   const by = new Map(); for (const a of epAnns()) { if (a.k !== 'hl' || !EP.secs[a.p]) continue; (by.get(a.p) || by.set(a.p, []).get(a.p)).push(a); }
   EP.secs.forEach((sec, i) => { const L = by.get(i); if (!L && !sec.querySelector('mark.eph')) return; const keepF = sec.querySelector('mark.epfh'); if (keepF) epUnwrap(sec, 'epfh'); epUnwrap(sec, 'eph');
-    for (const a of L || []) { const [s, e] = epAQ(a); epWrap(sec, s, e, () => { const m = document.createElement('mark'); m.className = 'eph' + (a.m ? ' cm' : '') + (a.s === 'u' ? ' u' : a.s === 'x' ? ' x' : ''); m.dataset.a = a.id; m.style.setProperty('--c', a.c); if (a.m) m.title = a.m.slice(0, 300); return m; }); }
+    for (const a of L || []) { const [s, e] = epAQ(a); epWrap(sec, s, e, () => { const m = document.createElement('mark'); m.className = 'eph' + (a.m ? ' cm' : '') + (a.s === 'u' ? ' u' : a.s === 'x' ? ' x' : ''); m.dataset.a = a.id; if (EP.pop === a.id) m.classList.add('on'); m.style.setProperty('--c', a.c); if (a.m) m.title = a.m.slice(0, 300); return m; }); }
     if (keepF) epFindMark(); });
-  epCount(); if (EP.side && EP.tab === 'ann') epSideDraw();
+  epCount(); if (EP.side && EP.tab === 'ann' && !nos) epSideDraw();
 }
 function epCount() { const n = epAnns().length, b = $('#epAn'); if (b) b.textContent = n || ''; }
 function epMut(fn, quiet) {   // cambia las anotaciones (en todos sus sitios), lo apunta para deshacer y sincronizar, y repinta
@@ -409,32 +443,37 @@ function epFromSel(ci, comment, style) {   // subraya la selección (si cruza ca
   getSelection().removeAllRanges(); $('#epSel').hidden = true; if (!add.length) return;
   epMut(l => l.push(...add)); if (comment) setTimeout(() => epPopOpen(add[add.length - 1].id, true), 30);
 }
-function epColor(i) { if (EP.pop) { epUpd(EP.pop, {c: VW_COLORS[i][0]}); if (annColOnly()) return; EP.color = i; epColorShow(); return; } EP.color = i; epColorShow(); if (epSelRange()) epFromSel(i); }
+function epColor(i) { if (rdFloat(EP)) { epUpd(EP.pop, {c: VW_COLORS[i][0]}); if (annColOnly()) return; EP.color = i; epColorShow(); return; } EP.color = i; epColorShow(); if (epSelRange()) epFromSel(i); }
 function epColorShow() { document.querySelectorAll('#ep .vwtb .vwc').forEach(b => b.classList.toggle('on', +b.dataset.c === EP.color)); }
 function epSelColor(i) { EP.color = i; epColorShow(); epFromSel(i); }
 function epSelNote() { epFromSel(EP.color, true); }
-async function epSelCopy() { const r = epSelRange(); if (!r) return; await clipText(r.toString().replace(/\s+/g, ' ').trim(), $('#ep')); getSelection().removeAllRanges(); $('#epSel').hidden = true; toast('Texto copiado.', [], 1500); }
+async function epSelCopy() { const r = epSelRange(); if (!r) return; const ok = await clipText(r.toString().replace(/\s+/g, ' ').trim(), $('#ep')); getSelection().removeAllRanges(); $('#epSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
 const epUpd = (id, o, quiet) => epMut(l => { const a = l.find(x => x.id === id); if (a) Object.assign(a, o, {up: vwNow()}); }, quiet);
 function epUndo() { epSaveComment(); getSelection().removeAllRanges(); undo(); }
-function epPopOpen(id, focus) {
-  const a = epAnns().find(x => x.id === id), pp = $('#epPop'); if (!a || !pp) return; epSaveComment(); EP.pop = id;
-  pp.innerHTML = `<div class="vwpoph"><span class="vwk">🖍 Subrayado · cap. ${a.p + 1}${annLbl(a.c) ? ' · ' + esc(annLbl(a.c)) : ''}</span><span class="vwcs">${VW_COLORS.map(([c, t], i) => `<button class="vwc${a.c === c ? ' on' : ''}" style="--c:${c}" title="${t}" aria-label="${t}" data-onclick="epPopColor(${i})"></button>`).join('')}</span><button class="vwib" data-onclick="epPopClose()" aria-label="Cerrar">✕</button></div>
-    ${a.t ? `<blockquote class="vwq">${esc(a.t)}</blockquote>` : ''}<textarea id="epCm" placeholder="Comentario…" data-oninput="epCmIn()">${esc(a.m || '')}</textarea>
-    <div class="row vwpopb">${lnStyRow(a, 'epPopStyle')}<button data-onclick="epPopCopy()">📋 Copiar</button>${EP.src?.kind === 'paper' && a.t ? '<button class="pri" data-onclick="copyAsCite(\'ep\')" title="Copiar el texto entre comillas con su cita y capítulo, en el formato de Configuración → Notas y citas (tecla Q)">❝ Con su cita</button>' : ''}${EP.src?.kind === 'paper' ? '<button data-onclick="epToNote()" title="Añade el texto y el comentario a las notas del paper">📝 A las notas</button>' : ''}<button class="danger" data-onclick="epPopDel()">🗑 Borrar</button></div>`;
-  pp.hidden = false; const m = $('#epDoc').querySelector(`mark[data-a="${id}"]`); if (m) { epShow(m); epPlace(pp, m.getBoundingClientRect()); } else { pp.style.left = '50%'; pp.style.top = '30%'; }
+function epPopOpen(id, focus, side) {   // el menú de un subrayado (rdMenu, en js/visor-comun.js): en la ventanita o, con side, desplegado en su fila del panel
+  const a = epAnns().find(x => x.id === id), pp = $('#epPop'); if (!a || !pp) return; epSaveComment();
+  const was = EP.popS, ls = EP.side && EP.tab === 'ann'; EP.pop = id; EP.popS = !!side && ls;
+  if (EP.popS) { pp.hidden = true; pp.innerHTML = ''; epSideDraw(); rdSee(EP); }
+  else { if (was && ls) epSideDraw(); pp.innerHTML = rdMenu(EP, a); pp.hidden = false; rdCite(EP); const m = epMark(id); if (m) epShow(m); epPopPlace(); if (ls) { rdRowOn(EP); rdSee(EP); } }
   document.querySelectorAll('#ep mark.eph.on').forEach(x => x.classList.remove('on')); document.querySelectorAll(`#ep mark[data-a="${id}"]`).forEach(x => x.classList.add('on'));
-  if (focus) $('#epCm').focus({preventScroll: true}); if (EP.side && EP.tab === 'ann') epSideDraw();
+  if (focus) $('#epCm').focus({preventScroll: true});
 }
-function epPopClose() { epSaveComment(); EP.pop = null; const pp = $('#epPop'); if (pp) pp.hidden = true; document.querySelectorAll('#ep mark.eph.on').forEach(x => x.classList.remove('on')); }
-function epCmIn() { clearTimeout(EP.cmT); EP.cmT = setTimeout(epSaveComment, 700); }
+const epMark = id => $('#epDoc').querySelector(`mark[data-a="${id}"]`);
+function epPopPlace() { if (EP.popS) return; const pp = $('#epPop'), m = epMark(EP.pop); if (m) epPlace(pp, m.getBoundingClientRect()); else { pp.style.left = '50%'; pp.style.top = '30%'; } }
+function epPopClose() {
+  epSaveComment(); const was = EP.popS; EP.pop = null; EP.popS = false; const pp = $('#epPop'); if (pp) pp.hidden = true; document.querySelectorAll('#ep mark.eph.on').forEach(x => x.classList.remove('on'));
+  if (was) rdUned(EP); if (was && EP.open && EP.side && EP.tab === 'ann') epSideDraw(); else rdRowOn(EP);
+}
+function epUnf(id) { EP.popS && EP.pop === id ? epPopClose() : epPopOpen(id, false, true); }   // la flecha de una fila del panel
+function epCmIn() { clearTimeout(EP.cmT); EP.cmD = true; EP.cmT = setTimeout(epSaveComment, 700); }
 function epSaveComment() {
-  clearTimeout(EP.cmT); const ta = $('#epCm'); if (!ta || !EP.pop || $('#epPop').hidden) return; const a = epAnns().find(x => x.id === EP.pop), v = ta.value.trim();
+  clearTimeout(EP.cmT); EP.cmD = false; if (typeof citarFlush === 'function') citarFlush(); const ta = $('#epCm'); if (!ta || !EP.pop || $('#epPop').hidden && !EP.popS) return; const a = epAnns().find(x => x.id === EP.pop), v = ta.value.trim();
   if (!a || (a.m || '') === v) return;
-  epMut(l => { const x = l.find(y => y.id === a.id); if (x) { if (v) x.m = v; else delete x.m; x.up = vwNow(); } }, true); epDrawAnn();
+  epMut(l => { const x = l.find(y => y.id === a.id); if (x) { if (v) x.m = v; else delete x.m; x.up = vwNow(); } }, true); epDrawAnn(EP.popS);
 }
-function epPopColor(i) { const id = EP.pop; if (!annColOnly()) { EP.color = i; epColorShow(); } epUpd(id, {c: VW_COLORS[i][0]}); epPopOpen(id); }
-async function epPopDel() { const id = EP.pop; if (!id) return; EP.pop = null; $('#epPop').hidden = true; epMut(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }); toast('Subrayado borrado.', [{t: 'Deshacer', fn: () => undo()}], 4000); }
-async function epPopCopy() { const a = epAnns().find(x => x.id === EP.pop); if (a?.t) { await clipText(a.t, $('#ep')); toast('Texto copiado.', [], 1500); } }
+function epPopColor(i) { const id = EP.pop; if (!annColOnly()) { EP.color = i; epColorShow(); } epSaveComment(); epUpd(id, {c: VW_COLORS[i][0]}); if (!EP.popS) epPopOpen(id); }
+async function epPopDel() { const id = EP.pop; if (!id) return; EP.pop = null; EP.popS = false; $('#epPop').hidden = true; epMut(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }); toast('Subrayado borrado.', [{t: 'Deshacer', fn: () => undo()}], 4000); }
+async function epPopCopy() { const a = epAnns().find(x => x.id === EP.pop); if (a?.t) copyOk(await clipText(a.t, $('#ep')), 'Texto copiado.'); }
 function epToNote() {
   epSaveComment(); const a = epAnns().find(x => x.id === EP.pop), s = EP.src, p = s?.kind === 'paper' ? (D && D.id === s.id && $('#dlg').open ? D : db.papers.find(x => x.id === s.id)) : null; if (!a || !p) return;
   const note = {id: uid(), sectionId: p.sectionIds?.[0] || '', content: [a.t ? `«${a.t}» (cap. ${a.p + 1})` : `(cap. ${a.p + 1})`, a.m].filter(Boolean).join('\n\n')};
@@ -447,12 +486,12 @@ function epPanel(t) { if (EP.side && EP.tab === t) { EP.side = false; return epS
 function epTab(t) { EP.tab = t; epSideShow(); }
 function epSideClose() { EP.side = false; try { localStorage.setItem('gp-vw-side', '0'); } catch (e) {} epSideShow(); }
 function epSideShow() {
-  const s = $('#epSide'); if (!s) return; s.hidden = !EP.side; $('#ep').classList.toggle('side', EP.side);
+  const s = $('#epSide'); if (!s) return; if (!EP.side && EP.popS) epPopClose(); s.hidden = !EP.side; $('#ep').classList.toggle('side', EP.side);
   ep$('.vwsb')?.classList.toggle('on', EP.side && EP.tab === 'ann'); ep$('.eptc')?.classList.toggle('on', EP.side && EP.tab === 'toc'); if (EP.side) epSideDraw();
   if (EP.paged && EP.secs.length) requestAnimationFrame(() => { const a = EP.anchor; epLayout(); if (a) epGoLoc(a, true); });
 }
 function epSideDraw() {
-  const s = $('#epSide'), t = EP.tab;
+  const s = $('#epSide'), t = EP.tab; if (EP.popS) { if (t !== 'ann') epPopClose(); else if (EP.cmD) epSaveComment(); }
   const tabs = [['ann', '💬 Anotaciones'], ...(vfOn('toc') ? [['toc', '📑 Índice']] : []), ...(vfOn('refs') ? [['refs', '📚 Referencias']] : []), ...((EP.find.hits.length || t === 'find') && vfOn('findL') ? [['find', `🔍 ${EP.find.hits.length || ''}`]] : [])];   // resultados de la búsqueda
   const head = `<div class="vwst"><div class="vwstt" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? 'on' : ''}${k === 'find' ? ' lntab' : ''}" data-onclick="epTab('${k}')">${n}</button>`).join('')}</div><button class="vwib" data-onclick="epSideClose()" aria-label="Cerrar el panel">✕</button></div>`;
   if (t === 'find') return lnEpFindDraw(s, head);
@@ -463,25 +502,26 @@ function epSideDraw() {
       : EP.secs.map((_, i) => `<li><button class="vwtl${i === cur ? ' on' : ''}" style="--d:0" data-onclick="epGoSide(${i})"><span>Capítulo ${i + 1}</span></button></li>`).join('')}</ul></div>`;
     return s.querySelector('.vwtl.on')?.scrollIntoView({block: 'center'});
   }
-  const all = annSorted(epAnns()), f = EP.filt || '', L = all.filter(a => !f || (f === 'cm' ? a.m : a.c === f));
-  s.innerHTML = `${head}<div class="vwsh"><b>${all.length ? `${all.length} ${all.length === 1 ? 'subrayado' : 'subrayados'}` : 'Anotaciones'}</b></div>
+  const all = annSorted(epAnns()), f = EP.filt || '', L = all.filter(a => !f || (f === 'cm' ? a.m : a.c === f) || EP.popS && a.id === EP.pop), P = epPaperOf();
+  const foc = rdKeep(s, 'ann ' + f, () => { s.innerHTML = `${head}<div class="vwsh"><b>${all.length ? `${all.length} ${all.length === 1 ? 'subrayado' : 'subrayados'}` : 'Anotaciones'}</b></div>
     ${all.length ? `<div class="vwsf"><button class="${f ? '' : 'on'}" data-onclick="epFilt('')">Todas</button>${annFiltChips(all, f, 'epFilt')}<button class="${f === 'cm' ? 'on' : ''}" data-onclick="epFilt('cm')" title="Solo las que tienen comentario">💬</button></div>` : ''}
-    <div class="vwsl">${L.length ? L.map(a => `<button class="vwi${EP.pop === a.id ? ' on' : ''}" style="--c:${a.c}" data-onclick="epPick('${a.id}')"><small>cap. ${a.p + 1}${epChTitle(a.p) ? ' · ' + esc(shortTxt(epChTitle(a.p)).slice(0, 60)) : ''}</small>${a.t ? `<span class="vwit">${esc(a.t.length > 220 ? a.t.slice(0, 220) + '…' : a.t)}</span>` : ''}${a.m ? `<span class="vwim">💬 ${esc(a.m.length > 300 ? a.m.slice(0, 300) + '…' : a.m)}</span>` : ''}</button>`).join('')
+    <div class="vwsl">${L.length ? L.map(a => rdItem(EP, a, P)).join('')
       : `<p class="empty">${all.length ? 'Ninguna con este filtro.' : 'Aún no hay subrayados. Selecciona texto y elige un color.'}</p>`}</div>
-    ${all.length ? `<div class="vwsx vwexp"><small>${f ? 'Las del filtro' : 'Todas'}:</small><button data-onclick="epExpCopy()" title="Copiar al portapapeles">📋 Copiar</button>${EP.src?.kind === 'paper' ? `<button data-onclick="epExpNotes()" title="${f ? 'Añadirlas como nota nueva del paper' : 'Una nota «Anotaciones del EPUB» en el paper: si ya existe, se actualiza'}">📝 A las notas</button>` : ''}<button data-onclick="epExpMd()" title="Descargar como resumen en Markdown">⬇ .md</button></div>` : ''}`;
+    ${all.length ? `<div class="vwsx vwexp"><small>${f ? 'Las del filtro' : 'Todas'}:</small><button data-onclick="epExpCopy()" title="Copiar al portapapeles">📋 Copiar</button>${EP.src?.kind === 'paper' ? `<button data-onclick="epExpNotes()" title="${f ? 'Añadirlas como nota nueva del paper' : 'Una nota «Anotaciones del EPUB» en el paper: si ya existe, se actualiza'}">📝 A las notas</button>` : ''}<button data-onclick="epExpMd()" title="Descargar como resumen en Markdown">⬇ .md</button></div>` : ''}`; });
+  if (EP.popS) rdCite(EP); foc();
 }
-function epFilt(f) { EP.filt = f; epSideDraw(); }
-function epPick(id) { if (vwMv()) epSideClose(); epPopOpen(id); }
+function epFilt(f) { if (EP.popS) epPopClose(); EP.filt = f; epSideDraw(); }
+function epPick(id) { if (vwMv()) { epSideClose(); return epPopOpen(id); } const m = epMark(id); if (m) epShow(m); epPopOpen(id, false, true); }   // al pulsar una fila: a su sitio, y el menú en el panel (en el móvil, que tapa el texto, en la ventanita)
 function epTocGo(k) { const x = EP.bk?.toc[k]; if (!x) return; if (vwMv()) epSideClose(); lnEpGo(x.i, x.frag); }
 function epGoSide(i) { if (vwMv()) epSideClose(); epGoLoc({i, f: 0}); }
 function epTocCur() { const s = $('#epSide'); if (!EP.side || EP.tab !== 'toc' || !s) return; const cur = epLoc().i, L = EP.bk?.toc || [];
   s.querySelectorAll('.vwtl').forEach((b, k) => b.classList.toggle('on', L.length ? L[k]?.i === cur : k === cur)); }
-const epExpList = () => { const f = EP.filt || ''; return epAnns().filter(a => !f || (f === 'cm' ? a.m : a.c === f)); };
+const epExpList = () => { epSaveComment(); const f = EP.filt || ''; return epAnns().map(a => rdFull(EP, a)).filter(a => !f || (f === 'cm' ? a.m : a.c === f)); };
 const epPaperOf = () => EP.src?.kind === 'paper' ? db.papers.find(p => p.id === EP.src.id) : null;
-async function epExpCopy() { const L = epExpList(); if (!L.length) return; await annCopy(annText(epPaperOf(), L, undefined, true)); toast(`${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'}.`, [], 2000); }
+async function epExpCopy() { const L = epExpList(); if (!L.length) return; copyOk(await annCopy(annText(epPaperOf(), L, undefined, true)), `${L.length} ${L.length === 1 ? 'anotación copiada' : 'anotaciones copiadas'}.`, 2000); }
 function epExpNotes() {
   const P = epPaperOf(), L = epExpList(); if (!P || !L.length) return;
-  if (!EP.filt) { if (annNoteSet(P, EP.src.n || 1, epAnns())) { P.modified = vwNow(); logChange(P, 'Anotaciones del EPUB a las notas'); markDirty(); } return toast('Nota «Anotaciones del EPUB» al día en el paper.', [{t: 'Deshacer', fn: undo}], 4000); }
+  if (!EP.filt) { if (annNoteSet(P, EP.src.n || 1, L)) { P.modified = vwNow(); logChange(P, 'Anotaciones del EPUB a las notas'); markDirty(); } return toast('Nota «Anotaciones del EPUB» al día en el paper.', [{t: 'Deshacer', fn: undo}], 4000); }
   P.notes.push({id: uid(), sectionId: P.sectionIds?.[0] || db.sections[0]?.id || '', content: annText(P, L, undefined, true)}); P.modified = vwNow(); logChange(P, 'Anotaciones del EPUB a las notas'); markDirty();
   toast('Añadidas como nota nueva del paper.', [{t: 'Deshacer', fn: undo}], 4000);
 }
@@ -539,7 +579,7 @@ function epBmClear() { rdBmClear(epBms().length, epBmSet); }
 function epBmMenu() {
   const L = epBms();
   epMenu(EP.menuR, `<button data-keep data-onclick="epMoreBack()">‹ Volver</button><hr><button data-onclick="epBmToggle()">${epBmHere().length ? '🔖 Quitar el marcador de aquí' : '🔖 Marcar este punto'} <small class="vwsub">B</small></button>
-    <button data-onclick="epBmStep(-1)" ${L.length ? '' : 'disabled'}>⬆ Marcador anterior <small class="vwsub">[</small></button><button data-onclick="epBmStep(1)" ${L.length ? '' : 'disabled'}>⬇ Marcador siguiente <small class="vwsub">]</small></button>
+    <button data-onclick="epBmStep(-1)" ${L.length ? '' : 'disabled'}>⤒ Marcador anterior <small class="vwsub">[</small></button><button data-onclick="epBmStep(1)" ${L.length ? '' : 'disabled'}>⤓ Marcador siguiente <small class="vwsub">]</small></button>
     ${L.length ? `<hr><div class="ctxh">${L.length} ${L.length === 1 ? 'marcador' : 'marcadores'}</div><div class="vwbml">${L.map(v => { const l = epBmLoc(v); return `<button data-onclick="epBmGo(${v})">🔖 Cap. ${l.i + 1}${epChTitle(l.i) ? ' · ' + esc(shortTxt(epChTitle(l.i)).slice(0, 50)) : ''} <small class="vwsub">${Math.round(l.f * 100)} %</small></button>`; }).join('')}</div><hr><button class="danger" data-onclick="epBmClear()">Quitar todos</button>` : '<div class="vwhint">Aún no hay marcadores.</div>'}`);
 }
 
@@ -583,10 +623,9 @@ function epAutoTick(t) {   // la velocidad va en líneas: con letra más grande,
 
 /* ---- Menús, pantalla completa, teclado ---- */
 function epMenu(r, html) {
-  let m = $('#epMenu'); if (!m) { m = document.createElement('div'); m.id = 'epMenu'; m.className = 'vwfloat vwmenu'; $('#ep').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); }
+  let m = $('#epMenu'); if (!m) { m = document.createElement('div'); m.id = 'epMenu'; m.className = 'vwfloat vwmenu'; $('#ep').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }
   m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; r ||= EP.menuR = menuAnchor('#epMoreB'); m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';
-  setTimeout(() => document.addEventListener('pointerdown', ev => { if (!m.contains(ev.target)) m.hidden = true; }, {once: true, capture: true}));
 }
 function epMore(e) {
   e?.stopPropagation?.(); if (e?.currentTarget) EP.menuR = e.currentTarget.getBoundingClientRect(); const s = epSet(), P = epPaperOf();
@@ -594,7 +633,7 @@ function epMore(e) {
   epMenu(EP.menuR, `<button data-keep data-onclick="epReadMenu()">📖 Modo de lectura <small class="vwsub">${mode} ›</small></button><button data-keep data-onclick="epTypoMenu()">Aa Texto y colores <small class="vwsub">›</small></button>${vfH('bm', `<button data-keep data-onclick="epBmMenu()">🔖 Marcadores <small class="vwsub">${epBms().length || 'ninguno'} ›</small></button>`)}<button data-keep data-onclick="epCfgMenu()">⚙ Ajustes del visor <small class="vwsub">›</small></button>
     <hr>${epCanShare() ? '<button data-onclick="epShare()">📲 Abrir en otra app…</button>' : ''}<button data-onclick="epDownload()">⬇ Descargar el EPUB</button>
     ${P && !$('#dlg').open ? '<button data-onclick="epFicha()">📝 Ficha del paper</button>' : ''}${EP.src?.kind === 'inbox' ? '<button data-onclick="epCite()">＋ Crear la cita de este EPUB</button>' : ''}
-    ${vfH('cmdk', `<hr><button data-onclick="cmdOpen(true)">🔎 Buscar una orden… <small class="vwsub">${esc(db.settings.shortcuts.palette || '')}</small></button>`)}
+    ${vfH('cmdk', `<hr><button data-onclick="cmdOpen(true)">🔎 Buscar una orden… <small class="vwsub">${esc(scTxt(db.settings.shortcuts.palette))}</small></button>`)}
     ${EP.bk ? `<hr><div class="vwhint">${esc(EP.bk.meta.title || '')}${EP.bk.meta.authors.length ? ' · ' + esc(EP.bk.meta.authors.slice(0, 3).join('; ')) : ''}${EP.bk.meta.year ? ' · ' + esc(EP.bk.meta.year) : ''} · ${EP.secs.length} ${EP.secs.length === 1 ? 'capítulo' : 'capítulos'}</div>` : ''}`);
 }
 function epMoreBack() { epMore(); }
@@ -602,7 +641,7 @@ function epCfgMenu() { epMenu(EP.menuR, vwCfgHtml(true)); }
 function epReadMenu() {
   const s = epSet(), o = (on, fn, t, k) => `<button data-onclick="${fn}">${tick(on)}${t}${k ? ` <small class="vwsub">${k}</small>` : ''}</button>`;
   epMenu(EP.menuR, `<button data-keep data-onclick="epMoreBack()">‹ Volver</button><hr>
-    ${o(!EP.auto && s.mode === 'scroll', "epMode('scroll')", '↕ Seguido (desplazar)', '')}${vfOn('flip') ? o(!EP.auto && s.mode === 'page' && !s.two, "epMode('page')", '📄 Página a página, con toques', 'P') : ''}${vfOn('two') ? o(!EP.auto && s.mode === 'page' && s.two, "epMode('two')", '📖 Doble página', 'D') : ''}
+    ${o(!EP.auto && s.mode === 'scroll', "epMode('scroll')", '↕ Seguido (desplazar)', '')}${vfOn('flip') ? o(!EP.auto && s.mode === 'page' && !s.two, "epMode('page')", '👆 Página a página, con toques', 'P') : ''}${vfOn('two') ? o(!EP.auto && s.mode === 'page' && s.two, "epMode('two')", '📖 Doble página', 'D') : ''}
     ${!EP.auto && s.mode === 'page' && s.two ? `${o(!s.one, "epSetPut('one',false)", '⏩ Pasar de dos en dos', '')}${o(s.one, "epSetPut('one',true)", '↪ Pasar de una en una (la derecha pasa a la izquierda)', '')}` : ''}
     ${!EP.auto && s.mode === 'page' ? pzBtn(true) : ''}
     ${vfOn('flip') || vfOn('two') ? `<div class="vwhint">Página a página: toca la página${vfOn('zonas') ? ' (👆 Zonas para pasar)' : ''}, desliza o usa ← → para pasar.${vfOn('two') ? ' La doble página necesita una pantalla ancha.' : ''}</div>` : ''}
@@ -624,7 +663,7 @@ function epEsc() {
   if ($('#citCard')) return citarClose();
   if (lnShown()) return lnClose(); if ($('#lcCard') && !$('#lcCard').hidden) return lcHide();
   if (SAY.on && SAY.ep) return sayStop();
-  if (!$('#epPop').hidden) return epPopClose();
+  if (!$('#epPop').hidden || EP.popS) return epPopClose();
   if (!$('#epSel').hidden) { getSelection().removeAllRanges(); $('#epSel').hidden = true; return; }
   if (EP.findOpen) return epFindToggle(false);
   if (EP.fs) return epFs(false);

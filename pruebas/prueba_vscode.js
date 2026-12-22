@@ -16,6 +16,7 @@ fs.writeFileSync(path.join(tmp, 'refs.bib'), `@article{garcia2021memoria,
 @misc{oms2020, author = {{Organización Mundial de la Salud}}, title = "Informe", year = {2020}}
 `);
 fs.writeFileSync(path.join(tmp, 'Tesis.docx'), 'x');
+let IDI = 'auto';   // Ajustes → GPaper → Idioma
 const REG = {cmd: {}, comp: null, hover: null, diag: {}}, OUT = {edits: [], files: {}, info: []}, Q = {pick: [], input: []};
 class Range { constructor(a, b, c, d) { Object.assign(this, {a, b, c, d}); } }
 const Uri = {file: p => ({fsPath: p, path: p}), joinPath: (u, ...x) => { const p = path.join(u.fsPath, ...x); return {fsPath: p, path: p}; }};
@@ -26,7 +27,7 @@ const vscode = {
   workspace: {
     findFiles: async glob => { const ext = glob.split('/').pop().replace(/^\*/, ''); return fs.readdirSync(tmp).filter(f => f.endsWith(ext)).map(f => Uri.file(path.join(tmp, f))); },
     fs: {readFile: async u => fs.readFileSync(u.fsPath), writeFile: async (u, b) => { fs.writeFileSync(u.fsPath, b); OUT.files[path.basename(u.fsPath)] = String(b); }, stat: async u => fs.statSync(u.fsPath)},
-    getConfiguration: () => ({get: k => k === 'archivosBib' ? [] : true}), asRelativePath: u => path.basename(u.fsPath),
+    getConfiguration: () => ({get: k => k === 'archivosBib' ? [] : k === 'idioma' ? IDI : true}), asRelativePath: u => path.basename(u.fsPath),
     createFileSystemWatcher: () => ({onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {}}), onDidChangeConfiguration: () => ({dispose() {}}),
     textDocuments: [], onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidCloseTextDocument: () => ({})},
   languages: {createDiagnosticCollection: () => ({set: (u, d) => { REG.diag[u] = d; }, delete() {}, dispose() {}}), registerCompletionItemProvider: (s, p) => (REG.comp = p, {}), registerHoverProvider: (s, p) => (REG.hover = p, {})},
@@ -148,6 +149,16 @@ const doc = line => ({lineAt: () => ({text: line}), getWordRangeAtPosition: (p, 
   const VJ = JSON.parse(fs.readFileSync(path.join(root, 'versiones.json'))), PV = JSON.parse(fs.readFileSync(path.join(root, 'typst/vscode/package.json'))).version;
   eq('versiones.json, package.json, el manifiesto y empaquetar.py dicen lo mismo', [VJ.vscode, fs.readFileSync(path.join(root, 'typst/vscode/extension.vsixmanifest'), 'utf8').includes(`Version="${PV}"`), VJ.extension], [PV, true, /VERSION = '([\d.]+)'/.exec(fs.readFileSync(path.join(root, 'navegador/empaquetar.py'), 'utf8'))[1]]);
   eq('masNueva', [T.masNueva('0.10.0', '0.9.9'), T.masNueva('0.4.0', '0.4.0')], [true, false]);
+  // ---- v0.5.0: en inglés
+  const TX = require(path.join(root, 'typst/vscode/textos.js'));
+  eq('idioma automático: el de VS Code (español, catalán, gallego y euskera, en español)', ['es', 'es-MX', 'ca', 'en', 'fr', undefined].map(l => { vscode.env = {...vscode.env, language: l}; return TX.ingles(); }), [false, false, false, true, true, false]);
+  vscode.env.language = 'en'; IDI = 'es'; eq('el ajuste manda sobre VS Code', [TX.ingles(), T.etq(T.refs().get('garcia2021memoria'))], [false, 'García y López (2021)']);
+  vscode.env.language = 'es'; IDI = 'en'; eq('en inglés: etiquetas', [T.etq(T.refs().get('garcia2021memoria')), T.etq({})], ['García and López (2021)', 'No author (n.d.)']);
+  eq('en inglés: revisar', T.repasa('Ver @wolf2018lectura y @garcia2021memoria.').map(x => x.m), ['Wolf (2018) has been retracted.', 'García and López (2021): APA 7 needs volume.']);
+  eq('en inglés: el documento no cambia de idioma (citado en…)', T.textoSegunda({w: 'OMS', y: ''}), 'OMS (s. f.), citado en ');
+  eq('en inglés: main.typ con los comentarios en inglés y el mismo código', [/^\/\/ Your Word document/.test(T.mainTyp('T.docx', 'tesis')), T.mainTyp('T.docx', 'tesis').includes('#docx(doc, bib: read("refs.bib"))'), /Tu documento|si tu Word/.test(T.mainTyp('T.docx', 'tesis'))], [true, true, false]);
+  E3 = en('Hello', 'typst', 2); await REG.cmd['gpapers.editarCita'](); eq('en inglés: avisos', OUT.info.at(-1), 'Put the cursor on a citation.');
+  let PH = []; Q.pick.push((items, o) => { PH = [o.placeHolder, items[0].label]; }); E3.document.t = '#referencias(read("refs.bib"), claves: ("oms2020",), title: [Uno])'; await REG.cmd['gpapers.destino'](); eq('en inglés: menús', PH, ['New citations go to…', 'According to each list']);
   fs.rmSync(tmp, {recursive: true});
   console.log(`${n - fail}/${n} pruebas bien`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('ERROR', e); process.exit(1); });

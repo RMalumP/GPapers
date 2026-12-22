@@ -18,6 +18,7 @@ jobs:
       - run: node pruebas/prueba_citas_motor.js .
       - run: node pruebas/prueba_eventos.js .
       - run: node pruebas/prueba_vscode.js .
+      - run: node pruebas/prueba_ingles.js .
   # La extensión del navegador (navegador/): se empaqueta y se prueba en Chromium con Google, Drive y las revistas simulados.
   extension:
     runs-on: ubuntu-latest
@@ -36,6 +37,7 @@ jobs:
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node pruebas/prueba_extension.js
       - run: node pruebas/prueba_extension_local.js
+      - run: node pruebas/prueba_extension_ingles.js
   # Todas las pruebas de navegador (pruebas/prueba_*.py), repartidas en 3 grupos: una prueba nueva entra sola, sin tocar este archivo.
   # Chromium se guarda en caché entre ejecuciones (solo se descarga si cambia la versión de Playwright).
   navegador:

@@ -35,7 +35,10 @@ def drive(route, req):
         return ok({'files': [meta(i) for i in STORE if sub in STORE[i]['name']]})
     if m == 'GET' and p == '/drive/v3/about': return ok({'user': {'emailAddress': 'yo@example.com'}})
     if m == 'GET' and p.startswith('/drive/v3/files/') and 'alt' not in q:   # metadatos (carpeta «GPapers» del Drive normal)
-        i = p.split('/')[-1]; return ok({'id': i, 'trashed': False, 'parents': STORE[i].get('parents') or []}) if i in STORE else route.fulfill(status=404, headers=CORS, body='{}')
+        i = p.split('/')[-1]; return ok({**meta(i), 'trashed': False, 'parents': STORE[i].get('parents') or []}) if i in STORE else route.fulfill(status=404, headers=CORS, body='{}')
+    if m == 'PATCH' and p.startswith('/drive/v3/files/') and p.split('/')[-1] in STORE:   # cambiar el nombre o mover de carpeta
+        i = p.split('/')[-1]; STORE[i].update({k: v for k, v in json.loads(req.post_data or '{}').items() if k == 'name'})
+        STORE[i]['parents'] = [x for x in STORE[i].get('parents') or [] if x not in q.get('removeParents', [])] + q.get('addParents', []); return ok({'id': i})
     if m == 'POST' and p == '/drive/v3/files':   # crear una carpeta (Drive normal)
         md = json.loads(req.post_data or '{}'); i = 'f%d' % next(SEQ); STORE[i] = {'name': md['name'], 'content': '', 'parents': md.get('parents', ['root']), 'mt': now(), 'mime': md.get('mimeType')}; CALLS.append(('POST-carpeta', md['name'])); return ok({'id': i})
     if m == 'GET' and p.startswith('/drive/v3/files/'):

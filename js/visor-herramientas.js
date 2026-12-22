@@ -382,7 +382,7 @@ async function vxAcr() {
 }
 function vxAcrFind(q) { const a = VX.acr; vxPopClose('vxAcrPop'); if (!a) return; if (LN.findQ !== norm(q || a.A)) { lnPush(); LN.findQ = norm(q || a.A); } vwFindToggle(true); $('#vwQ').value = q || a.A; vwFind(1); }
 function vxAcrGo() { const a = VX.acr; if (!a?.d) return; vxAcrFind(a.d[0].split(' ').slice(0, 6).join(' ')); }
-async function vxAcrCopy() { const a = VX.acr; if (!a?.d) return; await clipText(`${a.A}: ${a.d[0]}`, $('#vw')); toast('Copiado.', [], 1200); }
+async function vxAcrCopy() { const a = VX.acr; if (!a?.d) return; copyOk(await clipText(`${a.A}: ${a.d[0]}`, $('#vw')), 'Copiado.', 1200); }
 function vxPop(id) { let pp = $('#' + id); if (pp) return pp; pp = document.createElement('div'); pp.id = id; pp.className = 'vwfloat vwpop lnpop'; pp.hidden = true; $('#vw').append(pp); return pp; }
 function vxPopClose(id) { const pp = $('#' + id); if (pp) pp.hidden = true; }
 document.addEventListener('pointerdown', e => { const pp = $('#vxAcrPop'); if (pp && !pp.hidden && !pp.contains(e.target) && !e.target.closest?.('#vwSel')) pp.hidden = true; }, true);

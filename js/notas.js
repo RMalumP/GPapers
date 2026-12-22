@@ -218,7 +218,7 @@ function detReset(st, w) { const o = ex(); for (const x of styOptsOf(st, o)) o[x
 const DET_OPEN = new Set();   // estilos con los detalles abiertos en la pestaña Cita
 function detTog(k) { setHas(DET_OPEN, k, !DET_OPEN.has(k)); drawD(); }
 function citeOpt(k, v) { CFG_OPEN.add('citeopt'); ex()[k] = v; foldSnap(); dirty = true; touch(); drawD(); }   // mismo ajuste que en Exportar (sin pasos de deshacer)
-const tplText = (t, p = D) => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString('es-ES')).replace(/\{paper\}/g, p?.title || '');
+const tplText = (t, p = D) => t.text.replace(/\{fecha\}/g, new Date().toLocaleDateString(uiLoc())).replace(/\{paper\}/g, p?.title || '');
 function tplMenu(e, key) {
   ctxShow(e, '<div class="ctxh">Insertar plantilla</div>' + (db.settings.templates.map(t => `<button data-onclick="tplInsert('${key}','${t.id}')">${esc(t.name)}</button>`).join('') || '<div class="ctxh">No hay plantillas (créalas en Configuración)</div>'));
 }
@@ -280,7 +280,7 @@ const tplUI = () => `<div class="sct"><small>({fecha} y {paper} se sustituyen al
 function setTpl(id, k, v) { const t = db.settings.templates.find(x => x.id === id); if (t) { t[k] = v; markDirty(); } }
 function addTpl() { db.settings.templates.push({id: uid(), name: 'Nueva plantilla', text: ''}); markDirty(); drawCfg(); }
 async function delTpl(id) { if (!await askOk('¿Borrar esta plantilla?', {ok: 'Borrar', danger: 1})) return; db.settings.templates = db.settings.templates.filter(x => x.id !== id); markDirty(); drawCfg(); }
-async function resetTpl() { if (!await askOk('Se restablecerán las plantillas de serie y se perderán las que hayas creado o modificado. ¿Continuar?')) return; db.settings.templates = TPL_DEF.map(t => ({...t})); markDirty(); drawCfg(); }
+async function resetTpl() { if (!await askOk('Se restablecerán las plantillas de serie y se perderán las que hayas creado o modificado. ¿Continuar?', {ok: 'Restablecer plantillas', danger: true})) return; db.settings.templates = TPL_DEF.map(t => ({...t})); markDirty(); drawCfg(); }
 
 /* ===== Enlaces entre notas ([[p:id]] = paper, [[n:id]] = nota) ===== */
 const LINK_RX = /\[\[([pn]):([\w-]+)\]\]/g;
@@ -294,12 +294,12 @@ const plainLinks = s => s.replace(LINK_RX, (_, t, id) => '[' + (linkInfo(t, id)?
 document.addEventListener('click', e => {
   const a = e.target.closest?.('a.nl[data-id]'); if (!a) return;
   e.preventDefault(); if (a.closest('#dlg')) return;   // en la edición no se navega: así no se pierde el borrador
-  ['nv', 'sv', 'rv'].forEach(d => { const el = $('#' + d); if (el.open) el.close(); });
+  ['nv', 'sv', 'rv', 'rvt', 'ex'].forEach(d => { const el = $('#' + d); if (el.open) el.close(); });
   if (a.dataset.t === 'p') openPaper(a.dataset.id); else showNotes(a.dataset.p, a.dataset.id);
 });
 function showNotes(id, hl) {   // visor de notas de un paper (clic derecho en «Notas» o enlace a una nota)
   const p = db.papers.find(x => x.id === id); if (!p) return;
-  $('#nv').innerHTML = `<h2>${esc(p.alias || p.title)}</h2>${notesHTML(p, hl)}<div class="row" style="margin-top:12px"><button data-onclick="$('#nv').close()">Cerrar</button></div>`;
+  $('#nv').innerHTML = `<div class="dh"><h2>${esc(p.alias || p.title)}</h2><div class="dbtn"><button data-onclick="$('#nv').close()">Cerrar ✕</button></div></div>${notesHTML(p, hl)}<div class="row" style="margin-top:12px"><button data-onclick="$('#nv').close()">Cerrar</button></div>`;
   if (!$('#nv').open) $('#nv').showModal();
   $('#nv .hl')?.scrollIntoView({block: 'center'});
 }
@@ -326,7 +326,7 @@ function ntBar() {
   if (D?.id !== NT.id) { NT.id = D?.id; NT.q = ''; NT.sec = ''; }   // otro paper: la búsqueda empieza de cero
   if (!D || !D.notes.length && !String(D.general || '').trim()) return '';
   const S = [...new Set(D.notes.map(n => n.sectionId || ''))]; if (NT.sec && !S.includes(NT.sec)) NT.sec = '';
-  return `<div class="ntbar"><input type="search" class="ntq" value="${esc(NT.q)}" placeholder="Buscar en las notas de este paper…" aria-label="Buscar en las notas de este paper" data-oninput="ntFilt(this.value)">`
+  return `<div class="ntbar"><input type="search" class="ntq" value="${esc(NT.q)}" placeholder="Buscar en las notas…" aria-label="Buscar en las notas de este paper" data-oninput="ntFilt(this.value)">`
     + (S.length > 1 ? `<select class="ntsec" aria-label="Sección" data-onchange="ntSec(this.value)"><option value="">Todas las secciones</option>${S.map(id => `<option value="${esc(id)}" ${NT.sec === id ? 'selected' : ''}>${esc(id ? secPath(id) || secName(id) : 'Sin sección')}</option>`).join('')}</select>` : '')
     + (D.notes.length > 1 ? `<button class="sm" data-onclick="ntFoldAll(true)" title="Plegar todas las notas" aria-label="Plegar todas las notas">▸</button><button class="sm" data-onclick="ntFoldAll(false)" title="Desplegar todas las notas" aria-label="Desplegar todas las notas">▾</button>` : '')
     + `<small class="ntn" aria-live="polite"></small></div>`;
@@ -446,7 +446,7 @@ function svViewMenu(e) {   // Ver ▾: agrupar, orden, cómo se muestran y plega
     + `<hr><button data-onclick="ctxClose();svFoldAll(true)">▸ Plegar todo</button><button data-onclick="ctxClose();svFoldAll(false)">▾ Desplegar todo</button>`);
 }
 function svExpMenu(e) {
-  ctxShow(e, `<div class="ctxh">Lo que se ve, con su agrupación</div><button data-onclick="ctxClose();svCopy()">Copiar (Markdown)</button><button data-onclick="ctxClose();svCopyRich()">Copiar con formato (para Word o Docs)</button><button data-onclick="ctxClose();svSave()">Guardar .md</button>`);
+  ctxShow(e, `<div class="ctxh">Lo que se ve, con su agrupación</div><button data-onclick="ctxClose();svCopy()">Copiar (Markdown)</button><button data-onclick="ctxClose();svCopyRich()">Copiar con formato (para Word o Docs)</button><button data-onclick="ctxClose();svSave()">Guardar .md</button><hr><button data-onclick="ctxClose();rvtOpen('${SV.list ? 'vis' : 'all'}')">▦ Tabla de revisión…</button>`);
 }
 /* v0.40.83: cada paper o grupo se pliega (▸); cada nota lleva arriba sus chips y, al pasar el ratón, ✎ editar y 📋 copiar; las citas del PDF
    «…» (p. N) salen como lista y su página abre el PDF en ella; lo buscado se resalta. «Solo el principio»: dos líneas por nota (un clic la abre). */

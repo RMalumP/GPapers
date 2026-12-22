@@ -56,7 +56,7 @@ function vwReadMenu() {
   vwMenu(VW.menuR, `<button data-keep data-onclick="vwMoreBack()">‹ Volver</button>
     ${vfOn('two') ? `<hr><div class="ctxh">Páginas</div>
     <button data-onclick="vwRdSet('two',0)">${tick(!VW.two)}▯ Una página</button>
-    <button data-onclick="vwRdSet('two',1)">${tick(VW.two)}▯▯ Doble página (como un libro)</button>
+    <button data-onclick="vwRdSet('two',1)">${tick(VW.two)}📖 Doble página (como un libro)</button>
     ${VW.two ? `<button data-onclick="vwRdSet('cover',${VW.cover ? 0 : 1})">${tick(VW.cover)}La primera página sola (portada)</button>
     <button data-onclick="vwRdSet('one',0)">${tick(!vwOne())}⏩ Pasar de dos en dos</button>
     ${vfOn('flip') ? `<button data-onclick="vwRdSet('one',1)" title="La de la derecha pasa a la izquierda y entra la siguiente (con página a página)">${tick(vwOne())}↪ Pasar de una en una</button>` : ''}` : ''}` : ''}

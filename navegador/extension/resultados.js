@@ -8,7 +8,7 @@ var GPRes = GPRes || (() => {
   const txt = el => (typeof el === 'string' ? el : el?.textContent || '').replace(/\s+/g, ' ').trim();
   const abs = (u, base) => { try { return u ? new URL(u, base || location.href).href : ''; } catch (e) { return ''; } };
   const DOI_RX = /\b10\.\d{4,9}\/[^\s"'<>]+/;
-  const limpiaDoi = d => { d = decodeURIComponent(String(d || '')).trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').replace(/[.,;:\]>}'"]+$/, '');
+  const limpiaDoi = d => { d = String(d || ''); try { d = decodeURIComponent(d); } catch (e) {} d = d.trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').replace(/[.,;:\]>}'"]+$/, '');
     while (d.endsWith(')') && (d.match(/\(/g) || []).length < (d.match(/\)/g) || []).length) d = d.slice(0, -1);
     d = d.replace(/\/(full|abstract|pdf|epdf|html|meta|references)$/i, ''); return /^10\.\d{4,9}\/\S+$/.test(d) ? d.toLowerCase() : ''; };
   const doiDe = s => limpiaDoi((String(s || '').match(DOI_RX) || [])[0]);

@@ -8,15 +8,15 @@
   function pon(r) {
     if (r.querySelector('.gp-bt')) return;
     const fl = r.querySelector('.gs_ri .gs_fl.gs_flb, .gs_ri .gs_fl'); if (!fl) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'gp-bt'; b.textContent = '＋ GPaper'; b.title = 'Guardar en GPaper';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gp-bt'; b.textContent = '＋ GPaper'; b.title = tx('Guardar en GPaper');
     b.onclick = async e => {
-      e.preventDefault(); e.stopPropagation(); b.disabled = true; b.textContent = 'Buscando datos…';
+      e.preventDefault(); e.stopPropagation(); b.disabled = true; b.textContent = tx('Buscando datos…');
       try {
         const it = GS.item(r, location.href), {pj = 'main', lectura = 'por_leer', aPdf = true} = await B.storage.local.get(['pj', 'lectura', 'aPdf']);
-        const item = await GS.aGuardar(it, aPdf); b.textContent = item.pdf ? 'Guardando con PDF…' : 'Guardando…';
+        const item = await GS.aGuardar(it, aPdf); b.textContent = tx(item.pdf ? 'Guardando con PDF…' : 'Guardando…');
         const r2 = await GS.pide({tipo: 'guardar', trabajo: {pj, lectura, items: [item]}});
-        b.textContent = r2.esperando ? 'Entra con Google en la ventana nueva' : r2.avisos?.length ? '✓ En GPaper (sin PDF)' : '✓ En GPaper'; b.title = r2.texto || ''; b.classList.add('gp-ok');
-      } catch (err) { b.disabled = false; b.classList.add('gp-mal'); b.textContent = err.robot ? 'Scholar pide comprobar que no eres un robot' : '⚠ ' + err.message; }
+        b.textContent = tx(r2.esperando ? 'Entra con Google en la ventana nueva' : r2.avisos?.length ? '✓ En GPaper (sin PDF)' : '✓ En GPaper'); b.title = tx(r2.texto || ''); b.classList.add('gp-ok');
+      } catch (err) { b.disabled = false; b.classList.add('gp-mal'); b.textContent = tx(err.robot ? 'Scholar pide comprobar que no eres un robot' : '⚠ ' + err.message); }
     };
     fl.appendChild(b);
   }
@@ -29,5 +29,5 @@
   };
   document.addEventListener('click', abre, true); document.addEventListener('auxclick', abre, true);
   const todo = () => document.querySelectorAll('.gs_r[data-cid]').forEach(pon);
-  todo(); new MutationObserver(todo).observe(document.body, {childList: true, subtree: true});
+  idiomaListo.then(todo); new MutationObserver(todo).observe(document.body, {childList: true, subtree: true});
 })();

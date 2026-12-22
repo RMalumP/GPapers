@@ -2,9 +2,11 @@
 [hidden]{display:none!important}
 @media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--mu:#9198a1;--bg:#16181d;--bg2:#1e2128;--bd:#30363d;--ac:#7c9cff;--ac2:#232b45;--ok:#51cf66;--mal:#ff6b6b}}
 *{box-sizing:border-box}
-body{width:400px;min-height:200px;max-height:590px;margin:0;font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+body{width:400px;min-height:200px;max-height:590px;margin:0;display:flex;flex-direction:column;overflow:auto;font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-header{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--bd)}
+body>*{flex:none}
+body>section{flex:0 1 auto;min-height:180px}   /* v1.9: con avisos largos se encoge la sección, no se sale la cabecera */
+header{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--bd)}
 header b{font-size:15px}
 header .pj{min-width:0}
 header .abrir{margin-left:auto;background:var(--ac2);color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 35%,transparent);border-radius:14px;padding:3px 10px;font-weight:650;font-size:12.5px;white-space:nowrap}
@@ -47,6 +49,7 @@ summary{cursor:pointer;color:var(--ac);font-weight:600;font-size:12.5px}
 .estado.ok{color:var(--ok)}.estado.mal{color:var(--mal)}
 .aviso{margin:10px 12px 0;padding:8px 10px;border-radius:8px;background:var(--ac2);font-size:12.5px;display:flex;gap:8px;align-items:center}
 .aviso button{margin-left:auto;white-space:nowrap}
+.aviso span{min-width:0;overflow-wrap:anywhere}.aviso button~button{margin-left:0}   /* una ruta larga no saca los botones de la ventana */
 .bus{display:flex;gap:6px}
 .bus input{flex:1;min-width:0}
 #nada p{margin:0 0 10px;color:var(--mu)}
@@ -133,6 +136,7 @@ button.peq{padding:2px 8px;font-size:12px}
 .modo b{display:block;font-size:12.5px}
 .modo small{display:block;color:var(--mu);font-size:11.5px;line-height:1.3}
 .fila{margin-top:6px}
+.fila span small{white-space:normal}
 .nota{margin:4px 0 0;color:var(--mu);font-size:12.5px}
 #dondePj .pj{display:flex;flex-direction:column;gap:3px;color:var(--mu);font-size:12px;margin-bottom:8px}
 #dondePj .pj .vh{position:static;width:auto;height:auto;clip:auto}
@@ -182,3 +186,7 @@ button.peq{padding:2px 8px;font-size:12px}
 .edG input,.edG select,.edG textarea{color:var(--fg);font:inherit;font-size:13px;width:100%;box-sizing:border-box}
 .gsDonde{margin:6px 0}.desh{margin-left:6px}
 .ya:not([hidden]){display:flex;align-items:center;gap:8px}.ya #bVer{margin-left:auto;white-space:nowrap}
+/* Iconos propios (iconos.js, los mismos que la app); en los botones azules, del color del texto */
+svg.gi{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;overflow:visible;pointer-events:none}
+:root{--gi-ink:#000;--gi-dk:#000;--gi-lp:100%;--pri:var(--ac)}@media (prefers-color-scheme:dark){:root{--gi-ink:#fff;--gi-dk:#fff;--gi-lp:70%}}
+.pri svg.gi{--gi-c:currentColor;--gi-f:transparent}

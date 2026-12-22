@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Lista principal ===== */
-const chip = (t, on, click, drag, ctx, n) => `<span class="chip ${on === 'ex' ? 'ex' : on ? 'on' : ''}" style="--c:${esc(t.color || '#888888')}" ${click ? `data-onclick="${click}"` : ''} ${drag ? `draggable="true" data-tag="${t.id}"` : ''} ${ctx ? `data-oncontextmenu="${ctx}"` : ''}>${esc(t.name)}${n != null ? ` <small class="cn">${n}</small>` : ''}</span>`;   // on = 'ex': etiqueta excluida · n: cuántos papers
+const chip = (t, on, click, drag, ctx, n) => `<span class="chip ${on === 'ex' ? 'ex' : on ? 'on' : ''}" style="--c:${esc(t.color || '#888888')}" ${click ? `role="button" tabindex="0" aria-pressed="${on === 'ex' ? 'mixed' : !!on}" data-onclick="${click}"` : ''} ${drag ? `draggable="true" data-tag="${t.id}"` : ''} ${ctx ? `data-oncontextmenu="${ctx}"` : ''}>${esc(t.name)}${n != null ? ` <small class="cn">${n}</small>` : ''}</span>`;   // on = 'ex': etiqueta excluida · n: cuántos papers
 const BYID = new WeakMap();   // índice por id de una lista (etiquetas, secciones); dura hasta acabar la tarea en curso, así nunca queda desfasado
 const byId = arr => { let m = BYID.get(arr); if (!m || m.n !== arr.length) { m = new Map(arr.map(x => [x.id, x])); m.n = arr.length; BYID.set(arr, m); queueMicrotask(() => BYID.delete(arr)); } return m; };
 const tagById = i => byId(db.tags).get(i), secById = i => byId(db.sections).get(i);
@@ -72,7 +72,7 @@ const MAN_ALL = '*';
 function manIdx(key) { const m = new Map((db.manual?.[key] || []).map((id, i) => [id, i])); return p => m.has(p.id) ? m.get(p.id) : null; }
 function manSort(l, key) { const f = manIdx(key), d = F.sorts[0]?.d || 1; return l.map((p, i) => ({p, i, k: f(p)})).sort((a, b) => (a.k == null) - (b.k == null) || (a.k == null ? a.i - b.i : (a.k - b.k) * d)).map(e => e.p); }
 function sortOpts() {   // criterios de Ordenar: los de siempre y las clasificaciones del proyecto
-  return {...SORTS, ...bibOn() ? {bib: '📚 Bibliografía'} : {}, ...Object.fromEntries((db.orders || []).map(o => ['o:' + o.id, `${o.of === 'tags' ? '🏷️' : '📁'} ${o.name}`]))};
+  return {...SORTS, ...bibOn() ? {bib: 'Bibliografía'} : {}, ...Object.fromEntries((db.orders || []).map(o => ['o:' + o.id, `${o.name} (${o.of === 'tags' ? 'etiquetas' : 'secciones'})`]))};
 }
 function sortList(L) {   // ordena por todos los criterios, en cascada; d = 1 ascendente, -1 descendente
   // «Etiquetas» o «Secciones»: primero sus clasificaciones (la de más arriba manda; las de debajo desempatan) y al final el orden de su lista
@@ -201,7 +201,7 @@ function fClr(k, id) {
   else if (k === 'read') F.read = ''; else if (k === 'min') F.minRating = 0; else if (k === 'years') F.yFrom = F.yTo = 0; else if (k === 'adv') F.adv.rules = []; else if (k === 'cited') F.cited = ''; else F[k] = false;
   render();
 }
-function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.norel = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.ntags.clear(); F.noSec = F.noTag = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
+function fClrAll() { F.q = ''; $('#q').value = ''; F.retr = false; F.norel = false; F.cited = ''; F.secs.clear(); F.tags.clear(); F.exTags.clear(); F.ntags.clear(); F.bibs.clear(); F.noSec = F.noTag = F.noBib = false; F.read = ''; F.minRating = 0; F.yFrom = F.yTo = 0; F.adv.rules = []; render(); }
 function actDraw() {
   const A = actList(), el = $('#actF'); el.hidden = !A.length;
   const cn = $('#count'), row = $('main>.row');   // en el móvil, con filtros, la cuenta va a la derecha de su fila en vez de ocupar una línea propia
@@ -211,10 +211,12 @@ function actDraw() {
 
   $('#d-filt').hidden = !A.some(([, c]) => c !== "fClr('q')" && c !== "fClr('adv')");
 }
-const fExtra = () => ({exTags: [...F.exTags], noTag: F.noTag, noSec: F.noSec, bibs: [...F.bibs], noBib: F.noBib, yFrom: F.yFrom, yTo: F.yTo, adv: {mode: F.adv.mode, rules: F.adv.rules.map(r => ({...r}))}});   // lo que guardan el estado de la interfaz y los filtros guardados
+const fExtra = () => ({cited: F.cited, retr: F.retr, norel: F.norel, ntags: [...F.ntags], inPdf: F.inPdf, exTags: [...F.exTags], noTag: F.noTag, noSec: F.noSec, bibs: [...F.bibs], noBib: F.noBib, yFrom: F.yFrom, yTo: F.yTo, adv: {mode: F.adv.mode, rules: F.adv.rules.map(r => ({...r}))}});   // lo que guardan el estado de la interfaz y los filtros guardados
 function fExtraLoad(f) {   // lo guardado se valida: una etiqueta borrada o un año raro se ignoran
   const yr = v => Number.isInteger(v) && v > 0 && v < 10000 ? v : 0;
   F.exTags = new Set((Array.isArray(f.exTags) ? f.exTags : []).filter(id => typeof id === 'string' && db.tags.some(t => t.id === id)));
+  F.cited = f.cited === 'si' || f.cited === 'no' ? f.cited : ''; F.retr = !!f.retr; F.norel = !!f.norel; F.ntags = new Set((Array.isArray(f.ntags) ? f.ntags : []).filter(t => typeof t === 'string' && t.length <= 40).slice(0, 40));
+  F.inPdf = !!f.inPdf; $('#qPdf').checked = F.inPdf; $('#qNotes').checked = F.inNotes;
   F.noTag = !!f.noTag; F.noSec = !!f.noSec; F.bibs = new Set((Array.isArray(f.bibs) ? f.bibs : []).filter(id => typeof id === 'string' && bibL().some(s => s.id === id))); F.noBib = !!f.noBib; F.yFrom = yr(f.yFrom); F.yTo = yr(f.yTo);
   const a = f.adv && typeof f.adv === 'object' ? f.adv : {};
   F.adv = {mode: a.mode === 'any' ? 'any' : 'all', rules: (Array.isArray(a.rules) ? a.rules : []).filter(r => r && Object.hasOwn(ADV_F, r.f) && advOps(r.f).includes(r.op)).slice(0, 20).map(r => ({f: r.f, op: r.op, v: String(r.v ?? '').slice(0, 200)}))};
@@ -280,7 +282,7 @@ const annsOf = p => pdfsOf(p).flatMap(n => (p[pdfF(n)].ann || []).filter(a => (a
 function toggleAnns(id) { EXA.has(id) ? EXA.delete(id) : EXA.add(id); renderPaper(id); }
 const annsBtn = p => { const k = annsOf(p).length; return k ? `<button class="sm" data-onclick="toggleAnns('${p.id}')" title="Desplegar los subrayados y comentarios de sus documentos">🖍 Subrayados (${k}) ${EXA.has(p.id) ? '▾' : '▸'}</button>` : ''; };
 const annsHTML = p => { const L = annsOf(p), two = new Set(L.map(x => x.n)).size > 1;
-  return `<div class="nts anl">${L.slice(0, 300).map(({a, n, ep}) => `<button class="anli" style="--c:${esc(/^#[0-9a-f]{3,8}$/i.test(a.c || '') ? a.c : '#ffd400')}" data-onclick="pdfOpen('${p.id}',${n},event,${a.p})" title="Abrir en esta página"><small>${two ? (n === 2 ? 'Doc. 2 · ' : 'Doc. 1 · ') : ''}${esc(annPg(a, ep))}</small>${a.t ? `<span class="ant">${esc(String(a.t).slice(0, 600))}</span>` : ''}${a.m ? `<span class="anm">💬 ${esc(String(a.m).slice(0, 600))}</span>` : ''}</button>`).join('')}${L.length > 300 ? `<small>… y ${L.length - 300} más (ábrelo en el visor).</small>` : ''}</div>`; };
+  return `<div class="nts anl">${L.slice(0, 300).map(({a, n, ep}) => `<button class="anli" style="--c:${esc(/^#[0-9a-f]{3,8}$/i.test(a.c || '') ? a.c : '#ffd400')}" data-onclick="pdfOpen('${p.id}',${n},event,${a.p})" title="Abrir en esta página"><small>${two ? `Doc. ${n} · ` : ''}${esc(annPg(a, ep))}</small>${a.t ? `<span class="ant">${esc(String(a.t).slice(0, 600))}</span>` : ''}${a.m ? `<span class="anm">💬 ${esc(String(a.m).slice(0, 600))}</span>` : ''}</button>`).join('')}${L.length > 300 ? `<small>… y ${L.length - 300} más (ábrelo en el visor).</small>` : ''}</div>`; };
 /* ---- Imagen del paper ---- */
 const PEND = new Map(), IMG_URL = new Map();   // PEND: archivos elegidos en el borrador aún sin guardar · IMG_URL: URLs de objeto de los archivos enlazados
 const imgInner = i => !i ? '🖼️' : i.kind === 'url' ? `<img src="${esc(i.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-onerror="imgErr(this)">`
@@ -354,12 +356,12 @@ document.addEventListener('paste', e => {
 const starsHTML = p => `<span class="stv${p.rating ? '' : ' none'}" data-oncontextmenu="starMenu(event,'${p.id}')" title="Valoración ${p.rating} de 5 · Clic derecho: cambiar">${'★'.repeat(p.rating)}${'☆'.repeat(5 - p.rating)}</span>`;
 const rdHTML = p => `<span class="rd"><button class="rst" style="--c:${READ_C[p.reading]}" title="Clic: cambiar el estado de lectura" data-onclick="cycleRead('${p.id}')">${READ[p.reading]}</button>${starsHTML(p)}</span>`;
 function starMenu(e, id) { ctxShow(e, '<div class="ctxh">Valoración</div>' + [5, 4, 3, 2, 1, 0].map(n => `<button data-onclick="setRating('${id}',${n})">${n ? '★'.repeat(n) + '☆'.repeat(5 - n) : 'Sin valorar'}</button>`).join('')); }
-function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; markDirty(); dSync(id, ['rating']); renderPaper(id); }
+function setRating(id, n) { const p = db.papers.find(x => x.id === id); ctxClose(); if (!p || p.rating === n) return; logChange(p, `Valoración: ${p.rating || '—'} → ${n || '—'}`); p.rating = n; pDone(p, ['rating']); renderPaper(id); }
 const citB = p => { if (!p.cited) return ''; const W = wcOf(p.id), n = W.reduce((s, x) => s + x.n, 0);   // v40.12; con las veces que lo citas en Word
   return `<span class="citd" title="Citado en tu trabajo (desde el ${esc(p.cited)})${W.length ? ' · ' + esc(W.map(x => `${x.doc}: ${x.n} ${x.n === 1 ? 'vez' : 'veces'}`).join(' · ')) : ''}">❝${n ? ' ' + n : ''}</span> `; };
 const retrB = p => citB(p) + (p.retracted ? '<span class="retr" title="Retractado según OpenAlex: la revista retiró este artículo. Compruébalo antes de citarlo.">⚠ Retractado</span> ' : '');   // v40
 const docPos = () => db.settings.docBtns || 'top';   // dónde van 📄 y 🖼 en la tarjeta (Configuración → Apariencia)
-const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? ' cside' : ''}" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><div class="ct"><label class="sel"><input type="checkbox" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"> Seleccionar</label><button class="sm" data-onclick="openPaper('${p.id}')">Editar</button><button class="sm cpb" data-onclick="copyCardCite('${p.id}',this)" title="Copiar la cita (estilo elegido en Exportar), con cursiva al pegar en Word">📋</button>${docPos() === 'top' || docPos() === 'both' ? `<span class="docb">${pdfBtns(p, false)}</span>` : ''}${p.tagIds.length ? `<span class="tl">${tagsOf(p)}</span>` : ''}${bibTag(p)}${rdHTML(p)}<button class="mo" title="Más acciones" aria-label="Más acciones" aria-haspopup="menu" data-onclick="pmOpen(event,'${p.id}')">⋯</button><button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></div><div class="th">${thumbHTML(p, 'sm')}<h3>${retrB(p)}<a class="ctl" data-onclick="openPaper('${p.id}')" title="Abrir para editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></h3></div>${p.alias ? `<div class="sub" translate="no">${hl(p.title, HL.t)}</div>` : ''}
+const card = (p, from) => `<article class="card${(docPos() === 'side' || docPos() === 'both') && (pdfsOf(p).length || p.shots?.length) ? ' cside' : ''}" data-id="${p.id}" draggable="true" ${F.group ? `data-from="${from || ''}"` : ''}><div class="ct"><label class="sel"><input type="checkbox" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"> Seleccionar</label><button class="sm" data-onclick="openPaper('${p.id}')">Editar</button><button class="sm cpb" data-onclick="copyCardCite('${p.id}',this)" title="Copiar la cita (estilo elegido en Exportar), con cursiva al pegar en Word">📋</button>${docPos() === 'top' || docPos() === 'both' ? `<span class="docb">${pdfBtns(p, false)}</span>` : ''}${p.tagIds.length ? `<span class="tl">${tagsOf(p)}</span>` : ''}${bibTag(p)}${rdHTML(p)}<button class="mo" title="Más acciones" aria-label="Más acciones" aria-haspopup="menu" data-onclick="pmOpen(event,'${p.id}')">⋯</button><button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></div><div class="th">${thumbHTML(p, 'sm')}<h3>${retrB(p)}<a class="ctl" role="link" tabindex="0" data-onclick="openPaper('${p.id}')" title="Abrir para editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></h3></div>${p.alias ? `<div class="sub" translate="no">${hl(p.title, HL.t)}</div>` : ''}
     <div class="au"><span translate="no">${hl(p.authors.join('; '), HL.a)} ${p.year ? '(' + esc(p.year) + ')' : ''}</span></div>
     ${/^https?:/i.test(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a>` : ''}
     ${txLine(p)}
@@ -387,7 +389,7 @@ function setTblCols(order, hidden) {   // como la vista: se recuerda en el JSON 
 }
 const tdSecs = p => p.sectionIds.map(secById).filter(s => s && !secHid(s.id));
 const CELL = {
-  title: p => `<td class="c-title tt">${retrB(p)}<a class="tl2" data-onclick="openPaper('${p.id}')" title="${esc(p.alias || p.title)} · Clic: editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></td>`,
+  title: p => `<td class="c-title tt">${retrB(p)}<a class="tl2" role="link" tabindex="0" data-onclick="openPaper('${p.id}')" title="${esc(p.alias || p.title)} · Clic: editar"><span translate="no">${hl(p.alias || p.title, HL.t)}</span></a></td>`,
   author: p => `<td class="c-author" translate="no" title="${esc(p.authors.join('; '))}">${hl(p.authors.join('; '), HL.a)}</td>`,
   year: p => `<td class="c-year">${esc(p.year)}</td>`,
   venue: p => `<td class="c-venue" translate="no" title="${esc(p.venue)}">${esc(p.venue)}</td>`,
@@ -410,7 +412,7 @@ const rowHTML = (p, from, C = tblCols().vis) => viewOf() === 'list' ? zlRow(p, f
   <td class="c-sel"><input type="checkbox" aria-label="Seleccionar" ${SEL.has(p.id) ? 'checked' : ''} data-onchange="toggleSel('${p.id}')"></td>
   <td class="c-img timg">${thumbHTML(p, 'xs')}</td>${C.map(k => CELL[k](p)).join('')}
   <td class="c-del"><button class="x" title="Eliminar" data-onclick="delPaper('${p.id}')">✕</button></td></tr>${EXP.has(p.id) ? `<tr class="rn"><td></td><td colspan="${C.length + 2}">${notesHTML(p)}</td></tr>` : ''}`;
-const thHTML = k => `<th class="c-${k}${COL_SORT[k] ? ' sortable' : ''}" draggable="true" data-col="${k}"${COL_SORT[k] ? ` data-onclick="thSort('${k}')"` : ''} data-oncontextmenu="colMenu(event,'${k}')" title="${COL_SORT[k] ? 'Clic: ordenar (otro clic invierte el sentido) · ' : ''}Arrastrar: mover la columna · Clic derecho: ordenar, mover u ocultar columnas">${COLS[k]}${F.sorts[0]?.k === k ? (F.sorts[0].d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+const thHTML = k => `<th class="c-${k}${COL_SORT[k] ? ' sortable' : ''}" draggable="true" data-col="${k}"${COL_SORT[k] ? ` tabindex="0" aria-sort="${F.sorts[0]?.k !== k ? 'none' : F.sorts[0].d > 0 ? 'ascending' : 'descending'}" data-onclick="thSort('${k}')"` : ''} data-oncontextmenu="colMenu(event,'${k}')" title="${COL_SORT[k] ? 'Clic: ordenar (otro clic invierte el sentido) · ' : ''}Arrastrar: mover la columna · Clic derecho: ordenar, mover u ocultar columnas">${COLS[k]}${F.sorts[0]?.k === k ? (F.sorts[0].d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
 const tableHTML = (L, from) => { const {vis, hidden} = tblCols(), w = 1100 - [...hidden].reduce((s, k) => s + (COL_PX[k] || 0), 0);
   return `<div class="twrap"><table class="tbl${db.settings.showImg !== false && db.papers.some(p => p.image || pdfsOf(p).length) ? '' : ' noimg'}"${hidden.size ? ` style="min-width:${Math.max(420, w)}px"` : ''}><thead><tr><th class="c-sel" data-oncontextmenu="colMenu(event,'')"></th><th class="c-img" data-oncontextmenu="colMenu(event,'')"></th>${vis.map(thHTML).join('')}<th class="c-del" data-oncontextmenu="colMenu(event,'')"></th></tr></thead><tbody>${L.map(p => rowHTML(p, from, vis)).join('')}</tbody></table></div>`; };
 /* menú de columnas: clic derecho en la cabecera (ordenador) o el botón «Columnas» (también en el móvil, sin pulsaciones largas) */
@@ -456,7 +458,7 @@ const FOLD = new Set((() => { try { return JSON.parse(localStorage.getItem('gp-f
 function gFold(k) { FOLD.has(k) ? FOLD.delete(k) : FOLD.add(k); try { localStorage.setItem('gp-fold', JSON.stringify([...FOLD])); } catch (e) {} render(); }
 function gFoldAll(on) { ctxClose(); FOLD.clear(); if (on) groupsOf(visible()).forEach(([s]) => FOLD.add(s.id || '_')); try { localStorage.setItem('gp-fold', JSON.stringify([...FOLD])); } catch (e) {} render(); }
 const GMORE = new Map();   // vista agrupada: las secciones largas también se pintan por partes (sección → {l: sus papers, shown: cuántos lleva pintados})
-const gMoreHTML = k => { const g = GMORE.get(k), left = g.l.length - g.shown; return `<p class="more"><button data-onclick="secMore('${k}')">Mostrar ${Math.min(LIST.step, left)} más (quedan ${left})</button></p>`; };
+const gMoreHTML = k => { const g = GMORE.get(k), left = g.l.length - g.shown; return `<p class="more"><button data-onclick="secMore('${k}')">Mostrar ${Math.min(LIST.step, left)} más (${left === 1 ? 'queda' : 'quedan'} ${left})</button></p>`; };
 function secMore(k) {   // añade la siguiente parte de una sección sin repintar lo que ya está
   const g = GMORE.get(k), box = [...document.querySelectorAll('#list > .gbox')].find(b => (b.dataset.sec || '_') === k), m = box && box.querySelector(':scope > .more'); if (!g || !m) return;
   const add = g.l.slice(g.shown, g.shown += LIST.step), from = k === '_' ? '' : k, tb = box.querySelector('tbody');
@@ -493,7 +495,7 @@ function paperPlace(id, from, to, ref, after) {   // coloca un paper (arrastrado
 function posSnap() { const L = visible(), o = {...(db.manual || {})}; groupsOf(L).forEach(([s, l]) => o[s.id || '_'] = l.map(p => p.id)); o[MAN_ALL] = (F.group ? sortList(L) : L).map(p => p.id); return o; }
 function posSaveAs(n) { db.posSaves ||= []; db.posSaves.push({id: uid(), name: n, manual: posSnap()}); markDirty(); favDraw(); toast(`Posiciones guardadas: «${n}».`, [], 2500); }   // desde «＋ Guardar» de Vistas
 function posLoad(id) { const x = (db.posSaves || []).find(y => y.id === id); ctxClose(); if (!x) return; db.manual = structuredClone(x.manual); F.sorts = [{k: 'manual', d: 1}, ...F.sorts.filter(y => y.k !== 'manual').slice(0, 2)]; markDirty(); render(); toast(`Orden «${x.name}».`, [], 2000); }
-async function posDelAsk(id) { const x = (db.posSaves || []).find(y => y.id === id); if (!x || !await askOk(`¿Borrar las posiciones «${x.name}»?`)) return; db.posSaves = db.posSaves.filter(y => y !== x); markDirty(); favDraw(); }
+async function posDelAsk(id) { const x = (db.posSaves || []).find(y => y.id === id); if (!x || !await askOk(`¿Borrar las posiciones «${x.name}»?`, {ok: 'Borrar posiciones', danger: true})) return; db.posSaves = db.posSaves.filter(y => y !== x); markDirty(); favDraw(); }
 /* v0.43: solo se miden las tarjetas que se ven o están cerca; las demás, al acercarse. Medirlas todas obligaba a maquetar también las que
    content-visibility se salta: con la lista agrupada y 1000 papers era lo que más tardaba de cada repintado. */
 const FIT_IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { const L = es.filter(e => e.isIntersecting).map(e => e.target); L.forEach(c => FIT_IO.unobserve(c)); fitCards(L.filter(c => c.isConnected)); }, {rootMargin: '500px'}) : null;
@@ -529,7 +531,7 @@ function render() {
   tg('#tbSec', F.tbSec, 'Sección', F.secs.size || F.noSec); tg('#tbTag', F.tbTag, 'Etiquetas', F.tags.size || F.exTags.size || F.noTag);
   $('#secF2').hidden = !F.tbSec; $('#tagF2').hidden = !F.tbTag; $('#grpChk').checked = F.group;
   selDraw(0);
-  $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf)); advDraw(); $('#d-tr').hidden = !db.trash.length; $('#trLbl').textContent = $('#side .trb').title = 'Papelera' + (db.trash.length ? ` (${db.trash.length})` : ''); { const [, ic, t] = viewNext(); $('#tbView').innerHTML = `${ic}<span class="bl"> ${t}</span>`; $('#tbView').title = `Clic: pasar a la vista «${t}» · Clic derecho: elegir la vista (tarjetas, tabla o lista)`; } $('#tbCols').hidden = viewOf() === 'cards' || viewOf() === 'grid';
+  $('#d-search').hidden = !F.q && !advRules().length; $('#sg-search').classList.toggle('qon', !!(F.q || F.inNotes || F.inPdf)); advDraw(); $('#d-tr').hidden = !db.trash.length; $('#trLbl').textContent = $('#side .trb').title = 'Papelera' + (db.trash.length ? ` (${db.trash.length})` : ''); viewDraw(); $('#tbCols').hidden = viewOf() === 'cards' || viewOf() === 'grid';
   F.sorts = F.sorts.filter(s => Object.hasOwn(sortOpts(), s.k)); if (!F.sorts.length) F.sorts = [{k: 'title', d: 1}];   // una clasificación borrada deja de ordenar
   const nextKey = Object.keys(SORTS).find(k => !F.sorts.some(s => s.k === k)) || 'title';
   const so = sortOpts(); $('#sortSum').textContent = F.sorts.map(s => (so[s.k] || s.k).replace(/ \(.*\)$/, '') + (s.d > 0 ? ' ▲' : ' ▼')).join(' · ') + (F.group ? ' · por sección' : '');   // el orden actual, en la cabecera de Ordenar
@@ -565,7 +567,7 @@ function renderQ() {
   actDraw(); favDraw(); listDraw(); fitBars();
 }
 const LIST = {L: [], n: 0, shown: 0, get step() { return document.documentElement.classList.contains('mv') ? 40 : 150; }};   // lo que se ve en la lista y cuántos papers lleva pintados (en el móvil caben pocas tarjetas: se pintan de 40 en 40)
-const moreHTML = () => `<p class="more"><button data-onclick="listMore()">Mostrar ${Math.min(LIST.step, LIST.L.length - LIST.shown)} más (quedan ${LIST.L.length - LIST.shown})</button></p>`;
+const moreHTML = () => { const left = LIST.L.length - LIST.shown; return `<p class="more"><button data-onclick="listMore()">Mostrar ${Math.min(LIST.step, left)} más (${left === 1 ? 'queda' : 'quedan'} ${left})</button></p>`; };
 function listMore() {   // añade la siguiente parte sin repintar lo que ya está
   const m = $('#list > .more'); if (!m) return; const add = LIST.L.slice(LIST.shown, LIST.shown += LIST.step);
   const tb = $('#list tbody'); if (tb) tb.insertAdjacentHTML('beforeend', add.map(p => rowHTML(p, '')).join('')); else m.insertAdjacentHTML('beforebegin', add.map(p => card(p, '')).join(''));
@@ -582,7 +584,7 @@ function selDraw(count = 1) {   // barra de selección (solo sale con papers mar
 }
 function renderPaper(id) {   // repinta solo la tarjeta o fila de un paper; si el cambio puede moverlo o sacarlo de la lista, todo
   const p = db.papers.find(x => x.id === id), el = $(`#list [data-id="${id}"]`);
-  if (!p || !el || F.minRating || F.read || advRules().length || F.exTags.size || F.noTag || F.noSec || F.yFrom || F.yTo || F.tags.size || F.q.includes('#') || F.sorts.some(s => ['rating', 'reading', 'modified', 'tags'].includes(s.k) || s.k.startsWith('o:'))) return render();   // también si se filtra, se busca (#etiqueta) o se ordena por etiquetas
+  if (!p || !el || F.minRating || F.read || advRules().length || F.exTags.size || F.noTag || F.noSec || F.yFrom || F.yTo || F.tags.size || F.q.trim() && !visible().some(x => x.id === id) || F.sorts.some(s => ['rating', 'reading', 'modified', 'tags'].includes(s.k) || s.k.startsWith('o:'))) return render();   // también si se filtra, se busca (#etiqueta) o se ordena por etiquetas
   const tr = el.tagName === 'TR', t = document.createElement(tr ? 'tbody' : 'div'); t.innerHTML = (tr ? rowHTML : card)(p, el.dataset.from);
   if (tr && el.nextElementSibling?.classList.contains('rn')) el.nextElementSibling.remove();   // la fila de notas desplegadas va justo detrás
   const nodes = [...t.children]; el.replaceWith(...nodes); hdr(); filtDraw();   // los contadores de los filtros pueden cambiar
@@ -596,10 +598,16 @@ function tagsAll() { F.tags.clear(); F.exTags.clear(); F.noTag = false; render()
 function noTagF() { F.noTag = !F.noTag; if (F.noTag) F.tags.clear(); render(); }
 function ctxShow(e, html) {   // menú contextual genérico
   e.preventDefault(); e.stopPropagation(); let m = $('#ctx'); if (!m) { m = document.createElement('div'); m.id = 'ctx'; }
-  (document.querySelector('dialog[open]') || document.body).appendChild(m);   // dentro de una ventana abierta, para que se vea por encima
+  const b = e.target?.closest?.('button, [role="button"], [data-onclick], [data-oncontextmenu]') || null, kb = !!b && !e.clientX && !e.clientY, r = kb && b.getBoundingClientRect();   // con Intro o Espacio no hay posición del ratón: se usa la del botón
+  if (!m.contains(b)) CTX_BACK = kb ? b : null;
+  (dlgTop() || document.body).appendChild(m);   // dentro de la ventana de delante, para que se vea por encima
   m.className = ''; m.removeAttribute('data-mvf'); m.innerHTML = html; m.hidden = false;
-  m.style.left = Math.max(0, Math.min(e.clientX, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(0, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+  const h = m.offsetHeight, x = kb ? r.left : e.clientX, y = !kb ? e.clientY : r.bottom + 4 + h > innerHeight - 8 && r.top - 4 - h >= 8 ? r.top - 4 - h : r.bottom + 4;   // bajo el botón; si no cabe, encima
+  m.style.left = Math.max(0, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(0, Math.min(y, innerHeight - h - 8)) + 'px';
+  if (kb) ctxItems()[0]?.focus({preventScroll: true});
 }
+let CTX_BACK = null;   // el botón que abrió el menú con el teclado: al cerrarlo recupera el foco
+const ctxItems = () => [...document.querySelectorAll('#ctx button, #ctx input, #ctx select, #ctx a[href], #ctx [role="button"]')].filter(x => !x.disabled && x.offsetParent);
 const tick = on => on ? '✓ ' : '\u2003';
 function modeMenu(e) { ctxShow(e, '<div class="ctxh">Combinar varias etiquetas</div>' + [['any', 'Al menos una'], ['all', 'Todas']].map(([k, v]) => `<button data-onclick="ctxClose();put(F,'mode','${k}',render)">${tick(F.mode === k)}${v}</button>`).join('')
   + `<hr><div class="ctxh">Etiquetas de las notas</div><button data-onclick="ctxClose();ntagsShowSet(${!ntagsShow()})">${tick(ntagsShow())}Mostrarlas aquí también</button>`); }
@@ -620,14 +628,24 @@ function tagPickHTML() {
 function tagPickQ(v) { const q = norm(v); document.querySelectorAll('#ctx .tpkc .chip').forEach(c => { c.hidden = !!q && !norm(c.textContent).includes(q); }); }
 function tagPickT(tid) {
   const p = db.papers.find(x => x.id === TPK), t = tagById(tid); if (!p || !t) return;
-  const i = p.tagIds.indexOf(tid); i < 0 ? p.tagIds.push(tid) : p.tagIds.splice(i, 1); logChange(p, `Etiqueta ${i < 0 ? 'añadida' : 'quitada'}: ${t.name}`); markDirty();
+  const i = p.tagIds.indexOf(tid); i < 0 ? p.tagIds.push(tid) : p.tagIds.splice(i, 1); logChange(p, `Etiqueta ${i < 0 ? 'añadida' : 'quitada'}: ${t.name}`); pDone(p, ['tagIds']);
   F.tags.size ? render() : renderPaper(p.id);
   const c = document.querySelector(`#ctx.tpk .tpkc .chip[data-onclick="tagPickT('${tid}')"]`); if (c) c.classList.toggle('on', i < 0);   // el menú sigue abierto (y la búsqueda, como estaba)
 }
-function delTagFrom(pid, tid) { const p = db.papers.find(x => x.id === pid); if (p) { p.tagIds = p.tagIds.filter(x => x !== tid); logChange(p, 'Etiqueta quitada: ' + (db.tags.find(t => t.id === tid)?.name || '?')); } ctxClose(); markDirty(); F.tags.size ? render() : renderPaper(pid); }
-const ctxClose = () => { const m = $('#ctx'); if (m) { m.hidden = true; document.body.appendChild(m); } };
+function delTagFrom(pid, tid) { const p = db.papers.find(x => x.id === pid); if (p) { p.tagIds = p.tagIds.filter(x => x !== tid); logChange(p, 'Etiqueta quitada: ' + (db.tags.find(t => t.id === tid)?.name || '?')); pDone(p, ['tagIds']); } ctxClose(); F.tags.size ? render() : renderPaper(pid); }
+const ctxClose = () => {
+  const m = $('#ctx'); if (!m) return; const b = CTX_BACK, had = !m.hidden && (m.contains(document.activeElement) || document.activeElement === document.body);
+  CTX_BACK = null; m.hidden = true; document.body.appendChild(m); if (!b || !had) return;
+  const back = () => (b.isConnected ? b : document.querySelector(`[data-onclick="${CSS.escape(b.dataset.onclick || '')}"]`))?.focus({preventScroll: true});
+  back(); setTimeout(() => { if (document.activeElement === document.body) back(); });   // la opción puede haber repintado la tarjeta: el foco va al mismo botón, ya nuevo
+};
+document.addEventListener('keydown', e => {   // ↑ ↓ Inicio Fin: recorrer el menú abierto
+  const m = $('#ctx'), t = e.target; if (!m || m.hidden || !m.contains(t) || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || t.tagName === 'SELECT' || t.tagName === 'INPUT' && (/^(Home|End)$/.test(e.key) || /^(number|range)$/.test(t.type))) return;
+  const L = ctxItems(), i = L.indexOf(t); if (!L.length) return; e.preventDefault(); e.stopPropagation();
+  L[e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length].focus();
+}, true);
 document.addEventListener('click', e => { if (!e.target.closest('#ctx')) ctxClose(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { ctxClose(); fmClose(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#ctx') && !$('#ctx').hidden) e.preventDefault(); ctxClose(); fmClose(); } });   // con un menú abierto, Esc cierra solo el menú, no la ventana de debajo
 const fmClose = () => { $('#fmenu').hidden = true; $('#fmBtn').setAttribute('aria-expanded', 'false'); };   // menú «Archivo» de la cabecera
 function fmToggle(e) { e.stopPropagation(); const m = $('#fmenu'), open = m.hidden; ctxClose(); m.hidden = !open; $('#fmBtn').setAttribute('aria-expanded', String(open)); }
 document.addEventListener('click', e => { if (!e.target.closest('.fm')) fmClose(); });
@@ -672,7 +690,7 @@ function sbGroup(g) {   // con la barra plegada, pulsar un icono la despliega en
   if (g === 'search' && !el.classList.contains('fold')) $('#q').focus();
   uiSoon();
 }
-function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); markDirty(); dSync(id, ['reading']); renderPaper(id); }
+function cycleRead(id) { const p = db.papers.find(x => x.id === id); if (!p) return; const k = Object.keys(READ); const was = p.reading; p.reading = k[(k.indexOf(p.reading) + 1) % k.length]; logChange(p, `Lectura: ${READ[was]} → ${READ[p.reading]}`); pDone(p, ['reading']); renderPaper(id); }
 function setRead(k) { F.read = k; render(); }
 function citedF(v) { F.cited = F.cited === v ? '' : v; render(); }
 function svOpenF() { svOpen(F.secs.size === 1 ? sec1() : ''); }   // «📄 Notas» de Filtros: las de la sección elegida (con varias o ninguna, todas)
@@ -688,7 +706,7 @@ function bibMenu(e, id) {   // cambiar la sección de bibliografía desde la lis
   ctxShow(e, '<div class="ctxh">Sección de bibliografía</div>' + [{id: '', name: 'Ninguna'}, ...bibL()].map(s => `<button data-onclick="ctxClose();bibSetP('${id}','${s.id}')">${tick(s.id === cur)}${esc(s.name)}</button>`).join('') + `<hr><button data-onclick="ctxClose();openMg('bibSecs')">✎ Gestionar</button>`);
 }
 function bibSetP(id, sid, quiet) { const p = db.papers.find(x => x.id === id); if (!p || (bibOf(p)?.id || '') === sid) return false; const a = bibOf(p)?.name || 'ninguna', b = bibL().find(s => s.id === sid);
-  if (b) p.bibIds = [sid]; else delete p.bibIds; logChange(p, `Bibliografía: ${a} → ${b?.name || 'ninguna'}`); p.modified = new Date().toISOString(); if (!quiet) { markDirty(); render(); } return true; }
+  if (b) p.bibIds = [sid]; else delete p.bibIds; logChange(p, `Bibliografía: ${a} → ${b?.name || 'ninguna'}`); if (!quiet) { pDone(p, ['bibIds']); render(); } return true; }
 function noSecF() { F.noSec = !F.noSec; F.secs.clear(); render(); }
 function toggleSel(id) { SEL.has(id) ? SEL.delete(id) : SEL.add(id);   // solo cambian la casilla, la barra de selección y el contador
   const c = $(`#list [data-id="${id}"] input[type=checkbox]`); if (c) c.checked = SEL.has(id); selDraw(); }
@@ -716,6 +734,7 @@ function selBodyHTML() {   // lectura, valoración, etiquetas, secciones y accio
     + `<div class="sml">📁 Sección</div><div class="smc">${clsS()}</div>`
     + (bibOn() && bibL().length ? `<div class="sml">📚 Bibliografía <small>va en una sola</small></div><div class="smc">${[{id: '', name: 'Ninguna'}, ...bibL()].map(s => { const m = S.filter(p => (bibOf(p)?.id || '') === s.id).length; return chip({name: s.name, color: BIB_GRAY}, m === S.length ? 1 : 0, `bulkBib('${s.id}',null,1)`).replace('class="chip', `class="chip${m && m < S.length ? ' part' : ''}`); }).join('')}</div>` : '')   // v40.40
     + `<div class="smr sma">${b('ctxClose();openEx()', '📤 Exportar citas', 'Exportar las citas de los seleccionados', 'pri')}${b('ctxClose();psOpen()', '↪ A otro proyecto…', 'Mover o copiar a otro proyecto')}</div>`
+    + `<div class="smr sma">${b('ctxClose();mfFill()', '🔎 Completar datos…', 'Buscar en CrossRef los datos que faltan en los seleccionados y revisarlos antes de aplicarlos')}</div>`
     + `<div class="smr sma">${b('ctxClose();bulkTrash()', `🗑 Papelera (${k})`, 'Enviar a la papelera', 'danger')}${b('selNone();selRedraw()', '☐ Quitar selección')}</div>`;
   return h;
 }
@@ -728,18 +747,18 @@ function selCls(f, id) { const S = selPapers(), add = !S.every(p => p[f].include
 
 /* ---- Acciones en lote sobre la selección: lectura, valoración, etiquetas, secciones y papelera (un solo Ctrl+Z las deshace) ---- */
 const selPapers = () => db.papers.filter(p => SEL.has(p.id));
-const nPap = n => n === 1 ? '1 paper' : n + ' papers';
+const nPap = n => plu(n, 'paper', 'papers');
 function bulkDo(fn, msg, keep) {   // keep: desde el panel de ☑, que se queda abierto
-  if (!keep) ctxClose(); let n = 0; selPapers().forEach(p => { if (fn(p)) { n++; p.modified = new Date().toISOString(); } });
-  if (n) { markDirty(); render(); }
+  if (!keep) ctxClose(); const L = selPapers().filter(p => fn(p)), n = L.length;
+  if (n) { pDone(L, ['reading', 'rating', 'cited', 'tagIds', 'sectionIds', 'bibIds']); render(); }
   toast(n ? msg(n) : 'No había nada que cambiar.', n ? [{t: 'Deshacer', fn: undo}] : [], 5000); if (keep) selRedraw();
 }
 function bulkRead(v, keep) { bulkDo(p => { if (p.reading === v) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[v]}`); p.reading = v; return true; }, n => `${nPap(n)}: «${READ[v]}».`, keep); }
 function bulkRate(v, keep) { bulkDo(p => { if (p.rating === v) return false; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }, n => `Valoración cambiada en ${nPap(n)}.`, keep); }
-function bulkCited(on, keep) { const d = new Date().toISOString().slice(0, 10); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
+function bulkCited(on, keep) { const d = dayISO(); bulkDo(p => { if (!!p.cited === !!on) return false; on ? p.cited = d : delete p.cited; logChange(p, on ? 'Marcado como citado' : 'Ya no está citado'); return true; }, n => `${nPap(n)}: ${on ? 'citados' : 'sin citar'}.`, keep); }
 function bulkBib(sid, ids, keep) {   // a una sección de bibliografía (o a ninguna) los elegidos, o los ids que se arrastran a la barra
   const s = bibL().find(x => x.id === sid), name = s?.name || 'ninguna';
-  if (ids) { let n = 0; ids.forEach(id => { if (bibSetP(id, sid, true)) n++; }); if (n) { markDirty(); render(); } return toast(n ? `${nPap(n)} en «${name}».` : 'Ya estaban ahí.', n ? [{t: 'Deshacer', fn: undo}] : [], 4000); }
+  if (ids) { const L = ids.filter(id => bibSetP(id, sid, true)), n = L.length; if (n) { pDone(db.papers.filter(p => L.includes(p.id)), ['bibIds']); render(); } return toast(n ? `${nPap(n)} en «${name}».` : 'Ya estaban ahí.', n ? [{t: 'Deshacer', fn: undo}] : [], 4000); }
   bulkDo(p => bibSetP(p.id, sid, true), n => `${nPap(n)} en «${name}».`, keep);
 }
 function bulkList(f, id, add, name, what, keep) {
@@ -750,12 +769,12 @@ function bulkTag(id, add, keep) { bulkList('tagIds', id, add, tagById(id)?.name 
 function bulkSec(id, add, keep) { bulkList('sectionIds', id, add, secById(id)?.name || '?', 'Sección', keep); }
 function bulkTrash() {
   ctxClose(); const ids = [...SEL].filter(id => db.papers.some(p => p.id === id)); if (!ids.length) return;
-  ids.forEach(trashPaper); SEL.clear(); markDirty(); render();
-  toast(`${nPap(ids.length)} a la papelera (se guardan ${TRASH_DAYS} días).`, [{t: 'Deshacer', fn: undo}], 6000);
+  ids.forEach(edDrop); ids.forEach(trashPaper); SEL.clear(); markDirty(); render();
+  toast(`${nPap(ids.length)} a la papelera (se guardan ${trashDays()} días).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 /* ===== Exportar (texto, BibTeX, RIS, Word) y bibliografía ordenada ===== */
 const ex = () => db.settings.export;
-const EXF = {txt: ['Texto (.txt)', 'text/plain'], bib: ['BibTeX (.bib)', 'text/plain'], ris: ['RIS (.ris)', 'text/plain'], csl: ['CSL-JSON (.json: Zotero, Pandoc…)', 'application/json'], doc: ['Word (.doc)', 'application/msword'], docx: ['Word (.docx)', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']};
+const EXF = {txt: ['Texto (.txt)', 'text/plain'], bib: ['BibTeX (.bib)', 'text/plain'], ris: ['RIS (.ris)', 'text/plain'], csv: ['CSV (.csv: Excel, hojas de cálculo)', 'text/csv'], csl: ['CSL-JSON (.json: Zotero, Pandoc…)', 'application/json'], doc: ['Word (.doc)', 'application/msword'], docx: ['Word (.docx)', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']};
 const isTl = f => f === 'txt' || f === 'doc' || f === 'docx';   // formatos de texto con estilo de cita (los demás son BibTeX y RIS)
 const EXO = {auto: 'Automático (según el estilo: APA alfabético; Vancouver, lista)', list: 'Orden de la lista', alpha: 'Alfabético', year: 'Por año'};
 const secName = id => secById(id)?.name || 'Sin sección';
@@ -785,23 +804,43 @@ function exBibSecs(L, o) {   // con «Separar por secciones de bibliografía»: 
   const rest = L.filter(p => !bibOf(p)), G = bibL().map(s => ({h: s.name, L: L.filter(p => bibOf(p)?.id === s.id), sub: 1})).filter(g => g.L.length);
   return [...rest.length || !G.length ? [{h: o.title, L: rest}] : o.title ? [{h: o.title, L: []}] : [], ...G];
 }   // bloques con título: uno solo, salvo en los estilos con anexos (Derecho)
-function exText(L, o) {
-  return exSecs(L, o).map(S => { if (S.lines) return S.h + '\n\n' + S.lines.join('\n');
-    const sx = yearSuffixes(S.L, o);
-    const items = S.L.map((p, i) => { let t = (isNum(o) ? numLbl(i + 1, o) : '') + citeTxt(cite(p, o, sx.get(p.id)));
-      if (o.notes) pNotes(p).forEach(n => t += `\n   [${noteLabel(n)}] ${mdPlain(n.content.trim())}`);
-      return t; });
-    return (S.h ? S.h + '\n\n' : '') + items.join('\n\n'); }).filter(Boolean).join('\n\n\n');
+function exSegs(L, o) {   // la exportación por trozos (título, cita o nota): su texto (t), su HTML (h) y lo que lo separa del anterior (pre)
+  const out = []; let gap = '';
+  for (const S of exSecs(L, o)) {
+    const n0 = out.length, add = (t, h, pre) => out.push({t, h, pre: out.length === n0 ? gap : pre});
+    if (S.h) add(S.h, S.sub ? `<h3 style="font-size:12pt">${esc(S.h)}</h3>` : `<h2 style="font-size:14pt">${esc(S.h)}</h2>`);
+    if (S.lines) S.lines.forEach((l, i) => add(l, `<p style="margin:0 0 4pt">${citeHtml(l)}</p>`, i ? '\n' : '\n\n'));
+    else { const sx = yearSuffixes(S.L, o);
+      S.L.forEach((p, i) => { const c = isNum(o) ? numLbl(i + 1, o) : '', raw = cite(p, o, sx.get(p.id)), N = o.notes ? pNotes(p) : [];
+        add(c + citeTxt(raw), `<p style="margin:0 0 ${N.length ? 2 : 8}pt 36pt;text-indent:-36pt">${citeHtml(c + raw)}</p>`, '\n\n');   // sangría francesa de 1,27 cm (36 pt); las notas se exportan con su formato
+        N.forEach(n => add(`   [${noteLabel(n)}] ${mdPlain(n.content.trim())}`, `<div style="margin:0 0 6pt 36pt;font-size:10pt"><i>[${esc(noteLabel(n))}]</i>${md(n.content)}</div>`, '\n')); }); }
+    if (out.length > n0) gap = (S.h && out.length === n0 + 1 ? '\n\n' : '') + '\n\n\n';
+  }
+  return out;
 }
-function exHtml(L, o) {   // sangría francesa de 1,27 cm (36 pt); las notas se exportan con su formato
-  const body = exSecs(L, o).map(S => { const h = S.h ? (S.sub ? `<h3 style="font-size:12pt">${esc(S.h)}</h3>` : `<h2 style="font-size:14pt">${esc(S.h)}</h2>`) : '';
-    if (S.lines) return h + S.lines.map(l => `<p style="margin:0 0 4pt">${citeHtml(l)}</p>`).join('');
-    const sx = yearSuffixes(S.L, o);
-    return h + S.L.map((p, i) => {
-      const notes = o.notes ? pNotes(p).map(n => `<div style="margin:0 0 6pt 36pt;font-size:10pt"><i>[${esc(noteLabel(n))}]</i>${md(n.content)}</div>`).join('') : '';
-      return `<p style="margin:0 0 ${notes ? 2 : 8}pt 36pt;text-indent:-36pt">${citeHtml((isNum(o) ? numLbl(i + 1, o) : '') + cite(p, o, sx.get(p.id)))}</p>${notes}`;
-    }).join(''); });
-  return `<div style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.15">${body.join('')}</div>`;
+const exText = (L, o) => exSegs(L, o).map(s => s.pre + s.t).join('');
+const exWrap = body => `<div style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.15">${body}</div>`;
+const exHtml = (L, o) => exWrap(exSegs(L, o).map(s => s.h).join(''));
+/* «Copiar con formato» con la vista previa corregida: lo que sigue igual lleva su formato y cada línea corregida, el de la línea a la que sustituye (palabra a palabra) */
+function exHtmlEd(text, L, o) {
+  const out = [], free = []; let pos = 0; text = '\n' + text.replace(/\r/g, '') + '\n';
+  for (const s of exSegs(L, o)) { const i = text.indexOf('\n' + s.t + '\n', pos); if (i < 0) { free.push(s); continue; }
+    out.push({ed: text.slice(pos, i + 1)}, s); pos = i + 1 + s.t.length; }
+  out.push({ed: text.slice(pos)});
+  return exWrap(out.map(s => s.ed == null ? s.h : s.ed.split('\n').filter(l => l.trim()).map(l => exLineEd(l, free)).join('')).join(''));
+}
+function exLineEd(line, free) {   // una línea corregida: la cursiva, la negrita y la sangría salen del trozo más parecido de los que ya no están tal cual
+  const W = s => s.match(/[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu) || [], A = W(line); let best = null;
+  for (const s of free) { const d = document.createElement('template'); d.innerHTML = s.h; const el = d.content.firstElementChild, B = [];
+    const w = document.createTreeWalker(el, 4); for (let n = w.nextNode(); n; n = w.nextNode()) for (const x of W(n.data)) B.push([x, !!n.parentElement?.closest('i,em'), !!n.parentElement?.closest('b,strong')]);
+    const T = [...Array(A.length + 1)].map(() => new Uint16Array(B.length + 1));   // parte común más larga, por palabras
+    for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) T[i][j] = A[i] === B[j][0] ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]);
+    const r = 2 * T[0][0] / (A.length + B.length || 1); if (r > .5 && (!best || r > best.r)) best = {r, el, B, T}; }
+  if (!best) return `<p style="margin:0 0 8pt 36pt;text-indent:-36pt">${esc(line)}</p>`;
+  const {el, B, T} = best, R = []; let i = 0, j = 0, f = B[0];
+  while (i < A.length) { if (j < B.length && A[i] === B[j][0]) { f = B[j++]; R.push([A[i++], f[1], f[2]]); }
+    else if (j < B.length && T[i][j + 1] >= T[i + 1][j]) f = B[j++]; else R.push([A[i++], f[1], f[2]]); }   // lo nuevo, con el formato de lo que sustituye
+  const c = el.cloneNode(false); c.innerHTML = R.map(([x, it, bo]) => { let h = esc(x); if (bo) h = `<b>${h}</b>`; return it ? `<i>${h}</i>` : h; }).join('').replace(/<\/b><\/i><i><b>|<\/i><i>|<\/b><b>/g, ''); return c.outerHTML;
 }
 // ---- Word real (.docx): paquete OOXML mínimo en un ZIP sin compresión, sin dependencias. Sangría francesa de 1,27 cm, cursiva y negrita reales.
 const docxRuns = (s, sz) => {   // *cursiva* y **negrita** (y \* literal) → runs de Word; sz = tamaño en medios puntos (orden del esquema: b, i, sz)
@@ -821,7 +860,7 @@ function exDocx(L, o) {
       if (o.notes) pNotes(p).forEach(n => n.content.trim().split('\n').forEach((ln, j) => body.push(P(docxRuns(j ? '' : `*[${noteLabel(n)}]* `, 20) + noteRuns(ln, 20), '<w:spacing w:after="40"/><w:ind w:left="720"/>')))); }); }
   return docxPack(body.join(''));
 }
-function docxPack(bodyXml) {   // paquete .docx mínimo con el cuerpo dado (Times 12, A4, estilo Heading1)
+function docxPack(bodyXml, land) {   // paquete .docx mínimo con el cuerpo dado (Times 12, A4, estilo Heading1); land: en apaisado
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   return zipStore([
@@ -829,7 +868,7 @@ function docxPack(bodyXml) {   // paquete .docx mínimo con el cuerpo dado (Time
     ['_rels/.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`],
     ['word/_rels/document.xml.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
     ['word/styles.xml', `${H}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style></w:styles>`],
-    ['word/document.xml', `${H}<w:document ${W}><w:body>${bodyXml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`]]);
+    ['word/document.xml', `${H}<w:document ${W}><w:body>${bodyXml}<w:sectPr>${land ? '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"' : '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701"'} w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`]]);
 }
 const wordDoc = (L, o) => `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Bibliografía</title></head><body>${exHtml(L, o)}</body></html>`;
 /* ---- CSL-JSON (el formato de Zotero, Mendeley, Pandoc y citeproc) ---- */
@@ -846,7 +885,7 @@ function cslItem(p) {
   const is = cslDate(p.year, p.pubDate); if (is) o.issued = is; if (/^\d{1,4}$/.test(String(p.origYear || '').trim())) o['original-date'] = {'date-parts': [[+p.origYear]]}; if (okDate(p.accessed)) o.accessed = cslDate(0, p.accessed);
   if (p.venue) o[CSL_PUB.has(ty) ? 'publisher' : 'container-title'] = p.venue;
   if (p.publisher && !o.publisher) o.publisher = p.publisher;
-  const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', ecli: 'authority', shorthand: 'title-short'};
+  const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', ecli: 'authority', abbr: 'title-short'};
   for (const [k, c] of Object.entries(f)) if (p[k]) o[c] = String(p[k]);
   if (p.articleNum && ty === 'articulo') o.number = String(p.articleNum); if (p.series) o['collection-title'] = p.series; if (p.seriesNumber) o['collection-number'] = String(p.seriesNumber);
   if (p.status) o.status = p.status === 'prensa' ? 'in press' : 'advance online publication'; if (ty === 'resena' && p.about) o['reviewed-title'] = p.about; if (ty === 'entrevista' && p.about) o.interviewer = [cslName({}, p.about)];
@@ -862,7 +901,7 @@ function keyFix(id) {   // la clave de un paper de la biblioteca, fijándola si 
   p.key = keyNew(p); markDirty(); return p.key;
 }
 function keysFix() {
-  if (ex().fmt !== 'bib') return 0; let n = 0; const used = keysUsed();
+  if (!['bib', 'csv'].includes(ex().fmt)) return 0; let n = 0; const used = keysUsed();
   for (const [id, k] of BIB_KEYS) { const p = db.papers.find(q => q.id === id); if (p && !p.key && KEY_RX.test(k) && !used.has(k.toLowerCase())) { p.key = k; used.add(k.toLowerCase()); n++; } }
   if (n) markDirty(); return n;
 }
@@ -879,7 +918,7 @@ function openEx() {   // ventana emergente de exportación; se cierra con un cli
   EXS = SEL.size ? 'sel' : 'vis';
   $('#ex').innerHTML = `<div class="dh"><h2>Exportar citas</h2><div class="dbtn"><button data-onclick="$('#ex').close()" aria-label="Cerrar">Cerrar ✕</button></div></div><div id="exOpts"></div><textarea id="exText" aria-label="Vista previa (se puede editar antes de copiar)"></textarea>
     <div class="row exbtn"><button class="pri" data-onclick="exCopy()">Copiar</button><button id="exRich" data-onclick="exCopyRich()" title="Con sangría francesa, para pegar en Word o Docs">Copiar con formato</button><button data-onclick="exSave()">Guardar archivo</button><small id="exMsg"></small></div>
-    <div class="row exalt"><small>Otras formas de exportar:</small><button class="lnk" data-onclick="sumOpen()" title="Cita completa de cada paper y debajo sus subrayados, comentarios y notas del PDF (Word, PDF o Markdown), o un borrador en Word para empezar a escribir">🖍 Resumen de anotaciones y borrador…</button><button class="lnk" data-onclick="obsSave()" title="Un archivo .md por paper (datos en YAML, clave de cita, notas y subrayados) dentro de un ZIP: para Obsidian, Logseq o Notion">🗂 Markdown para Obsidian (.zip)</button></div>`;
+    <div class="row exalt"><small>Otras formas de exportar:</small><button class="lnk" data-onclick="sumOpen()" title="Cita completa de cada paper y debajo sus subrayados, comentarios y notas del PDF (Word, PDF o Markdown), o un borrador en Word para empezar a escribir">🖍 Resumen de anotaciones y borrador…</button><button class="lnk" data-onclick="rvtOpen()" title="Una fila por paper y una columna por sección o etiqueta de nota, para Word o una hoja de cálculo (CSV)">▦ Tabla de revisión…</button><button class="lnk" data-onclick="obsSave()" title="Un archivo .md por paper (datos en YAML, clave de cita, notas y subrayados) dentro de un ZIP: para Obsidian, Logseq o Notion">🗂 Markdown para Obsidian (.zip)</button></div>`;
   const big = exList().length > 300; exUI(); if (!big) drawEx(); $('#ex').showModal();
   if (big) { $('#exMsg').textContent = 'Preparando las citas…'; setTimeout(() => { if ($('#ex').open) drawEx(); }, 60); }   // v0.43: con muchos papers, la ventana sale ya y las citas, justo después
 }
@@ -889,7 +928,7 @@ function exSet(k, v, quiet) {   // las opciones se recuerdan en el JSON (sin cre
 /* Exportar en dos niveles. A la vista: qué papers, formato y estilo (lo que casi siempre se toca), la vista previa y los botones.
    «Más opciones» (plegado; se recuerda en el dispositivo): orden, idioma, fecha, numeración, título y casillas. Las casillas de un solo estilo salen solo con ese estilo, y las explicaciones van en ⓘ. */
 const dfOpts = () => { const t = new Date(), d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;   // formatos de la fecha de consulta, con la fecha de hoy de ejemplo (antes, una fija que parecía la de verdad)
-  return {long: `Larga (${fdate(d, {dateFmt: 'long', lang: 'es'})})`, dmy: `Corta (${fdate(d, {dateFmt: 'dmy'})})`, iso: `ISO (${d})`}; };
+  return {long: `Larga (${fdate(d, {dateFmt: 'long', lang: isEn() ? 'en' : 'es'})})`, dmy: `Corta (${fdate(d, {dateFmt: 'dmy'})})`, iso: `ISO (${d})`}; };
 const DF_NAME = {long: 'larga', dmy: 'corta', iso: 'ISO'};
 function exUI() {
   const o = ex(), tl = isTl(o.fmt), St = STYLES[o.style] || {};
@@ -903,7 +942,7 @@ function exUI() {
       ${tl ? `<label>Idioma de los conectores${St.fixedLang ? `<select disabled><option>${St.fixedLang === 'en' ? 'English (fijo en este estilo)' : 'Español (fijo en este estilo)'}</option></select>` : sel('lang', LG, o.lang)}</label><label>Fecha de consulta${sel('dateFmt', DF, o.dateFmt)}</label>` : ''}
       ${tl && isNum(o) ? `<label>Formato de la numeración${sel('numFmt', {auto: 'Según el estilo', dot: '1.', br: '[1]', par: '(1)'}, o.numFmt)}</label>` : ''}
       ${tl ? `<label>Título del documento<input value="${esc(o.title)}" placeholder="Referencias" data-oninput="exSet('title',this.value,1)"></label>` : ''}
-      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
+      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : o.fmt === 'csv' ? chk('notes', 'Incluir notas') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
   $('#exOpts').innerHTML = `<div class="grid exmain">
     <label>Papers<select data-onchange="exsSet(this.value)"><option value="sel" ${EXS === 'sel' ? 'selected' : ''}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <label>Formato${sel('fmt', Object.fromEntries(Object.entries(EXF).map(([k, v]) => [k, v[0]])), o.fmt)}</label>
@@ -913,32 +952,40 @@ function exUI() {
 }
 function drawEx() {
   const o = ex(), L = exList();
-  $('#exText').value = o.fmt === 'bib' ? bibtex(L) : o.fmt === 'ris' ? ris(L) : o.fmt === 'csl' ? cslJSON(L) : exText(L, o);   // la vista previa es editable (salvo en Word)
-  $('#exText').readOnly = o.fmt === 'doc' || o.fmt === 'docx'; $('#exRich').hidden = !isTl(o.fmt);
-  $('#exMsg').textContent = L.length ? `${L.length} papers${EXOM ? ` (${EXOM} omitidos: este estilo no los incluye en la lista)` : ''}` : 'No hay papers para exportar.';
+  $('#exText').value = o.fmt === 'bib' ? bibtex(L) : o.fmt === 'ris' ? ris(L) : o.fmt === 'csl' ? cslJSON(L) : o.fmt === 'csv' ? csvText(exRows(L, o)).slice(1) : exText(L, o);   // la vista previa es editable (salvo en Word)
+  $('#exText').readOnly = ['doc', 'docx', 'csv'].includes(o.fmt); $('#exRich').hidden = !isTl(o.fmt);
+  $('#exMsg').textContent = L.length ? `${nPap(L.length)}${EXOM ? ` (${plu(EXOM, 'omitido', 'omitidos')}: este estilo no los incluye en la lista)` : ''}` : 'No hay papers para exportar.';
 }
-function exCopy() { const t = $('#exText'); t.select(); document.execCommand('copy'); $('#exMsg').textContent = 'Copiado ✓' + (keysFix() ? ' · claves de cita fijadas' : ''); }
-async function clipHtml(html, text, host) {   // HTML + texto: al pegar en Word o Docs conserva el formato
-  try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'})})]); }
+function exRows(L, o) {   // filas del CSV: una por paper. Las páginas van con «–» para que Excel no las tome por una fecha («3-12»)
+  bibtex(L);   // reparte las claves de cita (BIB_KEYS), las mismas que en el .bib
+  const M = mainSty(), C = [['Título', p => p.title], ['Autores', p => p.authors.join('; ')], ['Año', p => p.year], ['Tipo', p => tr(TYPES[p.type] || '')], ['Revista / editorial', p => p.venue], ['Volumen', p => p.volume], ['Número', p => p.issue], ['Páginas', p => String(p.pages || '').replace(/-/g, '–')],
+    ['Editorial', p => p.publisher], ['DOI', p => normDoi(p.doi)], ['URL', p => p.url], ['Clave de cita', p => BIB_KEYS.get(p.id)], ['Lectura', p => tr(READ[p.reading])], ['Valoración', p => p.rating || ''], ['Secciones', p => p.sectionIds.map(i => secPath(i)).filter(Boolean).join('; ')], ['Etiquetas', p => p.tagIds.map(i => tagById(i)?.name).filter(Boolean).join('; ')],
+    ['Fecha de creación', p => String(p.created || '').slice(0, 10)], ['Cita', p => citeTxt(cite(p, {...o, style: M}))], ...o.notes ? [['Notas', p => pNotes(p).map(n => `[${noteLabel(n)}] ${mdPlain(n.content.trim())}`).join('\n')]] : []];
+  return [C.map(c => tr(c[0])), ...L.map(p => C.map(c => c[1](p)))];
+}
+async function exCopy() { if (ex().fmt === 'csv') { const ok = await clipText(csvText(exRows(exList(), ex()), '\t').slice(1), $('#ex')); keysFix(); $('#exMsg').textContent = ok ? 'Copiado ✓ · pégalo en la hoja de cálculo' : 'No se pudo copiar'; return; }   // con tabuladores: al pegar, cada dato va a su celda
+  const t = $('#exText'), ok = await copyText(t.value, $('#ex')); t.select(); $('#exMsg').textContent = !ok ? 'No se pudo copiar' : 'Copiado ✓' + (keysFix() ? ' · claves de cita fijadas' : ''); }
+const copyOk = (ok, msg, ms = 1500) => toast(ok ? msg : 'No se pudo copiar.', [], ok ? ms : 4000);   // el aviso de después de copiar: solo dice que está copiado si es verdad
+async function clipHtml(html, text, host) {   // HTML + texto: al pegar en Word o Docs conserva el formato. Devuelve si se ha copiado
+  try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([text], {type: 'text/plain'})})]); return true; }
   catch { const d = document.createElement('div'); d.contentEditable = true; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; host.appendChild(d);
-    const r = document.createRange(); r.selectNodeContents(d); const g = getSelection(); g.removeAllRanges(); g.addRange(r); document.execCommand('copy'); g.removeAllRanges(); d.remove(); }
+    const r = document.createRange(); r.selectNodeContents(d); const g = getSelection(); g.removeAllRanges(); g.addRange(r); const ok = document.execCommand('copy'); g.removeAllRanges(); d.remove(); return ok; }
 }
-async function clipText(t, host) {
-  try { await navigator.clipboard.writeText(t); return; } catch {}
-  const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; host.appendChild(a); a.select(); document.execCommand('copy'); a.remove();
+async function clipText(t, host) {   // devuelve si se ha copiado
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; host.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok;
 }
 /* ---- Copiar como cita: el código vive en js/citar.js y se carga la primera vez que se usa ---- */
 let CITAR_P = null;
 const citarJs = () => CITAR_P ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'js/citar.js'; s.onload = ok; s.onerror = () => { CITAR_P = null; s.remove(); ko(Error('No se pudo cargar «Copiar como cita» (¿sin conexión?).')); }; document.head.append(s); });
 function copyAsCite(src, i) { citarJs().then(() => citarCopy(src, i)).catch(e => toast(e.message, [], 4000)); }
 async function exCopyRich() {   // con sangría francesa, para pegar en Word o Docs
-  const L = exList(), o = ex();
-  await clipHtml(exHtml(L, o), exText(L, o), $('#ex'));
-  $('#exMsg').textContent = 'Copiado con formato ✓';
+  const L = exList(), o = ex(), t = $('#exText').value;   // con lo que se haya corregido en la vista previa
+  $('#exMsg').textContent = await clipHtml(t === exText(L, o) ? exHtml(L, o) : exHtmlEd(t, L, o), t, $('#ex')) ? 'Copiado con formato ✓' : 'No se pudo copiar';
 }
 async function exSave() {
   const o = ex(), L = exList(), [lbl, mime] = EXF[o.fmt]; if (!L.length) return say('No hay nada que exportar.');
-  const text = o.fmt === 'doc' ? wordDoc(L, o) : o.fmt === 'docx' ? exDocx(L, o) : $('#exText').value;
+  const text = o.fmt === 'doc' ? wordDoc(L, o) : o.fmt === 'docx' ? exDocx(L, o) : o.fmt === 'csv' ? csvText(exRows(L, o)) : $('#exText').value;
   const ext = o.fmt === 'csl' ? 'json' : o.fmt; keysFix();
   try { if (FSA) { const h = await showSaveFilePicker({suggestedName: 'citas.' + ext, types: [{description: lbl, accept: {[mime]: ['.' + ext]}}]}); await writeTo(h, text); }
     else download(text, 'citas.' + ext, mime); }
@@ -950,8 +997,8 @@ document.querySelectorAll('dialog:not(#dlg)').forEach(d => {   // todas las vent
 });
 function delPaper(id) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
-  lastRecAt = 0; trashPaper(id); SEL.delete(id); markDirty(); render();   // sin preguntar: se puede deshacer desde el aviso o la papelera
-  toast(`«${shortTxt(p.alias || p.title)}» a la papelera (se guarda ${TRASH_DAYS} días).`, [{t: 'Deshacer', fn: undo}], 6000);
+  edDrop(id); lastRecAt = 0; trashPaper(id); SEL.delete(id); markDirty(); render();   // sin preguntar: se puede deshacer desde el aviso o la papelera
+  toast(`«${shortTxt(p.alias || p.title)}» a la papelera (se guarda ${trashDays()} días).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 /* ---- Teclado en la lista: ↑/↓ (o j/k) para moverse, Intro para abrir, Espacio para seleccionar, Supr para la papelera, Esc para soltar ---- */
 let KCUR = '';   // paper con el cursor del teclado
@@ -994,6 +1041,11 @@ const CMDS = () => [
   ['▦ Ver como tarjetas', () => setView('cards')], ['⊞ Ver en dos columnas', () => setView('grid')], ['☰ Ver como tabla', () => setView('table')], ['≣ Ver como lista', () => setView('list')], ['☰ Plegar o desplegar la barra lateral', () => sbToggle()], ['☑ Seleccionar los visibles', () => selVisible()],
   ['✕ Quitar la selección', () => selNone()], ['🧹 Limpiar todos los filtros', () => fClrAll()], ['🔄 Sincronizar con Google Drive', () => syOn() ? syNow() : syConnect()], ['🔍 Buscar en la lista', () => SC_ACT.find()],
   ['📖 Seguir leyendo', () => contRead()], ...db.settings.showRev ? [['🧠 Repaso de subrayados', () => revOpen()]] : [], ...db.settings.showStats ? [['📊 Estadísticas de lectura', () => rlOpen()]] : [], ['🔗 Buscar relaciones con OpenAlex', () => relFind()], ['⚠ Comprobar si algún paper está retractado', () => retrCheck()],
+  ['▦ Tabla de revisión (Word o CSV)', () => rvtOpen()],
+  ['🔎 Completar los datos que faltan (los seleccionados o los visibles)', () => mfFill()], ['📰 Buscar la versión publicada de los preprints', () => mfPub()],
+  ['▥ Mostrar u ocultar el panel derecho', () => rpCan() ? rpToggle() : toast('El panel derecho necesita una ventana más ancha.', [], 3000)], ['📝 Abrir todas las notas', () => rpAllNotes()],
+  ...[['light', '☀️ Tema claro'], ['dark', '🌙 Tema oscuro'], ['auto', '🖥️ Tema automático (como el sistema)']].filter(([k]) => k !== themeGet()).map(([k, t]) => [t, () => setTheme(k)]),
+  ...PJ.list.filter(p => p.id !== PJ.cur).map(p => [`🗂 Cambiar al proyecto «${p.name}»`, () => pjOpen(p.id)]),
   ['🗂 Exportar a Markdown para Obsidian (.zip)', () => obsSave()]];
 let CMD = {q: '', i: 0, L: []};
 function cmdOpen(rd) { CMD = {q: '', i: 0, L: [], rd: rd ? rdCmds() : null}; const d = $('#cmdk');   // rd: dentro del visor o del lector de EPUB, sus órdenes

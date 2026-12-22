@@ -1,8 +1,9 @@
 'use strict';
 /* ===== Importar referencias (BibTeX, RIS y DOI vía CrossRef) ===== */
-const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(/<[^>]+>/g, ''); return t.value.replace(/\s+/g, ' ').trim(); };
+const TAG_RX = /<\/?[a-z][\w:.-]*(\s+[\w:.-]+\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))*\s*\/?>|<!--[\s\S]*?-->|<!\[CDATA\[|\]\]>|<[!?][a-z][^<>]*>/gi;   // solo etiquetas de verdad (<jats:p>, <sub>, <i class="x">…): «p < 0.05 y r > 0.3» no lo es
+const cleanText = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || '').replace(TAG_RX, ''); return t.value.replace(/\s+/g, ' ').trim(); };
 /* ---- v40.59: el resumen y las palabras clave de lo importado, en una nota con la plantilla «Resumen y palabras clave» (t_abs) ---- */
-const absClean = s => String(s || '').replace(/<\/?(jats:)?(p|sec|title)\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' '}[m])).replace(/^\s*(abstract|resumen|summary)(\s*[:.]\s*|\s{2,})/i, '').replace(/\s+/g, ' ').trim().slice(0, 20000);   // sin etiquetas (JATS de CrossRef) ni «Abstract» delante; también en el worker (sin document)
+const absClean = s => String(s || '').replace(/<\/?(jats:)?(p|sec|title)\b[^>]*>/gi, ' ').replace(TAG_RX, '').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' '}[m])).replace(/^\s*(abstract|resumen|summary)(\s*[:.]\s*|\s{2,})/i, '').replace(/\s+/g, ' ').trim().slice(0, 20000);   // sin etiquetas (JATS de CrossRef) ni «Abstract» delante; también en el worker (sin document)
 function kwList(...vals) {   // palabras clave de uno o varios campos («a; b», «a, b» o una por línea) → lista sin repetidas
   const out = [], seen = new Set();
   for (const v of vals.flat()) { const s = String(v || '').replace(/[{}]/g, '').trim(); if (!s) continue;
@@ -22,9 +23,17 @@ function absNoteAdd(p, abs, kw = []) {   // una sola nota por paper (marcada con
   p.notes.push({id: uid(), sectionId: p.sectionIds?.find(i => db.sections.some(s => s.id === i)) || '', content: absFill(tplAbs(), abs, kw), tpl: 't_abs'}); return true;
 }
 const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
-const ACC = {"'": '\u0301', '`': '\u0300', '"': '\u0308', '^': '\u0302', '~': '\u0303'};
-const untex = s => s.replace(/\\(['`"^~])\s*\{?\\?([a-zA-Z])\}?/g, (_, a, c) => (c + ACC[a]).normalize('NFC')).replace(/\\c\s*\{?([cC])\}?/g, (_, c) => (c + '\u0327').normalize('NFC'))
-  .replace(/\\ss\b/g, 'ß').replace(/\\&/g, '&').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+/* LaTeX → texto: los acentos y las letras, con la misma tabla que la extensión de VS Code (typst/vscode/extension.js, «acentos»); además, las órdenes de formato (\emph{x} → x) y los espacios */
+const TEX_AC = {"'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307', c: '\u0327', v: '\u030c', u: '\u0306', H: '\u030b', k: '\u0328', r: '\u030a'};
+const TEX_LT = {ss: 'ß', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', l: 'ł', L: 'Ł', i: 'i', j: 'j'};
+const TEX_SG = {textbackslash: '\u0001', textasciitilde: '\u0002', textasciicircum: '^'};
+const untex = s => s.replace(/\\(textbackslash|textasciitilde|textasciicircum)(?![A-Za-z])\s*(?:\{\})?/g, (_, x) => TEX_SG[x])
+  .replace(/\\(['`^"~=.])\s*(?:\{\s*(\\[ij](?![A-Za-z])|[A-Za-z])\s*\}|(\\[ij](?![A-Za-z])|[A-Za-z]))|\\([cvuHkr])(?:\s*\{\s*([A-Za-z])\s*\}|\s+([A-Za-z]))/g, (_, a, x, y, b, z, w) => ((x || y || z || w).replace('\\', '') + TEX_AC[a || b]).normalize('NFC'))
+  .replace(/\\(ss|ae|AE|oe|OE|aa|AA|o|O|l|L|i|j)(?![A-Za-z])(?:\{\}|\s)?/g, (_, x) => TEX_LT[x])
+  .replace(/\\(?:emph|text(?:it|bf|sc|sl|rm|sf|tt|up|md|normal|superscript|subscript)?|mbox|math(?:rm|it|bf|sf|cal|bb)|ensuremath|underline|em|it|bf|sc|sl|rm|sf|tt|itshape|bfseries|scshape)(?![A-Za-z])\s*/g, '')
+  .replace(/\\([&%$#_{}])/g, (_, c) => c === '{' || c === '}' ? '' : c).replace(/\\[-\/]/g, '').replace(/\\[ ,;:]|~/g, ' ').replace(/---/g, '—').replace(/--/g, '–')
+  .replace(/[{}]/g, '').replace(/\u0001/g, '\\').replace(/\u0002/g, '~').replace(/\s+/g, ' ').trim();
+const untexUrl = s => s.replace(/\\url(?![A-Za-z])\s*/g, '').replace(/\\(?:textasciitilde(?![A-Za-z])|~)\s*(?:\{\})?/g, '~').replace(/\\([&%$#_])/g, '$1').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();   // en un enlace o un DOI, «~» y «--» son parte de la dirección
 const fixAuthor = a => { a = a.trim(); if (/,.*,/.test(a)) { const n = parse([a])[0]; if (n.s) return nameInv(a); } if (a.includes(',')) return a.replace(/\s*,\s*/, ', '); if (isOrg(a)) return a; const j = /^(\S+\s.*\S)\s+(jr\.?|sr\.?|iii|iv)$/i.exec(a); if (j) return `${fixAuthor(j[1])}, ${j[2]}`; const w = a.split(/\s+/); return w.length > 1 ? `${w.at(-1)}, ${w.slice(0, -1).join(' ')}` : a; };   // → «Apellido, Nombre»
 const BIBT = {unpublished: 'preprint', review: 'resena', suppperiodical: 'articulo', periodical: 'magacin', thesis: 'tesis', article: 'articulo', book: 'libro', incollection: 'capitulo', inbook: 'capitulo', inproceedings: 'congreso', conference: 'congreso', proceedings: 'congreso', phdthesis: 'tesis', mastersthesis: 'tesis', techreport: 'informe', report: 'informe', standard: 'norma', patent: 'patente', dataset: 'dataset', software: 'software', legislation: 'legislacion', jurisdiction: 'jurisprudencia', movie: 'audiovisual', video: 'audiovisual', music: 'audio', audio: 'audio', misc: 'web', online: 'web', electronic: 'web'};
 const RIST = {RPRT: 'informe', STAND: 'norma', PAT: 'patente', MAP: 'mapa', DATA: 'dataset', COMP: 'software', DBASE: 'basedatos', VIDEO: 'audiovisual', MPCT: 'audiovisual', ADVS: 'audiovisual', SOUND: 'audio', MUSIC: 'audio', PCOMM: 'personal', SLIDE: 'presentacion', DICT: 'diccionario', ENCYC: 'diccionario', STAT: 'legislacion', BILL: 'legislacion', LEGAL: 'legislacion', CASE: 'jurisprudencia', NEWS: 'prensa', MGZN: 'magacin', UNPB: 'preprint', INPR: 'articulo', EJOUR: 'articulo', EBOOK: 'libro', EDBOOK: 'libro', ECHAP: 'capitulo', BLOG: 'blog', JOUR: 'articulo', BOOK: 'libro', CHAP: 'capitulo', CONF: 'congreso', CPAPER: 'congreso', THES: 'tesis', ELEC: 'web', WEB: 'web'};
@@ -80,7 +89,7 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
     const venue = V || pick('journal', 'journaltitle', 'booktitle', 'publisher', 'school', 'institution');
     const dt = g('date'), pub = pick('publisher');
     const bkey = body.slice(0, body.indexOf(',')).trim();
-    out.push({key: KEY_RX.test(bkey) ? bkey : '', title: g('title'), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(g('doi')), url: g('url'), type: ty, authors: raw.map(nm),
+    out.push({key: KEY_RX.test(bkey) ? bkey : '', title: g('title'), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(untexUrl(f.doi || '')), url: untexUrl(f.url || ''), type: ty, authors: raw.map(nm),
       ...refFields(ty, {volume: g('volume'), issue: pick('issue', 'number'), pages: normPages(g('pages')), publisher: pub && pub !== venue ? pub : '', place: pick('address', 'location'), edition: g('edition'),
         pubDate: ty === 'congreso' && okDate(ev[0]) ? ev[0] : /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : isoDate(g('year'), g('month'), g('day')), origYear: origOf(g('origdate') || g('origyear')), thesisType: ty === 'tesis' ? thesisFrom(g('type'), type) : '', editors: names(f.editor).map(nm), translators: names(f.translator).map(nm), auKind: kindsOf(raw.map(a => [nm(a), /^\{[^,]*\}$/.test(a)])),
         isbn: g('isbn'), issn: g('issn'), series: g('series'), seriesNumber: g('seriesnumber'), institution: g('institution') !== venue ? g('institution') : '',
@@ -182,7 +191,7 @@ function parseCsl(t) {
     return {title: cleanText(x.title), authors: (x.author || []).map(nm).filter(Boolean), year: is[0] ? String(is[0]) : '', venue: cleanText(pub ? x.publisher || x['container-title'] : x['container-title'] || ''), doi: normDoi(x.DOI), url: x.URL || '', type: ty,
       ...refFields(ty, {volume: str(x.volume), issue: str(x.issue), pages: normPages(x.page), publisher: pub ? '' : cleanText(x.publisher), place: str(x['publisher-place']), edition: str(x.edition), editors: (x.editor || []).map(nm).filter(Boolean), translators: (x.translator || []).map(nm).filter(Boolean), auKind: kindsOf((x.author || []).map(n => [nm(n), !!n.literal])),
         articleNum: str(x['article-number'] || (ty === 'articulo' ? x.number : '')), docNumber: str(x.number), series: str(x['collection-title']), seriesNumber: str(x['collection-number']), status: /press|forthcoming/i.test(prs) ? 'prensa' : /advance|ahead/i.test(prs) ? 'online' : '', about: str(x['reviewed-title']) || (x.interviewer || []).map(n => nm(n).split(', ').reverse().join(' ')).join(', '), thesisType: ty === 'tesis' ? thesisFrom(x.genre, '') : '', dateEnd: ev[1]?.length === 3 ? isoDate(...ev[1]) : '',
-        pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
+        abbr: str(x['title-short']), pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
       general: cleanText(x.abstract || ''), abs: absClean(x.abstract || ''), kw: kwList(...[].concat(x.keyword || [])), genAbs: true}; });   // genAbs: lo de general es el resumen (con la nota de la plantilla, no se repite)
 }
 /* ---- Buscar por ISBN (Open Library) o por título (CrossRef) ---- */
@@ -205,10 +214,13 @@ async function fetchIsbn(raw) {
   if (!b) throw Error('Open Library no encuentra ese ISBN.');
   return fromOpenLibrary(b, i);
 }
+async function crTitle(q) {   // lo que CrossRef encuentra con ese título (hasta 6; puede no haber nada)
+  const j = await apiJson('https://api.crossref.org/works?rows=6&query.bibliographic=' + encodeURIComponent(q), 'CrossRef');
+  return (j.message?.items || []).filter(m => m.DOI && m.title?.[0]).map(m => fromCrossref(m, normDoi(m.DOI)));
+}
 async function searchTitle(q) {   // hasta 6 resultados de CrossRef para elegir
   q = String(q || '').trim(); if (q.length < 4) throw Error('Escribe un DOI, un ISBN o al menos unas palabras del título.');
-  const j = await apiJson('https://api.crossref.org/works?rows=6&query.bibliographic=' + encodeURIComponent(q), 'CrossRef');
-  const L = (j.message?.items || []).filter(m => m.DOI && m.title?.[0]).map(m => fromCrossref(m, normDoi(m.DOI)));
+  const L = await crTitle(q);
   if (!L.length) throw Error('CrossRef no encuentra nada con ese título.');
   return L;
 }
@@ -331,7 +343,7 @@ async function impDoi() {   // un DOI, un ISBN o un título (este da varios resu
 function impPick(i) { const r = IMP.refs[i]; if (!r) return; r.on = !r.bad; IMP = {mode: 'prev', refs: [r], from: IMP.from, fromMany: IMP.fromMany, intro: IMP.intro}; impDraw(); }   // from: desde una cita del visor; fromMany: desde «Lo que te falta» de tus PDF
 function impDraw() {
   const m = IMP.mode, close = `<button data-onclick="$('#imp').close()">Cancelar</button>`;
-  let h = `<h2>${m === 'fill' ? 'Datos de CrossRef' : m === 'oa' ? 'Datos de OpenAlex' : 'Importar referencias'}</h2>`;
+  let h = `<div class="dh"><h2>${m === 'fill' ? 'Datos de CrossRef' : m === 'oa' ? 'Datos de OpenAlex' : 'Importar referencias'}</h2><div class="dbtn"><button data-onclick="$('#imp').close()">Cerrar ✕</button></div></div>`;
   if (m === 'oa') { const o = IMP.oa, row = (id, on, t, v) => `<label class="irow"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span><b>${t}</b><br><small>${v}</small></span></label>`;
     const L = [o.abstract && row('oa_abs', !/resumen/i.test(D.general || ''), 'Resumen → a las notas generales', esc(o.abstract.length > 400 ? o.abstract.slice(0, 400) + '…' : o.abstract)),
       o.cites != null && row('oa_cit', false, 'Número de citas → a las notas generales', `Citado ${o.cites} ${o.cites === 1 ? 'vez' : 'veces'} según OpenAlex`),
@@ -341,16 +353,16 @@ function impDraw() {
       + (L.length ? '<p>Marca lo que quieras añadir:</p>' + L.join('') : '<p>OpenAlex no tiene resumen, citas ni PDF en abierto de este trabajo.</p>')
       + `<div class="row" style="margin-top:12px">${L.length || o.retracted ? `<button class="pri" data-onclick="oaGo()">${L.length ? 'Añadir' : 'Marcar como retractado'}</button>` : ''}<button data-onclick="$('#imp').close()">Cancelar</button></div>`;
     $('#imp').innerHTML = h; return; }
-  if (m === 'text') h += `<textarea id="iTxt" style="min-height:220px" placeholder="Pega aquí BibTeX, RIS, el texto de ScienceDirect o citas de Google Scholar (una por línea, en APA, MLA, Chicago, Harvard o Vancouver)"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-onclick="impText($('#iTxt').value)">Analizar</button>${close}</div>`;
+  if (m === 'text') h += `<textarea id="iTxt" autofocus style="min-height:220px" placeholder="Pega aquí BibTeX, RIS, el texto de ScienceDirect o citas de Google Scholar (una por línea, en APA, MLA, Chicago, Harvard o Vancouver)"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-onclick="impText($('#iTxt').value)">Analizar</button>${close}</div>`;
   else if (m === 'pick') h += `<p>Resultados de CrossRef para «${esc(IMP.q)}». Elige el que buscas:</p><div class="ilist">${IMP.refs.map((r, i) => `<div class="irow"><span><b>${esc(r.title)}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}<br><small>${esc(r.authors.slice(0, 3).join('; '))}${r.authors.length > 3 ? ' et al.' : ''}${r.year ? ' (' + esc(r.year) + ')' : ''}${r.venue ? ' · ' + esc(r.venue) : ''}</small></span><button class="sm" style="margin-left:auto" data-onclick="impPick(${i})">Elegir</button></div>`).join('')}</div><div class="row" style="margin-top:10px"><button data-onclick="openImport('doi')">← Buscar otra cosa</button>${close}</div>`;
-  else if (m === 'doi') h += `<p class="empty" style="margin-top:0">Escribe un DOI (de cualquier agencia: CrossRef, DataCite, Zenodo…), un identificador de arXiv (2401.12345), un PMID (PMID 12345678), un ISBN (libros, en Open Library) o el título (CrossRef te propone varios resultados).</p><div class="row"><input id="iDoi" style="flex:1" placeholder="DOI, arXiv, PMID, ISBN o título" aria-label="DOI, arXiv, PMID, ISBN o título" data-onkeydown="onEnter(event,impDoi)"><button class="pri" data-onclick="impDoi()">Buscar</button></div><p id="iMsg" class="empty"></p>${close}`;
+  else if (m === 'doi') h += `<p class="empty" style="margin-top:0">Escribe un DOI (de cualquier agencia: CrossRef, DataCite, Zenodo…), un identificador de arXiv (2401.12345), un PMID (PMID 12345678), un ISBN (libros, en Open Library) o el título (CrossRef te propone varios resultados).</p><div class="row"><input id="iDoi" autofocus style="flex:1" placeholder="DOI, arXiv, PMID, ISBN o título" aria-label="DOI, arXiv, PMID, ISBN o título" data-onkeydown="onEnter(event,impDoi)"><button class="pri" data-onclick="impDoi()">Buscar</button></div><p id="iMsg" class="empty"></p>${close}`;
   else if (m === 'fill') {
     const j = v => Array.isArray(v) ? v.join('; ') : String(v ?? ''), r = IMP.ref, cur = k => j(D[k]), nw = k => j(r[k]), L = FLD.filter(([k]) => nw(k) && nw(k) !== cur(k) && (!FLD_T[k] || shows(k, r.type)));
     h += (L.length ? '<p>Marca los datos que quieras aplicar (por defecto, solo los campos vacíos):</p>' + L.map(([k, t]) => `<label class="irow"><input type="checkbox" id="f_${k}" ${cur(k) ? '' : 'checked'}><span><b>${t}</b><br><small>Ahora: ${esc(cur(k)) || '—'}</small><br><small>CrossRef: ${esc(nw(k))}</small></span></label>`).join('') : '<p>CrossRef no aporta datos nuevos.</p>')
       + `<div class="row" style="margin-top:12px"><button class="pri" data-onclick="fillGo()">Aplicar</button>${close}</div>`;
   } else {
     const R = IMP.refs, nd = R.filter(r => r.dup || r.near).length;
-    h += (IMP.intro ? `<p class="empty" style="margin-top:0">${esc(IMP.intro)}</p>` : '') + `<p>${R.length} encontrados${nd ? ` · ${nd} posibles duplicados (desmarcados)` : ''}</p><div class="ilist">${R.map((r, i) => `<label class="irow"><input type="checkbox" ${r.on ? 'checked' : ''} ${r.bad ? 'disabled' : ''} data-onchange="impOn(${i},this.checked)"><span><b>${esc(r.title || '(sin título)')}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}${r.bad ? ' <span class="tag-dup">No legible</span>' : ''}<br><small>${esc(r.authors.join('; '))}${r.year ? ' · ' + esc(r.year) : ''}${r.venue ? ' · ' + esc(r.venue) : ''}${r.why ? ' · <b>' + esc(r.why) + '</b>' : r.cites != null ? ' · citado ' + r.cites + (r.cites === 1 ? ' vez' : ' veces') : ''}</small></span></label>`).join('')}</div>
+    h += (IMP.intro ? `<p class="empty" style="margin-top:0">${esc(IMP.intro)}</p>` : '') + `<p>${R.length} encontrados${nd ? ` · ${nd} posibles duplicados (desmarcados)` : ''}</p>${R.length > 1 ? `<div class="row iall" role="group" aria-label="Marcar referencias"><small>Marcar:</small><button class="sm" data-onclick="impAll('all')">Todos</button><button class="sm" data-onclick="impAll('none')">Ninguno</button>${nd ? '<button class="sm" data-onclick="impAll(\'new\')" title="Todas menos los posibles duplicados">Solo los nuevos</button>' : ''}</div>` : ''}<div class="ilist">${R.map((r, i) => `<label class="irow"><input type="checkbox" ${r.on ? 'checked' : ''} ${r.bad ? 'disabled' : ''} data-onchange="impOn(${i},this.checked)"><span><b>${esc(r.title || '(sin título)')}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}${r.bad ? ' <span class="tag-dup">No legible</span>' : ''}<br><small>${esc(r.authors.join('; '))}${r.year ? ' · ' + esc(r.year) : ''}${r.venue ? ' · ' + esc(r.venue) : ''}${r.why ? ' · <b>' + esc(r.why) + '</b>' : r.cites != null ? ' · citado ' + r.cites + (r.cites === 1 ? ' vez' : ' veces') : ''}</small></span></label>`).join('')}</div>
       <div class="grid" style="margin-top:10px"><label>Sección<select id="iSec"><option value="">(ninguna)</option>${secOpts(sec1())}</select></label>
       <label>Etiqueta<select id="iTag"><option value="">(ninguna)</option>${db.tags.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
       <label>Estado de lectura<select id="iRd">${Object.entries(READ).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label></div>
@@ -359,6 +371,10 @@ function impDraw() {
   }
   $('#imp').innerHTML = h;
   if (m === 'doi') $('#iDoi').focus(); if (m === 'prev') impCount();
+}
+function impAll(k) {   // «Todos», «Ninguno» y «Solo los nuevos» (sin los posibles duplicados); las no legibles nunca. Sin repintar: la lista no se mueve
+  IMP.refs.forEach(r => { r.on = !r.bad && (k === 'all' || k === 'new' && !r.dup && !r.near); });
+  document.querySelectorAll('#imp .ilist input[type=checkbox]').forEach((c, i) => { c.checked = !!IMP.refs[i]?.on; }); impCount();
 }
 const impCount = () => $('#iGo').textContent = 'Importar ' + IMP.refs.filter(r => r.on).length;
 function impGo() {
@@ -423,7 +439,7 @@ async function relFind() {
 }
 function relDraw() {
   const R = REL, t = id => esc(shortTxt((x => x ? x.alias || x.title : '')(db.papers.find(p => p.id === id)))), on = R.props.filter(x => x.on).length;
-  $('#imp').innerHTML = `<h2>Relaciones con OpenAlex</h2><p class="empty" style="margin-top:0">${R.found} de tus ${R.n} papers con DOI están en OpenAlex. Se comparan sus listas de referencias entre sí.</p>
+  $('#imp').innerHTML = `<div class="dh"><h2>Relaciones con OpenAlex</h2><div class="dbtn"><button data-onclick="$('#imp').close()">Cerrar ✕</button></div></div><p class="empty" style="margin-top:0">${R.found} de tus ${R.n} papers con DOI están en OpenAlex. Se comparan sus listas de referencias entre sí.</p>
     <h3>«Cita a» entre tus papers</h3>${R.props.length ? `<div class="ilist">${R.props.map((x, i) => `<label class="irow"><input type="checkbox" ${x.on ? 'checked' : ''} data-onchange="relOn(${i},this.checked)"><span>«${t(x.a)}» <b>cita a</b> «${t(x.b)}»</span></label>`).join('')}</div>
       <div class="row" style="margin-top:8px"><button class="pri" data-onclick="relGo()" ${on ? '' : 'disabled'}>Añadir ${on === 1 ? '1 relación' : on + ' relaciones'}</button></div>` : '<p>No hay relaciones nuevas: las que OpenAlex conoce ya están puestas (o tus papers no se citan entre sí).</p>'}
     <h3>Lo que te falta</h3>${R.miss.length ? `<p>Obras que citan al menos dos de tus papers y aún no tienes (${R.miss.length}).</p><div class="row"><button data-onclick="relMiss()">Ver cuáles son y elegir…</button></div>` : '<p>Ninguna obra la citan dos o más de tus papers sin estar en la biblioteca.</p>'}
@@ -472,13 +488,77 @@ async function retrCheck(ids) {
   toast(bad.length ? `⚠ ${bad.length === 1 ? 'Hay 1 paper retractado' : `Hay ${bad.length} papers retractados`}: ${bad.slice(0, 3).map(p => '«' + shortTxt(p.alias || p.title) + '»').join(', ')}${bad.length > 3 ? '…' : ''}.` : `Ninguno de los ${M.size} papers encontrados en OpenAlex está retractado.`,
     bad.length ? [{t: 'Ver', fn: () => { F.retr = true; render(); }}] : [], 8000);
 }
+/* ---- Varios papers a la vez (v0.63): completar los datos que faltan y encontrar la versión publicada de los preprints ----
+   mfFill() busca cada paper en CrossRef (o doi.org) por su DOI y, sin DOI, por el título; solo propone los campos vacíos. mfPub() busca la versión publicada:
+   por la relación «is-preprint-of» de CrossRef y, si no la hay (arXiv), por el mismo título con algún autor en común. Todo se revisa antes de aplicarlo y se deshace de una vez. */
+let MF = {g: 0};   // {g, kind: 'fill' | 'pub', L: [{id, r, by, on, ks: [{k, on}], have}], n, no, err}
+const MF_F = [...FLD.filter(([k]) => !['title', 'type', 'url'].includes(k)), ['doi', 'DOI']], MF_L = {...Object.fromEntries(FLD), doi: 'DOI'};
+const mfTxt = (k, v) => k === 'type' ? TYPES[v] || '' : Array.isArray(v) ? v.join('; ') : String(v ?? '');
+const mfSur = L => (L || []).map(a => norm(fixAuthor(String(a)).split(',')[0]).trim()).filter(Boolean);
+const mfSame = (p, r) => { const t = normTitle(p.title), A = mfSur(p.authors), B = mfSur(r.authors); return !!t && t === normTitle(r.title) && (!A.length || !B.length || A.some(a => B.includes(a))); };   // el mismo título y algún autor en común
+const PREP_RX = /^10\.(48550|21203|2139|31234|31219|26434|20944|36227)\/|^10\.1101\/\d/;   // arXiv, Research Square, SSRN, OSF, ChemRxiv, Preprints.org, TechRxiv y bioRxiv/medRxiv
+const isPrep = p => p.type === 'preprint' || PREP_RX.test(normDoi(p.doi));
+async function mfRun(kind, P, one) {   // busca cada paper (de 3 en 3) con el avance en la ventana; al cerrarla se para
+  const g = MF.g + 1; MF = {g, kind, L: [], n: P.length, no: 0, err: 0, msg: ''}; let k = 0; const live = () => MF.g === g && $('#imp').open;
+  $('#imp').innerHTML = `<h2>${kind === 'pub' ? 'Preprints ya publicados' : 'Completar datos'}</h2><p id="mfP" role="status">Buscando en CrossRef: 0 de ${P.length}…</p><div class="row"><button data-onclick="$('#imp').close()">Cancelar</button></div>`; if (!$('#imp').open) $('#imp').showModal();
+  await syPool(P.map((p, i) => ({p, i})), async ({p, i}) => { if (!live()) return;
+    try { const x = await one(p); if (x) MF.g === g && MF.L.push({id: p.id, i, ...x}); else if (MF.g === g) MF.no++; } catch (e) { if (MF.g === g) { MF.err++; MF.msg = e.message; } }
+    if (live()) $('#mfP').textContent = `Buscando en CrossRef: ${++k} de ${P.length}…`; }, 3);
+  if (!live()) return; MF.L.sort((a, b) => a.i - b.i); mfDraw();
+}
+function mfFill(ids) {
+  ctxClose(); const S = new Set(ids || SEL), P = (S.size ? db.papers.filter(p => S.has(p.id)) : visible()).filter(p => normDoi(p.doi) || normTitle(p.title).length > 9);
+  if (!P.length) return toast('No hay papers con DOI o título que buscar.', [], 4000);
+  return mfRun('fill', P, async p => {
+    const d = normDoi(p.doi), r = d ? await fetchDoi(d) : (await crTitle(p.title)).find(r => mfSame(p, r) && (r.type === 'preprint') === (p.type === 'preprint') && (!+p.year || !+r.year || Math.abs(p.year - r.year) < 2));
+    if (!r) return null; const ks = MF_F.filter(([k]) => !mfTxt(k, p[k]).trim() && mfTxt(k, r[k]).trim() && (!FLD_T[k] || shows(k, p.type))).map(([k]) => ({k, on: true}));
+    return ks.length ? {r, ks, by: d ? '' : 'title'} : null;
+  });
+}
+function mfPub(ids) {
+  ctxClose(); const P = db.papers.filter(p => isPrep(p) && (!ids || ids.includes(p.id))); if ($('#cfg').open) $('#cfg').close();
+  if (!P.length) return toast('No hay ningún preprint en este proyecto.', [], 4000);
+  return mfRun('pub', P, async p => {
+    const d = normDoi(p.doi); let to = '', r = null;
+    if (d && !/^10\.48550\//.test(d)) try { to = normDoi((await apiJson('https://api.crossref.org/works/' + encodeURI(d), 'CrossRef')).message?.relation?.['is-preprint-of']?.find(x => x['id-type'] === 'doi')?.id); } catch (e) { if (!/\(404\)/.test(e.message)) throw e; }
+    if (to && to !== d) r = await fetchDoi(to);
+    else r = (await crTitle(p.title)).find(r => ['articulo', 'congreso', 'capitulo'].includes(r.type) && r.doi !== d && !PREP_RX.test(r.doi) && mfSame(p, r) && (!+p.year || !+r.year || r.year >= p.year - 1));
+    if (!r || !r.title) return null; const have = db.papers.find(q => q.id !== p.id && normDoi(q.doi) === r.doi), ks = [...FLD, ['doi']].filter(([k]) => mfTxt(k, r[k]).trim() && mfTxt(k, r[k]) !== mfTxt(k, p[k]) && (k !== 'url' || !p.url || /doi\.org|arxiv|rxiv/i.test(p.url))).map(([k]) => ({k, on: true}));
+    return {r, ks, by: to ? '' : 'title', on: !!to && !have, have: have?.id};
+  });
+}
+const mfN = () => MF.kind === 'pub' ? MF.L.filter(x => x.on).length : MF.L.reduce((s, x) => s + x.ks.filter(k => k.on).length, 0);
+function mfDraw() {
+  const pub = MF.kind === 'pub', P = id => db.papers.find(p => p.id === id) || {title: ''}, rest = [MF.no && (pub ? `${MF.no} sin versión publicada en CrossRef` : `${MF.no} sin datos nuevos`), MF.err && `${MF.err} sin poder consultar (${MF.msg})`].filter(Boolean).join(' · ');
+  const val = (x, k) => pub ? `<small translate="no">${esc(mfTxt(k, P(x.id)[k])) || '—'} → <b>${esc(mfTxt(k, x.r[k]))}</b></small>` : `<small translate="no">${esc(mfTxt(k, x.r[k]))}</small>`;
+  $('#imp').innerHTML = `<h2>${pub ? 'Preprints ya publicados' : 'Completar datos'}</h2>${MF.L.length ? `<p>${pub ? 'Marca los que quieras pasar a su versión publicada. Las notas, los PDF y las etiquetas no cambian.' : 'Solo se rellenan campos vacíos. Desmarca lo que no quieras.'}</p>
+    <div class="row iall" role="group" aria-label="Marcar"><small>Marcar:</small><button class="sm" data-onclick="mfAll(true)">Todos</button><button class="sm" data-onclick="mfAll(false)">Ninguno</button></div>
+    <div class="ilist mfl">${MF.L.map((x, i) => { const p = P(x.id), t = `<b translate="no">${esc(p.alias || p.title)}</b>`, by = x.by ? ' <span class="tag-dup">Encontrado por el título: compruébalo</span>' : '';
+      return `<div class="mfp">${pub ? `<label class="irow"><input type="checkbox" ${x.on ? 'checked' : ''} data-onchange="mfOn(${i},-1,this.checked)"><span>${t}${by}${x.have ? ' <span class="tag-dup">La versión publicada ya está en tu biblioteca</span>' : ''}</span></label>` : `<div class="mft">${t}${by}</div>`}${x.ks.map(({k, on}, j) => pub ? `<div class="mfk"><span>${MF_L[k]}</span> ${val(x, k)}</div>` : `<label class="mfk"><input type="checkbox" ${on ? 'checked' : ''} data-onchange="mfOn(${i},${j},this.checked)"><span>${MF_L[k]}</span> ${val(x, k)}</label>`).join('')}</div>`; }).join('')}</div>`
+    : `<p>${pub ? 'No se ha encontrado la versión publicada de ningún preprint.' : 'No hay datos nuevos que añadir.'}</p>`}${rest ? `<p class="empty">${esc(rest)}</p>` : ''}
+    <div class="row" style="margin-top:12px">${MF.L.length ? '<button class="pri" id="mfGo" data-onclick="mfGo()"></button>' : ''}<button data-onclick="$('#imp').close()">${MF.L.length ? 'Cancelar' : 'Cerrar'}</button></div>`;
+  mfCount();
+}
+function mfCount() { const b = $('#mfGo'), n = mfN(); if (!b) return; b.disabled = !n; b.textContent = MF.kind === 'pub' ? `Actualizar ${n === 1 ? '1 paper' : n + ' papers'}` : `Añadir ${n === 1 ? '1 dato' : n + ' datos'}`; }
+function mfOn(i, j, v) { const x = MF.L[i]; if (j < 0) x.on = v; else x.ks[j].on = v; mfCount(); }
+function mfAll(v) { MF.L.forEach(x => { x.on = v; x.ks.forEach(k => { k.on = MF.kind === 'pub' || v; }); }); document.querySelectorAll('#imp .mfl input').forEach(c => { c.checked = v; }); mfCount(); }
+function mfGo() {
+  const pub = MF.kind === 'pub', ch = []; recFlush();
+  for (const x of MF.L) { const p = db.papers.find(q => q.id === x.id); if (!p || pub && !x.on) continue;
+    const ks = x.ks.filter(({k, on}) => on && (pub || !mfTxt(k, p[k]).trim())).map(y => y.k); if (!ks.length) continue;
+    for (const k of ks) p[k] = k === 'year' ? +x.r.year || '' : structuredClone(x.r[k]);
+    if (ks.includes('authors')) { if (x.r.authorType === 'entidad' && p.authorType === 'auto') { p.authorType = 'entidad'; ks.push('authorType'); } if (x.r.auKind) p.auKind = {...x.r.auKind}; else delete p.auKind; ks.push('auKind'); }
+    p.modified = new Date().toISOString(); logChange(p, pub ? `Pasa a la versión publicada: ${x.r.doi}` : `Datos completados: ${ks.map(k => MF_L[k]).filter(Boolean).join(', ')}`); ch.push([p.id, [...ks, 'modified']]); }
+  $('#imp').close(); if (!ch.length) return; lastRecAt = 0; markDirty(); ch.forEach(([id, ks]) => dSync(id, ks)); render();
+  toast(pub ? `${nPap(ch.length)}: con los datos de la versión publicada.` : `Datos completados en ${nPap(ch.length)}.`, [{t: 'Deshacer', fn: undo}], 8000);
+}
 async function oaFill() {   // botón «OpenAlex» junto al DOI en la ventana de editar
   try { IMP = {mode: 'oa', oa: await fetchOpenAlex(D.doi, D.title)}; impDraw(); $('#imp').showModal(); } catch (e) { say(e.message); }
 }
 function oaGo() {
   const o = IMP.oa, add = s => { D.general = D.general ? D.general.replace(/\s+$/, '') + '\n\n' + s : s; };
   if ($('#oa_abs')?.checked) add('**Resumen:** ' + o.abstract);
-  if ($('#oa_cit')?.checked) add(`**Citas** (OpenAlex, ${new Date().toISOString().slice(0, 10)}): ${o.cites}`);
+  if ($('#oa_cit')?.checked) add(`**Citas** (OpenAlex, ${dayISO()}): ${o.cites}`);
   if ($('#oa_pdf')?.checked) { if (!D.url) D.url = o.pdf; else add('**PDF en abierto:** ' + o.pdf); }
   if (o.retracted && o.byDoi) D.retracted = true;
   $('#imp').close(); drawD();
@@ -516,7 +596,7 @@ async function shareFiles() {
   try {
     const c = await caches.open('gp-share'), ks = await c.keys(), L = [];
     for (const k of ks) { const r = await c.match(k); if (r) { const b = await r.blob(), n = decodeURIComponent(r.headers.get('X-Name') || 'documento.pdf'); if (isDoc({name: n, type: b.type})) L.push({file: new File([b], n, {type: b.type})}); } await c.delete(k); }
-    if (L.length) { await inboxAdd(L); toast(`${L.length === 1 ? '1 documento recibido' : L.length + ' documentos recibidos'}: están en la bandeja «PDF por citar».`, [], 5000); }
+    if (L.length) { await inboxAdd(L); toast(`${L.length === 1 ? '1 documento recibido' : L.length + ' documentos recibidos'}: están en la bandeja «PDF por citar».`, [{t: 'Ver', fn: inboxShow}], 6000); }
     else toast('Lo compartido no es un PDF ni un EPUB.', [], 5000);
     return L.length;
   } catch (e) { toast('No se pudo leer lo compartido: ' + e.message, [], 5000); return 0; }
@@ -539,16 +619,16 @@ if ('launchQueue' in window) launchQueue.setConsumer(async lp => {
 /* ---- Soltar archivos en la ventana: .bib, .ris, .txt o CSL-JSON → Importar; un JSON de la aplicación → se abre como proyecto ---- */
 const fileDrag = e => [...(e.dataTransfer?.types || [])].includes('Files');
 /* PDF y EPUB: soltados sobre una tarjeta o una fila de la tabla, se enlazan a ese paper; sobre la ficha abierta, a su borrador (en la fila del
-   PDF 1 o 2 sobre la que caigan, o en el primer hueco libre); en cualquier otro sitio, a la bandeja «PDF por citar». */
+   PDF 1, 2 o 3 sobre la que caigan, o en el primer hueco libre); en cualquier otro sitio, a la bandeja «PDF por citar». */
 const docDrag = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && /^application\/(pdf|epub\+zip)$/.test(i.type));
 const docMaybe = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && !i.type);   // sin tipo (algunos navegadores con los EPUB): puede serlo
 const FDROP = {over: null};
 const fdOver = el => { if (FDROP.over === el) return; FDROP.over?.classList.remove('fover'); FDROP.over = el; el?.classList.add('fover'); };
 const fdClear = () => { fdOver(null); document.body.classList.remove('fdrop', 'fdoc'); document.querySelectorAll('.fover').forEach(x => x.classList.remove('fover')); };
-const fdTarget = e => { const dlg = document.querySelector('dialog[open]'); if (dlg) return dlg.id === 'dlg' && D ? e.target.closest?.('#dlg .pdfrow') || $('#dlg') : undefined; return e.target.closest?.('#list .card[data-id], #list .rw[data-id], #rpIn .rpdcs[data-id]') || null; };   // .rpdcs: los adjuntos de la ficha del panel
+const fdTarget = e => { const top = dlgTop(); if (D && (top?.id === 'dlg' || e.target.closest?.('#dlg'))) return e.target.closest?.('#dlg .pdfrow') || $('#dlg'); if (top) return undefined; return e.target.closest?.('#list .card[data-id], #list .rw[data-id], #rpIn .rpdcs[data-id]') || null; };   // .rpdcs: los adjuntos de la ficha del panel
 document.addEventListener('dragover', e => {
   if (!fileDrag(e)) return; const t = fdTarget(e); if (t === undefined) return;   // otra ventana abierta encima: nada
-  const doc = docDrag(e), may = doc || docMaybe(e), dlg = !!document.querySelector('dialog[open]'); if (t && !may && dlg) return;   // en la ficha solo se sueltan PDF o EPUB
+  const doc = docDrag(e), may = doc || docMaybe(e), dlg = t?.id === 'dlg' || !!t?.classList.contains('pdfrow'); if (dlg && !may) return;   // en la ficha solo se sueltan PDF o EPUB
   e.preventDefault(); e.dataTransfer.dropEffect = may && t ? 'link' : 'copy';
   document.body.classList.toggle('fdoc', doc && !dlg); document.body.classList.toggle('fdrop', !doc && !(may && t) && !dlg);
   fdOver(may ? t : null);

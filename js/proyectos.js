@@ -14,12 +14,13 @@ function psOpen(one) {
   $('#ps').innerHTML = `<div class="dh"><h2>Mover o copiar ${ids.length} ${ids.length === 1 ? 'paper' : 'papers'}</h2><div class="dbtn"><button data-onclick="$('#ps').close()">Cerrar ✕</button></div></div>
     <p class="empty">Desde «${esc(pjCur().name)}» a otro proyecto. Se llevan las notas, etiquetas y secciones (se crean en el destino si no existen) y las relaciones entre los papers elegidos.</p>
     <label class="row"><input type="radio" name="psm" value="copy" checked> Copiar (se quedan también aquí)</label><label class="row"><input type="radio" name="psm" value="move"> Mover (dejan de estar aquí)</label>
-    <h4>Proyecto de destino</h4>${T.map(p => `<button class="pji2" data-onclick="psGo('${p.id}')">${esc(p.name)} <small>${p.n || 0} papers</small></button>`).join('')}${R.length ? `<p class="empty"><small>${R.map(p => '«' + esc(p.name) + '»').join(', ')}: solo ${R.length === 1 ? 'está' : 'están'} en Google Drive; ábrelo una vez en este dispositivo para poder copiar a él.</small></p>` : ''}
+    <h4>Proyecto de destino</h4>${T.map(p => `<button class="pji2" data-onclick="psGo('${p.id}')">${esc(p.name)} <small>${nPap(p.n || 0)}</small></button>`).join('')}${R.length ? `<p class="empty"><small>${R.map(p => '«' + esc(p.name) + '»').join(', ')}: solo ${R.length === 1 ? 'está' : 'están'} en Google Drive; ábrelo una vez en este dispositivo para poder copiar a él.</small></p>` : ''}
     <p class="empty"><small>Los PDF enlazados viajan con su paper, con sus subrayados y comentarios.</small></p>`;
   $('#ps').showModal();
 }
 async function psGo(tid) {
   const mode = document.querySelector('#ps input[name=psm]:checked')?.value || 'copy', ids = (PS_ONE ? [PS_ONE] : [...SEL]).filter(id => db.papers.some(p => p.id === id)), tp = PJ.list.find(p => p.id === tid);
+  if (D && ids.includes(D.id) && !edLeave()) return;   // si está abierto en el editor, se lleva lo escrito
   const rec = await idb('readonly', st => st.get('proj:' + tid)).catch(() => null); let d; try { d = await projData(rec); if (!d) throw 0; } catch (e) { return say('No se pudo leer el proyecto de destino.'); }
   const src = ids.map(id => structuredClone(db.papers.find(p => p.id === id))), srcTags = new Map(db.tags.map(t => [t.id, t])), srcSecs = new Map(db.sections.map(s => [s.id, s])), srcBib = new Map(bibL().map(s => [s.id, s]));
   const low = s => String(s).trim().toLowerCase(), tagMap = new Map(), secMap = new Map(), have = new Set(d.papers.map(p => p.id).concat(d.trash.map(t => t.paper.id)));
@@ -37,10 +38,10 @@ async function psGo(tid) {
     const fix = t => [...idMap].reduce((s, [a, b]) => a === b ? s : s.split(`[[p:${a}]]`).join(`[[p:${b}]]`), String(t ?? '')); p.general = fix(p.general); p.notes.forEach(n => n.content = fix(n.content));
     for (const n of PDF_N) { const pf = p[pdfF(n)]; if (!pf) continue; const ok = pdfKey(old, n), nk = pdfKey(p.id, n);   // el PDF, también en el otro proyecto
       if (nk !== ok) delete pf.vid;   // copia: su propia copia en el Drive normal
-      const f = await pdfLocal(ok) || await pdfFromDrive(ok, pf.name, true); if (!f) continue;
+      const f = await pdfLocal(ok, pf.name) || await pdfFromDrive(ok, pf.name, true); if (!f) continue;
       const h = FSA && await idb('readonly', st => st.get('pdf:' + ok)).catch(() => null);
       if (nk !== ok) { PDF_FILES.set(nk, f); if (h) await idb('readwrite', st => st.put(h, 'pdf:' + nk)).catch(() => {}); }
-      if (!h && !await pdfKept(nk)) pdfKeep(nk, f); }   // copia en el navegador: el otro proyecto la sube a su carpeta de Drive
+      if (!h && !await pdfKept(nk, pf.name)) pdfKeep(nk, f); }   // copia en el navegador: el otro proyecto la sube a su carpeta de Drive
     d.papers.push(p);
   }
   await bkTake('Antes de ' + (mode === 'move' ? 'mover' : 'copiar') + ' papers a «' + tp.name + '»', true);
@@ -84,21 +85,35 @@ async function bkTake(why, force, id = PJ.cur) {   // la copia se hace del estad
   await bkPutList(id, L, [[k, {v: 1, json}, imgs]]);
 }
 const bkDaily = async () => { const L = await bkList(); if (!L.length || Date.now() - Date.parse(L[0].at) > 864e5) await bkTake('Automática'); };
-const bkFmt = c => new Date(c.at).toLocaleString('es', {dateStyle: 'medium', timeStyle: 'short'});
+const bkFmt = c => new Date(c.at).toLocaleString(uiLoc(), {dateStyle: 'medium', timeStyle: 'short'});
 async function bkOpen() {
   ctxClose(); const L = await bkList(), kb = x => x < 1024 ? x + ' B' : x < 1048576 ? Math.round(x / 1024) + ' KB' : (x / 1048576).toFixed(1) + ' MB';
   $('#bk').innerHTML = `<div class="dh"><h2>Copias de seguridad · ${esc(pjCur().name)}</h2><div class="dbtn"><button data-onclick="$('#bk').close()">Cerrar ✕</button></div></div>
     <p class="empty">Se guarda una copia al abrir la aplicación cada día (las últimas ${BK_MAX}) y antes de restaurar o de sustituirlo todo por lo de Drive. Solo están en este navegador y se borran con el proyecto. Restaurar sustituye papers, notas, secciones, etiquetas y papelera de este proyecto (los ajustes no cambian) y se puede deshacer.</p>
-    ${L.length ? L.map((c, i) => `<div class="irow"><span><b>${esc(bkFmt(c))}</b><br><small>${esc(c.why)} · ${c.n} papers · ${kb(c.size)}</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="bkRestore(${i})">Restaurar</button><button class="sm" data-onclick="bkDownload(${i})" title="Descargar esta copia como JSON">⬇</button><button class="sm x" data-onclick="bkDelete(${i})" title="Borrar esta copia">✕</button></span></div>`).join('') : '<p class="empty">Todavía no hay copias.</p>'}
+    ${L.length ? L.map((c, i) => `<div class="irow"><span><b>${esc(bkFmt(c))}</b><br><small>${esc(c.why)} · ${nPap(c.n)} · ${kb(c.size)}</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="bkRestore(${i})">Restaurar</button><button class="sm" data-onclick="bkDownload(${i})" title="Descargar esta copia como JSON">⬇</button><button class="sm x" data-onclick="bkDelete(${i})" title="Borrar esta copia">✕</button></span></div>`).join('') : '<p class="empty">Todavía no hay copias.</p>'}
     <div class="row" style="margin-top:12px"><button class="pri" data-onclick="bkNow()">Crear copia ahora</button></div>`;
   if (!$('#bk').open) $('#bk').showModal();
 }
 async function bkNow() { await bkTake('Manual', true); bkOpen(); }
 async function bkDownload(i) { const c = (await bkList())[i]; if (c) download(await bkJSON(c), `${pjCur().name} · copia ${c.at.slice(0, 10)}.json`, 'application/json'); }
-async function bkDelete(i) { const L = await bkList(); L.splice(i, 1); await bkPutList(PJ.cur, L); bkOpen(); }
+async function bkDelete(i) {
+  const c = (await bkList())[i]; if (!c || !await askOk(`¿Borrar la copia del ${bkFmt(c)} (${c.n} papers)?`, {ok: 'Borrar copia', danger: true})) return;
+  const id = PJ.cur, old = await bkRead(id, c); await bkPutList(id, (await bkList(id)).filter(x => x.k !== c.k)); if ($('#bk').open) await bkOpen();   // antes que el aviso, que va dentro de la ventana
+  toast(`Copia del ${bkFmt(c)} borrada.`, old ? [{t: 'Deshacer', fn: () => bkBack(id, c, old)}] : [], 8000);
+}
+async function bkRead(id, c) {   // lo guardado de una copia, con sus imágenes: [registro, huella → imagen]; null si no se puede leer
+  try { const rec = await idb('readonly', st => st.get(bkKey(id, c.k))), imgs = new Map(); if (!rec) return null;
+    for (const h of new Set([...String(rec.json).matchAll(/"ref":"([0-9a-f]+)"/g)].map(m => m[1]))) { const v = await idb('readonly', st => st.get('imgd:' + h)); if (typeof v === 'string') imgs.set(h, v); }
+    return [rec, imgs]; } catch (e) { return null; }
+}
+async function bkBack(id, c, [rec, imgs]) {   // «Deshacer»: la copia vuelve a su sitio por fecha (undo() no sirve: las copias no están en db)
+  if (!PJ.list.some(p => p.id === id)) return;
+  const L = await bkList(id); if (!L.some(x => x.k === c.k)) { L.push(c); L.sort((a, b) => b.at.localeCompare(a.at)); await bkPutList(id, L, [[c.k, rec, imgs]]); }
+  if ($('#bk').open) await bkOpen(); toast('Copia recuperada.', [], 2500);
+}
 async function bkRestore(i) {
   const c = (await bkList())[i]; if (!c) return;
-  if (!await askOk(`¿Restaurar la copia del ${bkFmt(c)} (${c.n} papers)?\nSe sustituye lo que hay ahora en «${pjCur().name}»; antes se guarda una copia del estado actual y puedes deshacerlo (${db.settings.shortcuts.undo}).`)) return;
+  if (!await askOk(`¿Restaurar la copia del ${bkFmt(c)} (${nPap(c.n)})?\nSe sustituye lo que hay ahora en «${pjCur().name}»; antes se guarda una copia del estado actual y puedes deshacerlo (${db.settings.shortcuts.undo}).`, {ok: 'Restaurar copia', danger: true})) return;
   let d; try { d = JSON.parse(await bkJSON(c)); d.settings = structuredClone(db.settings); d = validate(d); } catch (e) { return say('La copia no es válida: ' + e.message); } finally { syncTypes(db.settings.customTypes); syncStyles(db.settings.customStyles, db.settings.export); }
   await bkTake('Antes de restaurar', true);
   recFlush(); const hist = new Map(db.papers.map(p => [p.id, p.history])); db = d; db.papers.forEach(p => p.history = hist.get(p.id) || []);
@@ -122,7 +137,7 @@ const pjDrop = id => { const N = syNames(id); return idb('readwrite', st => { ['
 function pjShow() {
   instShow();   // el botón Instalar depende del ajuste de cada proyecto
   const p = pjCur(), i = $('#pjName'); if (!p || !i) return;
-  if (document.activeElement !== i) i.value = p.name; i.size = Math.max(6, i.value.length + 1); document.title = p.name + ' · Gestor de papers';
+  if (document.activeElement !== i) i.value = p.name; i.size = Math.max(6, i.value.length + 1); document.title = p.name + ' · GPaper';
 }
 const pjIdle = () => new Promise(ok => { const t = () => SY.busy ? setTimeout(t, 100) : ok(); t(); });   // espera a que termine la sincronización en curso
 async function pjLeave() {   // antes de cambiar de proyecto: lo pendiente se guarda en su archivo (con autoguardado), se sube a Drive y queda su copia de trabajo
@@ -138,6 +153,7 @@ async function pjLoad(id, text, file, h) {   // abre un proyecto: su copia de tr
     if (text == null) await syBaseSet(syNames(id), null); }   // sin copia de trabajo (o ilegible): lo que se abre no es lo último sincronizado; así Drive no entiende que se han borrado los papers
   if (bad && r != null) await idb('readwrite', st => st.put(r, 'projbad:' + id)).catch(() => {});   // la copia ilegible se aparta, no se pisa
   if (text == null || !d.settings) d.settings = structuredClone(db.settings);
+  if ($('#dlg').open) $('#dlg').close();   // el borrador es del proyecto que se deja (antes de llegar aquí ya se ha guardado: edLeave)
   PJ.cur = id; pjShow();
   if (PJ.left && PJ.left !== id) { const l = PJ.left; setTimeout(() => syStoredSoon(l), 50); } PJ.left = null;
   if (!await loadText(JSON.stringify(d), text != null ? file : r && typeof r.path === 'string' ? r.path : null, true))
@@ -153,11 +169,12 @@ async function pjLoad(id, text, file, h) {   // abre un proyecto: su copia de tr
 async function pjOpen(id) {   // cambiar de proyecto (menú ▾ de la cabecera)
   ctxClose(); const p = PJ.list.find(x => x.id === id); if (!p || id === PJ.cur) return;
   if (p.remote && !syOn()) return toast('Este proyecto está en Google Drive: conecta 🔄 para abrirlo.');
+  if (!edLeave()) return;
   await pjLeave(); await SY_BG.get(id); await pjLoad(id);   // si aún se estaba subiendo, se espera a que acabe
   toast(`Proyecto «${p.name}»${p.remote ? ': descargando de Google Drive…' : ''}`, [], 2500);
 }
 async function pjNew() {
-  ctxClose(); await pjLeave();
+  ctxClose(); if (!edLeave()) return; await pjLeave();
   const id = uid(); PJ.list.push({id, name: pjUnique('Proyecto nuevo'), created: new Date().toISOString()});
   await pjLoad(id); pjEdit();
 }
@@ -165,6 +182,7 @@ function pjEdit() { const i = $('#pjName'); i.focus(); i.select(); }
 async function pjOpenFile(text, name, h) {   // un archivo JSON se abre como proyecto: el suyo si ya lo es; si no, uno nuevo con el nombre del archivo
   try { validate(JSON.parse(text)); } catch (e) { say('Archivo no válido (se mantienen los datos actuales): ' + e.message); return false; }
   finally { syncTypes(db.settings.customTypes); syncStyles(db.settings.customStyles, db.settings.export); }   // validate() cambia los tipos y estilos globales
+  if (!edLeave()) return false;
   const d = JSON.parse(text), ex = PJ.list.length === 1 && path === 'ejemplo_papers.json' && !dirty;   // solo está el ejemplo sin tocar: el archivo ocupa su lugar, con sus ajustes
   let id = ex ? PJ.cur : null;
   if (!id) for (const p of PJ.list) {
@@ -198,7 +216,7 @@ async function pjDel() {
   ctxClose(); const p = pjCur();
   if (PJ.list.length < 2) return say('Es el único proyecto: crea otro antes de borrar este.');
   if (p.sh) { if (!await shLeave(p)) return; }   // compartido: quien lo creó borra también su archivo; quien se unió, sale (js/compartir.js)
-  else if (!await askOk(`¿Borrar el proyecto «${p.name}» de este navegador${syOn() ? ' y de tu Google Drive' : ''}?\nSus papers, notas, secciones y etiquetas desaparecen de la aplicación.${path ? `\nTu archivo «${path}» no se toca.` : '\nNo tiene archivo JSON: si quieres conservarlo, antes pulsa «Guardar como».'}`)) return;
+  else if (!await askOk(`¿Borrar el proyecto «${p.name}» de este navegador${syOn() ? ' y de tu Google Drive' : ''}?\nSus papers, notas, secciones y etiquetas desaparecen de la aplicación.${path ? `\nTu archivo «${path}» no se toca.` : '\nNo tiene archivo JSON: si quieres conservarlo, antes pulsa «Guardar como».'}`, {ok: 'Borrar proyecto', danger: true})) return;
   clearTimeout(timer); await pjIdle(); clearTimeout(SY.tm); SY.tm = 0;
   const id = p.id; PJ.list = PJ.list.filter(x => x.id !== id); PJ.gone.push(id);
   await pjLoad(PJ.list[0].id); await pjDrop(id); pjSave(); pdfGc(); if (syAuto()) sySoon(300);
@@ -214,7 +232,7 @@ function pjMenu(e) {
   ctxShow({preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 4}, '<div class="ctxh">Proyectos</div>'
     + L.map(p => `<button class="pji" data-onclick="pjOpen('${p.id}')">${tick(p.id === PJ.cur)}${esc(p.name)} <small>${p.sh ? (p.shRo ? '🤝 solo lectura · ' : '🤝 compartido · ') : ''}${p.remote ? '☁ en Google Drive' : (p.id === PJ.cur ? db.papers.length : p.n || 0) + ' papers'}</small></button>`).join('')
     + '<hr><button data-onclick="pjNew()">＋ Nuevo proyecto</button><button data-onclick="ctxClose();doOpen()">📂 Abrir un JSON como proyecto…</button><button data-onclick="ctxClose();pjEdit()">✏️ Cambiar el nombre</button>'
-    + (syAvail() && shTry() ? `<button data-onclick="shShare()">🤝 ${pjCur()?.sh ? 'Compartido: personas y enlace…' : 'Compartir este proyecto…'}</button><button data-onclick="shJoinDlg('')">📥 Unirse a un proyecto compartido…</button><button data-onclick="shOrphans()">🧹 Archivos compartidos sin usar…</button>` : '') + (handle ? `<button data-onclick="pjReload()" title="Vuelve a leer «${esc(path || '')}» del disco (descarta lo que no hayas guardado)">↻ Volver a leer «${esc(path || '')}»</button>` : '') + (() => { const n = [...SEL].filter(id => db.papers.some(p => p.id === id)).length; return `<button data-onclick="ctxClose();psOpen()" title="${n ? 'Copiar o mover los papers seleccionados a otro de tus proyectos' : 'Primero marca papers con su casilla «Seleccionar»'}">📦 Copiar o mover ${n ? n + ' seleccionado' + (n === 1 ? '' : 's') : 'los seleccionados'} a otro proyecto…</button>`; })() + `<button data-onclick="ctxClose();dpOpen()">🔍 Buscar duplicados…</button><button data-onclick="bkOpen()">🕘 Copias de seguridad…</button><button class="danger" data-onclick="pjDel()">${pjCur()?.sh && !pjCur().shOwn ? '🚪 Salir de este proyecto compartido…' : '🗑 Borrar este proyecto…'}</button>`);
+    + (syAvail() && shTry() ? `<button data-onclick="shShare()">🤝 ${pjCur()?.sh ? 'Compartido: personas y enlace…' : 'Compartir este proyecto…'}</button><button data-onclick="shJoinDlg('')">📥 Unirse a un proyecto compartido…</button><button data-onclick="shOrphans()">🧹 Archivos compartidos sin usar…</button>` : '') + (handle ? `<button data-onclick="pjReload()" title="Vuelve a leer «${esc(path || '')}» del disco (descarta lo que no hayas guardado)">↻ Volver a leer «${esc(path || '')}»</button>` : '') + (() => { const n = [...SEL].filter(id => db.papers.some(p => p.id === id)).length; return `<button data-onclick="ctxClose();psOpen()" title="${n ? 'Copiar o mover los papers seleccionados a otro de tus proyectos' : 'Primero marca papers con su casilla «Seleccionar»'}">📦 Copiar o mover ${n ? n + ' seleccionado' + (n === 1 ? '' : 's') : 'los seleccionados'} a otro proyecto…</button>`; })() + `<button data-onclick="ctxClose();dpOpen()">🧬 Buscar duplicados…</button><button data-onclick="bkOpen()">🛟 Copias de seguridad…</button><button class="danger" data-onclick="pjDel()">${pjCur()?.sh && !pjCur().shOwn ? '🚪 Salir de este proyecto compartido…' : '🗑 Borrar este proyecto…'}</button>`);
 }
 /* ===== Varias pestañas =====
    Dos pestañas con el mismo proyecto escribirían la misma copia de trabajo y el mismo archivo, y ganaría la última sin avisar.
@@ -242,7 +260,7 @@ if (TAB.bc) TAB.bc.onmessage = async ({data: m}) => {
   if (m.t === 'hi' && !TAB.passive) { if (TAB.at < m.at || TAB.at === m.at && TAB.id < m.from) tabSend('here', {to: m.from}); else tabPause(false); }
   else if (m.t === 'here' && m.to === TAB.id && !TAB.passive) tabPause(false);
   else if (m.t === 'take' && !TAB.passive) {
-    try { clearTimeout(timer); if (auto && handle && dirty) await save(false); await sessionNow(); uiNow(); } catch (e) {}
+    try { clearTimeout(timer); if (auto && handle && dirty) await saveAuto(); await sessionNow(); uiNow(); } catch (e) {}
     tabPause(true); tabSend('given', {to: m.from});
   }
 };

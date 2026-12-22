@@ -3,7 +3,7 @@
    · Se abre y se cierra con «▥ Ficha» (fila de «Nuevo paper»). Con el panel abierto, un clic en una tarjeta o una fila (fuera de sus botones y enlaces)
      la elige, como ↑/↓ con el teclado (KCUR, js/lista.js): el panel sigue al paper elegido.
    · La ficha: la vista previa de la primera página del PDF (arriba, abajo o sin ella: Configuración → Apariencia → Qué se ve, o ⋯ del panel; con 📌 se queda fija al desplazar el resto),
-     la información del paper (tipo, autores, revista, DOI…; un clic en un dato lo edita ahí mismo), lectura, valoración, secciones y etiquetas, el resumen o las notas generales y los adjuntos.
+     la información del paper (tipo, autores, revista, DOI…; un clic en un dato lo edita ahí mismo), su cita, lectura, valoración, secciones y etiquetas, el resumen o las notas generales, los adjuntos y los papers relacionados.
    · «📄 Ver aquí» (o un clic en la vista previa) abre el visor de PDF de siempre dentro del panel, con todas sus herramientas, sin tapar la lista
      (VW.dock, js/visor.js). «← Ficha» vuelve a la ficha; «⤢» lo pasa a toda la pantalla y «⇥», desde la pantalla completa, de vuelta al panel.
    · El ancho se cambia arrastrando el borde izquierdo (doble clic: el de siempre). Abierto o cerrado, el ancho y los bloques plegados se recuerdan
@@ -109,8 +109,8 @@ function rpClear() { RP.id = ''; KCUR = ''; kMark(); rpDraw(true); uiSoon(); }  
 const rpLbl = (p, k) => { const raw = (CTYPES.has(p.type) ? CTYPES.get(p.type).labels?.[k] : null) || FLBL[k]?.[baseT(p.type)] || FNAME[k] || k;
   return lblSplit(raw).l.replace(/\s\*$/, ''); };
 const rpType = p => CTYPES.has(p.type) ? CTYPES.get(p.type).name : TYPES[p.type] || p.type || '';
-const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(isEn() ? 'en-GB' : 'es-ES', {dateStyle: 'short', timeStyle: 'short'}) : ''; };
-const RP_F = ['volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
+const rpDate = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleString(uiLoc(), {dateStyle: 'short', timeStyle: 'short'}) : ''; };
+const RP_F = ['origYear', 'subtype', 'authorRole', 'userHandle', 'abbr', 'volume', 'issue', 'pages', 'articleNum', 'about', 'edition', 'publisher', 'place', 'institution', 'thesisType', 'advisor', 'series', 'seriesNumber', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates', 'dateEnd', 'isbn', 'issn', 'ecli'];
 function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el orden de la ficha; con campo, se edita ahí mismo (rpEd)
   const R = [], add = (l, h, k) => { if (h) R.push([l, h, k]); }, tx = v => v == null || v === '' ? '' : `<span translate="no">${esc(String(v))}</span>`;
   const ls = v => v?.length ? `<span translate="no">${(Array.isArray(v) ? v : [v]).map(a => esc(a)).join('<br>')}</span>` : '';
@@ -122,7 +122,7 @@ function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el o
   add(rpLbl(p, 'venue'), tx(p.venue), 'venue');
   for (const k of RP_F) add(rpLbl(p, k), tx(p[k]), k);
   if (p.doi) add('DOI', `<a href="https://doi.org/${esc(encodeURI(p.doi))}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.doi)}</a>`, 'doi');
-  if (/^https?:/i.test(p.url || '')) add('URL', `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>`, 'url');
+  add('URL', /^https?:/i.test(p.url || '') ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(p.url)}</a>` : tx(p.url), 'url');   // sin «http» no es un enlace, pero se ve y se edita
   add('Consultado', tx(p.accessed), 'accessed');
   if (p.key) add('Clave de cita', tx(p.key), 'key');
   add('Añadido', esc(rpDate(p.created))); add('Modificado', esc(rpDate(p.modified)));
@@ -133,6 +133,9 @@ function rpRows(p) {   // [etiqueta, html, campo] de lo que tiene datos, en el o
 RP.ed = null;    // el dato que se edita: {id, k, v0: lo que ponía al abrirlo}
 RP.job = null;   // lo escrito, a la espera de que acabe el clic que sacó el foco del cuadro (guardar repinta la lista y ese clic se perdería)
 RP.secs = '';    // el paper cuyas secciones se están eligiendo
+RP.tags = '';    // … y el que tiene abiertas las etiquetas (RP.tq: lo que se busca entre ellas)
+RP.tq = '';
+RP.oa = null;    // «Buscar PDF en abierto»: {id, busy} mientras busca y {id, url, title, byDoi} con lo que encontró
 RP.pd = false;   // hay un botón del ratón (o un dedo) apretado
 const RP_LS = new Set(['authors', 'editors', 'translators']), RP_DT = new Set(['pubDate', 'accessed', 'dateEnd']);
 const RP_LB = {type: 'Tipo', title: 'Título', alias: 'Título personalizado', authors: 'Autores', editors: 'Editores', translators: 'Traductores', year: 'Año', status: 'Estado', doi: 'DOI', url: 'URL', accessed: 'Consultado', key: 'Clave de cita'};
@@ -207,9 +210,61 @@ function rpSecs(p) {
 function rpSecEd(on) { rpEdFlush(); RP.secs = on ? RP.id : ''; rpDraw(true); $('#rpIn button[data-rpk="secs"]')?.focus({preventScroll: true}); }
 function rpSecT(id) {
   rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p || !secById(id)) return; const i = p.sectionIds.indexOf(id);
-  i < 0 ? p.sectionIds.push(id) : p.sectionIds.splice(i, 1); p.modified = new Date().toISOString(); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${secName(id)}`);
-  markDirty(); dSync(p.id, ['sectionIds']); render(); rpDraw(true);
+  i < 0 ? p.sectionIds.push(id) : p.sectionIds.splice(i, 1); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${secName(id)}`);
+  pDone(p, ['sectionIds']); render(); rpDraw(true);
 }
+/* v0.62: las etiquetas se ponen y se quitan como las secciones */
+const rpTagL = p => { const q = norm(RP.tq); return db.tags.filter(t => !q || norm(t.name).includes(q)).map(t => chip(t, p.tagIds.includes(t.id), `rpTagT('${t.id}')`)).join('') || `<small class="empty">${db.tags.length ? 'Ninguna etiqueta coincide.' : 'Aún no hay etiquetas.'}</small>`; };
+function rpTags(p) {
+  if (RP.tags === p.id) return `<div class="rptg rptge">${db.tags.length > 8 ? `<input id="rpTq" type="search" placeholder="Buscar etiqueta" aria-label="Buscar etiqueta" value="${esc(RP.tq)}" data-oninput="rpTagQ(this.value)">` : ''}<div class="rptl">${rpTagL(p)}</div><div class="rpgb"><button class="sm" data-rpk="tags" data-onclick="rpTagEd(false)">Listo</button><button class="sm" data-onclick="openMg('tags')">✎ Gestionar etiquetas</button></div></div>`;
+  return `<div class="rptg">${tagsOf(p) || '<small class="empty">Sin etiquetas.</small>'} <button class="sm" data-rpk="tags" data-onclick="rpTagEd(true)" title="Poner o quitar etiquetas de este paper">✎ Etiquetas</button></div>`;
+}
+function rpTagEd(on) { rpEdFlush(); RP.tags = on ? RP.id : ''; RP.tq = ''; rpDraw(true); ($('#rpTq') || $('#rpIn button[data-rpk="tags"]'))?.focus({preventScroll: true}); }
+function rpTagQ(v) { RP.tq = v; const p = db.papers.find(x => x.id === RP.id), l = $('#rpIn .rptl'); if (p && l) l.innerHTML = rpTagL(p); }
+function rpTagT(id) {
+  rpEdFlush(); const p = db.papers.find(x => x.id === RP.id), t = tagById(id); if (!p || !t) return; const i = p.tagIds.indexOf(id);
+  i < 0 ? p.tagIds.push(id) : p.tagIds.splice(i, 1); logChange(p, `Etiqueta ${i < 0 ? 'añadida' : 'quitada'}: ${t.name}`);
+  pDone(p, ['tagIds']); render(); rpDraw(true);
+}
+/* v0.62: la cita en el estilo principal, con lo que más se copia */
+function rpCite(p) {
+  const s = mainSty(); let c = ''; try { c = cite(p, {...ex(), style: s}) || ''; } catch (e) {}
+  return (c ? `<div class="rpct" translate="no">${citeHtml(c)}</div>` : '<small class="empty">Este estilo no da una cita para este paper.</small>')
+    + `<small class="rpcs"><span translate="no">${esc(styName(s))}</span>${p.cites[s] != null ? ' <span>(editada a mano)</span>' : ''}</small><div class="rpgb">${c ? `<button class="sm" data-onclick="rpCopy('cite')" title="Copiar la cita, con cursiva al pegar en Word">Copiar cita</button>` : ''}${p.doi ? `<button class="sm" data-onclick="rpCopy('doi')" title="Copiar el DOI como enlace">Copiar DOI</button>` : ''}<button class="sm" data-onclick="rpCopy('key')" title="Copiar la clave de cita (LaTeX, Typst, Pandoc). Si aún no tiene, se crea y queda fija">Copiar clave</button></div>`;
+}
+async function rpCopy(k) {
+  rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p) return;
+  if (k === 'doi') return pmCopyLink(p.id);
+  if (k === 'cite') { const c = cite(p, {...ex(), style: mainSty()}); return copyOk(await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(c)}</p>`, citeTxt(c), document.body), 'Cita copiada.', 1800); }
+  const had = p.key, key = keyFix(p.id); if (!had) { dSync(p.id, ['key']); rpDraw(true); }
+  copyOk(await clipText(key, document.body), `Clave copiada: ${key}`, 2500);
+}
+/* v0.62: los papers relacionados; un clic pasa a su ficha */
+const RP_RELN = 6;   // cuántos se ven de cada clase; los demás, en «Relaciones de…»
+function rpRel(p) {
+  const get = L => [...new Set(L || [])].map(id => byId(db.papers).get(id)).filter(q => q && q !== p), by = db.papers.filter(q => q !== p && (q.refTo || []).includes(p.id));
+  const G = [['Cita a', get(p.refTo)], ['Citado por', by], ['Relacionados', get(p.related)]].filter(([, L]) => L.length), n = G.reduce((s, [, L]) => s + L.length, 0);
+  const row = q => `<button class="rprl" data-onclick="rpRelGo('${q.id}')" title="${esc(q.title)}" translate="no"><span>${esc(q.alias || q.title) || '—'}</span><small>${esc([pmWho(q), q.year].filter(Boolean).join(' · '))}</small></button>`;
+  return {n, h: (G.map(([t, L]) => `<h4 class="rprh"><span>${t}</span> <small>(${L.length})</small></h4>${L.slice(0, RP_RELN).map(row).join('')}${L.length > RP_RELN ? `<button class="sm" data-onclick="viewRel('${p.id}')">Ver todos (${L.length})</button>` : ''}`).join('') || '<small class="empty">Sin relaciones todavía.</small>')
+    + `<div class="rpgb">${n ? `<button class="sm" data-onclick="viewRel('${p.id}')" title="Tipo, nota y páginas de cada relación">Tipo, nota y páginas…</button>` : ''}<button class="sm" data-onclick="rpNotes('${p.id}','cls')" title="Añadir o quitar relaciones en el editor, aquí en el panel">✎ Relaciones</button></div>`};
+}
+function rpRelGo(id) { rpEdFlush(); rpPick(id); $('#rpIn').scrollTop = 0; }
+/* v0.62: ¿hay una versión en abierto? Solo al pulsarlo: envía a OpenAlex el DOI (o el título). El archivo no se puede bajar desde aquí (es otra web): se abre y luego se sube. */
+function rpOa(p) {
+  if (pdfsOf(p).length || !p.doi && String(p.title || '').trim().length <= 5) return '';
+  const o = RP.oa?.id === p.id ? RP.oa : null;
+  if (!o || o.busy) return `<button class="sm" data-onclick="rpOaFind()" ${o ? 'disabled' : ''} title="Pregunta a OpenAlex si hay una versión gratuita (envía el DOI o el título)">${o ? 'Buscando…' : 'Buscar PDF en abierto'}</button>`;
+  if (!o.url) return '<small class="empty">OpenAlex no conoce ninguna versión en abierto de este trabajo.</small>';
+  let host = o.url; try { host = new URL(o.url).hostname.replace(/^www\./, ''); } catch (e) {}
+  return `<div class="rpoa"><div><b>Versión en abierto:</b> <a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer" translate="no">${esc(host)} ↗</a>${p.url ? '' : ` <button class="sm" data-onclick="rpOaUrl()" title="Guardar este enlace en el campo URL del paper">Guardar como URL</button>`}</div>${o.byDoi ? '' : `<small>⚠ <span>Encontrado por el título. Comprueba que es el mismo trabajo:</span> <span translate="no">${esc(o.title)}</span></small>`}<small>Ábrela, guarda el PDF y súbelo con «+ Subir PDF o EPUB».</small></div>`;
+}
+async function rpOaFind() {
+  rpEdFlush(); const p = db.papers.find(x => x.id === RP.id); if (!p || RP.oa?.busy && RP.oa.id === p.id) return;
+  const job = RP.oa = {id: p.id, busy: true}; rpDraw(true); let r = null;
+  try { const o = await fetchOpenAlex(p.doi, p.title); r = {id: p.id, url: o.pdf, title: o.title, byDoi: o.byDoi}; } catch (e) { toast(e.message, [], 6000); }
+  if (RP.oa === job) { RP.oa = r; if (RP.id === p.id) rpDraw(true); }   // si mientras tanto se ha buscado otro, manda el último
+}
+function rpOaUrl() { rpEdFlush(); const p = db.papers.find(x => x.id === RP.id), o = RP.oa; if (p && !p.url && o?.id === p.id && o.url) rpEdSave({id: p.id, k: 'url', v0: '', v: o.url}); }
 function rpGen(p, ab) {   // el resumen y las notas generales; si el resumen está dentro de ellas, un solo bloque
   const g = String(p.general || '').trim(), inG = ab?.abs && !ab.note, b = t => `<button class="sm rpeb" data-onclick="rpEd('general')" title="Editar las notas generales aquí mismo">${t}</button>`;
   const txt = t => `<div class="ntx md rpab" translate="no" data-onclick="rpEdClick(event,'general')">${md(t)}</div>`, box = h => `<div class="rpgen" data-rpk="general">${h}</div>`;
@@ -238,18 +293,19 @@ function rpPinSet(on) {   // v0.48: 📌 fija la vista previa (arriba, con la ca
   uiSoon();
 }
 function rpDocs(p) {
-  const L = pdfsOf(p).map(n => { const pf = p[pdfF(n)], ep = isEpub(pf.name), a = annN(pf);
-    return `<div class="rpdoc"><span class="rpdi">${ep ? '📘' : '📄'}</span><span class="rpdn" translate="no" title="${esc(pf.name)}">${esc(pf.name)}</span>${a ? `<small class="rpda" title="Subrayados y notas">${a} ✎</small>` : ''}<span class="rpdb">${ep ? '' : `<button class="sm" data-onclick="rpPdf('${p.id}',${n})" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">Ver aquí</button>`}<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'} como siempre (Ctrl + clic: lo contrario de lo elegido en Configuración)">Abrir</button><button class="sm" data-onclick="docDel('${p.id}',${n})" title="Quitar este adjunto del paper" aria-label="Quitar este adjunto del paper">✕</button></span></div>`; });
+  const L = pdfsOf(p).map(n => { const pf = p[pdfF(n)], a = annN(pf), at = leePos(p.id, n, pf), ep = at.ep, go = at.pg > 1 && at.pg !== at.of;   // go: a medias, así que se ofrece «Seguir» (los botones ya abren por esa página)
+    return `<div class="rpdoc"><span class="rpdi">${ep ? '📘' : '📄'}</span><span class="rpdw"><span class="rpdn" translate="no" title="${esc(pf.name)}">${esc(pf.name)}</span>${at.pg > 1 ? `<small class="rpdp">${leePosT(at)}</small>` : ''}</span>${a ? `<small class="rpda" title="Subrayados y notas">${a} ✎</small>` : ''}<span class="rpdb">${ep ? '' : `<button class="sm" data-onclick="rpPdf('${p.id}',${n})" title="${go ? 'Seguir leyendo aquí, en el panel, donde lo dejaste' : 'Ver el PDF aquí, en el panel, con todas las herramientas del visor'}">${go ? 'Seguir' : 'Ver aquí'}</button>`}<button class="sm" data-onclick="pdfOpen('${p.id}',${n},event)" title="Abrir el ${ep ? 'EPUB' : 'PDF'} como siempre (Ctrl + clic: lo contrario de lo elegido en Configuración)">${ep && go ? 'Seguir' : 'Abrir'}</button><button class="sm" data-onclick="docDel('${p.id}',${n})" title="Quitar este adjunto del paper" aria-label="Quitar este adjunto del paper">✕</button></span></div>`; });
   if (p.shots?.length) L.push(`<div class="rpdoc"><span class="rpdi">🖼</span><span class="rpdn">${p.shots.length === 1 ? 'Captura de la página web' : `${p.shots.length} capturas de páginas web`}</span><span class="rpdb"><button class="sm" data-onclick="shotMenu(event,'${p.id}')">Ver</button></span></div>`);
-  return `<div class="rpdcs" data-id="${p.id}">${L.join('') || '<small class="empty">Sin PDF ni EPUB.</small>'}${pdfsOf(p).length < PDF_N.length ? `<div class="rpgb"><button class="sm" data-onclick="docAdd('${p.id}')" title="Elegir un PDF o EPUB (hasta dos por paper). También puedes soltarlo aquí">+ Subir PDF o EPUB</button></div>` : ''}</div>`;
+  return `<div class="rpdcs" data-id="${p.id}">${L.join('') || '<small class="empty">Sin PDF ni EPUB.</small>'}${pdfsOf(p).length < PDF_N.length ? `<div class="rpgb"><button class="sm" data-onclick="docAdd('${p.id}')" title="Elegir un PDF o EPUB (hasta tres por paper). También puedes soltarlo aquí">+ Subir PDF o EPUB</button>${rpOa(p)}</div>` : ''}</div>`;
 }
 function rpDraw(force) {
   const a = $('#rp'), box = $('#rpIn'); if (!a || !box || a.hidden) return;
   { const t = rpAct(); a.classList.toggle('vw', t === 'vw'); a.classList.toggle('nt', t === 'ed'); a.classList.toggle('sv', t === 'sv'); }   // v40.62: la pestaña elegida (antes, lo abierto tapaba la ficha)
   const p = RP.id && db.papers.find(x => x.id === RP.id), pos = rpPrevPos();
   if (RP.secs && RP.secs !== RP.id) RP.secs = '';
+  if (RP.tags && RP.tags !== RP.id) RP.tags = RP.tq = '';
   if (RP.ed) { const i = rpEdI(); if (p && RP.ed.id === p.id && i) return; const j = i && {...RP.ed, v: rpEdV(i)}; RP.ed = RP.job = null; if (j) return rpEdSave(j); }   // al pasar a otro paper se guarda lo escrito   // se está editando un dato: la ficha se repinta al terminar
-  const home = p ? '' : rpHome(), sig = p ? JSON.stringify(p) + RP.allN + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : 'H' + home;
+  const home = p ? '' : rpHome(), ct = p ? rpCite(p) : '', rl = p && rpRel(p), sig = p ? JSON.stringify(p) + ct + rl.h + RP.allN + pos + RP.on + db.settings.showImg + (covCached(p) ? 1 : 0) + UI_LANG : 'H' + home;
   if (!force && sig === RP.sig) return; RP.sig = sig;
   const st = box.scrollTop, head = t => `<div class="rph">${p ? `<button class="sm rpbk" data-onclick="rpClear()" title="Soltar este paper y volver al resumen de la biblioteca (también Esc o un segundo clic en su tarjeta)" aria-label="Soltar el paper elegido">←</button>` : ''}<b class="rpt">${t}</b><span class="rphb">${p ? `<button class="sm" data-onclick="rpEdit('${p.id}')" title="Editar el paper aquí, en el panel (todas las pestañas: datos, cita, notas…)">✎<span class="bl"> Editar</span></button><button class="sm" data-onclick="rpNotes('${p.id}')" title="Solo las notas del paper (generales y por sección), aquí en el panel, con todas las opciones del editor">📝<span class="bl"> Notas</span></button>${pdfsOf(p).some(n => !isEpub(p[pdfF(n)].name)) ? `<button class="sm" data-onclick="rpPdf('${p.id}')" title="Ver el PDF aquí, en el panel, con todas las herramientas del visor">📄<span class="bl"> Ver aquí</span></button>` : ''}` : ''}<button class="sm" data-onclick="rpMenu(event)" title="Opciones del panel" aria-label="Opciones del panel">⋯</button><button class="sm" data-onclick="rpToggle(false)" title="Cerrar el panel" aria-label="Cerrar el panel">✕</button></span></div>`;
   if (!p) { box.innerHTML = head('Tu biblioteca') + home; return; }
@@ -259,9 +315,11 @@ function rpDraw(force) {
     + `<h3 class="rptt" translate="no">${retrB(p)}${esc(p.alias || p.title) || '—'}</h3>`
     + `<div class="rprd">${rdHTML(p)}${bibTag(p)}</div>`
     + rpBlk('info', 'Información', rpDl(p))
-    + rpBlk('cls', 'Secciones y etiquetas', rpSecs(p) + '<div class="rptg">' + (tagsOf(p) || '<small class="empty">Sin etiquetas.</small>') + '</div>')
+    + rpBlk('cite', 'Cita', ct)
+    + rpBlk('cls', 'Secciones y etiquetas', rpSecs(p) + rpTags(p))
     + rpGen(p, ab)
     + rpBlk('docs', `${pdfsOf(p).length + (p.shots?.length ? 1 : 0) === 1 ? '1 adjunto' : `${pdfsOf(p).length + (p.shots?.length ? 1 : 0)} adjuntos`}`, rpDocs(p))
+    + rpBlk('rel', rl.n ? `Relaciones (${rl.n})` : 'Relaciones', rl.h)
     + rpBlk('notes', `Notas (${nn})`, nn ? `<div class="rpnts${nn > 3 && RP.allN !== p.id ? ' cut' : ''}">${notesHTML(p)}</div><div class="rpntb">${nn > 3 ? `<button class="sm" data-onclick="rpAllN('${p.id}')">${RP.allN === p.id ? 'Ver solo las 3 primeras' : `Ver todas (${nn})`}</button>` : ''}<button class="sm" data-onclick="rpNotes('${p.id}')" title="Las notas del paper en el editor, aquí en el panel">📝 Editar las notas</button></div>` : '<small class="empty">Este paper no tiene notas.</small>', false)   // v0.40.84: las 3 primeras
     + (pv && pos === 'bottom' ? fx(pv) : '');
   box.scrollTop = st; hydrateImgs(); rpPrevFill(p);
@@ -316,7 +374,7 @@ function rpMenu(e) {
 function rpPrevSet(v) { setCfg('rpPrev', ['top', 'bottom', 'off'].includes(v) ? v : 'top'); rpDraw(true); if ($('#cfg')?.open) drawCfg(); }
 /* ---- El visor de PDF dentro del panel (js/visor.js: VW.dock) ---- */
 /* ---- Solo las notas, en el panel: el editor de la ficha (#dlg) en modo notas, como al lado del PDF (vwNotes, js/visor-menu.js), sin tapar la lista.
-   💾 Guardar (o Esc) guarda y vuelve a la ficha; ✕ cierra sin guardar. */
+   💾 Guardar (o Esc, o la ✕ de la pestaña) guarda y vuelve a la ficha; «Descartar» cierra sin guardar. */
 function rpNotes(id, tab0) {   // tab0: la pestaña del editor ('notes' de entrada; 'all' desde ✎ Editar)
   id = id || RP.id; if (!db.papers.some(x => x.id === id)) return; const d = $('#dlg');
   if (d.open) { if (rpNtOn() && D?.id === id) { rpGo('ed'); rpShow(); if (tab0 && tab0 !== tab) tabSet(tab0); return (d.querySelector('.ned') || d.querySelector('input'))?.focus(); }

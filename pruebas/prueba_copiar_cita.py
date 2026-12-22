@@ -1,7 +1,8 @@
 # Pruebas de «❝ Copiar con su cita» y de las citas del EPUB (v0.45, Chromium):
 #  · PDF (pruebas/prueba_citas_ay.pdf y prueba_citas.pdf, hechos con pruebas/hacer_pdf_citas.py): un clic en la barra de la selección copia «texto» (autor, año, página
 #    impresa); si el texto cita a otro autor, sale como cita de segunda mano, sin la marca original; la tarjeta deja quitarlo, elegir otra referencia o escribirla, y
-#    cambiar o quitar la página; en cada estilo y formato; lo mismo desde un subrayado ya hecho, que guarda la página impresa y el autor citado.
+#    cambiar o quitar la página; en cada estilo y formato; un subrayado ya hecho guarda la página impresa y el autor citado, y se cambian en su menú,
+#    en la ventanita o desplegado en el panel de Anotaciones, sin copiar nada hasta pulsar ❝.
 #  · EPUB (se hace aquí): bibliografía por capítulo, citas enlazadas y sin enlazar, volados, la tarjeta, la pestaña Referencias, las relaciones y la página de la edición impresa.
 import sys, json, os, io, base64, zipfile, pathlib, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -117,13 +118,44 @@ with sync_playwright() as pw:
         # ---- un subrayado: guarda la página impresa y a quién cita; desde su ventanita, lo mismo
         A.evaluate(f"({SEL})('#vw .textLayer', 'Spaced practice', 'long term memory')"); A.wait_for_timeout(350); A.click('#vwSel .vwc'); A.wait_for_timeout(200)
         eq('un subrayado nuevo guarda la página impresa y a quién cita', A.evaluate("(a => [a.pg, a.sc.w, a.sc.y, /^Smith, J/.test(a.sc.r)])(annClean(vwAnns())[0])"), ['45', 'Smith y Jones', '2010', True])
-        A.evaluate("vwPopOpen(vwAnns()[0].id)"); A.click('#vwPop button:has-text("Con su cita")'); A.wait_for_selector('#citCard'); A.wait_for_timeout(150)
-        eq('desde el subrayado', clip(), '«Spaced practice improves long term memory» (Smith y Jones, 2010, citado en García et al., 2024, p. 45)')
-        A.uncheck('#citCard .citck input >> nth=0'); A.wait_for_timeout(200)
-        eq('quitarlo se recuerda en el subrayado', A.evaluate("[vwAnns()[0].sc.w, annCite(db.papers[0], vwAnns()[0])]"), ['', '(García et al., 2024, p. 45)'])
+        A.evaluate("vwPopOpen(vwAnns()[0].id)"); A.wait_for_timeout(150); eq('la ventanita enseña cómo saldrá la cita', A.evaluate("$('#vwPop .citpv').textContent"), '(Smith y Jones, 2010, citado en García et al., 2024, p. 45)')
+        A.click('#vwPop button:has-text("Con su cita")'); A.wait_for_timeout(200)
+        eq('desde el subrayado: copia, sin tarjeta y sin cerrar el menú', [clip(), A.evaluate("[!!$('#citCard'), $('#vwPop').hidden]")], ['«Spaced practice improves long term memory» (Smith y Jones, 2010, citado en García et al., 2024, p. 45)', [False, False]])
+        A.evaluate("navigator.clipboard.writeText('otra cosa')"); A.uncheck('#vwPop .citck input >> nth=0'); A.wait_for_timeout(200)
+        eq('quitarlo se guarda en el subrayado, sin copiar nada', [clip(), A.evaluate("[vwAnns()[0].sc.w, annCite(db.papers[0], vwAnns()[0]), $('#vwPop .citpv').textContent]")], ['otra cosa', ['', '(García et al., 2024, p. 45)', '(García et al., 2024, p. 45)']])
         A.evaluate("vwPopOpen(vwAnns()[0].id); vwToNote()"); A.wait_for_timeout(400)
         eq('«A las notas»: con la página impresa, y su botón abre la del archivo', A.evaluate("(P => { const n = P.notes.at(-1); return [n.content, /svPg\\('a',1,1\\)[^>]*>p\\. 45</.test(svMd(P, n))]; })(db.papers.find(p => p.id === 'a'))"), ['«Spaced practice improves long term memory» (p. 45)', True])
-        A.evaluate("vwClose()"); A.wait_for_timeout(400)
+        # ---- el panel de Anotaciones: el mismo menú, desplegado en la fila
+        A.evaluate("vwPopClose()")
+        for x, y in (('Miller (1999)', 'suspected it'), ('This last', 'at all')): A.evaluate(f"({SEL})('#vw .textLayer', {x!r}, {y!r})"); A.wait_for_timeout(350); A.click('#vwSel .vwc'); A.wait_for_timeout(200)
+        A.evaluate("VW.tab = 'ann'; vwSide(true)"); A.wait_for_timeout(200); LIN = "[...document.querySelectorAll('#vwSide .vwiw')].map(r => r.querySelector('.vwic')?.textContent)"
+        CARD = "[VW.popS, $('#vwPop').hidden, document.querySelectorAll('#vwSide .vwiw.open').length, document.querySelectorAll('#vwCm').length]"
+        eq('panel: cada fila, con la página impresa y cómo se citará', [A.evaluate(LIN), A.evaluate("$('#vwSide .vwi small').textContent")], [['❝ García et al., 2024, p. 45', '❝ Miller, 1999, citado en García et al., 2024, p. 45', '❝ García et al., 2024, p. 45'], 'p. 45 · 🖍'])
+        A.click('#vwSide .vwi >> nth=1'); A.wait_for_timeout(300)
+        eq('panel: al pulsar una fila se despliega ahí, sin ventanita', A.evaluate(CARD), [True, True, 1, 1])
+        if SHOTS: A.screenshot(path=SHOTS + '/panel_cita.png')
+        A.focus('#vwSide .citsec select'); A.select_option('#vwSide .citsec select', 'b2'); A.wait_for_timeout(200)
+        eq('panel: elegir otra referencia la guarda, sin copiar', [clip(), A.evaluate("[vwAnns()[1].sc.w, $('#vwSide .citpv').textContent, document.activeElement.tagName]")], ['otra cosa', ['García López', '(García López, 2018, citado en García et al., 2024, p. 45)', 'SELECT']])
+        A.click('#vwSide .vwed .pri'); A.wait_for_timeout(200); eq('panel: ❝ copia con lo elegido', clip(), '«Miller (1999) already suspected it» (García López, 2018, citado en García et al., 2024, p. 45)')
+        A.select_option('#vwSide .citsec select', 'm'); A.fill('#cedW', 'Pérez y Gil'); A.fill('#cedY', '1987'); A.fill('#cedP', '46'); A.click('#vwSide .vwix >> nth=1'); A.wait_for_timeout(200)
+        eq('panel: plegar guarda lo que se estaba escribiendo', [A.evaluate("[vwAnns()[1].sc, vwAnns()[1].pg]"), A.evaluate(LIN)[1], A.evaluate(CARD)], [[{'w': 'Pérez y Gil', 'y': '1987'}, '46'], '❝ Pérez y Gil, 1987, citado en García et al., 2024, p. 46', [False, True, 0, 0]])
+        A.click('#vwSide .vwix >> nth=1'); A.wait_for_timeout(150); A.click('#vwCm'); A.keyboard.type('Muy bueno '); A.click('#vwSide .vwed .vwc[style*="#ff6b6b"]'); A.wait_for_timeout(250)
+        eq('panel: el color y el comentario, y el foco no se pierde', A.evaluate("[vwAnns()[1].c, vwAnns()[1].m.trim(), $('#vwCm').value.trim(), document.activeElement.dataset.onclick, VW.popS]"), ['#ff6b6b', 'Muy bueno', 'Muy bueno', 'vwPopColor(3)', True])
+        A.focus('#vwCm'); A.keyboard.press('End'); A.keyboard.type('de verdad '); A.wait_for_timeout(900); A.evaluate("vwSideDraw()"); eq('panel: repintar la lista no quita lo escrito ni el cursor', A.evaluate("[$('#vwCm').value.endsWith('de verdad '), document.activeElement.id, $('#vwCm').selectionStart === $('#vwCm').value.length]"), [True, 'vwCm', True])
+        A.evaluate("$('#vwScroll').focus()"); A.keyboard.press('1'); A.keyboard.press('Delete'); A.wait_for_timeout(150); eq('panel: con el foco en la página, las teclas de color y Supr no tocan el subrayado', A.evaluate("[vwAnns().length, vwAnns()[1].c]"), [3, '#ff6b6b'])
+        A.keyboard.press('Escape'); A.wait_for_timeout(150); eq('panel: Esc lo pliega, no cierra el visor', A.evaluate("[VW.popS, VW.open, VW.side]"), [False, True, True])
+        A.click('#vwSide .vwix >> nth=1'); A.wait_for_timeout(1600); A.uncheck('#vwSide .citck input >> nth=0'); A.wait_for_timeout(150); A.evaluate("vwUndo()"); A.wait_for_timeout(300)
+        eq('panel: Deshacer devuelve la cita, también a la vista', A.evaluate("[vwAnns()[1].sc.w, $('#vwSide .citpv').textContent, vwAnns()[1].m.trim()]"), ['Pérez y Gil', '(Pérez y Gil, 1987, citado en García et al., 2024, p. 46)', 'Muy bueno de verdad'])
+        A.evaluate("vwPopOpen(vwAnns()[2].id)"); A.wait_for_timeout(200); eq('al tocar en el texto, la ventanita; y el panel se pliega', A.evaluate(CARD), [False, False, 0, 1])
+        A.check('#vwPop .citck input >> nth=0'); A.select_option('#vwPop .citsec select', 'b0'); A.wait_for_timeout(200); eq('lo que se cambia en la ventanita se ve en el panel', A.evaluate(LIN)[2], '❝ Brown et al., 2020a, citado en García et al., 2024, p. 45')
+        A.evaluate("vwPopClose(); setCfg('annFmt', 'cite'); vwExpCopy()"); A.wait_for_timeout(200)
+        eq('copiar todas, cada una con su cita', clip().split('\n\n'), ['«Spaced practice improves long term memory» (García et al., 2024, p. 45)', '«Miller (1999) already suspected it» (Pérez y Gil, 1987, citado en García et al., 2024, p. 46)\nMuy bueno de verdad', '«This last sentence of the page has no citation in it at all» (Brown et al., 2020a, citado en García et al., 2024, p. 45)'])
+        A.evaluate("(h => { for (const a of h.ann) { delete a.sc; delete a.pg; } vwDrawAnn(); })(vwHolders()[0])"); A.wait_for_timeout(100)
+        eq('los subrayados antiguos: la cita se saca al enseñarla', A.evaluate(LIN), ['❝ Smith y Jones, 2010, citado en García et al., 2024, p. 45', '❝ Miller, 1999, citado en García et al., 2024, p. 45', '❝ García et al., 2024, p. 45'])
+        A.click('#vwSide .vwix >> nth=0'); A.wait_for_timeout(150); A.click('#vwSide .vwix >> nth=0'); A.evaluate("vwExpCopy()"); A.wait_for_timeout(150)
+        eq('… y se copia igual, sin guardar nada', [A.evaluate("vwAnns().some(a => a.sc || a.pg)"), clip().split('\n\n')[0]], [False, '«Spaced practice improves long term memory» (Smith y Jones, 2010, citado en García et al., 2024, p. 45)'])
+        A.click('#vwSide .vwix >> nth=0'); A.wait_for_timeout(100); A.uncheck('#vwSide .citck input >> nth=0'); A.wait_for_timeout(150); eq('… solo si cambias algo', A.evaluate("vwAnns().map(a => [a.sc?.w, a.pg])"), [['', '45'], [None, None], [None, None]])
+        A.evaluate("vwClose()"); A.wait_for_timeout(400); eq('cerrar el visor no deja nada abierto', A.evaluate("[VW.pop, VW.popS, document.querySelectorAll('#vwCm').length]"), [None, False, 0])
         # ===== PDF con volados
         A.evaluate("pdfOpen('v')"); until("LC.cit && LC.pn && LC.gen === VW.gen")
         eq('volados: fuera los números, y el primero que cita', cp('Learning depends', 'experts.'), '«Learning depends on practice and on feedback from experts.» (Adams y Baker, 2001, citado en García et al., 2024, p. 1)')
@@ -149,8 +181,12 @@ with sync_playwright() as pw:
         eq('EPUB: sin citas dentro', cp('Un párrafo sin', 'tal cual.', ep=True), '«Un párrafo sin citas para copiar tal cual.» (García et al., 2024, p. 11)')
         A.evaluate(f"({SEL})('#epDoc', 'El informe', 'lo confirma')"); A.wait_for_timeout(350); A.click('#epSel .vwc'); A.wait_for_timeout(250)
         eq('EPUB: un subrayado guarda la página y a quién cita', A.evaluate("(a => [a.t, a.pg, a.sc.w, a.sc.y])(annClean(epAnns())[0])"), ['El informe lo confirma', '11', 'García López', '2018'])
-        A.evaluate("epPopOpen(epAnns()[0].id)"); A.click('#epPop button:has-text("Con su cita")'); A.wait_for_selector('#citCard'); A.wait_for_timeout(150)
+        A.evaluate("epPopOpen(epAnns()[0].id)"); A.click('#epPop button:has-text("Con su cita")'); A.wait_for_timeout(200)
         eq('EPUB: desde el subrayado', clip(), '«El informe lo confirma» (García López, 2018, citado en García et al., 2024, p. 11)')
+        A.evaluate("epPopClose(); EP.tab = 'ann'; EP.side = true; epSideShow()"); A.wait_for_timeout(200); A.click('#epSide .vwi'); A.wait_for_timeout(250)
+        eq('EPUB: el panel despliega el mismo menú', A.evaluate("[EP.popS, $('#epPop').hidden, $('#epSide .citpv').textContent, document.querySelectorAll('#epCm').length]"), [True, True, '(García López, 2018, citado en García et al., 2024, p. 11)', 1])
+        A.fill('#cedP', '12'); A.fill('#epCm', 'Ojo'); A.wait_for_timeout(1000); eq('EPUB: la página y el comentario se guardan mientras se escribe', A.evaluate("[epAnns()[0].pg, epAnns()[0].m, document.activeElement.id, $('#epDoc mark.eph').classList.contains('cm')]"), ['12', 'Ojo', 'epCm', True])
+        A.click('#epSide .vwix'); A.wait_for_timeout(150); eq('EPUB: plegado, con su cita y su comentario', A.evaluate("[EP.pop, $('#epSide .vwic').textContent, $('#epSide .vwim').textContent]"), [None, '❝ García López, 2018, citado en García et al., 2024, p. 12', '💬 Ojo'])
         eq('EPUB: se guarda para las relaciones', A.evaluate("rbAll().then(m => m.get('e')?.refs.length)"), 3)
         A.evaluate("epClose()"); A.wait_for_timeout(300)
         # ===== EPUB con volados
@@ -175,6 +211,11 @@ with sync_playwright() as pw:
         A.tap('#epSel .vwselc'); A.wait_for_selector('#citCard'); A.wait_for_timeout(200)
         eq('móvil: copiado, y la tarjeta entera en pantalla', [clip(), A.evaluate(BOX, '#citCard')], ['«El informe lo confirma» (García López, 2018, citado en García et al., 2024, p. 11)', True])
         A.evaluate("citarClose(); epPanel('refs')"); A.wait_for_timeout(300); eq('móvil: el panel del EPUB se ve', [A.evaluate(BOX, '#epSide'), A.evaluate("document.querySelectorAll('#epSide .lcref').length")], [True, 3])
+        A.evaluate(f"epSideClose(); ({SEL})('#epDoc', 'El informe', 'lo confirma')"); A.wait_for_timeout(400); A.evaluate("epSelColor(0); epPanel('ann')"); A.wait_for_timeout(300); A.tap('#epSide .vwix'); A.wait_for_timeout(300)
+        eq('móvil: la flecha despliega el menú sin cerrar el panel', [A.evaluate(BOX, '#epSide'), A.evaluate("[EP.popS, EP.side, $('#epSide .vwed').getBoundingClientRect().bottom <= innerHeight]")], [True, [True, True, True]])
+        if SHOTS: A.screenshot(path=SHOTS + '/movil_panel.png')
+        A.tap('#epSide .vwi'); A.wait_for_timeout(300); eq('móvil: tocar la fila lleva al texto, con la ventanita y la cita plegada', A.evaluate("[EP.side, EP.popS, $('#epPop').hidden, $('#epPop .cited').classList.contains('cfold')]"), [False, False, False, True])
+        A.tap('#epPop button.citpv'); A.wait_for_timeout(200); eq('móvil: … que se despliega al tocarla', [A.evaluate("!!$('#cedP')"), A.evaluate(BOX, '#epPop')], [True, True])
         eq('sin errores', errs, [])
     finally: srv.terminate(); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

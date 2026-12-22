@@ -14,18 +14,27 @@ import argparse, base64, hashlib, io, json, pathlib, struct, zipfile
 
 AQUI = pathlib.Path(__file__).resolve().parent
 EXT = AQUI / 'extension'
-VERSION = '1.8.0'
+VERSION = '1.10.0'
 SCHOLAR = ['com', 'es', 'co.uk', 'de', 'fr', 'it', 'pt', 'nl', 'be', 'ch', 'at', 'ca', 'com.mx', 'com.ar', 'cl', 'com.co', 'com.pe', 'com.br', 'com.au', 'co.in', 'co.jp']
 GECKO_ID = 'gpapers@rmalump.github.io'
+
+
+# los textos que enseña el navegador (la ficha de la extensión y sus atajos) siguen el idioma del navegador; en los que no están, inglés
+TEXTOS_ES = {'nombre': 'GPaper para el navegador', 'descripcion': 'Guarda en tu biblioteca de GPaper el paper de la página (datos, DOI y PDF) y busca en Google Scholar.',
+             'abrir': 'Abrir GPaper', 'guardar': 'Guardar esta página en GPaper (sin abrir la ventana)'}
+TEXTOS_EN = {'nombre': 'GPaper for your browser', 'descripcion': 'Save the paper on this page (details, DOI and PDF) to your GPaper library, and search Google Scholar.',
+             'abrir': 'Open GPaper', 'guardar': 'Save this page to GPaper (without opening the window)'}
+LOCALES = {'en': TEXTOS_EN, 'es': TEXTOS_ES, 'ca': TEXTOS_ES, 'gl': TEXTOS_ES, 'eu': TEXTOS_ES}   # los mismos que js/i18n.js cuenta como español
 
 
 def manifiesto(destino, clave_publica):
     m = {
         'manifest_version': 3,
-        'name': 'GPaper para el navegador',
+        'name': '__MSG_nombre__',
+        'default_locale': 'en',
         'short_name': 'GPaper',
         'version': VERSION,
-        'description': 'Guarda en tu biblioteca de GPaper el paper de la página (datos, DOI y PDF) y busca en Google Scholar.',
+        'description': '__MSG_descripcion__',
         'icons': {s: f'iconos/icono-{s}.png' for s in ('16', '32', '48', '128')},
         'action': {'default_popup': 'popup.html', 'default_title': 'GPaper', 'default_icon': {s: f'iconos/icono-{s}.png' for s in ('16', '32')}},
         'permissions': ['activeTab', 'scripting', 'storage', 'unlimitedStorage', 'contextMenus', 'identity'],   # unlimitedStorage: sin Drive, lo guardado espera aquí con sus PDF y el navegador no debe borrarlo
@@ -37,9 +46,9 @@ def manifiesto(destino, clave_publica):
             {'matches': ['https://gpaper.es/*', 'https://rmalump.github.io/GPapers/*'], 'exclude_matches': ['https://gpaper.es/navegador/*', 'https://rmalump.github.io/GPapers/navegador/*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
             # GPaper en este ordenador (v1.8): abierto desde un archivo o desde localhost. El puente solo entrega si has aceptado esa dirección en la ventana
             {'matches': ['http://localhost/*', 'http://127.0.0.1/*', 'file:///*'], 'js': ['app-puente.js'], 'run_at': 'document_idle'},
-            {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
+            {'matches': [f'https://scholar.google.{d}/scholar*' for d in SCHOLAR], 'js': ['i18n.js', 'i18n-en.js', 'idioma.js', 'scholar.js', 'scholar-pagina.js'], 'run_at': 'document_idle'},
         ],
-        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': 'Abrir GPaper'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': 'Guardar esta página en GPaper (sin abrir la ventana)'}},
+        'commands': {'_execute_action': {'suggested_key': {'default': 'Alt+Shift+G'}, 'description': '__MSG_abrir__'}, 'guardar-pagina': {'suggested_key': {'default': 'Alt+Shift+S'}, 'description': '__MSG_guardar__'}},
         'homepage_url': 'https://github.com/rmalump/gpapers/tree/main/navegador',
     }
     if destino == 'chrome':
@@ -47,7 +56,7 @@ def manifiesto(destino, clave_publica):
         m['minimum_chrome_version'] = '116'
         if clave_publica: m['key'] = clave_publica   # identificador fijo (y la dirección para Google Cloud no cambia)
     else:
-        m['background'] = {'scripts': ['comun.js', 'motor.js', 'captura.js', 'fondo.js']}
+        m['background'] = {'scripts': ['i18n.js', 'i18n-en.js', 'idioma.js', 'comun.js', 'motor.js', 'captura.js', 'fondo.js']}
         m['browser_specific_settings'] = {'gecko': {'id': GECKO_ID, 'strict_min_version': '121.0', 'data_collection_permissions': {'required': ['none']}}}
     return m
 
@@ -65,11 +74,19 @@ def motor():
     return (AQUI / 'motor.plantilla.js').read_text(encoding='utf-8').replace('/*MOTOR*/', '\n;\n'.join(partes))
 
 
+def i18n():   # el motor de traducción de GPaper, tal cual (el diccionario de la extensión es extension/i18n-en.js)
+    return (AQUI.parent / 'js' / 'i18n.js').read_text(encoding='utf-8')
+
+
 def zipea(destino, clave_publica):
     b = io.BytesIO()
     with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json', json.dumps(manifiesto(destino, clave_publica), ensure_ascii=False, indent=2))
         z.writestr('motor.js', motor())
+        z.write(AQUI.parent / 'js' / 'iconos.js', 'iconos.js')   # los iconos propios, los mismos que la app
+        z.writestr('i18n.js', i18n())
+        for l, T in LOCALES.items():
+            z.writestr(f'_locales/{l}/messages.json', json.dumps({k: {'message': v} for k, v in T.items()}, ensure_ascii=False, indent=2))
         for f in sorted(EXT.rglob('*')):
             if f.is_file() and f.name != 'manifest.json' and not f.name.startswith('.'):
                 z.write(f, f.relative_to(EXT).as_posix())

@@ -22,11 +22,11 @@ function askDlg(msg, btns) {   // btns: [{t, v, cls, cancel}] → promesa con el
   if (auto) return Promise.resolve(auto === 'dismiss' ? cancelV : btns[0].v);
   const run = () => new Promise(res => {
     const d = document.createElement('dialog'); d.className = 'ask'; d.setAttribute('role', 'alertdialog');
-    d.innerHTML = `<p>${esc(msg).replace(/\n/g, '<br>')}</p><div class="row">${btns.map((b, i) => `<button data-i="${i}" class="${b.cls || ''}">${esc(b.t)}</button>`).join('')}</div>`;
+    d.innerHTML = `<p>${esc(typeof trLines === 'function' ? trLines(msg) : msg).replace(/\n/g, '<br>')}</p><div class="row">${btns.map((b, i) => `<button data-i="${i}" class="${b.cls || ''}">${esc(b.t)}</button>`).join('')}</div>`;
     let done = false; const end = v => { if (done) return; done = true; d.close(); d.remove(); res(v); };
     d.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) end(btns[+b.dataset.i].v); });
     d.addEventListener('cancel', e => { e.preventDefault(); end(cancelV); });
-    document.body.appendChild(d); d.showModal(); d.querySelector('button').focus();
+    document.body.appendChild(d); d.showModal(); const c = btns.findIndex(b => b.cancel); d.querySelector(c >= 0 && btns.some(b => /\bdanger\b/.test(b.cls || '')) ? `button[data-i="${c}"]` : 'button').focus();   // si borra algo, Intro cancela
   });
   return (ASK_Q = ASK_Q.then(run, run));
 }
@@ -37,19 +37,21 @@ const askOk = (msg, o = {}) => askDlg(String(msg), [{t: o.ok || 'Aceptar', v: tr
 const ID_RX = /^[\w-]{1,64}$/;
 const idFix = v => typeof v === 'string' ? (!v || ID_RX.test(v) ? v : 'x' + syHash(v)) : v == null || Number.isFinite(v) ? v : 'x' + syHash(JSON.stringify(v) || '');
 const idsFix = a => Array.isArray(a) ? a.map(idFix) : [];
+const plu = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;   // «1 paper», «3 papers»
+const dayISO = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;   // el día de aquí (aaaa-mm-dd); toISOString da el de la hora UTC: de madrugada, el de ayer
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
 const SC_NAMES = {open: 'Abrir archivo', save: 'Guardar', find: 'Buscar', newPaper: 'Nuevo paper', undo: 'Deshacer', redo: 'Rehacer', exportCites: 'Exportar citas', import: 'Importar referencias', side: 'Plegar o desplegar la barra lateral', bold: 'Negrita (dentro de una nota)', italic: 'Cursiva (dentro de una nota)', palette: 'Paleta de órdenes (buscar acciones y papers)', uiBig: 'Texto de la interfaz más grande', uiSmall: 'Texto de la interfaz más pequeño'};
 // Alt+N en lugar de Ctrl+N: Chrome reserva Ctrl+N, Ctrl+T y Ctrl+W y no permite cambiarlos
 const SC_DEF = {open: 'Ctrl+O', save: 'Ctrl+S', find: 'Ctrl+F', newPaper: 'Alt+N', undo: 'Ctrl+Z', redo: 'Ctrl+Shift+Z', exportCites: 'Ctrl+Shift+E', import: 'Alt+I', side: 'Alt+M', bold: 'Ctrl+B', italic: 'Ctrl+I', palette: 'Ctrl+K', uiBig: 'Alt+Shift+ArrowUp', uiSmall: 'Alt+Shift+ArrowDown'};
-const TRASH_DAYS = 5;   // días que un paper eliminado permanece en la papelera
-const trashLeft = t => Math.max(0, Math.ceil(TRASH_DAYS - (Date.now() - new Date(t.at)) / 864e5));
+const TRASH_OPT = [5, 15, 30, 90], trashDays = (s = db.settings) => TRASH_OPT.includes(s?.trashDays) ? s.trashDays : TRASH_OPT[0];   // días que un paper eliminado permanece en la papelera (se elige en la papelera o en Configuración)
+const trashLeft = (t, d = trashDays()) => Math.max(0, Math.ceil(d - (Date.now() - new Date(t.at)) / 864e5));
 const TPL_DEF = [   // plantillas de nota de serie; {fecha} y {paper} se sustituyen al insertarlas
   {id: 't_res', name: 'Resumen del paper', text: '**Objetivo:** \n**Método:** \n**Resultados:** \n**Limitaciones:** '},
   {id: 't_cit', name: 'Cita textual', text: '**Cita:** \n**Página:** \n**Comentario:** '},
   {id: 't_ide', name: 'Idea propia', text: '**Idea:** \n**Relación con mi tema:** \n**Siguiente paso:** '}, TPL_ABS()];
 function TPL_ABS() { const en = typeof isEn === 'function' && isEn(); return en ? {id: 't_abs', name: 'Abstract and keywords', text: '**Abstract:** \n**Keywords:** '} : {id: 't_abs', name: 'Resumen y palabras clave', text: '**Resumen:** \n**Palabras clave:** '}; }   // v40.59: la rellenan Importar y la extensión
 const CITE_FMTS = [['word', 'Word o Google Docs (con formato)'], ['tex', 'LaTeX: \\cite[p.~45]{clave}'], ['typst', 'Typst: @clave[p. 45]'], ['md', 'Markdown/Pandoc: [@clave, p. 45]']];   // formato de «Copiar como cita» (js/citar.js)
-const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', citePg: true, bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'Papers', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
+const defSettings = () => ({relPdf: 'ask', relBibDrive: false, citeFmt: 'word', citePg: true, bibDrive: false, hideInstall: false, hideInfo: false, uiMode: 'full', vwMode: '', vwFeat: {s: {}, f: {}}, palette: 'azul', appName: 'GPaper', showFile: true, showImg: true, rpPrev: 'top', bibSecs: false, bibShow: false, showProgress: false, webBtn: false, showWebs: false, showRev: false, showStats: false, rlLog: false, pdfDrive: false, pdfVis: false, showInbox: true, pdfTab: 'tab', annAuto: false, annFmt: 'txt', inboxPos: 'bottom', inboxBtn: false, customTypes: [], customStyles: [], mainStyle: 'apa', citeOnlyMain: false, aliasInMore: false, shortcuts: {...SC_DEF}, fmtOpen: false, view: 'cards', templates: TPL_DEF.map(t => ({...t})), export: {fmt: 'txt', style: 'apa', order: 'auto', num: false, notes: false, particles: false, title: '', lang: typeof isEn === 'function' && isEn() ? 'en' : 'es', dateFmt: 'long', vanAll: false, ppChap: true, numFmt: 'auto', disamb: true, abbrList: true, inText: false}});   // ajustes por defecto (se guardan en el JSON)
 let db = {version: 1, sections: [], tags: [], papers: [], trash: [], inbox: [], settings: defSettings()}, path = null, dirty = false, auto = false, D, tab = 'data', MG, timer;
 const F = {norel: false, cited: '', q: '', inPdf: false, sorts: [{k: 'title', d: 1}], group: false, secs: new Set(), tags: new Set(), read: '', minRating: 0, inNotes: false, mode: 'any', tbSec: false, tbTag: true, exTags: new Set(), ntags: new Set(), noTag: false, noSec: false, bibs: new Set(), noBib: false, yFrom: 0, yTo: 0, adv: {mode: 'all', rules: []}};   // secs: secciones elegidas (vale cualquiera de ellas) · exTags: etiquetas excluidas · noTag / noSec: solo papers sin etiquetas / sin sección · yFrom, yTo: años (0 = sin límite) · adv: búsqueda avanzada
 const SEL = new Set();   // ids de papers seleccionados
@@ -97,7 +99,7 @@ function secHid(id, side) {   // ¿oculta? side: en la barra lateral (también e
   const by = secT().by; for (const x of [id, ...secAnc(id)]) { const h = by.get(x)?.hide; if (h === 'all' || side && (h === 'side' || h === 'chips' && secView() === 'chips')) return true; } return false;
 }
 const secTreeV = (side, keep = () => false) => secTree().filter(({s}) => !secHid(s.id, side) || keep(s.id));   // el árbol sin las ocultas (keep: las que se dejan aunque lo estén)
-const secOpts = (sel, by = s => s.id) => secTreeV(0, id => by(secT().by.get(id)) === sel).map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
+const secOpts = (sel, by = s => s.id) => secTreeV(0, id => by(secT().by.get(id)) === sel).map(({s, d}) => `<option value="${esc(by(s))}"${by(s) === sel ? ' selected' : ''} translate="no">${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(s.name)}</option>`).join('');   // <option> de las secciones, en árbol
 const secCanIn = (id, to) => !to || (to !== id && !secDesc(id).includes(to) && secDepth(to) + 1 + secHeight(id) < SEC_MAX);   // ¿se puede meter id dentro de to?
 function secFix(S) {   // al cargar un archivo: madres que no existen, bucles y más de SEC_MAX niveles. Nunca se pierde una sección
   const by = new Map(S.map(s => [s.id, s]));
@@ -178,7 +180,7 @@ function imgOk(i) {   // imagen del paper: URL, archivo local enlazado (solo el 
   return null;
 }
 const KEY_RX = /^[A-Za-z0-9_][A-Za-z0-9_:.+-]{0,63}$/;   // clave de cita: lo que aceptan BibTeX, biblatex y Pandoc sin escapar
-const PDF_N = [1, 2], pdfF = n => n === 2 ? 'pdf2' : 'pdf', pdfKey = (id, n) => n === 2 ? id + '~2' : id;   // hasta dos PDF o EPUB por paper: el campo del paper («pdf», «pdf2») y la clave de su archivo
+const PDF_N = [1, 2, 3], pdfF = n => n > 1 ? 'pdf' + n : 'pdf', pdfKey = (id, n) => n > 1 ? id + '~' + n : id;   // hasta tres PDF o EPUB por paper: el campo del paper («pdf», «pdf2», «pdf3») y la clave de su archivo
 /* Relaciones con contenido (v0.41): p.relMeta = {'c:<id>' (este paper cita a id) o 'r:<id>' (relacionados): {o: origen, cf: 'media' si el emparejamiento es dudoso,
    t: tipo, n: nota, pg: páginas del PDF donde lo cita, at: fecha}}. Sin datos = puesta a mano, sin tipo ni nota. */
 const REL_TC = {'': 'Sin tipo', apoya: 'Se apoya en', amplia: 'Amplía', critica: 'Critica o discute', metodo: 'Usa su método o datos', replica: 'Replica', responde: 'Responde a', revisa: 'Lo resume (revisión)'};
@@ -205,7 +207,8 @@ function NEWF(p) {   // rellena los campos nuevos de un paper (JSON antiguo, imp
   { const K = p.auKind && typeof p.auKind === 'object' && !Array.isArray(p.auKind) ? Object.entries(p.auKind).filter(([a, k]) => ['persona', 'entidad'].includes(k) && (p.authors || []).some(x => typeof x === 'string' && x.trim() === a)) : []; if (K.length) p.auKind = Object.fromEntries(K); else delete p.auKind; }   // persona o entidad, marcado autor por autor
   p.authorType = Object.hasOwn(AUTH_T, p.authorType) ? p.authorType : 'auto';
   p.linkMode = Object.hasOwn(LINK_MODES, p.linkMode) ? p.linkMode : 'auto'; p.hideAccessed = !!p.hideAccessed; p.image = imgOk(p.image);
-  for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta dos PDF enlazados (con sus subrayados y comentarios)
+  for (const k of PDF_N.map(pdfF)) p[k] = pdfClean(p[k]);   // hasta tres PDF enlazados (con sus subrayados y comentarios)
+  if (!p.pdf3) delete p.pdf3;   // el tercero solo está si se usa: el JSON de quien no lo usa no cambia
   if (p.retracted !== true) delete p.retracted;
   if (p.webExt !== true) delete p.webExt;   // página web guardada con la extensión del navegador (se ocultan de la lista si no activas «🌐 Webs»)   // retractado según OpenAlex (solo se guarda si lo está)
   if (p.shot) { p.shots = [p.shot]; delete p.shot; }
@@ -239,7 +242,7 @@ function annClean(l) {   // el mismo orden de campos siempre: normalizar dos vec
   }
   return out;
 }
-/* EPUB: van en los mismos huecos que los PDF («pdf» y «pdf2», la bandeja); el formato lo dice la extensión del nombre */
+/* EPUB: van en los mismos huecos que los PDF («pdf», «pdf2» y «pdf3», la bandeja); el formato lo dice la extensión del nombre */
 const pdfPage = v => { v = parseInt(v, 10); return Number.isInteger(v) && v > 0 && v < 100000 ? v : 0; };   // (v40: aquí, para que validate() funcione también en el worker)
 const isEpub = n => /\.epub$/i.test(String(n || ''));
 const isDoc = f => !!f && (/\.(pdf|epub)$/i.test(f.name || '') || f.type === 'application/pdf' || f.type === 'application/epub+zip');   // un archivo que se puede enlazar (PDF o EPUB)
@@ -250,7 +253,7 @@ function annFilePg(A, pg, q = '') {   // al revés: la página del archivo de un
   const t = norm(q || '').trim(), P = A.filter(x => x.pg), a = t && A.find(x => norm(x.t || '').trim() === t) || P.find(x => x.pg === String(pg)); if (a) return a.p + 1;
   const o = P.map(x => +x.pg - x.p - 1).find(Number.isFinite), f = o == null ? 0 : +pg - o; return f >= 1 ? f : +pg;
 }
-const annPg = (a, ep) => (ep ? 'cap. ' : 'p. ') + (a.p + 1);   // dónde está una anotación: página del PDF o capítulo del EPUB
+const annPg = (a, ep) => ep ? `cap. ${a.p + 1}` : `p. ${annPp(a)}`;   // dónde está una anotación: página del PDF (la impresa, si se sabe) o capítulo del EPUB
 /* Marcadores rápidos del visor: «bm», las páginas marcadas (desde 0), ordenadas y sin repetir */
 const bmClean = l => Array.isArray(l) ? [...new Set(l.filter(x => Number.isInteger(x) && x >= 0 && x <= 99999))].sort((a, b) => a - b).slice(0, 500) : [];
 const PDF_VIS = new Set(['si', 'no']);   // por PDF: también en el Drive normal (si), solo en la carpeta oculta (no); sin el campo, lo de Configuración
@@ -277,7 +280,7 @@ const VF = [
   ['ustyle', 'an', 'U̲ Línea debajo y S̶ tachado', 0, 'Otros estilos de subrayado'],
   ['lbl', 'an', '🏷 Significado de los colores', 0, 'Un nombre para cada color'],
   ['bm', 'an', '🔖 Marcadores', 0, 'Teclas B, [ y ]'],
-  ['two', 'rd', '▯▯ Doble página', 1, 'Tecla D'],
+  ['two', 'rd', '📖 Doble página', 1, 'Tecla D'],
   ['flip', 'rd', '👆 Página a página, con toques', 1, 'Tecla P'],
   ['auto', 'rd', '⏬ Desplazamiento automático', 1, 'Tecla A'],
   ['fs', 'rd', '⛶ Pantalla completa', 1, 'Tecla F'],
@@ -309,7 +312,7 @@ const VF = [
   ['web', 'sl', '📖 Definición, traducir y Google Académico', 0, '⋯ de la barra de la selección'],
   ['acr', 'sl', '🔤 Siglas', 0, 'Qué significa una sigla seleccionada'],
   ['refadd', 'sl', '➕ Añadir a GPaper desde una cita', 0, 'En la vista previa de una referencia'],
-  ['p2', 'tl', '⧉ Ver el PDF 2 al lado', 0, 'Si el paper tiene dos PDF'],
+  ['p2', 'tl', '⧉ Ver el PDF 2 al lado', 0, 'Si el paper tiene más de un PDF'],
   ['diff', 'tl', '≠ Diferencias entre PDF 1 y PDF 2', 0, ''],
   ['ocr', 'tl', '🔠 Reconocer el texto (OCR)', 0, 'PDF escaneados'],
   ['anki', 'tl', '🃏 Exportar a Anki', 0, 'En Anotaciones'],

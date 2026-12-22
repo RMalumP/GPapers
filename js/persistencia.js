@@ -53,24 +53,27 @@ async function imgGc() {   // borra las imágenes que ya no usa ninguna copia de
   await idb('readwrite', st => { gone.forEach(k => st.delete(k)); return null; }).catch(() => {});
 }
 /* Lo que este navegador guarda de los PDF y de las imágenes enlazadas (copia del PDF «pdfb:», enlace al archivo «pdf:», portada «pdft:», enlace de la imagen «img:»
-   y las marcas de subida a Drive «pdfUp:» y «pdfVis:») solo se borraba al quitar el PDF en la ficha. Un paper que caduca en la papelera, un PDF quitado de la bandeja
+   y las marcas de subida a Drive «pdfUp:» y «pdfVis:», el texto reconocido «pdfocr:», las bibliografías «lcbib:», las capturas «shotb:» y lo de proyectos compartidos) solo se borraba al quitar el PDF en la ficha. Un paper que caduca en la papelera, un PDF quitado de la bandeja
    o un proyecto borrado dejaban ahí su copia (hasta 100 MB cada una) para siempre. Aquí se borra lo que ya no usa ningún proyecto ni ninguna copia de seguridad.
    Ante cualquier duda (una copia que no se puede leer) no se borra nada. */
 async function pdfGc() {
   try {
     const keys = (await idb('readonly', st => st.getAllKeys())).filter(k => typeof k === 'string');
-    const mine = keys.filter(k => /^(pdf|pdfb|pdft|pdftx|img|pdfUp|pdfVis):/.test(k)); if (!mine.length) return 0;
-    const used = new Set(), pids = new Set(), byPj = new Map();
+    const mine = keys.filter(k => /^(pdf|pdfb|pdft|pdftx|pdfocr|lcbib|img|shotb|shCache|shHist|pdfUp|pdfVis):/.test(k)); if (!mine.length) return 0;
+    const used = new Set(), pids = new Set(), shots = new Set(), byPj = new Map();
     const take = (d, pj) => { if (!d || typeof d !== 'object') throw Error('copia ilegible'); const S = byPj.get(pj) || byPj.set(pj, new Set()).get(pj);
-      pdfSlots(d, true).forEach(({key, pf}) => { for (const k of pf.from ? [key, pf.from] : [key]) { used.add(k); S.add(k); } }); syPapersOf(d).forEach(p => pids.add(String(p.id))); };
+      pdfSlots(d, true).forEach(({key, pf}) => { for (const k of pf.from ? [key, pf.from] : [key]) { used.add(k); S.add(k); } }); syPapersOf(d).forEach(p => { pids.add(String(p.id)); for (const s of [p.shot, ...(Array.isArray(p.shots) ? p.shots : [])]) if (s?.key) shots.add(s.key); }); };
     for (const k of keys.filter(k => /^(proj:|bkd:)/.test(k))) {
       const r = await idb('readonly', st => st.get(k)), pj = k.split(':')[1] || '';
       if (r != null) take(JSON.parse(r.json), pj);
     }
-    take(db, PJ.cur); if (D && D.id) PDF_N.forEach(n => used.add(pdfKey(D.id, n)));   // el proyecto abierto, aunque aún no se haya guardado, y la ficha abierta
+    take(db, PJ.cur); if (D && D.id) pids.add(String(D.id)), PDF_N.forEach(n => used.add(pdfKey(D.id, n)));   // el proyecto abierto, aunque aún no se haya guardado, y la ficha abierta
     const pjs = new Set(PJ.list.map(p => p.id));
     const gone = mine.filter(k => { const i = k.indexOf(':'), pre = k.slice(0, i), rest = k.slice(i + 1);
       if (pre === 'img') return !pids.has(rest);
+      if (pre === 'lcbib') return !pids.has(rest.replace(/~[23]$/, ''));   // la bibliografía leída sirve para las relaciones aunque ya no esté el PDF
+      if (pre === 'shotb') return !shots.has(rest.split('.')[0]);
+      if (pre === 'shCache' || pre === 'shHist') return !pjs.has(rest);
       if (pre === 'pdfUp' || pre === 'pdfVis') { const j = rest.indexOf(':'), pj = rest.slice(0, j); return !pjs.has(pj) || byPj.has(pj) && !byPj.get(pj).has(rest.slice(j + 1)); }
       return !used.has(rest); });
     if (gone.length) { await idb('readwrite', st => { gone.forEach(k => st.delete(k)); return null; }); keptMark(gone.filter(k => k.startsWith('pdfb:')).map(k => k.slice(5)), false); }
@@ -88,7 +91,7 @@ const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur
 const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['rlLog', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
   ['showInbox', 't'], ['citePg', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
-  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']]];
+  ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']], ['trashDays', TRASH_OPT]];
 const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']],
   ...STY_OPT.map(x => [x.k, typeof x.t === 'string' ? x.t : Object.keys(x.t)])];   // y los detalles de cada estilo (js/citas.js)
 function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
@@ -107,7 +110,8 @@ function validate(d) {
   const byId = new Map(d.papers.map(p => [p.id, p]));   // relaciones: sin ids rotos ni repetidos y siempre simétricas
   d.papers.forEach(p => { p.related = [...new Set(p.related)].filter(i => i !== p.id && byId.has(i)); p.refTo = [...new Set(Array.isArray(p.refTo) ? p.refTo : [])].filter(i => i !== p.id && byId.has(i)); });
   d.inbox = inboxClean(d.inbox);
-  d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(t => t && t.at && t.paper && t.paper.id && typeof t.paper.title === 'string' && Array.isArray(t.paper.authors) && trashLeft(t) > 0);   // la papelera caduca a los 5 días
+  const tDays = Math.max(trashDays(d.settings), trashDays());   // el plazo más largo de los dos: un archivo guardado con los días de antes no vacía la papelera de más
+  d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(t => t && t.at && t.paper && t.paper.id && typeof t.paper.title === 'string' && Array.isArray(t.paper.authors) && trashLeft(t, tDays) > 0);   // la papelera caduca a los días elegidos
   d.papers.forEach(p => p.related.forEach(i => { const q = byId.get(i); if (!q.related.includes(p.id)) q.related.push(p.id); }));
   d.papers.forEach(p => { if (p.relMeta) { for (const k of Object.keys(p.relMeta)) if (!(k[0] === 'r' ? p.related : p.refTo).includes(k.slice(2))) delete p.relMeta[k]; if (!Object.keys(p.relMeta).length) delete p.relMeta; }   // v0.41: sin datos de relaciones que no existen
     if (p.relNo) { p.relNo = p.relNo.filter(k => byId.has(k.slice(2))); if (!p.relNo.length) delete p.relNo; } });
@@ -135,6 +139,7 @@ function validate(d) {
   [...d.tags, ...d.sections].forEach(x => { if (x.rk == null) return; x.rk = x.rk && typeof x.rk === 'object' && !Array.isArray(x.rk) ? Object.fromEntries(Object.entries(x.rk).filter(([, v]) => typeof v === 'string' && v).map(([k, v]) => [idFix(k), v])) : {}; if (!Object.keys(x.rk).length) delete x.rk; });
   const sIn = d.settings && typeof d.settings === 'object' ? d.settings : {};
   d.settings = {...defSettings(), ...sIn, shortcuts: {...SC_DEF}};
+  if (['Papers', 'GPapers'].includes(d.settings.appName)) d.settings.appName = 'GPaper';   // v0.66: los nombres de serie anteriores
   d.settings.export = {...defSettings().export, ...(sIn.export && typeof sIn.export === 'object' ? sIn.export : {})};
   setFix(d.settings.export, EX_SPEC);
   if (typeof sIn.rlLog !== 'boolean') d.settings.rlLog = !!sIn.showStats;   // v0.40.92: guardar lo que se lee va aparte del botón; antes iban juntos
@@ -179,7 +184,9 @@ async function pjReload() {   // vuelve a leer el archivo del proyecto (Chrome p
   } catch (e) { say('No se pudo leer el archivo: ' + e.message); }
 }
 async function writeTo(h, text) { const w = await h.createWritable(); await w.write(text); await w.close(); }   // el archivo solo cambia al cerrar: escritura segura
-function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+/* CSV para hojas de cálculo: con BOM (tildes en Excel) y «;» donde el decimal es la coma. Lo que Excel tomaría por una fórmula lleva un apóstrofo delante. */
+const csvText = (rows, sep = (1.5).toLocaleString().includes(',') ? ';' : ',') => '\ufeff' + rows.map(r => r.map(v => { let s = String(v ?? '').replace(/\r\n?/g, '\n'); if (/^[=+\-@\t]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";,\n\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(sep)).join('\r\n') + '\r\n';
 async function save(asNew) {
   const text = dbJSON(), rev = DB_REV;
   try {
@@ -188,9 +195,20 @@ async function save(asNew) {
       await writeTo(handle, text); }
     else { path = pjFile(pjCur().name); download(text, path, 'application/json'); }
     if (DB_REV === rev) dirty = false;   // un cambio hecho mientras se escribía el archivo no está en él: sigue pendiente
-    else if (auto && handle) { clearTimeout(timer); timer = setTimeout(() => save(false), 1000); }
+    else if (auto && handle) { clearTimeout(timer); timer = setTimeout(saveAuto, 1000); }
     hdr(); sessionSoon();
   } catch (e) { if (e.name !== 'AbortError') say('Error al guardar: ' + e.message); }
+}
+/* El autoguardado sale de un temporizador, y Chrome solo deja pedir permiso para el archivo tras un clic: si lo ha retirado, no se pide aquí (daba error con cada
+   cambio); se avisa una vez, con un botón que lo pide, y los cambios siguen en la copia de trabajo. */
+let AUTO_WARN = false;
+async function saveAuto() {
+  if (!handle) return;
+  if (handle.queryPermission && await handle.queryPermission({mode: 'readwrite'}).catch(() => 'denied') !== 'granted') {
+    if (!AUTO_WARN) { AUTO_WARN = true; toast(`El autoguardado está en pausa: el navegador ha retirado el permiso para escribir en «${handle.name}».`, [{t: 'Dar permiso', fn: () => { AUTO_WARN = false; save(false); }}], 0); }
+    return;
+  }
+  AUTO_WARN = false; return save(false);
 }
 async function setAuto(c) {
   if (syOn()) {   // con Google Drive conectado la casilla manda sobre los dos: Drive y, si hay archivo con permiso, también el archivo
@@ -230,7 +248,7 @@ function record() {   // antes de cada cambio guarda el estado anterior; los cam
   if (!(Date.now() - lastRecAt < 1500 && UNDO.length)) { UNDO.push(lastSnap); if (UNDO.length > MAXU) UNDO.shift(); }
   lastRecAt = Date.now(); REDO.length = 0; lastSnap = cur;
 }
-function touch() { DB_REV++; SNAP_SES = null; CITED = null; if (TAB.passive) return; hdr(); sessionSoon(); clearTimeout(timer); if (auto && handle) timer = setTimeout(() => save(false), 1000); if (!SY.applying && syAuto()) sySoon(); }   // con Google Drive conectado, el cambio se sube a los 3 s
+function touch() { DB_REV++; SNAP_SES = null; CITED = null; if (TAB.passive) return; hdr(); sessionSoon(); clearTimeout(timer); if (auto && handle) timer = setTimeout(saveAuto, 1000); if (!SY.applying && syAuto()) sySoon(); }   // con Google Drive conectado, el cambio se sube a los 3 s
 let TYPING = false;   // dentro de un data-oninput (se está escribiendo): la copia para deshacer se hace al parar, no en cada tecla (ver markDirty)
 /* Mientras se escribe en un campo (TYPING), la copia para deshacer no se hace en cada tecla (recorre toda la biblioteca: 20 ms con 2000 papers, 86 ms con 5000):
    se hace 0,4 s después de la última. Lo demás (aviso de cambios, copia de trabajo, Drive) sigue igual. Deshacer, o cualquier otro cambio, la hace antes de seguir. */
@@ -254,6 +272,6 @@ function redo() { recFlush(); if (REDO.length) { UNDO.push(snapDb()); restore(RE
 function restore(json) {
   const rl = db.readLog; db = unsnap(json); if (rl) db.readLog = rl; else delete db.readLog; lastSnap = json; lastRecAt = 0; syncTypes(db.settings.customTypes); syncStyles(db.settings.customStyles, db.settings.export);   // deshacer no borra lo leído (estadísticas)
   for (const id of [...SEL]) if (!db.papers.some(p => p.id === id)) SEL.delete(id);
-  dirty = true; applySettings(); render(); if ($('#cfg').open) drawCfg(); touch();
+  dirty = true; applySettings(); render(); dRebase(); if ($('#cfg').open) drawCfg(); touch();
 }
 window.onbeforeunload = e => dirty ? (e.preventDefault(), '') : undefined;

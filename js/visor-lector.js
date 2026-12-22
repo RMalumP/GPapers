@@ -130,7 +130,7 @@ function lcShow(s, go, R, lbl) {
     const au = m.au.length > 3 ? m.au.slice(0, 3).join(', ') + ' y otros' : m.au.join(', ');
     c.querySelector('.lcb').innerHTML = `<b class="lct">${esc(m.t)}</b><div class="lca">${esc([au, m.y, m.v].filter(Boolean).join(' · '))}</div>`
       + (m.ab ? `<p class="lcab">${esc(m.ab.length > 300 ? m.ab.slice(0, 300).replace(/\s+\S*$/, '') + '…' : m.ab)}</p>` : '')
-      + `<small class="lcm">${[m.c ? `Citado ${m.c.toLocaleString('es-ES')} ${m.c === 1 ? 'vez' : 'veces'}` : '', m.oa ? '🔓 Acceso abierto' : ''].filter(Boolean).join(' · ') || 'Datos de OpenAlex'}</small>`;
+      + `<small class="lcm">${[m.c ? `Citado ${m.c.toLocaleString(uiLoc())} ${m.c === 1 ? 'vez' : 'veces'}` : '', m.oa ? '🔓 Acceso abierto' : ''].filter(Boolean).join(' · ') || 'Datos de OpenAlex'}</small>`;
     lnPlace(c, R, lcHost());
   });
 }
@@ -185,7 +185,7 @@ async function lcRefsDraw(s, head) {
   const lk = h => !!P && !!h && (P.refTo || []).includes(h.p.id), can = h => !!P && !!h && h.p.id !== P.id, nNot = new Set(H.filter(h => can(h) && !lk(h)).map(h => h.p.id)).size;
   const miss = ep && new Set(L.map(r => r.z)).size > 1 ? [] : lcMissing(L), by = X.by, tot = miss.length ? L.length + miss.length : 0;
   box.innerHTML = `<div class="lcq"><input type="search" placeholder="Filtrar: autor, año, palabra…" aria-label="Filtrar las referencias" value="${esc(LC.q || '')}" data-oninput="lcRefQ(this.value)"><small class="lcqn"></small></div>`
-    + `<p class="lcnote">${tot ? `${L.length} de ${tot} referencias · <span class="lcmiss" title="Números que no he sabido leer: siguen en el documento, pero no aquí">faltan ${miss.length > 8 ? miss.slice(0, 8).join(', ') + '…' : miss.join(', ').replace(/, (\d+)$/, ' y $1')}</span>` : `${L.length} referencias`} · ${nH} ya en tu biblioteca${P && nH ? nNot ? ` · <button class="lclinkall" data-onclick="lcLinkAll()" title="Este paper «cita a» los de tu biblioteca que están en su bibliografía (Relaciones)">🔗 Enlazar ${nNot === 1 ? '1' : nNot} como «cita a»</button>` : ' · todas enlazadas 🔗' : ''}${X.n ? ` · ${X.n} citas en el texto · <button class="lclinkall" data-onclick="lcMarkSet(${lcMarkOn() ? 0 : 1})" title="Sin marcar siguen funcionando: clic para ir a la referencia, clic derecho para verla">${lcMarkOn() ? '🔵 Quitar el azul' : '🔵 Marcarlas en azul'}</button>` : ''}</p>` + L.map((r, k) => { const h = H[k], v = by?.get(k);
+    + `<p class="lcnote">${tot ? `${L.length} de ${tot} referencias · <span class="lcmiss" title="Números que no he sabido leer: siguen en el documento, pero no aquí">faltan ${miss.length > 8 ? miss.slice(0, 8).join(', ') + '…' : miss.join(', ').replace(/, (\d+)$/, `${isEn() ? ' and' : ' y'} $1`)}</span>` : `${L.length} referencias`} · ${nH} ya en tu biblioteca${P && nH ? nNot ? ` · <button class="lclinkall" data-onclick="lcLinkAll()" title="Este paper «cita a» los de tu biblioteca que están en su bibliografía (Relaciones)">🔗 Enlazar ${nNot === 1 ? '1' : nNot} como «cita a»</button>` : ' · todas enlazadas 🔗' : ''}${X.n ? ` · ${X.n} citas en el texto · <button class="lclinkall" data-onclick="lcMarkSet(${lcMarkOn() ? 0 : 1})" title="Sin marcar siguen funcionando: clic para ir a la referencia, clic derecho para verla">${lcMarkOn() ? '🔵 Quitar el azul' : '🔵 Marcarlas en azul'}</button>` : ''}</p>` + L.map((r, k) => { const h = H[k], v = by?.get(k);
     return `<div class="vwi lcref" data-k="${k}" style="--c:${h ? h.cf === 'alta' ? '#5fd068' : '#e0b400' : 'var(--bd)'}">
       <button class="lcrt" data-onclick="lcRefGo(${k})" title="Ir a la referencia"><small>${r.n != null ? `[${r.n}] · ` : ''}${ep ? 'cap.' : 'p.'} ${r.i + 1}${r.pg?.length ? ` · citada en ${ep ? 'cap.' : 'p.'} ${r.pg.slice(0, 6).join(', ')}${r.pg.length > 6 ? '…' : ''}` : ''}</small><span class="vwit">${esc(r.s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''))}</span></button>
       <div class="lcrb">${v?.length ? `<span class="lcsteps"><button class="lcra" data-onclick="lcCiteStep(${k},-1)" title="Cita anterior en el texto" aria-label="Cita anterior">‹</button><small class="lcst" title="Veces que se cita en el texto">${v.length}×</small><button class="lcra" data-onclick="lcCiteStep(${k},1)" title="Siguiente cita en el texto" aria-label="Siguiente cita">›</button></span>` : ''}<button class="lcra" data-onclick="lcRefWeb(event,${k})" title="Búsqueda rápida: Google Académico, PubMed, Google, CrossRef…" aria-label="Buscar la referencia">🔎</button>
@@ -226,7 +226,7 @@ async function lcCites() {   // todas las citas del texto: {pages: Map(i → [{x
 }
 function lcCitesSoon() {   // al abrir el PDF (visor completo): buscar las citas sin estorbar y pintarlas
   if (!VW.doc || !vfOn('cites') && !vfOn('cite')) return; const gen = VW.gen;
-  setTimeout(async () => { if (gen !== VW.gen) return; const C = await lcCites().catch(e => { console.debug('[citas]', e); return null; }); if (!C || gen !== VW.gen) return; lcPagesP(); if (vfOn('cite')) citarJs().catch(() => {}); if (!vfOn('cites')) return;
+  setTimeout(async () => { if (gen !== VW.gen) return; const C = await lcCites().catch(e => { console.debug('[citas]', e); return null; }); if (!C || gen !== VW.gen) return; lcPagesP(); lcFullSoon(gen); if (vfOn('cite')) citarJs().catch(() => {}); if (!vfOn('cites')) return;
     for (const p of VW.pages) if (p.tl) lcPaint(p); if (VW.side && VW.tab === 'refs') vwSideDraw();
     await LC.pgP; if (C.n && VW.src?.kind === 'paper' && gen === VW.gen) rbPut(VW.src, vwHolders()[0]?.name || '', VW.doc.fingerprints?.[0], LC.bib);   // con las páginas de los volados y «(n)»
   }, 1500);
@@ -237,6 +237,10 @@ function lcPagesP() {   // los números de página impresos, una vez por PDF: la
     let lab = null; try { lab = await VW.doc.getPageLabels(); } catch (e) {} if (lab && lab.every((x, i) => x === String(i + 1))) lab = null;
     const off = await lcPageOff(VW.pages.length, i => vxCols(VW.pages[i]), vwPaper()?.pages).catch(() => null); if (gen === VW.gen) LC.pn = {lab, off};
   })();
+}
+async function lcFullSoon(gen) {   // con las citas y las páginas ya leídas: la lista de anotaciones y el menú abierto, al día (las antiguas no llevaban la página impresa ni a quién citan)
+  await lcPagesP(); for (const i of new Set(vwAnns().filter(a => a.k === 'hl' && a.t && !a.sc).map(a => a.p))) { const p = VW.pages[i]; if (gen !== VW.gen) return; if (p && !p.proxy) { vwAnnFetch(p); await p.annGet; } }
+  if (gen !== VW.gen || !vwAnns().length) return; if (VW.side && VW.tab === 'ann') vwSideDraw(); if (rdFloat(VW)) rdCite(VW);
 }
 function lcPg(i) {   // la página que se cita: la impresa, si se sabe; si no, la del archivo
   const n = LC.gen === VW.gen && LC.pn, l = n && n.lab?.[i]; if (n && n.off != null && i + 1 + n.off > 0) return String(i + 1 + n.off);
@@ -309,7 +313,7 @@ const LC_WEB = [['sch', '🎓 Google Académico', q => 'https://scholar.google.c
 const lcQ = s => s.replace(/^\s*(\[\d+\]|\(\d+\)|\d+[.)]?)\s+/, '').replace(/https?:\/\/\S+/g, ' ').replace(/\[(erratum|submitted)[^\]]*\]/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 function lcWebHtml(fn) { return LC_WEB.map(([k, n]) => `<button data-onclick="${fn}('${k}')">${n}</button>`).join(''); }
 function lcWebOpen(s, k) { if (!s) return; const d = vxDoiIn(s), f = LC_WEB.find(x => x[0] === k); if (k === 'doi' && d) return window.open('https://doi.org/' + d, '_blank', 'noopener'); if (f) window.open(f[2](lcQ(s)), '_blank', 'noopener'); }
-async function lcCopy(s) { if (!s) return; await clipText(lcQ(s), lcHost()); toast('Referencia copiada.', [], 1500); }
+async function lcCopy(s) { if (!s) return; copyOk(await clipText(lcQ(s), lcHost()), 'Referencia copiada.'); }
 function lcCardWeb(k) { const s = LC.cur?.s; if (k === 'copy') lcCopy(s); else lcWebOpen(s, k); }
 function lcRefWeb(e, k) {   // el menú 🔎 de una fila de la pestaña Referencias
   const r = lcX().bib?.[k]; if (!r) return; LC.webK = k; const d = vxDoiIn(r.s);

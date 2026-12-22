@@ -143,7 +143,7 @@ with sync_playwright() as pw:
     pg.evaluate("$('#dlg').close(); syncTypes(db.settings.customTypes)")
     # ---- v40.65: vista «Lista» (compacta, con lo que cuelga de cada paper)
     pg.evaluate("setView('cards')")
-    eq('el botón de la vista pasa por tarjetas → dos columnas → tabla → lista → tarjetas', pg.evaluate("[1, 2, 3, 4].map(() => (viewToggle(), viewOf()))"), ['grid', 'table', 'list', 'cards'])
+    eq('un botón por vista: dos columnas, tabla, lista y tarjetas', pg.evaluate("[1, 2, 3, 0].map(i => (document.querySelectorAll('#tbView button')[i].click(), viewOf()))"), ['grid', 'table', 'list', 'cards'])
     # v40.77: «Dos columnas»: dos tarjetas por fila con la misma altura; una por fila si la lista se estrecha
     pg.evaluate("setView('grid')"); pg.wait_for_timeout(200)
     dc = "(() => { const l = $('#list'), C = [...l.querySelectorAll('article.card')].slice(0, 2).map(e => e.getBoundingClientRect()); return l.clientWidth < 860 ? ['estrecha', l.classList.contains('l2c')] : [l.classList.contains('l2c'), Math.round(C[0].top) === Math.round(C[1].top), Math.round(C[0].height) === Math.round(C[1].height)]; })()"
@@ -256,7 +256,7 @@ with sync_playwright() as pw:
     eq('y su ✕ lo quita', pg.evaluate("[SV.sec, !!$('#rpSv .svfb b')]"), ['', False])
     eq('en el panel, una sola barra de desplazamiento (las notas no tienen la suya)', pg.evaluate("getComputedStyle($('#rpSv #svB')).overflowY"), 'visible')
     pg.evaluate("svExpMenu({clientX: 900, clientY: 100, preventDefault() {}, stopPropagation() {}})")
-    eq('«Exportar ▾»: copiar en Markdown, con formato y guardar .md', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent.split(' ')[0])"), ['Copiar', 'Copiar', 'Guardar'])
+    eq('«Exportar ▾»: copiar en Markdown, con formato y guardar .md, y la tabla de revisión', pg.evaluate("[...document.querySelectorAll('#ctx button')].map(b => b.textContent.split(' ')[0])"), ['Copiar', 'Copiar', 'Guardar', '▦'])
     pg.evaluate("ctxClose(); put(SV, 'ptag', 'tgA', svSet)")
     eq('los filtros también se recuerdan', pg.evaluate("[uiState().sv.ptag, 'fo' in uiState().sv]"), ['tgA', False])
     pg.evaluate("rpSvEnd(); SV.fo = true; rpAllNotes()")
@@ -376,7 +376,7 @@ with sync_playwright() as pw:
     # subir y quitar los adjuntos en la ficha
     pg.evaluate(f"docPick = async () => ({{file: new File(['%PDF-1.4'], 'nuevo.pdf', {{type: 'application/pdf'}})}}); {P1}.pdf.ann = [{{id: 'x1', p: 0, t: 'algo'}}]; rpEdit('a1')"); pg.wait_for_timeout(150); pg.evaluate("rpTab('info')")
     pg.click('#rpIn .rpdcs button:text-is("+ Subir PDF o EPUB")'); pg.wait_for_timeout(300)
-    eq('ficha: «+ Subir PDF o EPUB» lo añade al segundo hueco, también en el borrador del editor, y con dos ya no sale', pg.evaluate(f"[{P1}.pdf2?.name, D !== {P1}, D.pdf2?.name, document.querySelectorAll('#rpIn .rpdcs .rpdoc').length, !!$('#rpIn .rpdcs .rpgb')]"), ['nuevo.pdf', True, 'nuevo.pdf', 2, False])
+    eq('ficha: «+ Subir PDF o EPUB» lo añade al segundo hueco, también en el borrador del editor, y con tres ya no sale', pg.evaluate(f"[{P1}.pdf2?.name, D !== {P1}, D.pdf2?.name, document.querySelectorAll('#rpIn .rpdcs .rpdoc').length, !!$('#rpIn .rpdcs .rpgb'), ({P1}.pdf3 = {{name: 'c.pdf'}}, rpDraw(true), !!$('#rpIn .rpdcs .rpgb')), (delete {P1}.pdf3, rpDraw(true), 0)]"), ['nuevo.pdf', True, 'nuevo.pdf', 2, True, False, 0])
     if shots: pg.evaluate("$('#rpIn .rpdcs').scrollIntoView({block: 'center'})"); pg.screenshot(path=os.path.join(shots, 'ficha_adjuntos.png'))
     pg.click('#rpIn .rpdcs .rpdoc:nth-of-type(2) button[aria-label="Quitar este adjunto del paper"]'); pg.wait_for_timeout(300)
     eq('✕ lo quita, aquí y en el borrador; el otro se queda', pg.evaluate(f"[{P1}.pdf2, D.pdf2, {P1}.pdf.name]"), [None, None, 'dl.pdf'])
@@ -427,7 +427,7 @@ with sync_playwright() as pw:
     # v0.40.90: la ayuda, con una barra lateral de temas y un tema cada vez
     pg.evaluate("openHelp()"); pg.wait_for_timeout(100)
     vis = "[...document.querySelectorAll('#hpb > .hps')].filter(s => !s.hidden).map(s => s.id)"
-    eq('ayuda: barra con los 18 temas en 4 grupos y se ve solo el elegido', pg.evaluate(f"[document.querySelectorAll('#help .hpi').length, document.querySelectorAll('#help .hpg').length, {vis}.length, !!$('#help .hpi.on')]"), [18, 4, 1, True])
+    eq('ayuda: barra con los 19 temas en 4 grupos y se ve solo el elegido', pg.evaluate(f"[document.querySelectorAll('#help .hpi').length, document.querySelectorAll('#help .hpg').length, {vis}.length, !!$('#help .hpi.on')]"), [19, 4, 1, True])
     pg.click('#help .hpi[data-id="atajos"]'); pg.wait_for_timeout(100)
     eq('un clic en un tema lo muestra (marcado en la barra) y se recuerda', pg.evaluate(f"[{vis}, $('#help .hpi.on').dataset.id, uiState().help]"), [['hp_atajos'], 'atajos', ['atajos']])
     pg.click('#help .hpnx.nx'); pg.wait_for_timeout(100)
@@ -476,7 +476,7 @@ with sync_playwright() as pw:
         A.evaluate(f"giSet('{st}')"); A.wait_for_timeout(30)
         eq(f'estilo {st}', A.evaluate("[localStorage.getItem('gp-icons'), $('#giSprite').dataset.st, document.querySelectorAll('svg.gi').length > 20]"), [st, st, True])
     eq('Contorno y Color suave siguen al color del texto (currentColor)', A.evaluate("giSet('line'); $('#giSprite symbol#gi-folder').getAttribute('stroke')"), 'currentColor')
-    eq('«Color»: cuerpo relleno con su color y borde más oscuro', A.evaluate("giSet('color'); (s => [s.getAttribute('stroke-width'), /fill:#/.test(s.innerHTML), /color-mix/.test(s.getAttribute('style'))])($('#giSprite symbol#gi-folder'))"), ['1.5', True, True])
+    eq('«Color»: cuerpo relleno con su color y borde más oscuro', A.evaluate("giSet('color'); (s => [s.getAttribute('stroke-width'), /fill:var\(--gi-f,#/.test(s.innerHTML), /color-mix/.test(s.getAttribute('style'))])($('#giSprite symbol#gi-folder'))"), ['1.5', True, True])
     eq('un valor guardado que ya no existe («sys») vuelve a «Color»', A.evaluate("localStorage.setItem('gp-icons', 'sys'); [giStyle(), GI_STYLES.sys]"), ['color', None])
     A.evaluate("giSet('emoji')"); A.wait_for_timeout(50)
     eq('y otra vez a «Tipo emoji»', A.evaluate("[$('#giSprite').dataset.st, $('[data-onclick=\"save(false)\"] svg.gi use').getAttribute('href')]"), ['emoji', '#gi-save'])
@@ -498,6 +498,18 @@ with sync_playwright() as pw:
     E.evaluate("openCfg('ap')"); E.wait_for_timeout(300)
     eq('el ajuste, en inglés', E.evaluate("[...$('#cfg select[aria-label=\"Icon style\"]').options].map(o => o.textContent)"), ["Color", "Emoji-like", "Duotone", "Outline", "Soft color"])
     c3.close()
+    # ---- v0.59: la ficha enseña y deja añadir todos los datos, también una URL sin «http»; el editor del panel cabe aunque sea estrecho
+    cF, F9 = page(); F9.set_viewport_size({'width': 1024, 'height': 760})
+    F9.evaluate("""() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); db.papers = [NEWF({id: 'f1', title: 'Ley', authors: ['A, B'], year: 2018, type: 'legislacion', venue: 'BOE', doi: '', url: 'www.boe.es/x', accessed: '', general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], history: [], sectionIds: [], subtype: 'Ley Orgánica', abbr: 'LOPD', origYear: '1999'})];
+      render(); rpToggle(true); KCUR = 'f1'; kMark(); }"""); F9.wait_for_timeout(300)
+    eq('ficha: año original, rango, abreviatura y URL sin «http» (como texto)', F9.evaluate("[['origYear', 'subtype', 'abbr', 'url'].map(k => $(`#rpIn dd[data-rpk=${k}]`)?.textContent.replace('✎', '')), !!$('#rpIn dd[data-rpk=url] a')]"), [['1999', 'Ley Orgánica', 'LOPD', 'www.boe.es/x'], False])
+    eq('ficha: «+ Añadir un dato» ofrece usuario y función del autor según el tipo', F9.evaluate("[rpAddL({type: 'redsocial', authors: []}).includes('userHandle'), rpAddL({type: 'audio', authors: []}).includes('authorRole')]"), [True, True])
+    F9.evaluate("rpEdit('f1')"); F9.wait_for_timeout(500)
+    F9.evaluate("tabSet('data'); rpGo('info'); rpShow(); rpDraw(true); rpEd('url'); $('#rpEdI').value = 'https://www.boe.es/x'; rpEdOk(); rpEd('abbr'); $('#rpEdI').value = 'LOPDGDD'; rpEdOk()"); F9.wait_for_timeout(200)
+    eq('lo cambiado en la ficha queda igual en el editor abierto', F9.evaluate("[db.papers[0].abbr, D.abbr, $('#dlg [data-k=abbr]')?.value]"), ['LOPDGDD', 'LOPDGDD', 'LOPDGDD'])
+    F9.evaluate("rpGo('ed'); rpShow(); db.papers[0].pdf = D.pdf = {name: 'un nombre de archivo bastante largo para un panel estrecho.pdf'}; drawD()"); F9.wait_for_timeout(300)
+    eq('editor en un panel estrecho: nada se sale por la derecha y el DOI se ve entero', F9.evaluate("(r => [[...$('#dlg').querySelectorAll('input, select, textarea, button')].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > r + 1).map(e => e.outerHTML.slice(0, 80)), $('.dauto input').offsetWidth > 200])($('#dlg').getBoundingClientRect().right)"), [[], True])
+    cF.close()
     # ---- móvil
     c4 = b.new_context(locale='es-ES', viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, service_workers='block'); M = c4.new_page()
     M.on('pageerror', lambda e: errs.append(str(e))); M.add_init_script("window.GP_GI_TEST = 1"); M.goto(URL); M.wait_for_timeout(1500)

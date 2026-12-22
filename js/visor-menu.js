@@ -4,20 +4,20 @@
 /* ---- Más: descargar, ficha del paper, abrir con el navegador, dónde se guarda ---- */
 function vwMore(e) {
   e.stopPropagation(); const r = VW.menuR = e.currentTarget.getBoundingClientRect(), paper = vwPaper(), P = paper && db.papers.find(p => p.id === paper.id), pf = vwHolders()[0];
-  vwMenu(r, `<button data-keep data-onclick="vwReadMenu()">📖 Modo de lectura <small class="vwsub">${esc(vwRdSum())} ›</small></button>${vfH('bm', `<button data-keep data-onclick="vwBmMenu()">🔖 Marcadores <small class="vwsub">${vwBms().length || 'ninguno'} ›</small></button>`)}<button data-keep data-onclick="vwCfgMenu()">⚙ Ajustes del visor <small class="vwsub">›</small></button>${vfOn('ink') || vfOn('p2') && p2Other() || vfOn('ocr') ? '<hr>' : ''}${vfH('ink', `<button data-onclick="lnInkMode()" title="Dibujar o escribir a mano sobre la página (con el dedo, el lápiz o el ratón)">${tick(VW.mode === 'ink')}✏ Lápiz</button>`)}${vfH('p2', p2MenuBtn())}${vfH('ocr', `<button data-keep data-onclick="vxOcrMenu()" title="Para PDF escaneados: sacar el texto de las páginas, sin internet">🔠 Reconocer el texto (OCR) <small class="vwsub">${VX.ocr.size ? VX.ocr.size + ' p. ' : ''}›</small></button>`)}<hr><button data-onclick="vwOut()">⬇ Descargar el PDF con las anotaciones</button>${vwAnns().length && vfOn('md') ? '<button data-onclick="vwMd()">⬇ Resumen de subrayados y comentarios (.md)</button>' : ''}
+  vwMenu(r, `<button data-keep data-onclick="vwReadMenu()">📖 Modo de lectura <small class="vwsub">${esc(vwRdSum())} ›</small></button>${vfH('bm', `<button data-keep data-onclick="vwBmMenu()">🔖 Marcadores <small class="vwsub">${vwBms().length || 'ninguno'} ›</small></button>`)}<button data-keep data-onclick="vwCfgMenu()">⚙ Ajustes del visor <small class="vwsub">›</small></button>${vfOn('ink') || vfOn('p2') && p2Other() || vfOn('ocr') ? '<hr>' : ''}${vfH('ink', `<button data-onclick="lnInkMode()" title="Dibujar o escribir a mano sobre la página (con el dedo, el lápiz o el ratón)">${VW.mode === 'ink' ? '✓ ' : ''}✏ Lápiz</button>`)}${vfH('p2', p2MenuBtn())}${vfH('ocr', `<button data-keep data-onclick="vxOcrMenu()" title="Para PDF escaneados: sacar el texto de las páginas, sin internet">🔠 Reconocer el texto (OCR) <small class="vwsub">${VX.ocr.size ? VX.ocr.size + ' p. ' : ''}›</small></button>`)}<hr><button data-onclick="vwOut()">⬇ Descargar el PDF con las anotaciones</button>${vwAnns().length && vfOn('md') ? '<button data-onclick="vwMd()">⬇ Resumen de subrayados y comentarios (.md)</button>' : ''}
     ${vwCanShare() ? `<button data-onclick="vwOther(false)">📲 Abrir en otra app…</button>${vwAnns().length ? '<button data-onclick="vwOther(true)">📲 Abrir en otra app, con las anotaciones…</button>' : ''}` : ''}
     <button data-onclick="vwNative()">↗ Abrir con el visor del navegador</button>${vwAnns().length && !vwCanShare() ? '<button data-onclick="vwOther(true)">↗ Abrir con el visor del navegador, con las anotaciones</button>' : ''}
     ${P && !$('#dlg').open ? '<button data-onclick="vwFicha()">📝 Ficha del paper</button>' : ''}${VW.src?.kind === 'inbox' ? '<button data-onclick="vwCite()">＋ Crear la cita de este PDF</button>' : ''}
-    ${vfH('cmdk', `<hr><button data-onclick="cmdOpen(true)">🔎 Buscar una orden… <small class="vwsub">${esc(db.settings.shortcuts.palette || '')}</small></button>`)}
+    ${vfH('cmdk', `<hr><button data-onclick="cmdOpen(true)">🔎 Buscar una orden… <small class="vwsub">${esc(scTxt(db.settings.shortcuts.palette))}</small></button>`)}
 `);
 }
 const menuAnchor = sel => { const r = $(sel)?.getBoundingClientRect(); return r && r.width ? {right: r.right, bottom: r.bottom} : {right: innerWidth - 8, bottom: 52}; };   // dónde sale un menú del visor si no hay botón que lo abra
+const menuOut = m => document.addEventListener('pointerdown', ev => { if (!m.hidden && !m.contains(ev.target)) m.hidden = true; }, true);   // pulsar fuera cierra el menú; se pone una vez, al crearlo, y sigue valiendo aunque antes se pulse dentro
 function vwMenu(r, html) {   // menú desplegable dentro del visor (el de la aplicación queda debajo del visor)
-  let m = $('#vwMenu'); if (!m) { m = document.createElement('div'); m.id = 'vwMenu'; m.className = 'vwfloat vwmenu'; $('#vw').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); }   // data-keep: abre un submenú
+  let m = $('#vwMenu'); if (!m) { m = document.createElement('div'); m.id = 'vwMenu'; m.className = 'vwfloat vwmenu'; $('#vw').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }   // data-keep: abre un submenú
   r ||= VW.menuR = menuAnchor('#vwMoreB');   // abierto desde Ctrl+K (sin pasar por ⋯), debajo de ⋯ y no en la esquina
   m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
   m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';   // los menús largos (⚙ Ajustes) se desplazan
-  setTimeout(() => document.addEventListener('pointerdown', ev => { if (!m.contains(ev.target)) m.hidden = true; }, {once: true, capture: true}));
 }
 /* ---- Notas del paper al lado del PDF: el mismo editor de la ficha (#dlg), metido en el visor como panel.
    Ordenador y tablet: la mitad derecha (el PDF sigue a la izquierda y se puede leer y subrayar). Móvil: pantalla completa, con «📄 Ver el PDF» para ir y volver sin perder lo escrito. */
@@ -57,7 +57,7 @@ function vwSplitEl() {
   return s;
 }
 function vwNotesHide() { $('#dlg').classList.add('vwhide'); }
-function vwNotesClose(force) { if (!vwDocked()) return; commit(); if (force && vwDocked()) $('#dlg').close(); }   // se guarda al cerrar (como al pulsar fuera de la ficha); si falta el título, avisa y sigue abierto
+function vwNotesClose(force) { if (!vwDocked()) return; commit(); if (force && vwDocked()) dDiscard(); }   // se guarda al cerrar (como al pulsar fuera de la ficha); si falta el título, avisa y sigue abierto (o, si se cierra el visor, «Deshacer» devuelve el borrador)
 function vwUndock() {
   const d = $('#dlg'); if (!d.classList.contains('vwdock')) return;
   d.classList.remove('vwdock', 'vwhide'); document.body.insertBefore(d, VW.dlgNext?.parentNode === document.body ? VW.dlgNext : null); vw$('.vwnb')?.classList.remove('on');
@@ -76,7 +76,7 @@ function vwVis() {
 function vwMd() {   // resumen en Markdown
   const L = [...vwAnns()].sort((a, b) => a.p - b.p || vwTop(a) - vwTop(b)), name = new Proxy({}, {get: (_, c) => annColName(c)});
   const p = vwPaper(), head = p ? `# ${vwTitle()}\n\n${p.authors?.length ? p.authors.join('; ') + (p.year ? ` (${p.year})` : '') + '\n\n' : ''}` : `# ${vwTitle()}\n\n`;
-  const md = head + L.map(a => `- **p. ${a.p + 1}** · ${a.k === 'note' ? 'Nota' : a.k === 'area' ? 'Zona' : a.k === 'ink' ? 'Trazo a mano' : 'Subrayado'} (${name[a.c] || a.c})${a.t ? `\n  > ${a.t.replace(/\n/g, ' ')}` : ''}${a.m ? `\n  ${a.m.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n';
+  const md = head + L.map(a => `- **p. ${a.p + 1}** · ${annKind(a)} (${name[a.c] || a.c})${a.t ? `\n  > ${a.t.replace(/\n/g, ' ')}` : ''}${a.m ? `\n  ${a.m.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n';
   download(md, (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown');
 }
 async function vwOut() {   // el PDF con las anotaciones dentro, para Acrobat, Foxit o enviarlo
@@ -143,7 +143,7 @@ async function vwPdfOut(file, anns) {
    siempre, y la principal le manda lo que cambie por su lado (deshacer, Google Drive). Si no hay pestaña principal, o se cierra,
    el satélite pasa a guardar él mismo (con lo último que guardó la principal). Configuración → Datos: «en pestaña nueva» o «dentro». */
 const VW_TAB = (() => { try { const q = new URLSearchParams(location.search).get('vw'); if (!q) return null; const o = JSON.parse(q);
-  return o && typeof o.pj === 'string' && typeof o.id === 'string' && (o.kind === 'paper' || o.kind === 'inbox') ? {pj: o.pj, kind: o.kind, id: o.id, n: o.n === 2 ? 2 : 1, side: !!o.side, pg: Math.max(0, Math.min(1e5, o.pg | 0))} : null; } catch (e) { return null; } })();
+  return o && typeof o.pj === 'string' && typeof o.id === 'string' && (o.kind === 'paper' || o.kind === 'inbox') ? {pj: o.pj, kind: o.kind, id: o.id, n: [2, 3].includes(o.n) ? o.n : 1, side: !!o.side, app: !!o.app, pg: Math.max(0, Math.min(1e5, o.pg | 0))} : null; } catch (e) { return null; } })();
 if (VW_TAB) { TAB.sat = true; TAB.passive = true; }
 const VWB = {bc: 'BroadcastChannel' in window ? new BroadcastChannel('gpapers-vw') : null, id: uid(), sats: new Map(), files: new Map(), wait: new Map(), tm: 0};
 const vwBc = m => { try { VWB.bc?.postMessage({from: VWB.id, ...m}); } catch (e) {} };
@@ -159,7 +159,7 @@ function vwApplyPart(src, x) {   // pone en el PDF (en todos sus sitios) las ano
 const vwTabWant = () => vwCan() && !VW_TAB && !document.documentElement.classList.contains('mv') && !matchMedia('(pointer: coarse)').matches && db.settings.pdfTab !== 'app';
 async function vwTabOpen(src, file) {   // desde la pestaña principal
   const pg = VW.pgNext || 0; VW.pgNext = 0; VW.goPage = 0; const k = vwSrcKey(src); VWB.files.delete(k); VWB.files.set(k, file); while (VWB.files.size > 6) VWB.files.delete(VWB.files.keys().next().value);
-  await sessionNow(); const url = 'index.html?vw=' + encodeURIComponent(JSON.stringify({pj: PJ.cur, ...src, ...(VW.sideNext ? {side: 1} : {}), ...(pg ? {pg} : {})})); VW.sideNext = false;
+  await sessionNow(); const url = 'index.html?vw=' + encodeURIComponent(JSON.stringify({pj: PJ.cur, ...src, ...(VW.sideNext ? {side: 1} : {}), ...(pg ? {pg, app: 1} : {})})); VW.sideNext = false;   // app: la página viene de la aplicación, no de Word
   if (!window.open(url, '_blank')) toast('El navegador no dejó abrir la pestaña nueva.', [{t: 'Abrir pestaña', fn: () => window.open(url, '_blank')}, {t: 'Abrir aquí', fn: () => vwOpen(src, file)}], 0);
 }
 function vwOpenAny(src, file, ev, page) {   // 📄: pestaña nueva o dentro de la aplicación (Ctrl + clic: lo contrario de lo elegido)
@@ -196,7 +196,7 @@ async function vwSatBoot() {   // arranque de la pestaña del visor
   let file = main ? await new Promise(ok => { VWB.wait.set('f', ok); vwBc({t: 'need', pj: PJ.cur, src}); setTimeout(() => ok(null), 4000); }) : null; VWB.wait.delete('f');
   if (!file) file = await pdfFile(vwSrcKey(src), pf, false).catch(() => null);
   if (!file) return toast(`Elige el archivo «${pf.name}» para abrirlo.`, [{t: 'Elegir el PDF…', fn: async () => { const f = await pdfFile(vwSrcKey(src), pf).catch(() => null); if (f) vwOpen(src, f); }}], 0);
-  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; vwOpen(src, file);   // pg = la página citada en Word
+  VW.sideNext = VW_TAB.side; VW.goPage = VW_TAB.pg || 0; VW.fromWord = !!VW_TAB.pg && !VW_TAB.app; vwOpen(src, file);   // pg = la página citada en Word
 }
 function vwSatClose() {   // al cerrar el visor de la pestaña aparte: se cierra la pestaña
   vwSatPush(); vwBc({t: 'gone'});
@@ -250,7 +250,7 @@ async function vwDetail() {
    y cierra lo de encima (como su ✕). El visor de PDF tiene su propia entrada (vwOpen). */
 const BK = {on: false};
 const bkWant = () => !VW_TAB && (document.documentElement.classList.contains('mv') || matchMedia('(pointer: coarse)').matches);
-const bkTop = () => [...document.querySelectorAll('dialog[open]')].filter(d => d.id !== 'vw').pop();
+const bkTop = () => (d => d && d.id !== 'vw' ? d : null)(dlgTop());   // solo ventanas: el editor del panel derecho no cuenta
 const bkMenus = () => /\bmv-(dr|mo)\b/.test(document.documentElement.className);
 function bkGuard() { if (!bkWant() || BK.on) return; try { history.pushState({gpG: 1}, ''); BK.on = true; } catch (e) {} }
 (() => { const sm = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { sm.call(this); if (this.id !== 'vw') bkGuard(); }; })();

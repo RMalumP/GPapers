@@ -8,7 +8,7 @@
    - Lectura y estrellas cambian el paper sin cerrar el menú. */
 let PM = '';   // id del paper del menú abierto
 const pmP = () => db.papers.find(p => p.id === PM);
-const pmWho = p => { const a = (p.authors || []).map(x => String(x).split(',')[0].trim()).filter(Boolean); return !a.length ? '' : a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} y ${a[1]}` : `${a[0]} et al.`; };
+const pmWho = p => { const a = (p.authors || []).map(x => String(x).split(',')[0].trim()).filter(Boolean); return !a.length ? '' : a.length === 1 ? a[0] : a.length === 2 ? `${a[0]} ${isEn() ? 'and' : 'y'} ${a[1]}` : `${a[0]} et al.`; };
 function pmOpen(e, id) {
   const b = e.target.closest?.('button'); PM = id; ctxShow(e, pmHTML()); const m = $('#ctx'); m.classList.add('pm'); m.setAttribute('role', 'menu'); pmPlace(b);
   m.querySelector('button')?.focus({preventScroll: true});
@@ -61,18 +61,18 @@ function pmSecHTML() {
     + `<hr><button data-onclick="ctxClose();openMg('sections')">✎ Gestionar secciones</button></div>`;
 }
 function pmTagsHTML() { TPK = PM; return pmBack('Etiquetas del paper') + tagPickHTML().replace(/^<div class="ctxh">.*?<\/div>/, ''); }
-function pmSet(fn) { const p = pmP(); if (!p || !fn(p)) return; p.modified = new Date().toISOString(); markDirty(); renderPaper(p.id); }
+function pmSet(fn) { const p = pmP(); if (!p || !fn(p)) return; pDone(p, ['reading', 'rating', 'sectionIds']); renderPaper(p.id); }
 function pmRead(k) { pmSet(p => { if (p.reading === k) return false; logChange(p, `Lectura: ${READ[p.reading]} → ${READ[k]}`); p.reading = k; return true; }); pmDraw(); }
 function pmRate(n) { pmSet(p => { const v = p.rating === n ? 0 : n; logChange(p, `Valoración: ${p.rating || '—'} → ${v || '—'}`); p.rating = v; return true; }); pmDraw(); }   // la misma estrella otra vez: sin valorar
 function pmSec(sid) {
   pmSet(p => { const i = p.sectionIds.indexOf(sid), n = secById(sid)?.name || '?'; i < 0 ? p.sectionIds.push(sid) : p.sectionIds.splice(i, 1); logChange(p, `Sección ${i < 0 ? 'añadida' : 'quitada'}: ${n}`); return true; });
   render(); pmDraw('sec');   // puede entrar o salir de la lista (secciones elegidas en la barra) y cambian las cuentas
 }
-async function pmCopy(text, msg) { ctxClose(); await annCopy(text); toast(msg, [], 1800); }
+async function pmCopy(text, msg) { ctxClose(); copyOk(await annCopy(text), msg, 1800); }
 function pmCopyBib(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(bibtex([p]), 'BibTeX copiado.'); }
 function pmCopyLink(id) { const p = db.papers.find(x => x.id === id); if (p) pmCopy(p.doi ? `https://doi.org/${p.doi}` : p.url, p.doi ? 'DOI copiado.' : 'Enlace copiado.'); }
 function pmWeb(id) { const p = db.papers.find(x => x.id === id); ctxClose(); if (p?.url && /^https?:\/\//i.test(p.url)) window.open(p.url, '_blank', 'noopener'); }
-const pmPlain = s => { const d = document.createElement('div'); d.innerHTML = String(s || '').replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '$&\n'); return d.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
+const pmPlain = s => mdPlain(s).replace(/\n{3,}/g, '\n\n').trim();   // la nota es texto con marcas, no HTML: «p < 0,05 y r > 0,3» se copia entero
 function pmCopyNotes(id) {
   const p = db.papers.find(x => x.id === id); if (!p) return;
   const t = [String(p.general || '').trim() && 'Notas generales\n' + pmPlain(p.general), ...p.notes.map(n => (secById(n.sectionId)?.name || 'Sin sección') + '\n' + pmPlain(n.content))].filter(Boolean).join('\n\n');

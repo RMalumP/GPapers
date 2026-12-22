@@ -11,7 +11,7 @@ let GR = {all: false, vis: false, help: false, view: 'force', color: 'sec', kind
 const GR_PAL = ['#2457c5', '#c0392b', '#27ae60', '#8e44ad', '#d35400', '#16a085', '#b7950b', '#c2185b', '#5d6d7e', '#00838f', '#6d4c41', '#7cb342'];
 const GR_V = {force: 'Fuerzas', time: 'Línea temporal', cols: 'Columnas por grupo', matrix: 'Matriz'};
 const GR_C = {sec: 'Sección', tag: 'Etiqueta', read: 'Lectura', none: 'Sin color'};
-const GR_O = {all: 'Todos los orígenes', manual: '✍ Puestas a mano', pdf: '📄 Desde el PDF', oa: '🌐 OpenAlex', word: '📝 Word', sug: '💡 Sugerencias'};
+const GR_O = {all: 'Todos los orígenes', manual: 'Puestas a mano', pdf: 'Desde el PDF', oa: 'OpenAlex', word: 'Word', sug: 'Sugerencias'};
 let GRD = null;   // lo dibujado: {nodes, E, P: Map id → {x, y, r}, adj, bb, n}
 function grGroup(p) {   // grupo de color de un paper
   const pal = (L, i) => L[i]?.color && HEX_RX.test(L[i].color) ? L[i].color : GR_PAL[i % GR_PAL.length];
@@ -150,12 +150,12 @@ function grDraw() {
     <div class="grop" ${GR.opts || !mob ? '' : 'hidden'}><label class="row"><input type="checkbox" ${GR.vis ? 'checked' : ''} data-onchange="put(GR,'vis',this.checked,grDraw)"> Solo los papers visibles con los filtros actuales</label><label class="row"><input type="checkbox" ${GR.all ? 'checked' : ''} data-onchange="put(GR,'all',this.checked,grDraw)"> Incluir los que no tienen relaciones</label>
       ${GR.opts ? grSel(GR.kinds, {all: 'Las dos', rel: '━ Solo relacionados', ref: '➜ Solo «cita a»'}, "grSet('kinds',this.value)", 'Relaciones') + grSel(GR.orig, GR_O, "grSet('orig',this.value)", 'Origen') : ''}</div>
     ${fp ? `<div class="grfoc">🕸 Vecindario de «${esc(shortTxt(fp.alias || fp.title))}» ${grSel(String(GR.depth), {1: 'a 1 salto', 2: 'a 2 saltos', 3: 'a 3 saltos'}, "grSet('depth',+this.value)", '')}<button class="grb" data-onclick="grFocus(null)">✕ Ver todos</button></div>` : ''}
-    <small id="grInfo">${D.nodes.length} papers · ${D.E.length} relaciones${nLone ? ` (${nLone} sin relaciones, aparte)` : ''} · <span class="grk rel">━ relacionado</span> · <span class="grk ref">➜ cita a</span> · <span class="grk dud">┅ dudosa</span> · ${mob ? 'toca un paper para ver su ficha' : 'clic: ficha al lado · doble clic: abrirla · arrastra para mover o soltar sobre otro'}</small>
+    <small id="grInfo">${nPap(D.nodes.length)} · ${plu(D.E.length, 'relación', 'relaciones')}${nLone ? ` (${nLone} sin relaciones, aparte)` : ''} · <span class="grk rel">━ relacionado</span> · <span class="grk ref">➜ cita a</span> · <span class="grk dud">┅ dudosa</span> · ${mob ? 'toca un paper para ver su ficha' : 'clic: ficha al lado · doble clic: abrirla · arrastra para mover o soltar sobre otro'}</small>
     ${legend}${D.E.length ? '' : grHelp()}
-    ${D.nodes.length ? GR.view === 'matrix' ? grMatrix(D) : `<div class="grwrap"><svg id="grSvg" role="img" aria-label="Gráfico de relaciones"><defs><marker id="grAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="grah"/></marker></defs>
+    <div class="grbody">${D.nodes.length ? GR.view === 'matrix' ? grMatrix(D) : `<div class="grwrap"><svg id="grSvg" role="img" aria-label="Gráfico de relaciones"><defs><marker id="grAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="grah"/></marker></defs>
       <g id="grW">${L.heads.map(h => `<text class="grgh${h.big ? ' big' : ''}" x="${h.x}" y="${h.y}" ${h.c ? `style="fill:${h.c}"` : ''}>${esc(h.t)}</text>`).join('')}<g class="eds">${D.E.map(edge).join('')}</g><g class="nds">${D.nodes.map(node).join('')}</g></g></svg>
       <div class="grzm"><button class="grb" data-onclick="grZoom(1.25)" title="Acercar" aria-label="Acercar">＋</button><button class="grb" data-onclick="grZoom(0.8)" title="Alejar" aria-label="Alejar">−</button><button class="grb" data-onclick="grFit()" title="Encajar todo" aria-label="Encajar todo">⤢</button></div>
-      <div id="grTip" class="grtip" hidden></div><div id="grSide" class="grside" hidden></div></div>` : ''}${D.E.length && GR.help ? grHelp(true) : ''}
+      <div id="grTip" class="grtip" hidden></div><div id="grSide" class="grside" hidden></div></div>` : ''}${D.E.length && GR.help ? grHelp(true) : ''}</div>
     <div class="row grfoot"><button data-onclick="relFind()" title="Envía a OpenAlex los DOI de tus papers: propone las relaciones «cita a» entre ellos y te dice qué obras citan varios de ellos y aún no tienes">🔗 Buscar relaciones con OpenAlex</button><button data-onclick="rbScanAll()" title="Lee la bibliografía de los PDF que este navegador tiene (una vez cada uno) y propone las «cita a» que faltan, sin internet">📄 Buscar en tus PDF</button><button data-onclick="relMissPdf()" title="Obras que citan dos o más de tus PDF y no están en la biblioteca">📚 Lo que te falta</button><button data-onclick="relSugOpen()" title="Papers que parecen ir juntos y aún no están relacionados">💡 Sugerencias</button>${D.nodes.length && GR.view !== 'matrix' ? `<button data-onclick="grExpMenu(event)" title="Guardar el gráfico como imagen">⬇ Imagen</button>` : ''}<button style="margin-left:auto" data-onclick="$('#gr').close()">Cerrar</button></div>`;
   GRD.order = [...rank.map(p => p.id), ...D.nodes.filter(p => !deg(p)).map(p => p.id)]; GRD.lw = new Map(D.nodes.map(p => [p.id, (grCut(p.alias || p.title, mob ? 24 : 34).length + (p.year ? 7 : 0)) * 6.1 + 4]));
   GRD.el = new Map([...document.querySelectorAll('#grSvg .nd')].map(g => [g.dataset.id, g]));
@@ -319,8 +319,8 @@ function grHelp(on) {   // sin relaciones: qué es esta función y cómo empezar
     <li>Las <b>dudosas</b> (puestas solas desde un PDF con un emparejamiento no del todo seguro) van en línea discontinua.</li></ul>
     <h3>Cómo añadir la primera relación</h3>
     <ol><li>Cierra esta ventana y pulsa <b>Editar</b> en un paper.</li>
-    <li>Ve a la pestaña <b>«Secciones, etiquetas y relacionados»</b> y abre el bloque <b>«Relacionados»</b>.</li>
-    <li>En el desplegable elige <b>«Relacionar con»</b> o <b>«Cita a»</b>, escribe parte del título del otro paper en «Buscar un paper…» y pulsa sobre él.</li>
+    <li>Ve a la pestaña <b>«Clasificar»</b> y abre el bloque <b>«Relacionados»</b>.</li>
+    <li>En el desplegable elige <b>«Relacionar con»</b> o <b>«Cita a»</b>, escribe parte del título del otro paper en «Buscar paper…» y pulsa sobre él.</li>
     <li>Pulsa <b>«Guardar paper»</b> y vuelve a <b>🕸️ Relaciones</b>: verás los dos papers unidos por una línea.</li></ol>
     <p>O deja que GPaper las busque: <b>📄 Buscar en tus PDF</b> lee la bibliografía de tus PDF, <b>🔗 OpenAlex</b> compara las referencias por el DOI y <b>💡 Sugerencias</b> propone papers que parecen ir juntos.</p>
     <h3>En el gráfico</h3>
