@@ -28,7 +28,7 @@ async function bvBase(exText) {
   await loadText(JSON.stringify({version: 1, sections: [], tags: [], papers: [], trash: [], ...(s ? {settings: s} : {})}), null, true);
 }
 async function bvPrueba(id) {   // crea (o rehace en el idioma actual) «Mi proyecto Prueba» con los papers de ejemplo, sin abrirlo
-  let d = null; try { if (!BV_EX || id) { const r = await fetch(isEn() ? 'ejemplo_papers_en.json' : 'ejemplo_papers.json'); if (r.ok) BV_EX = await r.text(); } d = JSON.parse(BV_EX); } catch (e) { return id || null; }
+  let d; try { if (!BV_EX || id) { const r = await fetch(isEn() ? 'ejemplo_papers_en.json' : 'ejemplo_papers.json'); if (r.ok) BV_EX = await r.text(); } d = JSON.parse(BV_EX); } catch (e) { return id || null; }
   d.settings = structuredClone(db.settings); id ||= uid();
   let p = PJ.list.find(x => x.id === id); if (!p) PJ.list.push(p = {id, name: '', created: new Date().toISOString()});
   p.name = pjUnique(bvPrName(), id); p.n = (d.papers || []).length;

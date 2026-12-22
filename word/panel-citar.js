@@ -108,10 +108,9 @@ const prefSet = (k, v) => { try { localStorage.setItem('gpw-' + k, v); } catch (
 const trig = () => ['@', '@@', '#', '+', '\\'].includes(PREF('trig')) ? PREF('trig') : '@';
 const sMode = () => ['ghost', 'win', 'panel'].includes(PREF('smode')) ? PREF('smode') : 'ghost';   // gris en el texto, ventana que se abre sola, o solo el panel
 const sColor = () => PREF('scolor') !== '0';
-const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 async function sugCheck() {
   if (!GPW.lib || SUG.busy || GPW.finTok) return;
-  const T = reEsc(trig()), before = await WD.beforeCursor().catch(() => '');
+  const T = rxEsc(trig()), before = await WD.beforeCursor().catch(() => '');
   const tb = sMode() !== 'win' && new RegExp('(^|[\\s(\\[;])(\\[?)(-?)' + T + '([-A-Za-z0-9_:]*)\\t$').exec(before);   // Tab acepta la primera sugerencia
   if (tb && SUG.L.length && SUG.q === tb[4]) return sugPick(0, true);
   const m = new RegExp('(^|[\\s(\\[;])(\\[?)(-?)' + T + '([-A-Za-z0-9_:]*)$').exec(before);

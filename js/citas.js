@@ -673,7 +673,7 @@ const origY = p => String(p.origYear ?? '').trim();
 const ORIG_KEEP = new Set(['year', 'origYear', 'pubDate', 'accessed', 'id', 'type', 'authorType', 'linkMode']);
 function origMask(p) {
   const oy = origY(p), y = String(p.year ?? '').trim(); if (!oy || !y || oy === y) return null;
-  const re = new RegExp(`(?<!\\d)${y.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`, 'g'), M = '\uE000'.repeat(y.length);
+  const re = new RegExp(`(?<!\\d)${rxEsc(y)}(?!\\d)`, 'g'), M = '\uE000'.repeat(y.length);
   let hit = false; const mk = v => typeof v === 'string' ? v.replace(re, () => { hit = true; return M; }) : Array.isArray(v) ? v.map(mk) : v;
   const q = {}; for (const [k, v] of Object.entries(p)) q[k] = ORIG_KEEP.has(k) ? v : mk(v);
   return hit ? q : null;
@@ -683,7 +683,7 @@ function origIns(s, p, o, inText, ms) {
   let m = s; if (typeof ms === 'string' && ms.length === s.length) m = ms;   // la copia con los otros números tapados
   else for (const v of [p.title, p.venue, p.series, p.publisher, p.place, p.conferenceName].map(x => ea(String(x ?? '').replace(/\.$/, ''))))
     if (v && v.includes(y)) m = m.split(v).join('\u0000'.repeat(v.length));   // se tapan los textos que podrían llevar el año
-  const R = [...m.matchAll(new RegExp(`(?<!\\d)${y.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${o?.ys ? `(?:${o.ys})?` : ''}(?!\\d)`, 'g'))];
+  const R = [...m.matchAll(new RegExp(`(?<!\\d)${rxEsc(y)}${o?.ys ? `(?:${o.ys})?` : ''}(?!\\d)`, 'g'))];
   for (const r of (inText ? R : R.slice(0, 1)).reverse()) {   // en la bibliografía, la primera vez; en el texto, todas («primera / siguientes»)
     let at = r.index + r[0].length; const c = inText ? -1 : s.indexOf(')', at);
     if (c >= 0 && c - at < 45 && !s.slice(at, c).includes('(') && s[c + 1] === '.') at = c + 1;   // fecha sola entre paréntesis: APA «(2018).» → «(2018) [1995].», IEEE «(2021, March 9).»; Chicago «(2018): 1-9» → «(2018 [1995]): 1-9»

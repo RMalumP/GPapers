@@ -37,7 +37,7 @@ function appInstall() {
 }
 function apkBaja() { window.open('https://github.com/RMalumP/GPapers/releases/latest', '_blank', 'noopener'); }   // la .apk la publica .github/workflows/apk.yml en Releases
 function extBaja() {   // la extensión del navegador que elijas, ya empaquetada (navegador/empaquetar.py → navegador/dist)
-  const k = $('#extSel')?.value || 'chrome.zip', f = 'gpapers-' + k, a = document.createElement('a'); a.href = 'navegador/dist/' + f; a.download = f; a.click();
+  const k = $('#extSel')?.value || 'chrome.zip', f = 'gpapers-' + k; dlUrl('navegador/dist/' + f, f);
   toast({'chrome.zip': 'Descargado ' + f + ': descomprímelo y cárgalo en chrome://extensions («Cargar descomprimida»).', 'chrome-crx.zip': 'Descargado ' + f + ': dentro está gpapers-chrome.crx.', 'firefox.xpi': 'Descargado ' + f + ': cárgalo en about:debugging → Este Firefox, o súbelo a addons.mozilla.org para que lo firmen y arrástralo firmado a Firefox.'}[k], [], 7000);
 }
 async function wordZip() {   // el complemento de Word en un .zip, con los archivos tal como están publicados (GitHub Pages)
@@ -45,7 +45,7 @@ async function wordZip() {   // el complemento de Word en un .zip, con los archi
     const N = ['manifest.xml', 'manifest-basico.xml', 'instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'];
     const T = await Promise.all(N.map(async n => { const r = await fetch('word/' + n, {cache: 'no-store'}); if (!r.ok) throw Error(n); return r.text(); }));
     const z = zipStore(N.map((n, i) => ['GPapersWord/' + n, T[i]]));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPapersWord.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(z, 'GPapersWord.zip', 'application/zip');
     toast('Descargado GPaperWord.zip:descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
   } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
 }
@@ -56,7 +56,7 @@ async function typstZip() {   // el paquete gpapers de Typst, la extensión de V
     const [pk, vx, man, ct, T] = await Promise.all([Promise.all(PK.map(n => get('gpapers/' + n, n.endsWith('.wasm')))), Promise.all(VX.map(([n]) => get('vscode/' + n))), get('vscode/extension.vsixmanifest'), get('vscode/content-types.xml'), Promise.all(['instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'].map(n => get(n)))]);
     const vsix = zipStore([['[Content_Types].xml', ct], ['extension.vsixmanifest', man], ...VX.map(([, as], i) => ['extension/' + as, vx[i]])]);
     const z = zipStore([...PK.map((n, i) => ['GPapersTypst/gpapers/0.1.0/' + n, pk[i]]), ['GPapersTypst/gpapers-typst.vsix', vsix], ...['instalar.cmd', 'desinstalar.cmd', 'LEEME.txt'].map((n, i) => ['GPapersTypst/' + n, T[i]])]);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], {type: 'application/zip'})); a.download = 'GPapersTypst.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(z, 'GPapersTypst.zip', 'application/zip');
     toast('Descargado GPapersTypst.zip: descomprímelo y haz doble clic en instalar.cmd.', [], 6000);
     return z;
   } catch (e) { toast('No se pudo preparar el zip (¿sin conexión?): ' + e.message, [], 5000); }
@@ -172,7 +172,7 @@ function dpDraw() {
 /* ===== Extras: copiar cita, filtros guardados y progreso del proyecto ===== */
 async function copyCardCite(id, b, sty) {   // la cita del paper en el estilo elegido en Exportar (o en sty), con cursiva real al pegar en Word o Docs
   const p = db.papers.find(x => x.id === id); if (!p) return; const raw = cite(p, sty ? {...ex(), style: sty} : ex());
-  if (!await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), document.body)) return copyOk(false);
+  if (!await copyCite(raw, true, document.body)) return copyOk(false);
   if (b) { const t = b.textContent; b.textContent = '✓'; setTimeout(() => b.textContent = t, 1200); }
 }
 let FAV = [];   // filtros guardados de este proyecto (solo en este navegador): [{name, q, sorts, group, sec, tags, read, minRating, inNotes, mode, y lo de fExtra()}]
@@ -281,6 +281,7 @@ const pdfKeep = (key, file) => { if (!file) return;
   idb('readwrite', st => st.put(new Blob([file], {type: docMime(file.name)}), 'pdfb:' + key)).then(() => keptMark(key, true),
     e => pdfKeepWarn(e?.name === 'QuotaExceededError' ? 'no le queda espacio a la app' : 'error ' + (e?.name || e?.message || 'desconocido'))); };
 const pdfKept = async (key, name) => { const b = await idb('readonly', st => st.get('pdfb:' + key)).catch(() => null); return b instanceof Blob ? new File([b], name || 'documento.pdf', {type: docMime(name)}) : null; };
+const pdfHere = async (key, pf) => await pdfKept(key, pf.name).catch(() => null) || (pf.from && await pdfKept(pf.from, pf.name).catch(() => null)) || PDF_FILES.get(key);   // el que ya está en este navegador, sin pedir nada
 function pdfCopy(from, to, all) {   // el archivo de un hueco (o de la bandeja) pasa a otro: se copian el enlace y la portada y se quita lo que quedara allí de un PDF anterior; la copia del navegador se encuentra por «from» (all: ese campo ya lleva a otro sitio, así que se copia también)
   if (PDF_FILES.has(from)) PDF_FILES.set(to, PDF_FILES.get(from)); else PDF_FILES.delete(to);
   if (PEND_PDF.has(from)) PEND_PDF.set(to, PEND_PDF.get(from)); else PEND_PDF.delete(to);
@@ -368,7 +369,7 @@ const pdfBtns = (p, full) => pdfsOf(p).map(n => { const pf = p[pdfF(n)], a = ann
 async function docSniff(file) {
   if (isEpub(file.name)) { const m = await epMeta(file); return m && {...m, ep: true}; }
   if (!vwCan()) return null; let doc;
-  try { const L = await vwLib(); doc = await L.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+  try { doc = await pdfDoc(file);
     return await pdfSniffDoc(doc); } catch (e) { return null; } finally { try { doc?.destroy(); } catch (e) {} }
 }
 const docRef = s => s.ep ? {title: s.title, authors: s.authors, year: s.year, publisher: s.publisher, isbn: s.isbn, type: 'libro'} : {title: s.title};

@@ -12,6 +12,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const noAcc = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // sin tildes ni diéresis (á → a, ñ → n)
 const norm = s => noAcc(s).toLowerCase();   // para buscar sin distinguir tildes ni mayúsculas
+const rxEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');   // un texto, tal cual, dentro de una expresión regular
 const xesc = s => esc(String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ''));   // para XML (Word): además, sin los caracteres de control que XML no admite (el archivo no se abría)
 /* ===== Avisos y confirmaciones propios (en lugar de alert y confirm del navegador, que en la app instalada se ven fuera de estilo y bloquean la página) =====
    say(texto) avisa; askOk(texto, {ok, danger}) pregunta y devuelve true o false. Si ya hay uno abierto, el siguiente espera su turno.

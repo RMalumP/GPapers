@@ -184,7 +184,9 @@ async function pjReload() {   // vuelve a leer el archivo del proyecto (Chrome p
   } catch (e) { say('No se pudo leer el archivo: ' + e.message); }
 }
 async function writeTo(h, text) { const w = await h.createWritable(); await w.write(text); await w.close(); }   // el archivo solo cambia al cerrar: escritura segura
-function download(text, name, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+function dlUrl(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
+function download(data, name, type) { const u = URL.createObjectURL(new Blob([data], {type})); dlUrl(u, name); setTimeout(() => URL.revokeObjectURL(u), 60000); }   // data: texto, bytes o un Blob
+const fileName = (s, max, alt) => s.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, max).trim() || alt;   // un título como nombre de archivo, sin lo que no vale en Windows
 /* CSV para hojas de cálculo: con BOM (tildes en Excel) y «;» donde el decimal es la coma. Lo que Excel tomaría por una fórmula lleva un apóstrofo delante. */
 const csvText = (rows, sep = (1.5).toLocaleString().includes(',') ? ';' : ',') => '\ufeff' + rows.map(r => r.map(v => { let s = String(v ?? '').replace(/\r\n?/g, '\n'); if (/^[=+\-@\t]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";,\n\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(sep)).join('\r\n') + '\r\n';
 async function save(asNew) {

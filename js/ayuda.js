@@ -220,13 +220,17 @@ function helpShow() {   // sin buscar: solo el tema elegido; buscando: todos los
   $('#hpEmpty')?.remove(); if (q && !n) $('#hpb').insertAdjacentHTML('afterbegin', '<p class="empty" id="hpEmpty">Nada encontrado.</p>');
 }
 function hpMark(root, q) {   // resalta q (sin distinguir mayúsculas ni tildes) dentro de root; devuelve cuántas veces sale
-  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), T = []; let k = 0;
+  const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), T = [];
   while (W.nextNode()) T.push(W.currentNode);
+  return markTxt(T, q, 'hpm');
+}
+function markTxt(T, q, cls) {   // pone <mark> en cada q de los nodos de texto T (q, ya sin mayúsculas ni tildes); devuelve cuántas veces sale
+  let k = 0;
   for (const t of T) {
-    const v = t.nodeValue, flat = [...v].map(c => norm(c) || c).join(''); if (flat.length !== v.length) { if (norm(v).includes(q)) k++; continue; }
+    const v = t.nodeValue, flat = [...v].map(c => norm(c) || c).join(''); if (flat.length !== v.length) { if (norm(v).includes(q)) k++; continue; }   // norm por letra: mismos índices que el texto
     let i = flat.indexOf(q); if (i < 0) continue;
     const fr = document.createDocumentFragment(); let at = 0;
-    while (i >= 0) { k++; fr.append(v.slice(at, i)); const m = document.createElement('mark'); m.className = 'hpm'; m.textContent = v.slice(i, i + q.length); fr.append(m); at = i + q.length; i = flat.indexOf(q, at); }
+    while (i >= 0) { k++; fr.append(v.slice(at, i)); const m = document.createElement('mark'); if (cls) m.className = cls; m.textContent = v.slice(i, i + q.length); fr.append(m); at = i + q.length; i = flat.indexOf(q, at); }
     fr.append(v.slice(at)); t.replaceWith(fr);
   }
   return k;

@@ -10,9 +10,10 @@ function vwToPdf(p, cx, cy) {   // punto de la pantalla → espacio del PDF
 }
 function vwRectToPdf(p, l, t, rr, b) { const a = vwToPdf(p, l, t), c = vwToPdf(p, rr, b); return [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])]; }
 const vwVp = p => p.vp1 ||= (p.proxy ? vwGV(p, {scale: 1}) : null);   // la geometría de la página (null: aún no se ha pedido a PDF.js)
+const vwRc = (x1, y1, x2, y2) => ({x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1)});
 function vwBoxes(p, q, near) {   // rectángulos del PDF → cajas en puntos de la página como se ve (origen arriba a la izquierda). near: si la página aún no se ha leído, con la de la primera (para ordenar o ir a ella)
   const v = vwVp(p) || (near ? VW.pages[0]?.vp1 : null); if (!v) return [];
-  const out = []; for (let k = 0; k + 3 < q.length; k += 4) { const [x1, y1, x2, y2] = v.convertToViewportRectangle([q[k], q[k + 1], q[k + 2], q[k + 3]]); out.push({x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1)}); }
+  const out = []; for (let k = 0; k + 3 < q.length; k += 4) { const [x1, y1, x2, y2] = v.convertToViewportRectangle([q[k], q[k + 1], q[k + 2], q[k + 3]]); out.push(vwRc(x1, y1, x2, y2)); }
   return out;
 }
 const vwPx = n => `calc(var(--scale-factor) * ${n.toFixed(2)}px)`;
@@ -121,7 +122,7 @@ async function annRecollect(P, n) {   // → cuántos subrayados han cambiado. P
   if (!L.length || isEpub(pf.name) || !vwCan()) return 0;
   let file; try { file = await pdfFile(pdfKey(P.id, n), pf); } catch (e) { return 0; } if (!file) return 0;
   let doc, k = 0; try {
-    const lib = await vwLib(); doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false}).promise;
+    doc = await pdfDoc(file);
     const T = new Map();
     for (const a of L) {
       if (a.p >= doc.numPages) continue;
@@ -151,7 +152,7 @@ function vwSelShow() {
 }
 function vwSelColor(i) { VW.color = i; vwColorShow(); vwFromSel(i); }
 function vwSelNote() { vwFromSel(VW.color, true); }
-async function vwSelCopy() { const r = vwSelRange(); if (!r) return; const ok = await clipText(vwRangeText(r), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
+async function vwSelCopy() { const r = vwSelRange(); if (!r) return; const ok = await copyText(vwRangeText(r), $('#vw')); getSelection().removeAllRanges(); $('#vwSel').hidden = true; copyOk(ok, 'Texto copiado.'); }
 
 /* ===== Selección propia en táctil (PDF y EPUB) =====
    En Android, la pulsación larga abría el menú de Chrome (Volver, Descargar, Imprimir, Compartir, QR…) y, sobre el texto, su barra
@@ -164,12 +165,8 @@ const tsWant = () => matchMedia('(pointer: coarse)').matches;
 const tsJust = () => Date.now() - TS.just < 700;   // el toque que acaba de seleccionar no cuenta como toque (pasar página, quitar la selección)
 const tsStr = () => { const s = getSelection(); return s.rangeCount && !s.isCollapsed ? s.getRangeAt(0).toString() : ''; };   // con user-select:none, getSelection().toString() da ''
 const TS_WORD = /[\p{L}\p{N}_'’-]/u;
-function tsCaret(st, x, y) {
-  let n = null, o = 0;
-  if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { n = c.offsetNode; o = c.offset; } }
-  else if (document.caretRangeFromPoint) { const c = document.caretRangeFromPoint(x, y); if (c) { n = c.startContainer; o = c.startOffset; } }
-  return n && n.nodeType === 3 && n.parentElement?.closest(st.text) && st.root.contains(n) ? {n, o} : null;
-}
+function tsCaret(st, x, y) { const c = vwCaret(x, y, st.text); return c && st.root.contains(c.n) ? c : null; }
+// el punto, al principio (o al final) de su palabra
 function tsSnap(c, start) { const t = c.n.data; let o = c.o; if (start) while (o > 0 && TS_WORD.test(t[o - 1])) o--; else while (o < t.length && TS_WORD.test(t[o])) o++; return {n: c.n, o}; }
 const tsBefore = (a, b) => a.n === b.n ? a.o < b.o : !!(a.n.compareDocumentPosition(b.n) & Node.DOCUMENT_POSITION_FOLLOWING);
 function tsSet(A, B) { if (tsBefore(B, A)) [A, B] = [B, A]; const r = document.createRange(); r.setStart(A.n, A.o); r.setEnd(B.n, B.o); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
@@ -240,11 +237,11 @@ const annColOnly = () => { try { return localStorage.getItem(ANN_COL_K) === 'one
 function annColSet(one) { try { localStorage.setItem(ANN_COL_K, one ? 'one' : 'next'); } catch (e) {} toast(one ? 'Cambiar el color de un subrayado ya no cambia el color para subrayar.' : 'Al cambiar el color de un subrayado, también será el color para los siguientes.', [], 2600); }
 function vwColor(i) { if (rdFloat(VW)) { vwUpd(VW.pop, {c: VW_COLORS[i][0]}); if (annColOnly()) return; } VW.color = i; vwColorShow(); if (VW.mode === 'sel' && vwSelRange()) vwFromSel(i); }
 function vwColorShow() { document.querySelectorAll('#vw .vwtb .vwc').forEach(b => b.classList.toggle('on', +b.dataset.c === VW.color)); }
-function vwCaret(x, y) {
+function vwCaret(x, y, text = '.textLayer') {   // la letra que hay en ese punto de la pantalla, si está dentro de text
   let n = null, o = 0;
   if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { n = c.offsetNode; o = c.offset; } }
   else if (document.caretRangeFromPoint) { const c = document.caretRangeFromPoint(x, y); if (c) { n = c.startContainer; o = c.startOffset; } }
-  if (!n || n.nodeType !== 3 || !n.parentElement?.closest('.textLayer')) return null;
+  if (!n || n.nodeType !== 3 || !n.parentElement?.closest(text)) return null;
   return {n, o};
 }
 function vwCaretAny(x, y) {   // como vwCaret, pero también fuera de la pantalla (caretPositionFromPoint solo ve lo que está a la vista)
@@ -260,12 +257,6 @@ function vwCaretAny(x, y) {   // como vwCaret, pero también fuera de la pantall
     }
   }
   return null;
-}
-const VW_WORD = /[\p{L}\p{N}_'’-]/u;
-function vwSnap(c, start) {   // lleva el punto al principio (o al final) de la palabra
-  const t = c.n.data; let o = c.o;
-  if (start) while (o > 0 && VW_WORD.test(t[o - 1])) o--; else while (o < t.length && VW_WORD.test(t[o])) o++;
-  return {n: c.n, o};
 }
 function vwUndo() { vwSaveComment(); getSelection().removeAllRanges(); undo(); }
 /* Tiradores para alargar o acortar un subrayado por delante y por detrás: salen al tocarlo (con su ventanita) */
@@ -295,7 +286,7 @@ function vwHdMove(e) {
   const x = VW.ext; if (!x || x.pid !== e.pointerId) return; const h = e.currentTarget;
   h.style.left = x.hx + e.clientX - x.x + 'px'; h.style.top = x.hy + e.clientY - x.y + 'px';
   let c = vwCaret(e.clientX - x.dx, e.clientY - x.dy); if (!c) return;
-  const ord = x.fix.n === c.n ? x.fix.o <= c.o : !!(x.fix.n.compareDocumentPosition(c.n) & Node.DOCUMENT_POSITION_FOLLOWING); if (x.touch) c = vwSnap(c, !ord);   // con el dedo, palabras enteras
+  const ord = x.fix.n === c.n ? x.fix.o <= c.o : !!(x.fix.n.compareDocumentPosition(c.n) & Node.DOCUMENT_POSITION_FOLLOWING); if (x.touch) c = tsSnap(c, !ord);   // con el dedo, palabras enteras
   const [A, B] = ord ? [x.fix, c] : [c, x.fix];
   const r = document.createRange(); r.setStart(A.n, A.o); r.setEnd(B.n, B.o); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 }
@@ -318,7 +309,7 @@ function vwDown(e) {
   else if (VW.mode === 'ink') lnInkDown(e, p);
   else if (VW.mode === 'area') { VW.drag = {kind: 'area', p, x: e.clientX, y: e.clientY, id: e.pointerId}; e.preventDefault(); $('#vwScroll').setPointerCapture(e.pointerId); }
   else VW.tap = {x: e.clientX, y: e.clientY, t: Date.now()};
-  if (VW.fs && !e.target.closest('.textLayer span')) { clearTimeout(VW.lpT); const x = e.clientX, y = e.clientY; VW.lpT = setTimeout(() => { if (VW.tap && !VW.drag) { VW.tap = null; vwBars(); } }, 550); }
+  if (VW.fs && !e.target.closest('.textLayer span')) { clearTimeout(VW.lpT); VW.lpT = setTimeout(() => { if (VW.tap && !VW.drag) { VW.tap = null; vwBars(); } }, 550); }
 }
 function vwMove(e) {
   if (VW.tap && Math.hypot(e.clientX - VW.tap.x, e.clientY - VW.tap.y) >= 8) clearTimeout(VW.lpT);
@@ -327,7 +318,7 @@ function vwMove(e) {
   if (g.kind === 'hl') {
     const c = vwCaret(e.clientX, e.clientY); if (!c) return; g.a ||= c; if (!g.a) return;
     const r = document.createRange(), s = getSelection(), ord = g.a.n === c.n ? g.a.o <= c.o : !!(g.a.n.compareDocumentPosition(c.n) & Node.DOCUMENT_POSITION_FOLLOWING);
-    let [A, B] = ord ? [g.a, c] : [c, g.a]; if (g.touch) { A = vwSnap(A, true); B = vwSnap(B, false); }   // con el dedo, palabras enteras (luego se afina con los tiradores)
+    let [A, B] = ord ? [g.a, c] : [c, g.a]; if (g.touch) { A = tsSnap(A, true); B = tsSnap(B, false); }   // con el dedo, palabras enteras (luego se afina con los tiradores)
     r.setStart(A.n, A.o); r.setEnd(B.n, B.o); s.removeAllRanges(); s.addRange(r);
   } else if (g.kind === 'ink') lnInkMove(e, g);
   else if (g.kind === 'area') {
@@ -403,7 +394,7 @@ async function vwPopDel() {
   const a = vwAnns().find(x => x.id === VW.pop); if (!a) return; $('#vwCm') && ($('#vwCm').value = a.m || '');
   vwPopClose(); vwDel(a.id); toast('Anotación borrada.', [{t: 'Deshacer', fn: () => undo()}], 4000);
 }
-async function vwPopCopy() { const a = vwAnns().find(x => x.id === VW.pop); if (a?.t) copyOk(await clipText(a.t, $('#vw')), 'Texto copiado.'); }
+async function vwPopCopy() { const a = vwAnns().find(x => x.id === VW.pop); if (a?.t) copyOk(await copyText(a.t, $('#vw')), 'Texto copiado.'); }
 
 /* ---- Panel de anotaciones: lista por página, filtros, ir a cada una ---- */
 const vwSideOn = () => { try { return localStorage.getItem('gp-vw-side') !== '0'; } catch (e) { return true; } };
@@ -595,7 +586,7 @@ function vwHitBoxes(p, h) {   // cajas aproximadas de un resultado (por trozo de
   for (let k = h.k; k < h.k + h.n; k++) { const m = h.map[k]; if (!m) continue; const [it, a, b] = m, o = by.get(it); if (o) o[1] = b; else by.set(it, [a, b]); }
   const out = []; for (const [it, [a, b]] of by) {
     const t = it.transform, fh = Math.hypot(t[2], t[3]) || it.height || 10, x = t[4] + it.width * a, w = it.width * (b - a);
-    const [x1, y1, x2, y2] = v.convertToViewportRectangle([x, t[5] - fh * .2, x + w, t[5] + fh * .85]); out.push({x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1)});
+    const [x1, y1, x2, y2] = v.convertToViewportRectangle([x, t[5] - fh * .2, x + w, t[5] + fh * .85]); out.push(vwRc(x1, y1, x2, y2));
   }
   return out;
 }

@@ -638,7 +638,7 @@ document.addEventListener('dragend', fdClear);
 document.addEventListener('drop', async e => {
   const t = fileDrag(e) ? fdTarget(e) : undefined; fdClear();
   if (!fileDrag(e) || t === undefined || TAB.passive) return; e.preventDefault();
-  const its = [...e.dataTransfer.items].filter(i => i.kind === 'file'), hps = its.map(i => FSA ? i.getAsFileSystemHandle?.() : null), it = its[0], hp = hps[0], f = e.dataTransfer.files[0]; if (!f) return;   // el enlace al archivo se pide antes de cualquier await
+  const its = [...e.dataTransfer.items].filter(i => i.kind === 'file'), hps = its.map(i => FSA ? i.getAsFileSystemHandle?.() : null), hp = hps[0], f = e.dataTransfer.files[0]; if (!f) return;   // el enlace al archivo se pide antes de cualquier await
   const name = f.name, ext = (name.match(/\.(\w+)$/) || [, ''])[1].toLowerCase();
   const pdfs = [...e.dataTransfer.files].map((file, i) => ({file, hp: hps[i]})).filter(x => isDoc(x.file));
   const hOf = async x => { let h = null; try { h = await x.hp; if (h && h.kind !== 'file') h = null; } catch (err) {} return h; };

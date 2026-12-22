@@ -50,7 +50,7 @@ const citarFmt = () => db.settings.citeFmt || 'word';
 function citarMake(c, dry) { const S = c.on && c.sec?.w ? c.sec : null; return citarBuild(c.p, lcSecStrip(c.t, c.ins.filter(x => !x.after), S), db.settings.citePg !== false ? c.loc : '', c.quote, citarFmt(), S, dry); }   // dry: solo para enseñarla
 async function citarDo(c) {   // hace la cita con lo elegido y la copia
   const r = c.r = citarMake(c), h = $(c.host);
-  try { c.ok = await (citarFmt() === 'word' ? clipHtml(r.html, r.text, h) : clipText(r.text, h)); } catch (e) { c.ok = false; }
+  try { c.ok = await (citarFmt() === 'word' ? copyRich(r.html, r.text, h) : copyText(r.text, h)); } catch (e) { c.ok = false; }
   c.nw = c.ok && citarMark(c.p) || !!c.nw;
 }
 

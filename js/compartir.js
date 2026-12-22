@@ -17,10 +17,9 @@
 const SH_HIST = 6, SH_REVS = 40;   // versiones recordadas aquí · rev guardadas en el archivo
 const SH_MIME = 'application/json';
 const shId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(v) ? v : '';   // id de un archivo o permiso de Drive: solo eso llega a un data-on (un enlace ajeno no puede colar nada)
-const shOf = id => { const p = PJ.list.find(x => x.id === id); return p && p.sh || null; };   // id del archivo compartido del proyecto (o null)
 const shP = id => PJ.list.find(x => x.id === id && x.sh);
 const shOk = j => syOk(j) && j.kind === 'shared' && j.db && typeof j.db === 'object' && typeof j.pid === 'string' && /^[a-z0-9]+$/.test(j.pid);
-const shFile = n => `${String(n).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'Proyecto'} (GPapers).json`;   // nombre del archivo en Drive
+const shFile = n => `${pjSafe(n, 'Proyecto')} (GPapers).json`;   // nombre del archivo en Drive
 const shRev = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const shLink = fid => location.href.split('#')[0].split('?')[0] + '#gpshare=' + encodeURIComponent(fid);   // enlace de invitación
 const shDriveUrl = fid => 'https://drive.google.com/file/d/' + encodeURIComponent(fid) + '/view';
@@ -215,7 +214,7 @@ async function shOrphans() {
   ctxClose(); const d = $('#sh');
   const head = `<div class="dh"><h2>🧹 Archivos compartidos sin usar</h2><div class="dbtn"><button data-onclick="$('#sh').close()">Cerrar ✕</button></div></div>`;
   d.innerHTML = head + '<p class="empty">Un momento…</p>'; if (!d.open) d.showModal();
-  let L = [];
+  let L;
   try {
     const tok = await syToken(false), used = new Set(PJ.list.map(p => p.sh).filter(Boolean));
     const q = `mimeType='${SH_MIME}' and 'me' in owners and trashed=false`;   // con drive.file solo salen los que creó la app (o elegiste); «name contains» solo mira el principio de las palabras

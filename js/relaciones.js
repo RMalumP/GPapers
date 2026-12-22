@@ -44,7 +44,9 @@ function logChange(p, ...msgs) {
   msgs.filter(Boolean).forEach(s => p.history.push({t, s}));
   if (p.history.length > HMAX()) p.history.splice(0, p.history.length - HMAX());
 }
-const DIFF_F = {origYear: 'Año original', subtype: 'Designación', authorRole: 'Función del autor', userHandle: 'Usuario (@)', title: 'Título', alias: 'Título personalizado', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', url: 'URL', type: 'Tipo', accessed: 'Fecha de consulta', reading: 'Lectura', rating: 'Valoración', sortKey: 'Clave de orden', volume: 'Volumen', issue: 'Número', pages: 'Páginas', edition: 'Edición', publisher: 'Editorial', place: 'Lugar', pubDate: 'Fecha de publicación', thesisType: 'Tipo de trabajo', isbn: 'ISBN', issn: 'ISSN', series: 'Serie', seriesNumber: 'Número en la serie', institution: 'Institución', docNumber: 'Número de documento', conferenceName: 'Congreso', conferencePlace: 'Lugar del congreso', conferenceDates: 'Fechas del congreso', articleNum: 'Número de artículo', advisor: 'Director de la tesis', about: 'Obra reseñada o entrevistador', status: 'Estado de publicación', dateEnd: 'Último día del congreso', authorType: 'Tipo de autor', linkMode: 'Enlace en la cita'};
+// los campos que se apuntan en el historial, en este orden: con el nombre de FNAME (js/edicion.js), salvo los que aquí se dicen de otra forma
+const DIFF_F = Object.fromEntries('origYear subtype authorRole userHandle title alias year venue doi url type accessed reading rating sortKey volume issue pages edition publisher place pubDate thesisType isbn issn series seriesNumber institution docNumber conferenceName conferencePlace conferenceDates articleNum advisor about status dateEnd authorType linkMode'.split(' ')
+  .map(k => [k, {userHandle: 'Usuario (@)', title: 'Título', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', type: 'Tipo', reading: 'Lectura', rating: 'Valoración', pubDate: 'Fecha de publicación', status: 'Estado de publicación', dateEnd: 'Último día del congreso'}[k] || FNAME[k]]));
 function diffPaper(a, b) {   // a = versión guardada, b = borrador; solo guarda «antes → después» en campos cortos
   const out = [], show = (k, v) => shortTxt(k === 'reading' ? READ[v] : k === 'type' ? TYPES[v] : k === 'authorType' ? AUTH_T[v] : k === 'linkMode' ? LINK_MODES[v] : k === 'status' ? STATUS[v || ''] : v), same = k => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   for (const [k, n] of Object.entries(DIFF_F)) if (String(a[k] ?? '') !== String(b[k] ?? '')) out.push(`${n}: ${show(k, a[k])} → ${show(k, b[k])}`);
@@ -73,11 +75,14 @@ function syncRelated(before, p) {   // mantiene la relación simétrica: añade 
     if (!now.has(id) && has) { q.related = q.related.filter(x => x !== p.id); rmPrune(q); logChange(q, 'Relación quitada: ' + shortTxt(p.title)); } }
 }
 let RELT = 'rel';   // tipo de relación que se está añadiendo: rel (simétrica) o ref (este paper cita a…)
+function papFind(q, ok, max, cls, on) {   // buscador de papers para enlazar: q ya sin tildes, ok(p) dice si vale y on(p), qué hace su botón
+  return db.papers.filter(p => ok(p) && norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q)).slice(0, max)
+    .map(p => `<button class="${cls}" data-onclick="${on(p)}">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
+}
 function relSearch() {
   const q = norm($('#relQ').value.trim()); if (!q) { $('#relRes').innerHTML = ''; return; }
   const list = RELT === 'ref' ? D.refTo : D.related;
-  const L = db.papers.filter(p => p.id !== D.id && !list.includes(p.id) && norm([p.title, p.alias, p.year, ...p.authors].join(' ')).includes(q)).slice(0, 8);
-  $('#relRes').innerHTML = L.map(p => `<button class="relr" data-onclick="relAdd('${p.id}')">${esc(shortTxt(p.alias || p.title))} <small>${esc((p.authors[0] || '') + (p.year ? ' · ' + p.year : ''))}</small></button>`).join('') || '<small>Sin resultados.</small>';
+  $('#relRes').innerHTML = papFind(q, p => p.id !== D.id && !list.includes(p.id), 8, 'relr', p => `relAdd('${p.id}')`);
 }
 function relAdd(id) { (RELT === 'ref' ? D.refTo : D.related).push(id); drawD(); }
 function relDel(id) { D.related = D.related.filter(x => x !== id); drawD(); }
@@ -206,16 +211,13 @@ function toggleT(id) { const i = D.tagIds.indexOf(id); i < 0 ? D.tagIds.push(id)
 let CLOC = '';   // página o parte citada que se usa en la cita en el texto (no se guarda)
 const itHtml = k => STYLES[k].inText(D, ex(), CLOC).map((x, i) => `<div class="row" style="align-items:center"><small>${esc(x.k)}:</small> <span>${citeHtml(x.t)}</span><button data-onclick="copyIT('${k}',${i},0,this)">Copiar</button><button data-onclick="copyIT('${k}',${i},1,this)" title="Con cursiva, para pegar en Word o Docs">Copiar con formato</button></div>`).join('');
 function drawIT() { for (const k of Object.keys(STYLES)) { const e = $('#it_' + k); if (e) e.innerHTML = itHtml(k); } }
-async function copyIT(k, i, rich, b) {   // copia la cita en el texto (texto plano o con cursiva real)
-  const t = STYLES[k].inText(D, ex(), CLOC)[i].t, host = $('#dlg');
-  const ok = rich ? await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(t)}</p>`, citeTxt(t), host) : await clipText(citeTxt(t), host);
-  if (b) { const o = b.textContent; b.textContent = ok ? 'Copiado ✓' : 'No se pudo copiar'; setTimeout(() => b.textContent = o, 1400); }
-}
-async function copyC(k, rich, b) {   // copia la cita sin marcas (texto) o con cursiva real (formato)
-  const raw = citeRaw(k), host = $('#dlg');
-  const ok = rich ? await clipHtml(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), host) : await clipText(citeTxt(raw), host);
+const copyCite = (raw, rich, host) => rich ? copyRich(`<p style="font-family:'Times New Roman',serif;font-size:12pt">${citeHtml(raw)}</p>`, citeTxt(raw), host) : copyText(citeTxt(raw), host);   // sin marcas (texto) o con cursiva real (formato)
+async function copyCiteB(raw, rich, b) {   // desde un botón de la ficha, que dice si se ha copiado
+  const ok = await copyCite(raw, rich, $('#dlg'));
   if (b) { const t = b.textContent; b.textContent = ok ? 'Copiado ✓' : 'No se pudo copiar'; setTimeout(() => b.textContent = t, 1400); }
 }
+function copyIT(k, i, rich, b) { return copyCiteB(STYLES[k].inText(D, ex(), CLOC)[i].t, rich, b); }   // la cita en el texto
+function copyC(k, rich, b) { return copyCiteB(citeRaw(k), rich, b); }   // la referencia
 async function keyCopy(kind) {   // copia \cite{clave} o [@clave] y fija la clave (en la ficha y, si el paper ya existe, en la biblioteca)
   let k = String(D.key || '').trim(); if (k && !KEY_RX.test(k)) return say('La clave de cita solo admite letras sin tilde, números y _ : . + - (sin espacios).');
   if (k && keysUsed(D.id).has(k.toLowerCase())) return say(`Otro paper ya usa la clave «${k}».`);

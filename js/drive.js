@@ -27,8 +27,7 @@ const syNames = id => id === 'main' ? {snap: SY_CFG.file, legacy: SY_CFG.legacy,
   : {snap: `gpapers-p-${id}-snap.json`, legacy: null, d: `gpapers-p-${id}-d-`, img: `gpapers-p-${id}-img-`, pdf: `gpapers-p-${id}-pdf-`, key: ':' + id};
 const syPjOf = n => /^gpapers-p-([a-z0-9]+)-/.exec(n)?.[1] || (n !== SY_IDX ? 'main' : null);   // proyecto de un archivo de Drive
 const syS = v => JSON.stringify(v);
-const syNoHist = (k, v) => k === 'history' ? undefined : v, syPlainS = d => JSON.stringify(d, syNoHist);   // syPlainS(d) === syS(syPlain(d)), sin el paso de ida y vuelta
-const syPlain = d => JSON.parse(syPlainS(d));   // como en el JSON: sin el historial del día
+const syNoHist = (k, v) => k === 'history' ? undefined : v, syPlainS = d => JSON.stringify(d, syNoHist);   // el JSON, sin el historial del día
 /* Dentro de una vuelta las imágenes incrustadas no viajan enteras: cada una va como su huella ({kind: 'data', data: '@huella'}) y la imagen queda en SY.img.
    Así comparar, normalizar y fusionar no copian ni recorren megas de imágenes varias veces (con 300 imágenes, cada vuelta tardaba 1,5–2 s). Al poner el resultado
    en la app (syApply) o en una copia de trabajo, syUntok() las devuelve. En Drive nada cambia: allí siguen como {kind: 'data', ref: huella}. */
@@ -774,7 +773,7 @@ async function syWipe() {
 }
 document.addEventListener('visibilitychange', () => { if (!syAuto()) return;
   if (document.hidden) { if (SY.tm || dirty) syRun(false); } else if (Date.now() - (syP().last || 0) > 6e4) syRun(false); });   // al salir se sube lo pendiente; al volver se traen los cambios
-setInterval(() => { if (syAuto() && !document.hidden && syTokGet()) syRun(false); }, 5 * 60 * 1000);
+setInterval(() => { if (syAuto() && !document.hidden && syTokGet()) syRun(false); }, 5 * 60 * 1000);   // trae los cambios de los otros dispositivos
 addEventListener('online', () => { if (SY.st === 'srv') { SY.srvDown = 0; syRun(false); } });   // v0.40.87: vuelve la red: se prueba el servidor ya
-setInterval(() => { if (syOn() && !document.hidden && !SY.busy) syIcon(); }, 30000);   // «última vez hace X min» al día   // trae los cambios de los otros dispositivos
+setInterval(() => { if (syOn() && !document.hidden && !SY.busy) syIcon(); }, 30000);   // «última vez hace X min» al día
 document.addEventListener('close', e => { if (SY.wait && e.target.tagName === 'DIALOG') sySoon(300); }, true);

@@ -34,6 +34,13 @@ function rdMenu(S, a) {
   return `<div class="vwpoph"><span class="vwk"${rdPgT(S, a)}>${a.k === 'hl' ? '🖍 Subrayado' : a.k === 'ink' ? '✏ Trazo a mano' : RD_KIND[a.k]} · ${rdPg(S, a)}${lb ? ' · ' + esc(lb) : ''}</span>${cs}<button class="vwib" data-onclick="${rdOn(S, 'PopClose')}" aria-label="Cerrar">✕</button></div>
     ${a.t ? `<blockquote class="vwq">${esc(a.t.length > 400 ? a.t.slice(0, 400) + '…' : a.t)}</blockquote>` : ''}${cm}<div class="row vwpopb">${sty}${area}${cp}${ci}${nt}${del}</div>`;
 }
+function rdDrop(S, r, html) {   // menú desplegable dentro del visor (el de la aplicación queda debajo del visor); r: el botón que lo abre
+  const k = rdK(S); let m = $(`#${k}Menu`);
+  if (!m) { m = document.createElement('div'); m.id = k + 'Menu'; m.className = 'vwfloat vwmenu'; $('#' + k).append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }   // data-keep: abre un submenú
+  r ||= S.menuR = menuAnchor(`#${k}MoreB`);   // abierto desde Ctrl+K (sin pasar por ⋯), debajo de ⋯ y no en la esquina
+  m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
+  m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';   // los menús largos (⚙ Ajustes) se desplazan
+}
 /* La lista del panel: cada fila lleva a su sitio y, con la flecha, despliega el menú */
 function rdRow(S, a, P = rdPaper(S)) {   // lo que se lee en una fila: dónde, el texto, el comentario y cómo se citará
   const pk = S.pick, op = S.popS && S.pop === a.id, cut = (t, n) => esc(t.length > n ? t.slice(0, n) + '…' : t), ch = S === EP && epChTitle(a.p);

@@ -115,7 +115,7 @@ function rbCalls(refs, pages, upTo) {   // en qué páginas se cita cada referen
     refs.forEach(r => {
       const s = r.s.replace(/^\s*(\[\d+\]|\d+\.)\s*/, ''), sur = norm(s.split(/[,(]/)[0]).trim().split(/\s+/).pop()?.replace(/[^a-z'’-]/g, ''), y = (/\b(1[5-9]|20)\d{2}[a-z]?\b/.exec(s) || [])[0];
       if (!sur || sur.length < 3 || !y) return;
-      const rx = new RegExp(`\\b${sur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b[^.;()]{0,60}?\\(?\\s*${y}\\b`);
+      const rx = new RegExp(`\\b${rxEsc(sur)}\\b[^.;()]{0,60}?\\(?\\s*${y}\\b`);
       N.forEach((t, i) => { if (rx.test(t)) r.pg.push(i + 1); });
     });
   }
@@ -172,15 +172,15 @@ let RB_STOP = false;
 async function rbScanAll() {   // «Buscar en tus PDF»: la bibliografía de todos los PDF que este navegador tiene (las ya leídas no se releen)
   const L = []; for (const p of db.papers) for (const n of pdfsOf(p)) if (!isEpub(p[pdfF(n)].name)) L.push({p, n, key: pdfKey(p.id, n), pf: p[pdfF(n)]});
   if (!L.length) return say('Ningún paper tiene PDF.');
-  const E = await rbAll(); let done = 0, miss = 0, bad = 0, lib = null; RB_STOP = false;
+  const E = await rbAll(); let done = 0, miss = 0, bad = 0; RB_STOP = false;
   const todo = L.filter(x => E.get(x.key)?.name !== x.pf.name);
   for (const x of todo) {
     if (RB_STOP) break;
     toast(`Leyendo la bibliografía de tus PDF… ${done + miss + bad + 1} de ${todo.length}`, [{t: 'Parar', fn: () => { RB_STOP = true; }}], 60000);
-    const file = await pdfKept(x.key, x.pf.name).catch(() => null) || (x.pf.from && await pdfKept(x.pf.from, x.pf.name).catch(() => null)) || PDF_FILES.get(x.key);
+    const file = await pdfHere(x.key, x.pf);
     if (!file) { miss++; continue; }
     try {
-      lib ||= await vwLib(); const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), cMapUrl: vwUrl('cmaps/'), cMapPacked: true, standardFontDataUrl: vwUrl('standard_fonts/'), isEvalSupported: false, enableXfa: false}).promise;
+      const doc = await pdfDoc(file);
       try { const refs = await rbFromDoc(doc); if (refs.length) rbCalls(refs, await rbPagesOf(x.key, x.pf.name, doc), Math.min(...refs.map(r => r.i)));
         refs.forEach(r => { if (r.cp) r.pg = [...new Set([...(r.pg || []), ...r.cp])].sort((a, b) => a - b); });
         await rbPut({kind: 'paper', id: x.p.id, n: x.n}, x.pf.name, doc.fingerprints?.[0], refs); } finally { doc.destroy(); }
@@ -215,15 +215,7 @@ function rmissDraw() {
     + `<div class="row" style="margin-top:12px"><button style="margin-left:auto" data-onclick="$('#imp').close()">Cerrar</button></div>`;
 }
 function rmissAdd(i) { const g = RMISS[i]; if (g) rmRefAdd(g.d && !vxDoiIn(g.s) ? g.s + ' https://doi.org/' + g.d : g.s, [...g.by]); }
-async function rmRefAdd(s, from) {   // buscar una referencia escrita y añadirla: los papers de from quedan citándola
-  toast('Buscando la referencia en CrossRef…', [], 8000);
-  try {
-    const d = vxDoiIn(s), intro = `Desde la bibliografía de tus PDF: «${s.length > 220 ? s.slice(0, 220) + '…' : s}»`; let one = null;
-    if (d) { try { one = await fetchDoi(d); } catch (e) {} }
-    IMP = one ? {mode: 'prev', refs: impPrepare([one]), fromMany: from, intro} : {mode: 'pick', q: s.length > 120 ? s.slice(0, 120) + '…' : s, refs: impPrepare(await searchTitle(s.slice(0, 400))), fromMany: from, intro};
-    toast('Elige la referencia y pulsa «Importar».', [], 1500); impDraw(); if (!$('#imp').open) $('#imp').showModal();
-  } catch (e) { toast(e.message || 'No se pudo buscar la referencia.', [], 4500); }
-}
+function rmRefAdd(s, from) { return vxRefImp(s, 'Desde la bibliografía de tus PDF', {fromMany: from}); }   // buscar una referencia escrita y añadirla: los papers de from quedan citándola
 
 /* ---- Copia de las bibliografías en Google Drive (Configuración → Datos y Drive), en un archivo aparte de la carpeta oculta ---- */
 function relBibDriveSet(on) { setCfg('relBibDrive', !!on); if (on && syOn()) sySoon(500); }

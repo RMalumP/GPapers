@@ -3,7 +3,7 @@
    botón «atrás» del móvil y pantalla completa. ===== */
 /* ---- Más: descargar, ficha del paper, abrir con el navegador, dónde se guarda ---- */
 function vwMore(e) {
-  e.stopPropagation(); const r = VW.menuR = e.currentTarget.getBoundingClientRect(), paper = vwPaper(), P = paper && db.papers.find(p => p.id === paper.id), pf = vwHolders()[0];
+  e.stopPropagation(); const r = VW.menuR = e.currentTarget.getBoundingClientRect(), paper = vwPaper(), P = paper && db.papers.find(p => p.id === paper.id);
   vwMenu(r, `<button data-keep data-onclick="vwReadMenu()">📖 Modo de lectura <small class="vwsub">${esc(vwRdSum())} ›</small></button>${vfH('bm', `<button data-keep data-onclick="vwBmMenu()">🔖 Marcadores <small class="vwsub">${vwBms().length || 'ninguno'} ›</small></button>`)}<button data-keep data-onclick="vwCfgMenu()">⚙ Ajustes del visor <small class="vwsub">›</small></button>${vfOn('ink') || vfOn('p2') && p2Other() || vfOn('ocr') ? '<hr>' : ''}${vfH('ink', `<button data-onclick="lnInkMode()" title="Dibujar o escribir a mano sobre la página (con el dedo, el lápiz o el ratón)">${VW.mode === 'ink' ? '✓ ' : ''}✏ Lápiz</button>`)}${vfH('p2', p2MenuBtn())}${vfH('ocr', `<button data-keep data-onclick="vxOcrMenu()" title="Para PDF escaneados: sacar el texto de las páginas, sin internet">🔠 Reconocer el texto (OCR) <small class="vwsub">${VX.ocr.size ? VX.ocr.size + ' p. ' : ''}›</small></button>`)}<hr><button data-onclick="vwOut()">⬇ Descargar el PDF con las anotaciones</button>${vwAnns().length && vfOn('md') ? '<button data-onclick="vwMd()">⬇ Resumen de subrayados y comentarios (.md)</button>' : ''}
     ${vwCanShare() ? `<button data-onclick="vwOther(false)">📲 Abrir en otra app…</button>${vwAnns().length ? '<button data-onclick="vwOther(true)">📲 Abrir en otra app, con las anotaciones…</button>' : ''}` : ''}
     <button data-onclick="vwNative()">↗ Abrir con el visor del navegador</button>${vwAnns().length && !vwCanShare() ? '<button data-onclick="vwOther(true)">↗ Abrir con el visor del navegador, con las anotaciones</button>' : ''}
@@ -13,12 +13,7 @@ function vwMore(e) {
 }
 const menuAnchor = sel => { const r = $(sel)?.getBoundingClientRect(); return r && r.width ? {right: r.right, bottom: r.bottom} : {right: innerWidth - 8, bottom: 52}; };   // dónde sale un menú del visor si no hay botón que lo abra
 const menuOut = m => document.addEventListener('pointerdown', ev => { if (!m.hidden && !m.contains(ev.target)) m.hidden = true; }, true);   // pulsar fuera cierra el menú; se pone una vez, al crearlo, y sigue valiendo aunque antes se pulse dentro
-function vwMenu(r, html) {   // menú desplegable dentro del visor (el de la aplicación queda debajo del visor)
-  let m = $('#vwMenu'); if (!m) { m = document.createElement('div'); m.id = 'vwMenu'; m.className = 'vwfloat vwmenu'; $('#vw').append(m); m.addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.hasAttribute('data-keep')) setTimeout(() => m.hidden = true); }); menuOut(m); }   // data-keep: abre un submenú
-  r ||= VW.menuR = menuAnchor('#vwMoreB');   // abierto desde Ctrl+K (sin pasar por ⋯), debajo de ⋯ y no en la esquina
-  m.innerHTML = html; m.hidden = false; const w = m.offsetWidth; m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
-  m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 12)}px)`; m.style.overflow = 'auto';   // los menús largos (⚙ Ajustes) se desplazan
-}
+function vwMenu(r, html) { rdDrop(VW, r, html); }   // función y no constante: la paleta de órdenes la cambia un momento para leer los menús (js/visor-lectura.js)
 /* ---- Notas del paper al lado del PDF: el mismo editor de la ficha (#dlg), metido en el visor como panel.
    Ordenador y tablet: la mitad derecha (el PDF sigue a la izquierda y se puede leer y subrayar). Móvil: pantalla completa, con «📄 Ver el PDF» para ir y volver sin perder lo escrito. */
 const vwDocked = () => $('#dlg').open && $('#dlg').classList.contains('vwdock') && !$('#dlg').classList.contains('rpdock');   // rpdock: las notas en el panel derecho (js/panel.js), no en el visor
@@ -77,12 +72,11 @@ function vwMd() {   // resumen en Markdown
   const L = [...vwAnns()].sort((a, b) => a.p - b.p || vwTop(a) - vwTop(b)), name = new Proxy({}, {get: (_, c) => annColName(c)});
   const p = vwPaper(), head = p ? `# ${vwTitle()}\n\n${p.authors?.length ? p.authors.join('; ') + (p.year ? ` (${p.year})` : '') + '\n\n' : ''}` : `# ${vwTitle()}\n\n`;
   const md = head + L.map(a => `- **p. ${a.p + 1}** · ${annKind(a)} (${name[a.c] || a.c})${a.t ? `\n  > ${a.t.replace(/\n/g, ' ')}` : ''}${a.m ? `\n  ${a.m.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n';
-  download(md, (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - anotaciones.md', 'text/markdown');
+  download(md, fileName(vwTitle(), 80, 'anotaciones') + ' - anotaciones.md', 'text/markdown');
 }
 async function vwOut() {   // el PDF con las anotaciones dentro, para Acrobat, Foxit o enviarlo
   const pf = vwHolders()[0]; if (!VW.file || !pf) return; toast('Preparando el PDF con las anotaciones…', [], 2500);
-  try { const bytes = await vwPdfOut(VW.file, vwAnns()); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
-    a.download = pf.name.replace(/\.pdf$/i, '') + ' (anotado).pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  try { download(await vwPdfOut(VW.file, vwAnns()), pf.name.replace(/\.pdf$/i, '') + ' (anotado).pdf', 'application/pdf'); }
   catch (e) { say(e.message); }
 }
 

@@ -95,7 +95,7 @@ with sync_playwright() as pw:
     pg.evaluate("() => { $('#ex').close(); CLIP_OK = false; setView('cards'); }"); pg.evaluate("copyCardCite('p1', document.querySelector('#list [data-id=p1] .cpb'))"); pg.wait_for_timeout(50)
     eq('B13: la cita de la tarjeta', pg.evaluate("[document.querySelector('#list [data-id=p1] .cpb').textContent, $('#toast span').textContent]"), ['📋', 'No se pudo copiar.'])
     pg.evaluate("() => { openPaper('p1'); tabSet('cite'); }"); eq('B13: la cita en el editor', pg.evaluate("async () => { const b = $('#dlg .cbtns button'), r = []; await copyC(mainSty(), 0, b); r.push(b.textContent); CLIP_OK = true; b.textContent = 'Copiar'; await copyC(mainSty(), 1, b); return [...r, b.textContent] }"), ['No se pudo copiar', 'Copiado ✓'])
-    eq('B13: y las anotaciones', pg.evaluate("async () => { const a = await annCopy('x'); CLIP_OK = false; const z = await annCopy('x'); CLIP_OK = true; return [a, z] }"), [True, False]); pg.evaluate("$('#dlg').close()")
+    eq('B13: y las anotaciones', pg.evaluate("async () => { const a = await copyText('x'); CLIP_OK = false; const z = await copyText('x'); CLIP_OK = true; return [a, z] }"), [True, False]); pg.evaluate("$('#dlg').close()")
 
     # ---- C1
     pg.evaluate(SEED)

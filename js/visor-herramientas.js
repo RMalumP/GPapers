@@ -154,7 +154,7 @@ const vxIsRef = s => s.length > 25 && /\b(1[89]|20)\d{2}[a-z]?\b/.test(s);
 const vxDoiIn = s => { const m = /\b10\.\d{4,9}\/[^\s"<>]+/.exec(String(s).replace(/doi\.org\/\s+/gi, 'doi.org/')); return m ? normDoi(m[0].replace(/[.,;)\]]+$/, '')) : ''; };
 function vxRefHave(s) { return relMatch(s)?.p || null; }   // ¿ya está en la biblioteca? Mismo DOI o arXiv, o su título (con el autor y el año para estar seguros): js/relaciones-auto.js
 async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la referencia, con «Abrir» o «➕ Añadir a GPaper»
-  const p = VW.pages[t.i]; if (!p) return; let s = ''; try { s = await vxRefText(p, t); } catch (e) { return; }
+  const p = VW.pages[t.i]; if (!p) return; let s; try { s = await vxRefText(p, t); } catch (e) { return; }
   if (LN.t !== t || pp.hidden || !vxIsRef(s) || !vfOn('refadd')) return;
   const have = vxRefHave(s); VX.ref = {s, have: have?.id || null};
   pp.querySelector('.vwpopb')?.insertAdjacentHTML('beforeend', have
@@ -163,15 +163,19 @@ async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la re
   if (R) lnPlace(pp, R, $('#vw'));
 }
 function vxRefOpen() { const id = VX.ref?.have; lnClose(); if (id && db.papers.some(p => p.id === id)) openPaper(id); }
-async function vxRefAdd() {
-  const r = VX.ref; if (!r?.s) return; lnClose(); const X = lcX(), from = X.src?.kind === 'paper' ? X.src.id : null, d = vxDoiIn(r.s);
+const vxCut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
+async function vxRefImp(s, de, from) {   // busca una referencia escrita en CrossRef y abre «Importar» con ella (o con las que se le parecen). from: {from} o {fromMany}, los papers que la citan
   toast('Buscando la referencia en CrossRef…', [], 8000);
   try {
-    const intro = `Desde una cita del ${X.ep ? 'EPUB' : 'PDF'}: «${r.s.length > 220 ? r.s.slice(0, 220) + '…' : r.s}»`; let one = null;
+    const d = vxDoiIn(s), o = {...from, intro: `${de}: «${vxCut(s, 220)}»`}; let one = null;
     if (d) { try { one = await fetchDoi(d); } catch (e) {} }
-    IMP = one ? {mode: 'prev', refs: impPrepare([one]), from, intro} : {mode: 'pick', q: r.s.length > 120 ? r.s.slice(0, 120) + '…' : r.s, refs: impPrepare(await searchTitle(r.s.slice(0, 400))), from, intro};
+    IMP = one ? {mode: 'prev', refs: impPrepare([one]), ...o} : {mode: 'pick', q: vxCut(s, 120), refs: impPrepare(await searchTitle(s.slice(0, 400))), ...o};
     toast('Elige la referencia y pulsa «Importar».', [], 1500); impDraw(); if (!$('#imp').open) $('#imp').showModal();
   } catch (e) { toast(e.message || 'No se pudo buscar la referencia.', [], 4500); }
+}
+async function vxRefAdd() {
+  const r = VX.ref; if (!r?.s) return; lnClose(); const X = lcX();
+  await vxRefImp(r.s, `Desde una cita del ${X.ep ? 'EPUB' : 'PDF'}`, {from: X.src?.kind === 'paper' ? X.src.id : null});
 }
 function vxRefLink(ids) {   // tras importar desde una cita (o desde «Lo que te falta» de tus PDF): el paper que se lee «cita a» los nuevos (Relaciones)
   const F = [...new Set([IMP?.from, ...(IMP?.fromMany || [])].filter(Boolean))].map(id => db.papers.find(p => p.id === id)).filter(Boolean); if (!F.length || !ids.length) return 0;
@@ -243,8 +247,7 @@ async function vxAreaCopy(id) {
 }
 async function vxAreaPng(id) {
   const a = id ? vwAnns().find(x => x.id === id) : vxAreaOf(); if (!a) return;
-  try { const b = await vxBlob(await vxAreaCanvas(a)), u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u;
-    l.download = `${(vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60).trim() || 'figura')} - p. ${a.p + 1}.png`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+  try { download(await vxBlob(await vxAreaCanvas(a)), `${fileName(vwTitle(), 60, 'figura')} - p. ${a.p + 1}.png`, 'image/png'); }
   catch (e) { toast('No se pudo hacer la imagen: ' + e.message, [], 3500); }
 }
 async function vxAreaCover() {   // la zona como imagen del paper (copia reducida dentro del JSON, como «Incrustar» en la ficha)
@@ -355,7 +358,7 @@ function vxSh(sf, lf) {   // Schwartz y Hearst (2003): la forma larga más corta
   return lf.slice(lf.lastIndexOf(' ', l) + 1);
 }
 function vxAcrDef(A, pages) {   // [forma larga, página] buscando «forma larga (SIGLA)» y luego «SIGLA (forma larga)»
-  const base = A.replace(/s$/, ''), rxA = new RegExp(`\\(\\s*${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\s*[);,]`, 'g');
+  const base = A.replace(/s$/, ''), rxA = new RegExp(`\\(\\s*${rxEsc(base)}s?\\s*[);,]`, 'g');
   for (let i = 0; i < pages.length; i++) {
     const T = pages[i].replace(/-\n(?=\p{Ll})/gu, '').replace(/\s+/g, ' '); let m;
     rxA.lastIndex = 0;
@@ -363,7 +366,7 @@ function vxAcrDef(A, pages) {   // [forma larga, página] buscando «forma larga
       const pre = T.slice(Math.max(0, m.index - 160), m.index).trim().split(' '), n = Math.min(base.length + 5, base.length * 2), win = pre.slice(-n).join(' ');
       const lf = vxSh(base, win); if (lf && lf.length > base.length + 1 && lf.split(' ').length <= n) return [lf.replace(/^[^\p{L}\p{N}]+/u, ''), i];
     }
-    const rxB = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\s*\\(([^()]{4,120})\\)`, 'g');
+    const rxB = new RegExp(`\\b${rxEsc(base)}s?\\s*\\(([^()]{4,120})\\)`, 'g');
     while ((m = rxB.exec(T))) { const lf = vxSh(base, m[1].trim()); if (lf && lf.length > base.length + 1 && lf.length >= m[1].trim().length * .6) return [m[1].trim(), i]; }
   }
   return null;
@@ -373,7 +376,7 @@ async function vxAcr() {
   getSelection().removeAllRanges(); $('#vwSel').hidden = true;
   const pp = vxPop('vxAcrPop'); pp.innerHTML = `<div class="vwpoph"><span class="vwk">🔤 ${esc(A)}</span><button class="vwib" data-onclick="vxPopClose('vxAcrPop')" aria-label="Cerrar">✕</button></div><p class="empty">Buscando dónde se define…</p>`; pp.hidden = false; lnPlace(pp, R, $('#vw'));
   const gen = VW.gen, pages = []; for (let i = 0; i < VW.pages.length; i++) { pages.push(await vxPageStr(i)); if (gen !== VW.gen) return; if (i % 10 === 9) await vxSleep(); }
-  const d = vxAcrDef(A, pages), n = pages.reduce((s, t) => s + (t.match(new RegExp(`\\b${A.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g')) || []).length, 0);
+  const d = vxAcrDef(A, pages), n = pages.reduce((s, t) => s + (t.match(new RegExp(`\\b${rxEsc(A)}\\b`, 'g')) || []).length, 0);
   if (pp.hidden) return; VX.acr = {A, d};
   pp.innerHTML = `<div class="vwpoph"><span class="vwk">🔤 ${esc(A)}${n ? ` · sale ${n} ${n === 1 ? 'vez' : 'veces'}` : ''}</span><button class="vwib" data-onclick="vxPopClose('vxAcrPop')" aria-label="Cerrar">✕</button></div>
     ${d ? `<p class="vxacrd"><b>${esc(d[0])}</b></p><small class="vxacrp">Definida en la página ${d[1] + 1}</small><div class="row vwpopb"><button class="pri" data-onclick="vxAcrGo()">➜ Ir allí</button><button data-onclick="vxAcrCopy()">📋 Copiar</button></div>`
@@ -382,7 +385,7 @@ async function vxAcr() {
 }
 function vxAcrFind(q) { const a = VX.acr; vxPopClose('vxAcrPop'); if (!a) return; if (LN.findQ !== norm(q || a.A)) { lnPush(); LN.findQ = norm(q || a.A); } vwFindToggle(true); $('#vwQ').value = q || a.A; vwFind(1); }
 function vxAcrGo() { const a = VX.acr; if (!a?.d) return; vxAcrFind(a.d[0].split(' ').slice(0, 6).join(' ')); }
-async function vxAcrCopy() { const a = VX.acr; if (!a?.d) return; copyOk(await clipText(`${a.A}: ${a.d[0]}`, $('#vw')), 'Copiado.', 1200); }
+async function vxAcrCopy() { const a = VX.acr; if (!a?.d) return; copyOk(await copyText(`${a.A}: ${a.d[0]}`, $('#vw')), 'Copiado.', 1200); }
 function vxPop(id) { let pp = $('#' + id); if (pp) return pp; pp = document.createElement('div'); pp.id = id; pp.className = 'vwfloat vwpop lnpop'; pp.hidden = true; $('#vw').append(pp); return pp; }
 function vxPopClose(id) { const pp = $('#' + id); if (pp) pp.hidden = true; }
 document.addEventListener('pointerdown', e => { const pp = $('#vxAcrPop'); if (pp && !pp.hidden && !pp.contains(e.target) && !e.target.closest?.('#vwSel')) pp.hidden = true; }, true);
@@ -525,7 +528,7 @@ async function vxOcrPage(i, wk) {
 }
 async function vxOcrRun(which) {   // which: número de página o 'all' (las que no tienen texto)
   if (VX.ocrBusy) return toast('Ya estoy reconociendo el texto.', [], 1800); if (!VW.doc) return;
-  const gen = VW.gen; VX.ocrBusy = true; VX.ocrStop = false; let done = 0, skip = 0;
+  const gen = VW.gen; VX.ocrBusy = true; VX.ocrStop = false; let done = 0;
   const bar = m => toast(m, [{t: '✕ Parar', fn: () => { VX.ocrStop = true; }}], 0);
   try {
     VX.ocrLog = m => { if (m.status === 'loading language traineddata' || m.status === 'loading tesseract core') bar(`Preparando el reconocimiento (la primera vez descarga unos 9 MB)… ${Math.round((m.progress || 0) * 100)} %`); };
@@ -533,7 +536,7 @@ async function vxOcrRun(which) {   // which: número de página o 'all' (las que
     const L = which === 'all' ? VW.pages.map(p => p.i) : [which];
     for (const i of L) {
       if (gen !== VW.gen || VX.ocrStop) break;
-      if (which === 'all') { const p = VW.pages[i]; if (VX.ocr.has(i) || (await vxLines(p)).length) { skip++; continue; } }
+      if (which === 'all') { const p = VW.pages[i]; if (VX.ocr.has(i) || (await vxLines(p)).length) continue; }
       bar(`Reconociendo el texto de la página ${i + 1}${L.length > 1 ? ` (${L.indexOf(i) + 1} de ${L.length})` : ''}…`);
       const w = await vxOcrPage(i, wk); if (gen !== VW.gen) break;
       VX.ocr.set(i, w); VX.lines.delete(i); VX.cols.delete(i); VX.raw.delete(i); VX.figs = null; VW.find.txt.delete(i); vxOcrLayer(VW.pages[i]); done++;
@@ -568,7 +571,7 @@ function vxAnkiTxt(P, L, ep) {
 }
 function vxAnki() {
   const {L} = vwExpList(), t = vxAnkiTxt(vwPaper(), L, false); if (!t) return toast('No hay subrayados con texto ni comentarios que pasar a Anki.', [], 3000);
-  download(t, (vwTitle().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim() || 'anotaciones') + ' - Anki.txt', 'text/plain');
+  download(t, fileName(vwTitle(), 80, 'anotaciones') + ' - Anki.txt', 'text/plain');
   toast(`${t.split('\n').length - 4} tarjetas para Anki. En Anki: Archivo → Importar y elige el archivo.`, [], 4500);
 }
 

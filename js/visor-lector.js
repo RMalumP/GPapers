@@ -101,7 +101,7 @@ function lcAuthYearRef(L, ay) {   // la entrada de la bibliografía con ese prim
 }
 async function lcHoverAt(x, y, force) {
   lcReset(); const c = $('#lcCard'); if (!force && c && !c.hidden && c.matches(':hover')) return;
-  let s = '', go = null, R = null, lbl = '';
+  let s, go, R, lbl;
   const ct = lcCiteAt(x, y); if (ct) { const k = 'C' + ct.p.i + ':' + Math.round(ct.c.x0) + ':' + Math.round(ct.c.y0); if (LC.key === k && c && !c.hidden) { clearTimeout(LC.xT); return; } return lcCiteCard(ct); }   // v0.42: las citas ya encontradas (también los volados)
   const h = lnAt(x, y);
   if (h?.l.dest) {
@@ -313,7 +313,7 @@ const LC_WEB = [['sch', '🎓 Google Académico', q => 'https://scholar.google.c
 const lcQ = s => s.replace(/^\s*(\[\d+\]|\(\d+\)|\d+[.)]?)\s+/, '').replace(/https?:\/\/\S+/g, ' ').replace(/\[(erratum|submitted)[^\]]*\]/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 function lcWebHtml(fn) { return LC_WEB.map(([k, n]) => `<button data-onclick="${fn}('${k}')">${n}</button>`).join(''); }
 function lcWebOpen(s, k) { if (!s) return; const d = vxDoiIn(s), f = LC_WEB.find(x => x[0] === k); if (k === 'doi' && d) return window.open('https://doi.org/' + d, '_blank', 'noopener'); if (f) window.open(f[2](lcQ(s)), '_blank', 'noopener'); }
-async function lcCopy(s) { if (!s) return; copyOk(await clipText(lcQ(s), lcHost()), 'Referencia copiada.'); }
+async function lcCopy(s) { if (!s) return; copyOk(await copyText(lcQ(s), lcHost()), 'Referencia copiada.'); }
 function lcCardWeb(k) { const s = LC.cur?.s; if (k === 'copy') lcCopy(s); else lcWebOpen(s, k); }
 function lcRefWeb(e, k) {   // el menú 🔎 de una fila de la pestaña Referencias
   const r = lcX().bib?.[k]; if (!r) return; LC.webK = k; const d = vxDoiIn(r.s);

@@ -12,7 +12,7 @@ const STOPW = new Set(('para sobre entre desde hasta hacia contra ante bajo tras
 const TEX_C = {'\\': '\\textbackslash{}', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}'};
 const texBal = s => { let d = 0; for (const c of s) { if (c === '{') d++; else if (c === '}' && --d < 0) return false; } return !d; };   // llaves bien emparejadas: se respetan (protegen mayúsculas)
 const texEsc = s => { s = String(s); return s.replace(texBal(s) ? /[\\~^&%$#_]/g : /[\\~^&%$#_{}]/g, c => TEX_C[c] || '\\' + c); };   // una llave suelta o una barra invertida rompían el archivo .bib
-const bibSuf = n => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(97 + (n - 1) % 26) + s; return s; };   // a…z, aa, ab… (antes, la 27.ª clave repetida salía con «{»)
+const bibSuf = n => n ? abcLetters(n - 1) : '';   // a…z, aa, ab… (antes, la 27.ª clave repetida salía con «{»)
 const bibName = (p, x) => { x = x.trim(); if (isEnt(x, p.authorType, p.auKind)) return `{${texEsc(x)}}`; const a = parse([x])[0]; return texEsc(a.s ? `${a.l}, ${a.s}, ${a.g}` : x); };   // entidades entre llaves
 /* ---- Clave de cita fija: ver js/lista.js (keyFix, keysFix) ---- */
 const bibBase = p => { const au = p.authorType === 'sin_autor' ? [] : p.authors;

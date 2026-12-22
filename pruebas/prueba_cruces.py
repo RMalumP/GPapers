@@ -63,12 +63,12 @@ with sync_playwright() as pw:
     # ---- etiquetas, cita y clave de la ficha
     seed(); ev("db.tags.push({id: 'tz', name: 'Zeta', color: '#3366cc'}); rpPick('a1')"); edit(); ev("put(D, 'general', 'Mías'); rpGo('info'); rpShow(); rpTagEd(true); rpTagT('tz')"); ev("commit()")
     eq('etiqueta puesta en la ficha con el editor abierto: quedan las dos cosas', ev(f"[{P}.tagIds.includes('tz'), {P}.general, {P}.modified > '2021']"), [True, 'Mías', True])
-    seed(); ev("rpPick('a1'); window.CT0 = clipText; window.CH0 = clipHtml; clipText = async () => false; clipHtml = async () => false")
+    seed(); ev("rpPick('a1'); window.CT0 = copyText; window.CH0 = copyRich; copyText = async () => false; copyRich = async () => false")
     for k in ('cite', 'key'):
         ev(f"rpCopy('{k}')"); eq(f'ficha, copiar {k}: si falla, no dice «copiada»', ev("[document.body.textContent.includes('No se pudo copiar.'), /copiada[.:]/.test($('#toast')?.textContent || '')]"), [True, False])
-    ev("clipText = CT0; clipHtml = CH0; localStorage.setItem('gp-vw-sz', JSON.stringify({[pdfKey('a1', 3)]: {n: 30}}))"); ev(f"{P}.pdf3.page = 12; rpDraw(true)")
+    ev("copyText = CT0; copyRich = CH0; localStorage.setItem('gp-vw-sz', JSON.stringify({[pdfKey('a1', 3)]: {n: 30}}))"); ev(f"{P}.pdf3.page = 12; rpDraw(true)")
     eq('tercer PDF en la ficha: por dónde vas y «Seguir»', ev("(t => [t.includes('p. 12 de 30'), t.includes('Seguir')])($('#rpIn .rpdcs').textContent)"), [True, True])
-    eq('cita de la tarjeta en otro estilo: la función compartida sigue bien', ev("(async () => { let r; const o = clipHtml; clipHtml = async (h, t) => (r = t, true); await copyCardCite('a1', null, 'ieee'); clipHtml = o; return r === citeTxt(cite(db.papers.find(p => p.id === 'a1'), {...ex(), style: 'ieee'})); })()"), True)
+    eq('cita de la tarjeta en otro estilo: la función compartida sigue bien', ev("(async () => { let r; const o = copyRich; copyRich = async (h, t) => (r = t, true); await copyCardCite('a1', null, 'ieee'); copyRich = o; return r === citeTxt(cite(db.papers.find(p => p.id === 'a1'), {...ex(), style: 'ieee'})); })()"), True)
     # ---- el PDF en una pestaña nueva: el tercero y la página
     seed(); ev("window.URLS = []; window.OP0 = window.open; window.open = u => (URLS.push(JSON.parse(new URL(u, 'https://x.y/').searchParams.get('vw'))), true); 0"); ev("(async () => { VW.pgNext = 7; await vwTabOpen({kind: 'paper', id: 'a1', n: 3}, new File(['x'], 'c.pdf')); })()")
     u = ev("URLS[0]"); q = ctx.new_page(); lee = lambda o: (q.goto('file://' + str(folder / 'index.html') + '?vw=' + quote(json.dumps(o))), q.evaluate("[VW_TAB.n, VW_TAB.pg, VW_TAB.app]"))[1]

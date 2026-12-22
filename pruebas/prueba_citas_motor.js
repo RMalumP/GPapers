@@ -3,8 +3,8 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const dir = path.resolve(process.argv[2] || '.'), rd = f => fs.readFileSync(path.join(dir, 'js', f), 'utf8');
 const ctx = vm.createContext({console, setTimeout}), all = fs.readdirSync(path.join(dir, 'js')).filter(f => f.endsWith('.js')).map(rd).join('\n');
-const isRef = /^const vxIsRef = .*$/m.exec(all)[0], N0 = /^const noAcc .*$/m.exec(all)[0], N1 = /^const norm .*$/m.exec(all)[0];
-vm.runInContext(`${N0}\n${N1}\n${isRef}\n${rd('visor-citas.js')}\n;globalThis.E = {lcBibRead, lcCitesRead, lcPageOff, lcWho, lcWhoLbl, lcSecIn, lcSecStrip, lcSecRaw, lcAcc, lcNumsIn};`, ctx);
+const isRef = /^const vxIsRef = .*$/m.exec(all)[0], N0 = /^const noAcc .*$/m.exec(all)[0], N1 = /^const norm .*$/m.exec(all)[0], N2 = /^const rxEsc .*$/m.exec(all)[0];
+vm.runInContext(`${N0}\n${N1}\n${N2}\n${isRef}\n${rd('visor-citas.js')}\n;globalThis.E = {lcBibRead, lcCitesRead, lcPageOff, lcWho, lcWhoLbl, lcSecIn, lcSecStrip, lcSecRaw, lcAcc, lcNumsIn};`, ctx);
 const E = ctx.E; let n = 0, fail = 0;
 const eq = (name, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fail++; console.log('FALLA', name, '\n  got :', g, '\n  want:', w); } };
 
