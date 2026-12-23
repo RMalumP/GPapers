@@ -84,12 +84,15 @@ async function bkTake(why, force, id = PJ.cur) {   // la copia se hace del estad
   const k = uid(); L.unshift({at: new Date().toISOString(), why, n, size, h, k}); L.length = Math.min(L.length, size > 3e6 ? 4 : BK_MAX);
   await bkPutList(id, L, [[k, {v: 1, json}, imgs]]);
 }
-const bkDaily = async () => { const L = await bkList(); if (!L.length || Date.now() - Date.parse(L[0].at) > 864e5) await bkTake('Automática'); };
+const bkDaily = async () => { if (TAB.passive) return; const L = await bkList(); if (!L.length || Date.now() - Date.parse(L[0].at) > 864e5) await bkTake('Automática'); };
+/* con la app abierta días seguidos (instalada, o una pestaña que no se cierra), la copia del día se hace al volver a ella o, si está a la vista, cada hora */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && BOOTED) bkDaily(); });
+setInterval(() => { if (!document.hidden && BOOTED) { bkDaily(); retrDaily(); } }, 36e5);
 const bkFmt = c => new Date(c.at).toLocaleString(uiLoc(), {dateStyle: 'medium', timeStyle: 'short'});
 async function bkOpen() {
   ctxClose(); const L = await bkList(), kb = x => x < 1024 ? x + ' B' : x < 1048576 ? Math.round(x / 1024) + ' KB' : (x / 1048576).toFixed(1) + ' MB';
   $('#bk').innerHTML = `<div class="dh"><h2>Copias de seguridad · ${esc(pjCur().name)}</h2><div class="dbtn"><button data-onclick="$('#bk').close()">Cerrar ✕</button></div></div>
-    <p class="empty">Se guarda una copia al abrir la aplicación cada día (las últimas ${BK_MAX}) y antes de restaurar o de sustituirlo todo por lo de Drive. Solo están en este navegador y se borran con el proyecto. Restaurar sustituye papers, notas, secciones, etiquetas y papelera de este proyecto (los ajustes no cambian) y se puede deshacer.</p>
+    <p class="empty">Se guarda una copia cada día que usas la aplicación (las últimas ${BK_MAX}) y antes de restaurar o de sustituirlo todo por lo de Drive. Solo están en este navegador y se borran con el proyecto. Restaurar sustituye papers, notas, secciones, etiquetas y papelera de este proyecto (los ajustes no cambian) y se puede deshacer.</p>
     ${L.length ? L.map((c, i) => `<div class="irow"><span><b>${esc(bkFmt(c))}</b><br><small>${esc(c.why)} · ${nPap(c.n)} · ${kb(c.size)}</small></span><span class="row" style="margin-left:auto;flex-wrap:nowrap"><button class="sm" data-onclick="bkRestore(${i})">Restaurar</button><button class="sm" data-onclick="bkDownload(${i})" title="Descargar esta copia como JSON">⬇</button><button class="sm x" data-onclick="bkDelete(${i})" title="Borrar esta copia">✕</button></span></div>`).join('') : '<p class="empty">Todavía no hay copias.</p>'}
     <div class="row" style="margin-top:12px"><button class="pri" data-onclick="bkNow()">Crear copia ahora</button></div>`;
   if (!$('#bk').open) $('#bk').showModal();
@@ -159,7 +162,7 @@ async function pjLoad(id, text, file, h) {   // abre un proyecto: su copia de tr
   if (PJ.left && PJ.left !== id) { const l = PJ.left; setTimeout(() => syStoredSoon(l), 50); } PJ.left = null;
   if (!await loadText(JSON.stringify(d), text != null ? file : r && typeof r.path === 'string' ? r.path : null, true))
     await loadText(JSON.stringify({version: 1, sections: [], tags: [], papers: [], trash: [], settings: db.settings}), null, true);
-  handle = h || null; if (text == null) { dirty = !!(r && r.dirty); try { if (FSA) handle = await idb('readonly', st => st.get('h:' + id)) || null; } catch (e) {} }
+  handle = h || null; FM_ASK = false; if (text == null) { dirty = !!(r && r.dirty); try { if (FSA) handle = await idb('readonly', st => st.get('h:' + id)) || null; } catch (e) {} }
   if (auto) { try { auto = !!handle && await handle.requestPermission({mode: 'readwrite'}) === 'granted'; } catch (e) { auto = false; } }   // el autoguardado sigue en el archivo de este proyecto
   if (!syOn()) $('#auto').checked = auto;
   if (h) rememberHandle(); hdr();
@@ -200,7 +203,7 @@ async function pjOpenFile(text, name, h) {   // un archivo JSON se abre como pro
   if (id !== PJ.cur) await pjLeave();
   if (!id) { id = uid(); PJ.list.push({id, name: pjUnique(pjNameFor(name)), created: new Date().toISOString()}); }
   else if (ex) pjCur().name = pjUnique(pjNameFor(name), id);
-  await pjLoad(id, JSON.stringify(d), name, h);
+  await pjLoad(id, JSON.stringify(d), name, h); if (h) await fmSet(h, text);
   return true;
 }
 async function pjRename(v) {   // el nombre se escribe en la cabecera; el archivo JSON pasa a llamarse igual

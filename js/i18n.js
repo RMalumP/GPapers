@@ -101,7 +101,7 @@ function i18nTree(root) {
   for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? i18nText(n) : i18nAttrs(n);
 }
 const I18N_CSS = `body.fdoc::after{content:"Drop the PDF or EPUB onto a paper to link it, or elsewhere for the «PDFs to cite» tray"}
-body.fdrop::after{content:"Drop here to import (.bib, .ris, .txt, CSL-JSON) or open a project (.json)"}
+body.fdrop::after{content:"Drop here to import (.bib, .ris, .nbib, .enw, .csv, .txt, CSL-JSON) or open a project (.json)"}
 html.mv #mvHdrRow>button[data-onclick="save(false)"]::after{content:"Save"}
 html.mv #mvNav [data-mv=cfg] .mvl::after,html.mv #mvNav #mvIb:not([hidden])~[data-mv=cfg] .mvl::after{content:"Settings"}
 @media (max-width:339px){html.mv #mvNav [data-mv=cfg] .mvl::after{content:"Settings"}}

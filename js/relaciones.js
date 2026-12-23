@@ -35,7 +35,7 @@ async function trashEmpty() { if (!await askOk('¿Vaciar la papelera? Los papers
 function setView(v) { db.settings.view = v; foldSnap(); dirty = true; touch(); render(); }   // la vista se recuerda en el JSON sin crear pasos de deshacer
 
 /* ===== Historial de cambios y relaciones ===== */
-const shortTxt = v => { v = String(v ?? '').replace(/\s+/g, ' ').trim(); return !v ? '—' : v.length > 60 ? v.slice(0, 57) + '…' : v; };
+const shortTxt = (v, n = 60) => { v = String(v ?? '').replace(/\s+/g, ' ').trim(); return !v ? '—' : v.length > n ? v.slice(0, n - 3) + '…' : v; };
 const HMAX = () => 50;   // el historial no se guarda en el JSON: solo vive en memoria durante el día
 const dbJSON = () => JSON.stringify(db, (k, v) => k === 'history' ? undefined : v, db.settings.jsonPretty ? 2 : undefined);   // en el JSON solo queda la fecha de creación (created); compacto salvo que se pida con sangría (v40: ~35 % más pequeño y más rápido)
 const isToday = t => new Date(t).toDateString() === new Date().toDateString();

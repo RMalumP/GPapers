@@ -16,7 +16,7 @@ const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(3
 const pfx = pj => !pj || pj === 'main' ? 'gpapers-' : `gpapers-p-${pj}-`;
 const snapName = pj => !pj || pj === 'main' ? 'gpapers-snap.json' : `gpapers-p-${pj}-snap.json`;
 const normDoi = s => String(s || '').trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').trim().toLowerCase();
-const normTit = s => String(s || '').replace(/<[^>]+>/g, '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normTit = s => String(s || '').replace(/<[^>]+>/g, '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 /* ---- Datos de un DOI (cualquier agencia) en CSL-JSON, con doi.org; arXiv y PubMed también ---- */
@@ -40,11 +40,17 @@ function cslUne(pag, doi) {
 }
 /* Busca por título en CrossRef (para lo que no trae DOI, como los resultados de Google Scholar) */
 async function doiDeTitulo(titulo, autor, anio) {
-  const q = new URLSearchParams({'query.bibliographic': [titulo, autor, anio].filter(Boolean).join(' '), rows: '3', select: 'DOI,title,issued'});
+  const q = new URLSearchParams({'query.bibliographic': [titulo, autor, anio].filter(Boolean).join(' '), rows: '5', select: 'DOI,title,issued,author,type'});
   const r = await fetch('https://api.crossref.org/works?' + q); if (!r.ok) return '';
-  const t = normTit(titulo), L = (await r.json()).message?.items || [];
-  const it = L.find(x => { const u = normTit(x.title?.[0]); return u && (u === t || (u.length > 20 && (u.startsWith(t) || t.startsWith(u)))); });
-  return it ? normDoi(it.DOI) : '';
+  const t = normTit(titulo), ap = normTit(String(autor || '').split(',')[0]), L = (await r.json()).message?.items || [];
+  /* Que el título sea igual no basta («Introducción», «Editorial», una reseña que se llama como el libro): si se sabe el autor o el año, tienen que casar; si no, solo un título largo y sin otro igual */
+  const casa = x => { const u = normTit(x.title?.[0]), A = (x.author || []).map(a => normTit(a.family || a.name)).filter(Boolean), y = x.issued?.['date-parts']?.[0]?.[0];
+    if (!u) return false; const ref = !ap && t.length > u.length + 10 && u.length > 25 && t.includes(u) && A.some(a => t.includes(a));   // lo seleccionado es la referencia entera
+    if (!(u === t || (u.length > 20 && t.length > 20 && (u.startsWith(t) || t.startsWith(u))) || ref)) return false;
+    if (ap && A.length && !A.some(a => a === ap || a.endsWith(' ' + ap) || ap.endsWith(' ' + a))) return false; if (+anio && y && Math.abs(+anio - y) > 1) return false;
+    return ap && A.length ? true : u.length > 20; };
+  const ok = L.filter(casa), pre = x => x.type === 'posted-content', art = ok.filter(x => !pre(x)), C = art.length ? art : ok;   // el artículo, antes que su preprint
+  return C.length === 1 || C.length && ap ? normDoi(C[0].DOI) : '';
 }
 /* Texto corto para mostrar una referencia: «García, López y Pérez (2021)» */
 function cslAutores(c) {

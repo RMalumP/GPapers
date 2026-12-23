@@ -88,11 +88,11 @@ async function gcDaily() {   // una vez al día (antes, la limpieza de imágenes
 const rememberHandle = () => idb('readwrite', st => st.put(handle, 'h:' + PJ.cur)).catch(() => {});   // el archivo de cada proyecto
 /* Ajustes sencillos de settings (y de settings.export) al leer un archivo: 'b' sí/no (de serie no), 't' sí/no (de serie sí),
    o la lista de valores permitidos (de serie, el primero). Los que necesitan más (listas, plantillas, tipos y estilos propios) van aparte, en validate. */
-const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
+const SET_SPEC = [['uiMode', ['full', 'simple']], ['showProgress', 'b'], ['retrMes', 'b'], ['webBtn', 'b'], ['citeTop', 'b'], ['docBtns', ['top', 'side', 'both', 'none']],
   ['showWebs', 'b'], ['hideInstall', 'b'], ['hideInfo', 'b'], ['showRev', 'b'], ['showStats', 'b'], ['rlLog', 'b'], ['citeOnlyMain', 'b'], ['aliasInMore', 'b'], ['pdfDrive', 'b'], ['pdfVis', 'b'],
-  ['showInbox', 't'], ['citePg', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
+  ['showInbox', 't'], ['ocrIn', 't'], ['citePg', 't'], ['pdfTab', ['tab', 'app']], ['annAuto', 'b'], ['annFmt', ['txt', 'md', 'cite']], ['bibDrive', 'b'], ['relPdf', ['ask', 'auto', 'off']], ['relBibDrive', 'b'],
   ['inboxPos', ['bottom', 'top']], ['rpPrev', ['top', 'bottom', 'off']], ['inboxBtn', 'b'], ['fmtOpen', 'b'], ['ntagsInTags', 'b'], ['sbSwHide', 'b'], ['stickyBar', 't'], ['sbTreePos', ['top', 'bottom']], ['view', ['cards', 'grid', 'table', 'list']], ['trashDays', TRASH_OPT]];
-const EX_SPEC = [['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']],
+const EX_SPEC = [['exTags', 'b'], ['exAbs', 'b'], ['exNts', 'b'], ['lang', ['es', 'en']], ['dateFmt', ['long', 'dmy', 'iso']], ['abbrList', 't'], ['numFmt', ['auto', 'dot', 'br', 'par']],
   ...STY_OPT.map(x => [x.k, typeof x.t === 'string' ? x.t : Object.keys(x.t)])];   // y los detalles de cada estilo (js/citas.js)
 function setFix(o, spec) { for (const [k, t] of spec) o[k] = t === 'b' ? !!o[k] : t === 't' ? o[k] !== false : t.includes(o[k]) ? o[k] : t[0]; }
 function validate(d) {
@@ -166,7 +166,7 @@ function validate(d) {
   return d;
 }
 const pickFile = (acc = '.json') => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = acc;
-  i.onchange = () => i.files[0] ? i.files[0].text().then(text => res({path: i.files[0].name, text})) : res(null); i.click(); });
+  i.onchange = () => i.files[0] ? fileText(i.files[0]).then(text => res({path: i.files[0].name, text})) : res(null); i.click(); });
 async function loadText(text, name, quiet) {   // text: el JSON, o el objeto ya leído
   try { db = validate(typeof text === 'string' ? JSON.parse(text) : text); DB_REV++; clearTimeout(tRec); tRec = 0; path = name; dirty = false; F.tags.clear(); F.exTags.clear(); F.secs.clear(); SEL.clear(); UNDO.length = 0; REDO.length = 0; lastSnap = snapDb(); fmtPinned = db.settings.fmtOpen; applySettings(); render(); sessionSoon(); return true; }
   catch (e) { if (!quiet) say('Archivo no válido (se mantienen los datos actuales): ' + e.message); return false; }
@@ -189,12 +189,29 @@ function download(data, name, type) { const u = URL.createObjectURL(new Blob([da
 const fileName = (s, max, alt) => s.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, max).trim() || alt;   // un título como nombre de archivo, sin lo que no vale en Windows
 /* CSV para hojas de cálculo: con BOM (tildes en Excel) y «;» donde el decimal es la coma. Lo que Excel tomaría por una fórmula lleva un apóstrofo delante. */
 const csvText = (rows, sep = (1.5).toLocaleString().includes(',') ? ';' : ',') => '\ufeff' + rows.map(r => r.map(v => { let s = String(v ?? '').replace(/\r\n?/g, '\n'); if (/^[=+\-@\t]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";,\n\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(sep)).join('\r\n') + '\r\n';
-async function save(asNew) {
+/* ¿Ha cambiado el archivo fuera de GPaper (otro ordenador con OneDrive o Dropbox, otro programa)? De cada proyecto se recuerda cómo quedó su archivo al leerlo o escribirlo
+   (fecha, tamaño y huella del texto). Si al guardar ya no es el mismo, no se pisa: se pregunta. Una fecha nueva con el mismo texto (lo hacen los programas de copia) no cuenta. */
+const fmK = () => 'gp-fm-' + PJ.cur, fmGet = () => { try { return JSON.parse(localStorage.getItem(fmK())) || null; } catch (e) { return null; } };
+async function fmSet(h, text) { try { if (!h?.getFile) return; const pj = PJ.cur, f = await h.getFile(); if (pj === PJ.cur) localStorage.setItem(fmK(), JSON.stringify({n: h.name, t: f.lastModified, s: f.size, h: syHash(text)})); } catch (e) {} }
+async function fmOut(h) {   // el texto del archivo si lo ha cambiado otro; null si sigue como se dejó (o no se sabe)
+  const o = fmGet(); if (!o || !h?.getFile || o.n !== h.name) return null; let f; try { f = await h.getFile(); } catch (e) { return null; }
+  if (f.lastModified === o.t && f.size === o.s) return null; const t = await f.text().catch(() => null); return t == null || !t.trim() || syHash(t) === o.h ? null : t;
+}
+let FM_ASK = false;   // ya se ha avisado: el autoguardado espera
+async function fmMerge() {   // junta el archivo con lo de aquí, sin perder nada de ninguno, y lo guarda
+  try { const t = await (await handle.getFile()).text(), d = JSON.parse(t); bkTake('Antes de combinar con el archivo'); const m = JSON.parse(syNormS(syMerge(JSON.parse(syNormS(structuredClone(db))), JSON.parse(syNormS(d)), null)));
+    syApply(m); await fmSet(handle, t); FM_ASK = false; await save(false); toast('Combinado con lo que había en el archivo.', [{t: 'Deshacer', fn: undo}], 6000); }
+  catch (e) { say('No se pudo combinar con el archivo: ' + e.message); }
+}
+function fmForce() { FM_ASK = false; try { localStorage.removeItem(fmK()); } catch (e) {} return save(false); }
+function fmWarn(a) { if (a && FM_ASK) return; FM_ASK = true; toast(`«${handle.name}» ha cambiado fuera de GPaper (otro ordenador u otro programa) y no se ha guardado encima. Tus cambios siguen aquí.`, [{t: 'Combinar los dos', fn: fmMerge}, {t: 'Guardar encima', fn: fmForce}], 0); }
+async function save(asNew, a) {   // a: lo llama el autoguardado
   const text = dbJSON(), rev = DB_REV;
   try {
     if (FSA && handle && !asNew && handle.queryPermission && await handle.queryPermission({mode: 'readwrite'}) !== 'granted' && await handle.requestPermission({mode: 'readwrite'}) !== 'granted') handle = null;   // enlace recuperado de la sesión anterior: pide permiso o elige archivo
     if (FSA) { if (!handle || asNew) { handle = await showSaveFilePicker({suggestedName: pjFile(pjCur().name), types: JSON_T}); rememberHandle(); path = handle.name; }   // el archivo se llama como el proyecto
-      await writeTo(handle, text); }
+      else if (await fmOut(handle) != null) return fmWarn(a);
+      await writeTo(handle, text); FM_ASK = false; await fmSet(handle, text); }
     else { path = pjFile(pjCur().name); download(text, path, 'application/json'); }
     if (DB_REV === rev) dirty = false;   // un cambio hecho mientras se escribía el archivo no está en él: sigue pendiente
     else if (auto && handle) { clearTimeout(timer); timer = setTimeout(saveAuto, 1000); }
@@ -210,7 +227,7 @@ async function saveAuto() {
     if (!AUTO_WARN) { AUTO_WARN = true; toast(`El autoguardado está en pausa: el navegador ha retirado el permiso para escribir en «${handle.name}».`, [{t: 'Dar permiso', fn: () => { AUTO_WARN = false; save(false); }}], 0); }
     return;
   }
-  AUTO_WARN = false; return save(false);
+  AUTO_WARN = false; return save(false, true);
 }
 async function setAuto(c) {
   if (syOn()) {   // con Google Drive conectado la casilla manda sobre los dos: Drive y, si hay archivo con permiso, también el archivo

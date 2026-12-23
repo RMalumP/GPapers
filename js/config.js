@@ -144,6 +144,7 @@ function cfgBodies() {
     + cChk(c.aliasInMore, "setCfg('aliasInMore', this.checked)", 'En «Datos», esconder el «Título personalizado» vacío en modo Sencillo', 'Si no, sale siempre bajo el título; si tiene texto, se ve igualmente.'))
     + cfgBlk('rpn', 'Panel derecho', sel('Vista previa del PDF en el panel «▥ Ficha»', 'El panel de la derecha (botón ▥, arriba a la derecha junto a «Archivo») enseña los datos del paper elegido y la primera página de su PDF. Solo en el ordenador.', 'rpPrevSet(this.value)', [['top', 'Arriba'], ['bottom', 'Abajo'], ['off', 'No mostrar']], rpPrevPos()))
     + cfgBlk('inbox', 'PDF por citar', cChk(c.showInbox !== false, 'setShowInbox(this.checked)', 'Mostrar la sección «PDF por citar» en la página principal')
+      + cChk(c.ocrIn !== false, "setCfg('ocrIn', this.checked)", 'Leer también los PDF escaneados', 'Si un PDF no tiene texto, se reconoce el de su primera página para sacar el título, el autor y el DOI. Se hace en este dispositivo; la primera vez se descargan unos 9 MB.')
     + sel('Dónde', '', "setCfg('inboxPos', this.value); inboxDraw()", [['bottom', 'Debajo de la lista'], ['top', 'Encima de la lista']], c.inboxPos === 'top' ? 'top' : 'bottom')
     + cChk(c.inboxBtn, "setCfg('inboxBtn', this.checked); inboxDraw()", 'Mostrarla solo al pulsar 🗃️ en la cabecera', 'El botón 🗃️ aparece cuando hay PDF por citar.')),
     rd: cfgBlk('vwf', 'Visor de PDF y EPUB', vfCfgHtml())
@@ -176,6 +177,7 @@ function cfgBodies() {
     + (mdEnVieja() ? ci(`<div class="row cfgact"><button data-onclick="$('#cfg').close();mdLlevar()">📦 Llevar mis datos a gpaper.es</button><small>Copia a gpaper.es lo que GPaper guarda en este navegador (proyectos, PDF guardados, copias y ajustes). Aquí no se borra nada.</small></div>`) : '')
     + ci(`<div class="row cfgact"><button data-onclick="bvRestore()">🧪 Recuperar el proyecto de prueba</button><small>Si borraste «Mi proyecto Prueba», con los papers de ejemplo, lo vuelve a crear y lo abre.</small></div>`)
     + ci(`<div class="row cfgact"><button data-onclick="retrCheck()">⚠ Comprobar retractados</button><small>Envía a OpenAlex los DOI de los papers de este proyecto y marca los que la revista retiró.</small></div>`)
+    + cChk(c.retrMes, 'retrMesSet(this.checked)', 'Comprobar los retractados una vez al mes', 'Envía a OpenAlex, sin tu nombre ni tus notas, los DOI de los papers de este proyecto. Solo avisa si encuentra alguno nuevo.')
     + ci(`<div class="row cfgact"><button data-onclick="mfPub()">📰 Buscar preprints ya publicados</button><small>Pregunta a CrossRef, por el DOI o el título, si tus preprints tienen ya versión publicada, y ofrece sus datos.</small></div>`)
     + sel('Días en la papelera', 'Los papers eliminados se borran definitivamente al pasar estos días.', 'trashDaysSet(this.value)', TRASH_OPT.map(n => [n, n + ' días']), trashDays())
     + cChk(c.jsonPretty, "setCfg('jsonPretty', this.checked)", 'Guardar el archivo JSON con sangría', 'Más fácil de leer a mano, pero más grande y algo más lento.'))};

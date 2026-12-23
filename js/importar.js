@@ -22,12 +22,19 @@ function absNoteAdd(p, abs, kw = []) {   // una sola nota por paper (marcada con
   if (n) { const c = absFill(n.content, abs, kw); if (c === n.content) return false; n.content = c; return true; }
   p.notes.push({id: uid(), sectionId: p.sectionIds?.find(i => db.sections.some(s => s.id === i)) || '', content: absFill(tplAbs(), abs, kw), tpl: 't_abs'}); return true;
 }
-const normTitle = s => norm(cleanText(s)).replace(/[^a-z0-9]+/g, ' ').trim();
+const normTitle = s => norm(cleanText(s)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();   // en cualquier alfabeto (antes, un título en chino o en ruso quedaba vacío y contaba como igual a otro)
 /* LaTeX → texto: los acentos y las letras, con la misma tabla que la extensión de VS Code (typst/vscode/extension.js, «acentos»); además, las órdenes de formato (\emph{x} → x) y los espacios */
 const TEX_AC = {"'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307', c: '\u0327', v: '\u030c', u: '\u0306', H: '\u030b', k: '\u0328', r: '\u030a'};
 const TEX_LT = {ss: 'ß', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', l: 'ł', L: 'Ł', i: 'i', j: 'j'};
 const TEX_SG = {textbackslash: '\u0001', textasciitilde: '\u0002', textasciicircum: '^'};
-const untex = s => s.replace(/\\(textbackslash|textasciitilde|textasciicircum)(?![A-Za-z])\s*(?:\{\})?/g, (_, x) => TEX_SG[x])
+/* Símbolos de LaTeX que no son letras con tilde: guiones, comillas, puntos suspensivos y lo que va entre $…$ (griego, subíndices…) */
+const TEX_SY = {ldots: '…', dots: '…', textellipsis: '…', textendash: '–', textemdash: '—', textquotedblleft: '“', textquotedblright: '”', textquoteleft: '‘', textquoteright: '’', guillemotleft: '«', guillemotright: '»', textregistered: '®', textcopyright: '©', copyright: '©', texttrademark: '™', textdegree: '°', degree: '°', textmu: 'µ', texteuro: '€', euro: '€', pounds: '£', textperiodcentered: '·', textbullet: '•', textexclamdown: '¡', textquestiondown: '¿',
+  times: '×', pm: '±', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', approx: '≈', sim: '~', to: '→', rightarrow: '→', leftarrow: '←', infty: '∞', cdot: '·', circ: '°', partial: '∂', nabla: '∇', ell: 'ℓ',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'};
+const texSym = s => s.replace(/(?<!\\)\$([^$]+?)(?<!\\)\$/g, (m, x) => /[\\^_]/.test(x) || /^\s*[A-Za-z]\s*$/.test(x) ? x.replace(/(?<!\\)[_^]\s*(?:\{([^{}]*)\}|(\w))/g, '$1$2') : m)   // «H$_2$O» → «H2O», como lo da CrossRef; «$5 y $10» se queda
+  .replace(/\\([A-Za-z]+)(?![A-Za-z])\s?(?:\{\})?/g, (m, x) => Object.hasOwn(TEX_SY, x) ? TEX_SY[x] + (/^(l?dots|textendash|textemdash)$/.test(x) && /\s$/.test(m) ? ' ' : '') : m).replace(/``/g, '“').replace(/(?<!\\)''/g, '”');
+const untex = s => texSym(s).replace(/\\(textbackslash|textasciitilde|textasciicircum)(?![A-Za-z])\s*(?:\{\})?/g, (_, x) => TEX_SG[x])
   .replace(/\\(['`^"~=.])\s*(?:\{\s*(\\[ij](?![A-Za-z])|[A-Za-z])\s*\}|(\\[ij](?![A-Za-z])|[A-Za-z]))|\\([cvuHkr])(?:\s*\{\s*([A-Za-z])\s*\}|\s+([A-Za-z]))/g, (_, a, x, y, b, z, w) => ((x || y || z || w).replace('\\', '') + TEX_AC[a || b]).normalize('NFC'))
   .replace(/\\(ss|ae|AE|oe|OE|aa|AA|o|O|l|L|i|j)(?![A-Za-z])(?:\{\}|\s)?/g, (_, x) => TEX_LT[x])
   .replace(/\\(?:emph|text(?:it|bf|sc|sl|rm|sf|tt|up|md|normal|superscript|subscript)?|mbox|math(?:rm|it|bf|sf|cal|bb)|ensuremath|underline|em|it|bf|sc|sl|rm|sf|tt|itshape|bfseries|scshape)(?![A-Za-z])\s*/g, '')
@@ -35,9 +42,9 @@ const untex = s => s.replace(/\\(textbackslash|textasciitilde|textasciicircum)(?
   .replace(/[{}]/g, '').replace(/\u0001/g, '\\').replace(/\u0002/g, '~').replace(/\s+/g, ' ').trim();
 const untexUrl = s => s.replace(/\\url(?![A-Za-z])\s*/g, '').replace(/\\(?:textasciitilde(?![A-Za-z])|~)\s*(?:\{\})?/g, '~').replace(/\\([&%$#_])/g, '$1').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();   // en un enlace o un DOI, «~» y «--» son parte de la dirección
 const fixAuthor = a => { a = a.trim(); if (/,.*,/.test(a)) { const n = parse([a])[0]; if (n.s) return nameInv(a); } if (a.includes(',')) return a.replace(/\s*,\s*/, ', '); if (isOrg(a)) return a; const j = /^(\S+\s.*\S)\s+(jr\.?|sr\.?|iii|iv)$/i.exec(a); if (j) return `${fixAuthor(j[1])}, ${j[2]}`; const w = a.split(/\s+/); return w.length > 1 ? `${w.at(-1)}, ${w.slice(0, -1).join(' ')}` : a; };   // → «Apellido, Nombre»
-const BIBT = {unpublished: 'preprint', review: 'resena', suppperiodical: 'articulo', periodical: 'magacin', thesis: 'tesis', article: 'articulo', book: 'libro', incollection: 'capitulo', inbook: 'capitulo', inproceedings: 'congreso', conference: 'congreso', proceedings: 'congreso', phdthesis: 'tesis', mastersthesis: 'tesis', techreport: 'informe', report: 'informe', standard: 'norma', patent: 'patente', dataset: 'dataset', software: 'software', legislation: 'legislacion', jurisdiction: 'jurisprudencia', movie: 'audiovisual', video: 'audiovisual', music: 'audio', audio: 'audio', misc: 'web', online: 'web', electronic: 'web'};
-const RIST = {RPRT: 'informe', STAND: 'norma', PAT: 'patente', MAP: 'mapa', DATA: 'dataset', COMP: 'software', DBASE: 'basedatos', VIDEO: 'audiovisual', MPCT: 'audiovisual', ADVS: 'audiovisual', SOUND: 'audio', MUSIC: 'audio', PCOMM: 'personal', SLIDE: 'presentacion', DICT: 'diccionario', ENCYC: 'diccionario', STAT: 'legislacion', BILL: 'legislacion', LEGAL: 'legislacion', CASE: 'jurisprudencia', NEWS: 'prensa', MGZN: 'magacin', UNPB: 'preprint', INPR: 'articulo', EJOUR: 'articulo', EBOOK: 'libro', EDBOOK: 'libro', ECHAP: 'capitulo', BLOG: 'blog', JOUR: 'articulo', BOOK: 'libro', CHAP: 'capitulo', CONF: 'congreso', CPAPER: 'congreso', THES: 'tesis', ELEC: 'web', WEB: 'web'};
-const CRT = {'posted-content': 'preprint', dataset: 'dataset', report: 'informe', 'report-component': 'informe', 'report-series': 'informe', standard: 'norma', 'journal-article': 'articulo', book: 'libro', monograph: 'libro', 'edited-book': 'libro', 'book-chapter': 'capitulo', 'reference-entry': 'capitulo', 'proceedings-article': 'congreso', dissertation: 'tesis'};
+const BIBT = {collection: 'libro', mvbook: 'libro', mvcollection: 'libro', bookinbook: 'capitulo', suppbook: 'capitulo', suppcollection: 'capitulo', booklet: 'libro', manual: 'libro', reference: 'libro', mvreference: 'libro', inreference: 'diccionario', mvproceedings: 'congreso', manuscript: 'preprint', preprint: 'preprint', letter: 'personal', artwork: 'audiovisual', image: 'audiovisual', performance: 'audiovisual', film: 'audiovisual', podcast: 'audio', newspaper: 'prensa', newsarticle: 'prensa', magazine: 'magacin', map: 'mapa', legal: 'legislacion', bill: 'legislacion', statute: 'legislacion', legmaterial: 'legislacion', webpage: 'web', www: 'web', blog: 'blog', presentation: 'presentacion', slides: 'presentacion', poster: 'presentacion', unpublished: 'preprint', review: 'resena', suppperiodical: 'articulo', periodical: 'magacin', thesis: 'tesis', article: 'articulo', book: 'libro', incollection: 'capitulo', inbook: 'capitulo', inproceedings: 'congreso', conference: 'congreso', proceedings: 'congreso', phdthesis: 'tesis', mastersthesis: 'tesis', techreport: 'informe', report: 'informe', standard: 'norma', patent: 'patente', dataset: 'dataset', software: 'software', legislation: 'legislacion', jurisdiction: 'jurisprudencia', movie: 'audiovisual', video: 'audiovisual', music: 'audio', audio: 'audio', misc: 'web', online: 'web', electronic: 'web'};
+const RIST = {GOVDOC: 'informe', GRANT: 'informe', MANSCPT: 'preprint', SER: 'libro', CTLG: 'libro', ANCIENT: 'libro', CLSWK: 'libro', PAMP: 'libro', ART: 'audiovisual', CHART: 'audiovisual', FIGURE: 'audiovisual', MULTI: 'audiovisual', PODCST: 'audio', HEAR: 'legislacion', UNBILL: 'legislacion', AGGR: 'dataset', ICOMM: 'personal', INTV: 'entrevista', ABST: 'articulo', JFULL: 'articulo', RPRT: 'informe', STAND: 'norma', PAT: 'patente', MAP: 'mapa', DATA: 'dataset', COMP: 'software', DBASE: 'basedatos', VIDEO: 'audiovisual', MPCT: 'audiovisual', ADVS: 'audiovisual', SOUND: 'audio', MUSIC: 'audio', PCOMM: 'personal', SLIDE: 'presentacion', DICT: 'diccionario', ENCYC: 'diccionario', STAT: 'legislacion', BILL: 'legislacion', LEGAL: 'legislacion', CASE: 'jurisprudencia', NEWS: 'prensa', MGZN: 'magacin', UNPB: 'preprint', INPR: 'articulo', EJOUR: 'articulo', EBOOK: 'libro', EDBOOK: 'libro', ECHAP: 'capitulo', BLOG: 'blog', JOUR: 'articulo', BOOK: 'libro', CHAP: 'capitulo', CONF: 'congreso', CPAPER: 'congreso', THES: 'tesis', ELEC: 'web', WEB: 'web'};
+const CRT = {'reference-book': 'libro', 'book-set': 'libro', 'book-series': 'libro', proceedings: 'libro', 'proceedings-series': 'libro', 'book-part': 'capitulo', 'book-section': 'capitulo', 'book-track': 'capitulo', 'standard-series': 'norma', journal: 'articulo', 'journal-volume': 'articulo', 'journal-issue': 'articulo', 'peer-review': 'resena', database: 'basedatos', component: 'dataset', grant: 'informe', 'posted-content': 'preprint', dataset: 'dataset', report: 'informe', 'report-component': 'informe', 'report-series': 'informe', standard: 'norma', 'journal-article': 'articulo', book: 'libro', monograph: 'libro', 'edited-book': 'libro', 'book-chapter': 'capitulo', 'reference-entry': 'capitulo', 'proceedings-article': 'congreso', dissertation: 'tesis'};
 const P2_F = ['isbn', 'issn', 'series', 'seriesNumber', 'institution', 'docNumber', 'conferenceName', 'conferencePlace', 'conferenceDates'];
 const P3_F = ['subtype', 'authorRole', 'userHandle', 'abbr', 'ecli', 'articleNum', 'advisor', 'about', 'status', 'dateEnd'];   // F3d–F3e · abreviatura y ECLI (Derecho)
 const IMP_F = ['volume', 'issue', 'pages', 'publisher', 'place', 'edition', 'pubDate', 'origYear', 'thesisType', ...P2_F, ...P3_F, 'editors', 'translators', 'authorType', 'auKind', 'accessed'];   // campos que traen los importadores además de los básicos
@@ -58,28 +65,82 @@ const refFields = (ty, o) => {   // deja solo los campos que el tipo usa (FLD_T)
   for (const k of IMP_F) if (o[k] != null && o[k] !== '' && (!FLD_T[k] || shows(k, ty))) r[k] = o[k];
   return r; };
 
-function bibBody(t, i) {   // i = posición tras la llave de apertura; devuelve [contenido, posición siguiente]
-  let d = 1, j = i;
-  for (; j < t.length && d > 0; j++) { if (t[j] === '{') d++; else if (t[j] === '}') d--; }
-  return [t.slice(i, j - 1), j];
+function bibBody(t, i, cl = '}') {   // i = posición tras la llave (o el paréntesis) de apertura; devuelve [contenido, posición siguiente, ¿estaba cerrado?]
+  let d = cl === '}' ? 1 : 0, j = i;
+  for (; j < t.length; j++) { if (cl === ')' && !d && t[j] === ')') return [t.slice(i, j), j + 1, true]; if (t[j] === '{') d++; else if (t[j] === '}' && !--d && cl === '}') return [t.slice(i, j), j + 1, true]; }
+  return [t.slice(i), j, false];
+}
+/* Una entrada mal escrita (una llave de más o de menos) no se lleva por delante a las siguientes: se corta donde empieza otra, se salva lo que se
+   pueda y queda marcada con su motivo (r.why). Lo que no se puede leer sale como «No legible», con su texto (r.raw), en vez de desaparecer. */
+const BIB_HEAD = /(?:^|\n)[ \t]*@[A-Za-z]+\s*[{(]\s*[^\s,{}()="]+\s*,/g;   // así empieza una entrada: «@article{clave,» a principio de línea
+const BIB_FIELD = /(?:\n[ \t]*,?|[}\"][ \t]*,)[ \t]*[A-Za-z][\w-]*[ \t]*=[ \t]*["{\w]/;       // y así un campo
+const badRef = (raw, why) => ({key: '', title: '', year: '', venue: '', doi: '', url: '', type: 'articulo', authors: [], ...refFields('articulo', {}), raw: String(raw).replace(/\s+/g, ' ').trim().slice(0, 300), why});
+const BAD_BRACE = 'Le falta o le sobra una llave: revísala', BAD_READ = 'No se ha podido leer';
+function bibSplit(t) {   // el texto → [{type, body, bad}], una por entrada
+  const out = [], re = /@([A-Za-z]\w*)\s*([{(])/g; let m;
+  while ((m = re.exec(t))) {
+    const from = re.lastIndex, type = m[1].toLowerCase(), cl = m[2] === '(' ? ')' : '}';
+    if (cl === ')' && !/^\s*(?:[^\s,(){}="]+\s*,|\w+\s*=|["{])/.test(t.slice(from, from + 200))) continue;   // «@algo (texto)» fuera de una entrada
+    let [body, next, ok] = bibBody(t, from, cl), bad = !ok;
+    BIB_HEAD.lastIndex = 0; const cut = BIB_HEAD.exec(body); if (cut) { body = body.slice(0, cut.index); next = from + cut.index; bad = true; }
+    if (!bad && type !== 'comment') { const rest = /^\s*,\s*[A-Za-z][\w-]*\s*=\s*["{\w]/.test(t.slice(next, next + 200));   // se cerró antes de tiempo: detrás siguen sus campos
+      if (rest) { BIB_HEAD.lastIndex = next; const h = BIB_HEAD.exec(t), end = h ? h.index : t.length, tail = t.slice(next, end); body += tail.replace(/[})]\s*$/, ''); next = end; bad = true; } }
+    re.lastIndex = next; out.push({type, body, bad});
+  }
+  return out;
+}
+function bibFields(body, k, S, mal) {   // los campos de una entrada, desde la posición k; S: las abreviaturas (@string); mal: a la entrada le falta o le sobra una llave
+  const f = {}; let bad = false;
+  const one = () => {   // un trozo del valor: {…}, "…", una abreviatura o un número
+    if (body[k] === '{') { const [v, n, ok] = bibBody(body, k + 1); if (ok && !(mal && BIB_FIELD.test(v))) { k = n; return v; }
+      bad = true; const e = BIB_FIELD.exec(v), end = e ? e.index : v.length, x = v.slice(0, end).replace(/[},\s]+$/, ''); k += 1 + end; return x + '}'.repeat(Math.max(0, x.split('{').length - x.split('}').length)); }   // sin cerrar: hasta el campo siguiente
+    if (body[k] === '"') { let d = 0, j = k + 1; for (; j < body.length; j++) { if (body[j] === '{') d++; else if (body[j] === '}') d--; else if (body[j] === '"' && d <= 0) break; } const v = body.slice(k + 1, j); k = j + 1; return v; }
+    const m = /[^,#\n]*/y; m.lastIndex = k; const v = m.exec(body)[0].trim(); k = m.lastIndex; return S.get(v.toLowerCase()) ?? v;
+  };
+  while (k < body.length) {
+    const nm = /[\s,]*([\w-]+)\s*=\s*/y; nm.lastIndex = k; const mm = nm.exec(body);
+    if (!mm) { const e = BIB_FIELD.exec(body.slice(k)); if (/^[\s,}]*$/.test(body.slice(k))) break; bad = true; if (!e) break; k += e.index + 1; continue; }   // algo raro en medio: se sigue en el campo siguiente
+    k = nm.lastIndex; let v = one(); for (let h; (h = /\s*#\s*/y, h.lastIndex = k, h.exec(body)) && h.lastIndex > k;) { k = h.lastIndex; v += one(); }   // «abreviatura # " y más"»
+    const n = mm[1].toLowerCase(); if (!(n in f) || !f[n]) f[n] = v;
+  }
+  return [f, bad];
+}
+const bibNames = v => {   // los autores van separados por «and» (fuera de llaves). Sin ningún «and»: por «;», o por comas si está claro que son varias personas
+  v = String(v || ''); const L = []; let d = 0, a = 0;
+  for (let i = 0; i < v.length; i++) { if (v[i] === '{') d++; else if (v[i] === '}') d--; else if (!d && /\s/.test(v[i])) { const m = /^\s+and(?=\s)/i.exec(v.slice(i, i + 12)); if (m) { L.push(v.slice(a, i)); i += m[0].length - 1; a = i + 1; } } }
+  L.push(v.slice(a)); const N = L.map(x => x.trim()).filter(x => x && !/^others$/i.test(x));
+  if (N.length !== 1 || /[{}]/.test(N[0])) return N;
+  const S = N[0].split(/\s*;\s*/).filter(Boolean); if (S.length > 1) return S;
+  const C = N[0].split(/\s*,\s*/).filter(Boolean), van = x => /^\p{Lu}[\p{L}'’-]+(?:\s[\p{L}'’-]+){0,3}\s\p{Lu}{1,3}$/u.exec(x);
+  if (C.length > 1 && C.every(van)) return C.map(x => { const i = x.lastIndexOf(' '); return `${x.slice(0, i)}, ${[...x.slice(i + 1)].join('. ')}.`; });   // «García A, López B»
+  return C.length > 2 && C.every(x => /^\p{Lu}\S*(?:\s+\S+)+$/u.test(x)) ? C : N;   // «Juan García, Ana López, Luis Ruiz»
+};
+const BIB_IN = {inproceedings: 'booktitle', incollection: 'booktitle', inbook: 'booktitle', conference: 'booktitle', suppbook: 'booktitle', suppcollection: 'booktitle', bookinbook: 'booktitle', inreference: 'booktitle', article: 'journal'};
+function bibHeredar(E) {   // «crossref» (y «xdata»): lo que le falta a una entrada, de la que nombra
+  const K = new Map(E.filter(e => e.key).map(e => [e.key.toLowerCase(), e])), no = new Set(['title', 'subtitle', 'titleaddon', 'author', 'doi', 'url', 'abstract', 'keywords', 'note', 'annote', 'pages', 'crossref', 'xdata', 'shorttitle', 'shorthand', 'entrysubtype', 'type', 'eprint']), seen = new Set();
+  const go = e => { if (seen.has(e)) return; seen.add(e);
+    for (const k of [...String(e.f.xdata || '').split(','), e.f.crossref || '']) { const q = K.get(k.trim().toLowerCase()); if (!q || q === e) continue; go(q); const x = q.type === 'xdata';
+      const bt = BIB_IN[e.type]; if (!x && bt && !e.f[bt] && !(bt === 'journal' && e.f.journaltitle)) { const t = q.f.booktitle || [q.f.title, q.f.subtitle].filter(Boolean).join(': ') || q.f.journal || q.f.journaltitle; if (t) e.f[bt] = t; }
+      for (const [n, v] of Object.entries(q.f)) if (v && !e.f[n] && (x || !no.has(n))) e.f[n] = v; } };
+  E.forEach(go);
 }
 function parseBib(t) {   // recorrido propio: las expresiones regulares fallan con llaves anidadas
-  const out = [], re = /@(\w+)\s*\{/g; let m;
-  while ((m = re.exec(t))) {
-    const [body, next] = bibBody(t, re.lastIndex); re.lastIndex = next;
-    const type = m[1].toLowerCase(), f = {}; let k = body.indexOf(',') + 1;
-    if (['comment', 'preamble', 'string'].includes(type) || !k) continue;
-    while (k < body.length) {
-      const nm = /\s*,?\s*([\w-]+)\s*=\s*/y; nm.lastIndex = k; const mm = nm.exec(body); if (!mm) break;
-      k = nm.lastIndex; let v;
-      if (body[k] === '{') [v, k] = bibBody(body, k + 1);
-      else if (body[k] === '"') { let d = 0, j = k + 1; for (; j < body.length; j++) { if (body[j] === '{') d++; else if (body[j] === '}') d--; else if (body[j] === '"' && d === 0) break; } v = body.slice(k + 1, j); k = j + 1; }
-      else { const e = body.indexOf(',', k), end = e < 0 ? body.length : e; v = body.slice(k, end).trim(); k = end; }
-      f[mm[1].toLowerCase()] = v;
-    }
+  const out = [], S = new Map(), E = [];
+  for (const {type, body, bad} of bibSplit(t)) {
+    if (type === 'comment' || type === 'preamble') continue;
+    if (type === 'string') { const [f] = bibFields(body, 0, S); for (const [k, v] of Object.entries(f)) S.set(k, v); continue; }
+    const c = body.indexOf(','), e = body.indexOf('='), k = c >= 0 && (e < 0 || c < e) ? c + 1 : 0;   // sin clave: «@article{title = …»
+    if (!k && e < 0) { if (Object.hasOwn(BIBT, type)) E.push({type, key: '', f: null, body}); continue; }
+    const [f, b2] = bibFields(body, k, S, bad); E.push({type, key: k ? body.slice(0, k - 1).trim() : '', f, body, bad: bad || b2});
+  }
+  bibHeredar(E.filter(e => e.f));
+  for (const {type, key: bkey, f, body, bad} of E) {
+    if (type === 'xdata') continue;
+    if (!f || !Object.keys(f).length) { out.push(badRef(body, BAD_READ)); continue; }
+    if (!f.journal && f.journaltitle && f.journalsubtitle) f.journal = f.journaltitle + ': ' + f.journalsubtitle; if (f.booktitle && f.booksubtitle) f.booktitle += ': ' + f.booksubtitle;
     const g = key => untex(f[key] || ''), pick = (...ks) => ks.map(g).find(Boolean) || '', how = g('howpublished'), sub = g('entrysubtype').toLowerCase(), ty0 = BIBT[type] || 'articulo',
       ty = Object.hasOwn(TYPES, sub) ? sub : ty0 === 'articulo' && sub === 'magazine' ? 'magacin' : ty0 === 'articulo' && RXIV.test(g('journal')) ? 'preprint' : ty0 === 'articulo' && sub === 'newspaper' ? 'prensa' : ty0 === 'articulo' && /^review$/.test(sub) ? 'resena' : ty0 === 'articulo' && /^interview$/.test(sub) ? 'entrevista' : ty0 === 'web' && (sub === 'blog' || /^blog$/i.test(how.trim())) ? 'blog' : /^(web|preprint)$/.test(ty0) && (f.eprint || f.archiveprefix || /^10\.48550\//.test(normDoi(f.doi || ''))) ? 'preprint' : ty0 === 'preprint' && !/arxiv|rxiv|ssrn|preprint/i.test(how + g('publisher') + g('note') + g('url')) ? 'web' : ty0;   // F3b: prensa = @article + entrysubtype newspaper/magazine; blog = @online/@misc + entrysubtype blog
-    const names = v => (v || '').split(/\s+and\s+/i).map(a => a.trim()).filter(a => a && !/^others$/i.test(a));
+    const names = bibNames, join2 = (a, b, c) => [[a, b].filter(Boolean).join(/[?!:.]$/.test(a) ? ' ' : ': '), c].filter(Boolean).join('. ');
     const nm = a => /^\{.*\}$/.test(a) ? untex(a) : fixAuthor(untex(a)), raw = names(f.author);
     const GV = pick('organization', 'institution', 'publisher', 'journal', 'journaltitle', 'booktitle') || (/https?:|\\url|^(blog|norma|standard)$/i.test(how.trim()) ? '' : how);   // venue de los tipos F3c–F3e
     const ax = ty === 'preprint' ? (g('archiveprefix') || g('eprinttype') || (/^10\.48550\//.test(normDoi(g('doi'))) ? 'arXiv' : '')) : '', rx = RXIV.exec(g('journal')) || [], axId = g('eprint') || rx[2] || '', ev = g('eventdate').split('/'), ps = g('pubstate').toLowerCase();
@@ -88,8 +149,8 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
       web: pick('journal', 'booktitle', 'publisher', 'organization') || (/https?:|\\url/i.test(how) ? '' : how)}[ty];
     const venue = V || pick('journal', 'journaltitle', 'booktitle', 'publisher', 'school', 'institution');
     const dt = g('date'), pub = pick('publisher');
-    const bkey = body.slice(0, body.indexOf(',')).trim();
-    out.push({key: KEY_RX.test(bkey) ? bkey : '', title: g('title'), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(untexUrl(f.doi || '')), url: untexUrl(f.url || ''), type: ty, authors: raw.map(nm),
+    const st = /^(in press|en prensa|forthcoming)$/i.test(g('note')), nota = [st ? '' : g('note'), g('annote') || g('annotation')].filter(Boolean).join('\n\n');
+    out.push({key: KEY_RX.test(bkey) ? bkey : '', title: join2(g('title'), g('subtitle'), g('titleaddon')), year: (g('year') || dt).match(/\d{4}/)?.[0] || '', venue, doi: normDoi(untexUrl(f.doi || '')), url: untexUrl(f.url || '') || (/^\d+$/.test(g('pmid')) && !f.doi ? 'https://pubmed.ncbi.nlm.nih.gov/' + g('pmid') + '/' : ''), type: ty, authors: raw.map(nm), ...(nota ? {nota} : {}), ...(bad ? {why: BAD_BRACE, raw: body.replace(/\s+/g, ' ').trim().slice(0, 300)} : {}),
       ...refFields(ty, {volume: g('volume'), issue: pick('issue', 'number'), pages: normPages(g('pages')), publisher: pub && pub !== venue ? pub : '', place: pick('address', 'location'), edition: g('edition'),
         pubDate: ty === 'congreso' && okDate(ev[0]) ? ev[0] : /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : isoDate(g('year'), g('month'), g('day')), origYear: origOf(g('origdate') || g('origyear')), thesisType: ty === 'tesis' ? thesisFrom(g('type'), type) : '', editors: names(f.editor).map(nm), translators: names(f.translator).map(nm), auKind: kindsOf(raw.map(a => [nm(a), /^\{[^,]*\}$/.test(a)])),
         isbn: g('isbn'), issn: g('issn'), series: g('series'), seriesNumber: g('seriesnumber'), institution: g('institution') !== venue ? g('institution') : '',
@@ -100,38 +161,79 @@ function parseBib(t) {   // recorrido propio: las expresiones regulares fallan c
   }
   return out;
 }
+const risDat = v => { const m = /^gestor-datos:(\{.*\})$/.exec(v || ''); try { return m ? JSON.parse(m[1]) : {}; } catch (e) { return {}; } };   // lo que RIS no tiene dónde poner (ver ris() en js/lista.js)
 function finRis(r) {   // convierte los campos RIS acumulados (r.raw) en una referencia de la app
-  const R = r.raw, gk = /gestor:(\w+)/.exec(R.N1 || ''), ty = gk && Object.hasOwn(TYPES, gk[1]) ? gk[1] : r.type, f = (...ks) => ks.map(k => R[k]).find(Boolean) || '';
+  const R = r.raw, N = r.notes, gk = /gestor:(\w+)/.exec([R.U1, ...N].join(' ')), gd = risDat(R.U2), ty = gk && Object.hasOwn(TYPES, gk[1]) ? gk[1] : r.type || (R.JO || R.JF || R.J2 || R.VL ? 'articulo' : R.BT ? 'capitulo' : R.PB || R.SN ? 'libro' : R.UR ? 'web' : 'articulo'), f = (...ks) => ks.map(k => R[k]).find(Boolean) || '';
   const GV = f('PB', 'T2', 'JO');
   const V = {preprint: GV, magacin: f('JO', 'JF', 'T2', 'J2'), resena: f('JO', 'JF', 'T2', 'J2'), entrevista: f('JO', 'JF', 'T2', 'J2'), informe: GV, norma: GV, patente: GV, mapa: GV, dataset: GV, software: GV, basedatos: GV, audiovisual: GV, audio: GV, redsocial: GV, ia: GV, presentacion: GV, personal: GV, legislacion: GV, jurisprudencia: GV, diccionario: f('T2', 'BT', 'PB'), prensa: f('JO', 'JF', 'J2', 'T2'), blog: f('T2', 'JO', 'PB'), articulo: f('JO', 'JF', 'J2', 'T2'), libro: f('PB', 'T2'), capitulo: f('T2', 'BT', 'JO'), congreso: f('T2', 'JO', 'BT'), tesis: f('PB', 'T2'), web: f('T2', 'JO', 'PB')}[ty];
   const venue = V || f('JO', 'JF', 'J2', 'T2', 'PB'), da = (R.DA || '').split('/'), y2 = (R.Y2 || '').split('/');
-  const pages = R.SP && R.EP ? (R.SP === R.EP ? R.SP : `${R.SP}-${R.EP}`) : normPages(R.SP || '');
-  return {title: f('TI', 'T1'), authors: r.authors, year: f('PY', 'Y1', 'DA').match(/\d{4}/)?.[0] || '', venue, doi: normDoi(R.DO || ''), url: R.UR || '', type: ty,
+  const pages = R.SP && R.EP ? (R.SP === R.EP ? R.SP : expPages(`${R.SP}-${R.EP}`)) : normPages(R.SP || '');
+  if (!R.DO) R.DO = r.urls.map(doiEn).find(Boolean) || '';
+  if (/doi\.org\//i.test(R.UR || '')) R.UR = r.urls.find(u => !/doi\.org\//i.test(u)) || R.UR;
+  const nota = [...N.filter(x => !/^gestor:/.test(x) && !/^(export date|cited by|\d+ cited by)\b/i.test(x)).map(x => absClean(x)), ...r.urls.filter(u => u !== R.UR && !/doi\.org\//i.test(u))].filter(Boolean).join('\n\n');   // las notas y las demás direcciones
+  return {title: f('TI', 'T1', 'CT'), authors: r.authors, year: f('PY', 'Y1', 'DA').match(/\d{4}/)?.[0] || '', venue, doi: normDoi(R.DO || ''), url: R.UR || '', type: ty, ...(nota ? {nota} : {}),
     ...refFields(ty, {volume: R.VL, issue: R.IS, pages, publisher: ty === 'jurisprudencia' ? R.DB : R.PB && R.PB !== venue ? R.PB : '', place: R.CY, edition: R.ET, pubDate: isoDate(...da), origYear: origOf(R.OP), thesisType: ty === 'tesis' ? thesisFrom(R.M3, '') : '',
-      editors: r.editors, translators: r.trs, accessed: isoDate(...y2), articleNum: ty === 'articulo' ? R.C7 : '', about: R.C4, dateEnd: okDate(R.C5) ? R.C5 : '', advisor: R.A3, status: r.press ? 'prensa' : '',
+      editors: r.editors, translators: r.trs, accessed: isoDate(...y2), articleNum: ty === 'articulo' ? R.C7 : '', about: R.C4, dateEnd: okDate(R.C5) ? R.C5 : '', advisor: R.A3, status: r.press ? 'prensa' : gd.status || '', institution: gd.institution || '',
       isbn: shows('issn', ty) ? '' : R.SN, issn: shows('issn', ty) ? R.SN : '', series: R.T3, seriesNumber: shows('issue', ty) ? '' : R.IS, conferencePlace: R.AD, docNumber: R.M1, subtype: R.M3, authorRole: R.C1, userHandle: R.C2, abbr: R.J2, ecli: R.C3}), abs: absClean(R.AB || R.N2 || ''), kw: kwList(...(r.kw || []))};
 }
+const RIS_TAG = new Set('A1 A2 A3 A4 AB AD AN AU AV BT C1 C2 C3 C4 C5 C6 C7 C8 CA CN CP CT CY DA DB DE DI DO DP ED EP ER ET ID IS J1 J2 JA JF JO KW L1 L2 L3 L4 LA LB LK M1 M2 M3 N1 N2 NV OP PB PP PY RI RN RP SE SN SP ST T1 T2 T3 TA TI TT TY U1 U2 U3 U4 U5 UR VL VO Y1 Y2'.split(' '));
+const RIS_RX = /^\s*TY\s{1,2}-/m;
 function parseRis(t) {
-  const out = []; let r = null;
-  for (const line of t.split(/\r?\n/)) {
-    const m = /^([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line); if (!m) continue;
-    const [, k, v] = m;
-    if (k === 'TY') { if (r) out.push(finRis(r)); r = {type: RIST[v.trim()] || 'articulo', authors: [], editors: [], trs: [], press: /^INPR/.test(v.trim()), raw: {}, kw: []}; }
+  const out = []; let r = null, cur = '';   // cur: el campo de la línea anterior, por si sigue en la siguiente
+  for (const line of t.split(/\r\n?|\n/)) {
+    const m = /^\s*([A-Z][A-Z0-9])\s{1,2}-(?:\s(.*))?$/.exec(line);
+    if (!m || !RIS_TAG.has(m[1])) { const v = line.trim(); if (!r || !v || !cur) continue;   // una línea sin etiqueta: sigue la de antes (resúmenes y notas de varias líneas)
+      if (cur === 'KW') r.kw.push(v); else if (cur === 'N1') r.notes[r.notes.length - 1] += '\n' + v; else r.raw[cur] += ' ' + v; continue; }
+    const k = m[1] === 'DI' ? 'DO' : m[1], v = (m[2] || '').trim(); cur = '';
+    if (k === 'TY') { if (r) out.push(finRis(r)); r = {type: v === 'GEN' ? '' : RIST[v] || 'articulo', authors: [], editors: [], trs: [], press: /^INPR/.test(v), raw: {}, kw: [], notes: [], urls: []}; }
     else if (!r) continue;
     else if (k === 'ER') { out.push(finRis(r)); r = null; }
+    else if (!v) continue;
     else if (k === 'AU' || k === 'A1') r.authors.push(fixAuthor(v));
     else if (k === 'A2' || k === 'ED') r.editors.push(fixAuthor(v));
     else if (k === 'A4') r.trs.push(fixAuthor(v));
-    else if (k === 'KW' || k === 'DE' || k === 'ID') { if (v.trim()) r.kw.push(v.trim()); }   // v40.59: palabras clave (una por línea; DE e ID: las de Web of Science)
-    else if (v.trim()) r.raw[k] ||= v.trim();
+    else if (k === 'KW' || k === 'DE' || k === 'ID') { r.kw.push(v); cur = 'KW'; }   // v40.59: palabras clave (una por línea; DE e ID: las de Web of Science)
+    else if (k === 'N1') { r.notes.push(v); cur = 'N1'; }
+    else { if (k === 'UR') r.urls.push(...v.split(/\s*;\s*(?=https?:)/)); if (!r.raw[k]) { r.raw[k] = k === 'UR' ? r.urls[0] : v; if (k !== 'UR') cur = k; } }
   }
   if (r) out.push(finRis(r));
   return out;
 }
+/* ---- PubMed (.nbib) y EndNote (.enw): se pasan a las mismas etiquetas que RIS ---- */
+const NBIB_RX = /^PMID-\s*\d+/m, ENW_RX = /^%0\s+\S/m;
+const NBIB_T = [[/review of|book review/i, 'JOUR'], [/preprint/i, 'UNPB'], [/^(books?|book chapter)/i, 'CHAP'], [/newspaper/i, 'NEWS']];
+function nbibRis(t) {
+  const out = []; let r = null, last = null;
+  for (const line of t.split(/\r\n?|\n/)) {
+    const m = /^([A-Z]{2,4})\s*-\s?(.*)$/.exec(line);
+    if (m) { if (m[1] === 'PMID') out.push(r = {}); if (r) (r[m[1]] ||= []).push(m[2].trim()), last = r[m[1]]; else last = null; }
+    else if (/^\s{4,}\S/.test(line) && last) last[last.length - 1] += ' ' + line.trim();
+  }
+  return out.map(r => { const g = k => r[k]?.[0] || '', id = [...(r.LID || []), ...(r.AID || [])], doi = (id.find(x => /\[doi\]/.test(x)) || '').replace(/\s*\[doi\]/, ''), dp = /^(\d{4})(?:\s+([A-Za-z]{3}))?(?:\s+(\d{1,2}))?/.exec(g('DP')) || [], pii = (id.find(x => /\[pii\]/.test(x)) || '').replace(/\s*\[pii\]/, ''), pg = g('PG');
+    const ty = NBIB_T.find(([rx]) => (r.PT || []).some(p => rx.test(p)))?.[1] || (r.BTI ? 'CHAP' : 'JOUR'), d = dp[2] && dp[3] ? `${dp[1]}/${monNum(dp[2])}/${dp[3]}/` : '';
+    return [`TY  - ${ty}`, ...(r.FAU || r.AU || []).map(a => 'AU  - ' + a), ...(r.CN || []).map(a => 'AU  - ' + a), 'TI  - ' + (g('TI') || g('BTI')).replace(/([^.])\.$/, '$1'), 'JO  - ' + (g('JT') || g('TA')), r.BTI && r.TI && 'T2  - ' + g('BTI'), dp[1] && 'PY  - ' + dp[1], d && 'DA  - ' + d, 'VL  - ' + g('VI'), 'IS  - ' + g('IP'),
+      /^\d+\s*-/.test(pg) || pg && !/^e/i.test(pg) ? 'SP  - ' + pg : pg && 'C7  - ' + pg, !pg && pii && /^e?\d{1,7}$/i.test(pii) && 'C7  - ' + pii, 'SN  - ' + g('IS').replace(/\s*\(.*$/, ''), 'AB  - ' + g('AB'), ...(r.OT || r.MH || []).map(k => 'KW  - ' + k.replace(/\*/g, '')), 'DO  - ' + doi, `UR  - https://pubmed.ncbi.nlm.nih.gov/${g('PMID')}/`, 'ER  - '].filter(Boolean).join('\n'); }).join('\n');
+}
+const ENW_T = [[/journal article|electronic article/i, 'JOUR'], [/book section|chapter/i, 'CHAP'], [/book/i, 'BOOK'], [/conference/i, 'CONF'], [/thesis/i, 'THES'], [/report|government/i, 'RPRT'], [/newspaper/i, 'NEWS'], [/magazine/i, 'MGZN'], [/web|blog|online/i, 'ELEC'], [/patent/i, 'PAT'], [/statute|bill|legal/i, 'STAT'], [/case/i, 'CASE'], [/film|broadcast|audiovisual/i, 'VIDEO'], [/computer/i, 'COMP'], [/dataset/i, 'DATA'], [/manuscript|unpublished/i, 'UNPB'], [/map/i, 'MAP'], [/personal/i, 'PCOMM']];
+const ENW_F = {A: 'AU', E: 'A2', Y: 'A4', T: 'TI', J: 'JO', B: 'T2', D: 'PY', V: 'VL', N: 'IS', P: 'SP', I: 'PB', C: 'CY', R: 'DO', U: 'UR', X: 'AB', K: 'KW', Z: 'N1', S: 'T3', '7': 'ET', '@': 'SN', '9': 'M3', '6': 'M1'};
+function enwRis(t) {
+  const out = []; let n = 0;
+  for (const line of t.split(/\r\n?|\n/)) { const m = /^%(\S)\s+(.*)$/.exec(line);
+    if (!m) { if (line.trim()) out.push(line.trim()); continue; }   // sigue la línea anterior
+    if (m[1] === '0') { if (n++) out.push('ER  - '); out.push('TY  - ' + (ENW_T.find(([rx]) => rx.test(m[2]))?.[1] || 'GEN')); }
+    else if (ENW_F[m[1]]) out.push(`${ENW_F[m[1]]}  - ${m[2]}`); else if (n) out.push('U5  - ' + m[2]); }
+  return out.join('\n') + '\nER  - ';
+}
+/* Algunas revistas mandan a CrossRef los nombres en mayúsculas («SMITH, JOHN»): se ponen como un nombre. Los títulos, solo si son largos y van enteros en mayúsculas. */
+const noShoutN = s => { s = cleanText(s); return s.length > 3 && s === s.toUpperCase() && /^[\p{Lu}\s'’-]+$/u.test(s) ? s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s; };
+const noShout = s => s === s.toUpperCase() && s !== s.toLowerCase() && s.split(/\s+/).length >= 5 ? s.toLowerCase().replace(/^([^\p{L}]*)(\p{L})/u, (m, a, b) => a + b.toUpperCase()).replace(/([.:?!]\s+)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(dna|rna|mrna|hiv|aids|covid|usa|uk|eu|who|ii|iii|iv|vi|vii|viii|ix)\b/g, x => x === 'mrna' ? 'mRNA' : x.toUpperCase()) : s;
 function fromCrossref(m, doi) {   // mensaje de la API de CrossRef → referencia de la app
-  const ty = CRT[m.type] || 'web', nm = a => a.family ? a.family + (a.given ? ', ' + a.given : '') + (a.suffix ? ', ' + a.suffix : '') : a.name || '', au = m.author || [], dp = m.issued?.['date-parts']?.[0] || [];
+  const ty = CRT[m.type] || 'web', nm = a => { let f = cleanText(a.family), g = cleanText(a.given); if (!/\p{L}/u.test(f)) f = g, g = '';   // hay revistas que mandan «?» o repiten el apellido en el nombre
+    if (g.includes(',') && norm(g).startsWith(norm(f) + ',')) g = g.slice(g.indexOf(',') + 1).trim(); f = f.replace(/,\s*(?:\p{Lu}\.\s*)+$/u, ''); return f ? noShoutN(f) + (g ? ', ' + noShoutN(g) : '') + (a.suffix ? ', ' + a.suffix : '') : cleanText(a.name); }, au = m.author || [], pr = m['published-print']?.['date-parts']?.[0], dp = pr?.[0] && (m.volume || m.issue) ? pr : m.issued?.['date-parts']?.[0] || [];   // con volumen, el año es el de la revista impresa (el que se cita), no el del adelanto en línea
+  const sub = cleanText(m.subtitle?.[0]), t0 = cleanText(m.title?.[0]), title = noShout(sub && !normTitle(t0).includes(normTitle(sub)) ? t0 + (/[?!:.]$/.test(t0) ? ' ' : ': ') + sub : t0).replace(/^(\p{Ll})(?=\p{Ll}+\s)/u, x => x.toUpperCase());
+  const tits = [...(m.title || []).slice(1), ...(m['original-title'] || [])].map(t => noShout(cleanText(t))).filter(Boolean);   // el mismo título en otros idiomas (revistas en castellano)
   const venue = cleanText(m['container-title']?.[0] || (ty === 'tesis' && m.institution?.[0]?.name) || (ty === 'preprint' && (m.institution?.[0]?.name || m['group-title'])) || m.publisher), pub = cleanText(m.publisher);
-  return {title: cleanText(m.title?.[0]), authors: au.map(nm).filter(Boolean), year: String(dp[0] || ''), venue, doi, url: 'https://doi.org/' + doi, type: ty,
+  return {title, ...(tits.length ? {tits} : {}), ...(m.abstract ? {abs: absClean(m.abstract)} : {}), authors: au.map(nm).filter(Boolean), year: String(dp[0] || ''), venue, doi, url: 'https://doi.org/' + doi, type: ty,
     ...refFields(ty, {volume: cleanText(m.volume), issue: cleanText(m.issue), pages: normPages(m.page), publisher: pub !== venue ? pub : '', place: cleanText(m['publisher-location']),
       edition: cleanText(m['edition-number']), pubDate: dp.length === 3 ? isoDate(...dp) : '', isbn: cleanText(m.ISBN?.[0]), issn: cleanText(m.ISSN?.[0]), editors: (m.editor || []).map(nm).filter(Boolean), translators: (m.translator || []).map(nm).filter(Boolean), articleNum: cleanText(m['article-number']), auKind: kindsOf(au.map(a => [nm(a), !a.family && !!a.name])),
       authorType: au.length && au.every(a => !a.family && a.name) ? 'entidad' : 'auto'})};
@@ -139,68 +241,98 @@ function fromCrossref(m, doi) {   // mensaje de la API de CrossRef → referenci
 /* DOI de cualquier agencia, arXiv y PubMed. CrossRef solo conoce sus DOI: los de DataCite (arXiv, Zenodo, Figshare…), mEDRA o JaLC daban 404.
    Si CrossRef no lo tiene, se pide a doi.org en CSL-JSON (negociación de contenido; vale para todas las agencias). Un identificador de arXiv
    (2401.12345, arXiv:2401.12345v2, arxiv.org/abs/…) se convierte en su DOI (10.48550/arXiv.…); un PMID se pide a PubMed en CSL-JSON. */
+const DOI_RE = /\b10\.\d{4,9}\/[^\s"<>]+/;
+const doiFin = d => {   // lo que sobra detrás de un DOI: puntuación, un paréntesis que no se abrió, la vista de la revista (/full, /pdf…) o los parámetros de la dirección
+  let x = String(d || '').replace(/[?#].*$|&(?:amp;)?[a-z_]+=.*$|\/-\/.*$|(?<=\d)(?:[ep]-?)?issn\b.*$/i, ''), y; do { y = x; x = x.replace(/[.,;:\]}>'"»”’]+$/, '').replace(/\/(?:full|abstract|pdf|epdf|pdfdirect|html?|meta|summary|fulltext)(?:\/.*)?$/i, '').replace(/(?<=\d)\.pdf$/i, ''); if (/\)$/.test(x) && x.split(')').length > x.split('(').length) x = x.slice(0, -1); } while (x !== y); return x; };
+const DOI_NO = /^10\.\d+\/[nx.]+$|\/issn(?:[.:]?\d{4}-?\d{3}[\dx])?$|\/\(issn\)|^10\.13039\//i;   // ejemplos de plantillas (10.1145/nnnnnnn.nnnnnnn) el DOI de la revista entera y los de las entidades que financian (10.13039/…)
+const doiEn = s => { let t = String(s || ''); try { t = decodeURIComponent(t); } catch (e) {} const d = normDoi(doiFin((t.match(DOI_RE) || [''])[0])); return d && !DOI_NO.test(d) ? d : ''; };   // el DOI que haya dentro de un texto o una dirección
 const arxivId = raw => { const s = String(raw || '').trim(), m = s.match(/^(?:arxiv:\s*|https?:\/\/(?:www\.|export\.)?arxiv\.org\/(?:abs|pdf)\/)?(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?(?:\.pdf)?\/?$/i);
   return m && (/^\d{4}\.\d{4,5}$/.test(m[1]) || /^(arxiv:|https?:)/i.test(s)) ? m[1] : ''; };
+const pmcOf = raw => (String(raw || '').trim().match(/^(?:pmcid:?\s*)?(?:https?:\/\/(?:www\.ncbi\.nlm\.nih\.gov\/pmc\/articles|pmc\.ncbi\.nlm\.nih\.gov\/articles)\/)?PMC(\d{3,9})\/?(?:pdf\/.*)?$/i) || [, ''])[1];
 const pmidOf = raw => (String(raw || '').trim().match(/^(?:pmid:?\s*|https?:\/\/(?:pubmed\.ncbi\.nlm\.nih\.gov|www\.ncbi\.nlm\.nih\.gov\/pubmed)\/)(\d{1,9})\/?$/i) || [, ''])[1];
-const ARXIV_RE = /\barxiv:\s*(\d{4}\.\d{4,5})(?:v\d+)?/i;   // el sello del margen de los PDF de arXiv
+const ARXIV_RE = /\barxiv:\s*(\d{4}\.\d{4,5}|[a-z-]{2,12}(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?/i;   // el sello del margen de los PDF de arXiv
+/* ---- CrossRef, en una cola única ----
+   Sin identificarse, CrossRef admite una petición a la vez y pocas por segundo (menos aún en las búsquedas); si se pasa, responde 429. Aquí van de una en una,
+   con un respiro entre ellas, y si dice «espera» (429) o falla un momento (5xx, sin respuesta) se vuelve a intentar dos veces. Un error que no es «no existe»
+   lleva e.red = true: los datos pueden estar, solo que no se han podido consultar. */
+const CR = {q: Promise.resolve(), at: 0, wait: [1500, 5000]};
+const redErr = m => Object.assign(Error(m), {red: true}), pausa = ms => new Promise(r => setTimeout(r, ms));
+function crJson(url) {   // → la respuesta de la API de CrossRef; null si no existe (404)
+  const list = /\/works\?/.test(url), go = async () => {
+    for (let i = 0; ; i++) {
+      const gap = CR.at - Date.now(); if (gap > 0) await pausa(gap);
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000); let err, more = 0;
+      try {
+        const r = await fetch(url, {signal: ac.signal});
+        if (r.ok) return await r.json(); if (r.status === 404) return null;
+        err = redErr('CrossRef respondió con un error (' + r.status + ').'); err.muchas = r.status === 429; if (r.status !== 429 && r.status < 500) throw err; more = Math.min(20000, (+r.headers.get('Retry-After') || 0) * 1000);
+      } catch (e) { if (e === err) throw e; if (e instanceof TypeError) throw redErr('No se pudo conectar con CrossRef (¿sin conexión, o abierta desde file://?).'); err = redErr(e.name === 'AbortError' ? 'CrossRef tardó demasiado en responder.' : e.message); }
+      finally { clearTimeout(tm); CR.at = Date.now() + (list ? 1000 : 150); }
+      if (i >= (err.muchas ? CR.wait.length : 1)) throw err; await pausa(Math.max(CR.wait[i], more));
+    }
+  };
+  const p = CR.q.then(go); CR.q = p.catch(() => {}); return p;
+}
 async function fetchDoi(raw) {
   const ax = arxivId(raw), doi = ax ? '10.48550/arxiv.' + ax.toLowerCase() : normDoi(raw); if (!doi) throw Error('Escribe un DOI.');
-  if (!/^10\.48550\//.test(doi)) {   // los de arXiv son de DataCite: CrossRef no los tiene
-    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 10000);
-    try {
-      const r = await fetch('https://api.crossref.org/works/' + encodeURI(doi), {signal: ac.signal});
-      if (r.ok) return fromCrossref((await r.json()).message, doi);
-      if (r.status !== 404) throw Error('CrossRef respondió con un error (' + r.status + ').');
-    } catch (e) { throw Error(e.name === 'AbortError' ? 'CrossRef tardó demasiado en responder.' : e instanceof TypeError ? 'No se pudo conectar con CrossRef (¿sin conexión, o abierta desde file://?).' : e.message); }
-    finally { clearTimeout(tm); }
-  }
-  return fetchDoiCsl(doi);
+  if (/^10\.48550\//.test(doi)) return fetchDoiCsl(doi);   // los de arXiv son de DataCite: CrossRef no los tiene
+  let j; try { j = await crJson('https://api.crossref.org/works/' + encodeURI(doi)); }
+  catch (e) { try { return await fetchDoiCsl(doi); } catch (e2) { throw e; } }   // CrossRef no responde: doi.org suele tenerlo; si tampoco, el aviso es el primero
+  return j ? fromCrossref(j.message, doi) : fetchDoiCsl(doi);
 }
 function fromCslOne(j, doi) {   // un registro CSL-JSON (doi.org, PubMed) → referencia de la app
   const r = parseCsl(JSON.stringify([j]))[0]; if (!r || !r.title) throw Error('No se encontraron datos para ese identificador.');
   if (doi) r.doi = doi; if (!r.venue) r.venue = cleanText(j.publisher || j['container-title'] || (r.doi && /^10\.48550\//.test(r.doi) ? 'arXiv' : ''));
   if (r.publisher === r.venue) r.publisher = '';
-  if (!r.url && r.doi) r.url = 'https://doi.org/' + r.doi; r.general = ''; return r;
+  if (!r.url && r.doi) r.url = 'https://doi.org/' + r.doi; r.general = ''; delete r.nota; return r;
 }
 async function fetchDoiCsl(doi) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
   try {
     const r = await fetch('https://doi.org/' + encodeURI(doi), {signal: ac.signal, headers: {Accept: 'application/vnd.citationstyles.csl+json'}});
     if (r.status === 404) throw Error('No existe ese DOI (ni en CrossRef ni en DataCite).');
-    if (!r.ok) throw Error('doi.org respondió con un error (' + r.status + ').');
+    if (!r.ok) throw redErr('doi.org respondió con un error (' + r.status + ').');
     return fromCslOne(await r.json(), doi);
-  } catch (e) { throw Error(e.name === 'AbortError' ? 'doi.org tardó demasiado en responder.' : e instanceof TypeError ? 'No se pudo conectar con doi.org (¿sin conexión, o abierta desde file://?).' : e instanceof SyntaxError ? 'doi.org no devolvió datos de ese DOI.' : e.message); }
+  } catch (e) { if (e.red) throw e; throw (e.name === 'AbortError' || e instanceof TypeError ? redErr : Error)(e.name === 'AbortError' ? 'doi.org tardó demasiado en responder.' : e instanceof TypeError ? 'No se pudo conectar con doi.org (¿sin conexión, o abierta desde file://?).' : e instanceof SyntaxError ? 'doi.org no devolvió datos de ese DOI.' : e.message); }
   finally { clearTimeout(tm); }
 }
-async function fetchPmid(raw) {
-  const id = pmidOf(raw); if (!id) throw Error('Ese PMID no es válido.');
-  const j = await apiJson('https://api.ncbi.nlm.nih.gov/lit/ctxp/v1/pubmed/?format=csl&id=' + id, 'PubMed');
-  const r = fromCslOne(Array.isArray(j) ? j[0] : j, normDoi(j?.DOI)); r.url = r.url || 'https://pubmed.ncbi.nlm.nih.gov/' + id + '/'; return r;
+async function fetchPmid(raw) {   // un PMID o un PMC, en PubMed
+  const id = pmidOf(raw), pmc = id ? '' : pmcOf(raw); if (!id && !pmc) throw Error('Ese PMID no es válido.');
+  const j = await apiJson(`https://api.ncbi.nlm.nih.gov/lit/ctxp/v1/${pmc ? 'pmc' : 'pubmed'}/?format=csl&id=${id || pmc}`, 'PubMed');
+  const r = fromCslOne(Array.isArray(j) ? j[0] : j, normDoi(j?.DOI)); r.url = r.url || (pmc ? `https://pmc.ncbi.nlm.nih.gov/articles/PMC${pmc}/` : 'https://pubmed.ncbi.nlm.nih.gov/' + id + '/'); return r;
 }
 /* ---- CSL-JSON (Zotero, Pandoc…) ---- */
 const CSLR = {'article-journal': 'articulo', article: 'preprint', 'article-magazine': 'magacin', review: 'resena', 'review-book': 'resena', interview: 'entrevista', book: 'libro', chapter: 'capitulo', 'paper-conference': 'congreso', thesis: 'tesis', webpage: 'web',
   'article-newspaper': 'prensa', 'post-weblog': 'blog', report: 'informe', standard: 'norma', patent: 'patente', map: 'mapa', dataset: 'dataset', software: 'software', motion_picture: 'audiovisual', broadcast: 'audiovisual',
   song: 'audio', post: 'redsocial', 'entry-dictionary': 'diccionario', 'entry-encyclopedia': 'diccionario', speech: 'presentacion', personal_communication: 'personal', legislation: 'legislacion', bill: 'legislacion', legal_case: 'jurisprudencia'};
-const isCsl = t => { try { const j = JSON.parse(t); const a = Array.isArray(j) ? j : j && j.items; return Array.isArray(a) && a.length > 0 && a.every(x => x && typeof x === 'object' && typeof x.type === 'string' && 'title' in x); } catch (e) { return false; } };
+const cslArr = j => Array.isArray(j) ? j : Array.isArray(j?.items) ? j.items : j && typeof j.type === 'string' && 'title' in j && !Array.isArray(j.papers) ? [j] : null;
+const isCsl = t => { try { const a = cslArr(JSON.parse(t)); return !!a && a.length > 0 && a.every(x => x && typeof x === 'object') && a.some(x => typeof x.type === 'string' && 'title' in x); } catch (e) { return false; } };   // una sin título o sin tipo no echa atrás el archivo entero
+const cslFecha = d => {   // date-parts, o escrita: «2019-03-05», «12 March 2019», «marzo de 2019»
+  const p = d?.['date-parts']?.[0]; if (p?.length) return p.map(Number); const s = String(d?.raw || d?.literal || (typeof d === 'string' ? d : '')); if (!s) return [];
+  let m; if ((m = /(\d{4})[-/](\d{1,2})(?:[-/](\d{1,2}))?/.exec(s))) return [+m[1], +m[2], ...(m[3] ? [+m[3]] : [])];
+  const y = +(s.match(/\b\d{4}\b/) || [])[0]; if (!y) return []; const mo = (s.match(/\p{L}{3,}/gu) || []).map(monNum).find(Boolean), da = +(s.replace(/\d{4}/, ' ').match(/\b\d{1,2}\b/) || [])[0]; return [y, ...(mo ? [mo, ...(da ? [da] : [])] : [])]; };
+const CSL_G = ['subtype', 'authorRole', 'userHandle', 'advisor', 'institution', 'ecli', 'series', 'place', 'docNumber'];   // lo que CSL no tiene: va en custom.gestor (ver cslItem en js/lista.js)
 const str = v => v == null ? '' : cleanText(Array.isArray(v) ? v[0] : v);
 function parseCsl(t) {
-  const j = JSON.parse(t), a = Array.isArray(j) ? j : j.items, nm = n => n.literal || [[n['non-dropping-particle'], n.family].filter(Boolean).join(' '), n.given, n.suffix].filter(Boolean).join(', ') || n.given || '';
-  const dt = d => d?.['date-parts']?.[0] || (d?.raw ? String(d.raw).match(/\d+/g)?.map(Number) : null) || [];
-  return a.map(x => { const ty = x.type === 'article' && x['container-title'] && !/rxiv|preprint|ssrn/i.test(String(x['container-title'])) ? 'articulo' : CSLR[x.type] || 'articulo', ev = x['event-date']?.['date-parts'] || [], prs = String(x.status || ''), is = dt(x.issued), ac = dt(x.accessed), ent = (x.author || []).length && x.author.every(n => n.literal);
+  const a = cslArr(JSON.parse(t)), nm = n => n.literal || [[n['non-dropping-particle'], n.family].filter(Boolean).join(' '), [n.given, n['dropping-particle']].filter(Boolean).join(' '), n.suffix].filter(Boolean).join(', ') || n.given || '';
+  const dt = cslFecha;
+  return a.map(x => { const G = x.custom?.gestor || {}, ty = Object.hasOwn(TYPES, G.type || '') ? G.type : x.type === 'article' && x['container-title'] && !/rxiv|preprint|ssrn/i.test(String(x['container-title'])) ? 'articulo' : CSLR[x.type] || 'articulo', ev = x['event-date']?.['date-parts'] || [], prs = String(x.status || ''), is = dt(x.issued), ac = dt(x.accessed), ent = (x.author || []).length && x.author.every(n => n.literal), juz = ty === 'jurisprudencia', aut = str(x.authority), nota = G.v ? '' : cleanText(x.note || '');
     const pub = CSL_PUB.has(ty);
-    return {title: cleanText(x.title), authors: (x.author || []).map(nm).filter(Boolean), year: is[0] ? String(is[0]) : '', venue: cleanText(pub ? x.publisher || x['container-title'] : x['container-title'] || ''), doi: normDoi(x.DOI), url: x.URL || '', type: ty,
+    return {...(nota ? {nota} : {}), ...(!cleanText(x.title) ? {why: BAD_READ, raw: JSON.stringify(x).slice(0, 300)} : {}), title: cleanText(x.title), authors: (x.author || []).map(nm).filter(Boolean), year: is[0] ? String(is[0]) : '', venue: cleanText(pub ? x.publisher || x['container-title'] : x['container-title'] || (juz && !/^ECLI/i.test(aut) ? aut : '') || ''), doi: normDoi(x.DOI), url: x.URL || '', type: ty,
       ...refFields(ty, {volume: str(x.volume), issue: str(x.issue), pages: normPages(x.page), publisher: pub ? '' : cleanText(x.publisher), place: str(x['publisher-place']), edition: str(x.edition), editors: (x.editor || []).map(nm).filter(Boolean), translators: (x.translator || []).map(nm).filter(Boolean), auKind: kindsOf((x.author || []).map(n => [nm(n), !!n.literal])),
         articleNum: str(x['article-number'] || (ty === 'articulo' ? x.number : '')), docNumber: str(x.number), series: str(x['collection-title']), seriesNumber: str(x['collection-number']), status: /press|forthcoming/i.test(prs) ? 'prensa' : /advance|ahead/i.test(prs) ? 'online' : '', about: str(x['reviewed-title']) || (x.interviewer || []).map(n => nm(n).split(', ').reverse().join(' ')).join(', '), thesisType: ty === 'tesis' ? thesisFrom(x.genre, '') : '', dateEnd: ev[1]?.length === 3 ? isoDate(...ev[1]) : '',
-        abbr: str(x['title-short']), pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), authorType: ent ? 'entidad' : 'auto'}),
+        abbr: str(x['title-short']), pubDate: ty === 'congreso' && ev[0]?.length === 3 ? isoDate(...ev[0]) : is.length === 3 ? isoDate(...is) : '', origYear: origOf(dt(x['original-date'])[0]), accessed: ac.length === 3 ? isoDate(...ac) : '', isbn: str(x.ISBN), issn: str(x.ISSN), ecli: juz && /^ECLI/i.test(aut) ? aut : '', authorType: ent ? 'entidad' : 'auto', ...Object.fromEntries(CSL_G.filter(k => typeof G[k] === 'string').map(k => [k, G[k]]))}),
       general: cleanText(x.abstract || ''), abs: absClean(x.abstract || ''), kw: kwList(...[].concat(x.keyword || [])), genAbs: true}; });   // genAbs: lo de general es el resumen (con la nota de la plantilla, no se repite)
 }
 /* ---- Buscar por ISBN (Open Library) o por título (CrossRef) ---- */
-const isIsbn = s => { const d = String(s || '').replace(/^isbn[:\s]*/i, '').replace(/[\s-]/g, '').toUpperCase(); return /^(97[89]\d{10}|\d{9}[\dX])$/.test(d) ? d : ''; };
+const isbnTxt = s => { const d = String(s || '').replace(/^isbn(?:-1[03])?[:\s]*/i, '').replace(/[\s-]/g, '').toUpperCase(); return /^(97[89]\d{10}|\d{9}[\dX])$/.test(d) ? d : ''; };   // parece un ISBN
+const isbnOk = d => d.length === 13 ? [...d].reduce((a, c, i) => a + c * (i % 2 ? 3 : 1), 0) % 10 === 0 : [...d].reduce((a, c, i) => a + (c === 'X' ? 10 : +c) * (10 - i), 0) % 11 === 0;   // su dígito de control
+const isIsbn = s => { const d = isbnTxt(s); return d && isbnOk(d) ? d : ''; };
 const isDoi = s => /^10\.\d{4,9}\/\S+$/.test(normDoi(s));
 async function apiJson(url, who) {   // GET con 10 s de espera y mensajes claros
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 10000);
   try { const r = await fetch(url, {signal: ac.signal}); if (!r.ok) throw Error(`${who} respondió con un error (${r.status}).`); return await r.json(); }
-  catch (e) { throw Error(e.name === 'AbortError' ? `${who} tardó demasiado en responder.` : e instanceof TypeError ? `No se pudo conectar con ${who} (¿sin conexión, o abierta desde file://?).` : e.message); }
+  catch (e) { throw (e.name === 'AbortError' || e instanceof TypeError || /\((429|5\d\d)\)/.test(e.message) ? redErr : Error)(e.name === 'AbortError' ? `${who} tardó demasiado en responder.` : e instanceof TypeError ? `No se pudo conectar con ${who} (¿sin conexión, o abierta desde file://?).` : e.message); }
   finally { clearTimeout(tm); }
 }
 function fromOpenLibrary(b, isbn) {   // libro de la API de Open Library → referencia de la app
@@ -209,14 +341,14 @@ function fromOpenLibrary(b, isbn) {   // libro de la API de Open Library → ref
     venue: pub, doi: '', url: b.url || '', type: 'libro', ...refFields('libro', {publisher: '', place: cleanText(b.publish_places?.[0]?.name), isbn, pages: pg})};
 }
 async function fetchIsbn(raw) {
-  const i = isIsbn(raw); if (!i) throw Error('Ese ISBN no es válido.');
+  const i = isIsbn(raw); if (!i) throw Error(isbnTxt(raw) ? 'Ese ISBN tiene un dígito mal: compruébalo.' : 'Ese ISBN no es válido.');
   const j = await apiJson(`https://openlibrary.org/api/books?bibkeys=ISBN:${i}&format=json&jscmd=data`, 'Open Library'), b = j['ISBN:' + i];
   if (!b) throw Error('Open Library no encuentra ese ISBN.');
   return fromOpenLibrary(b, i);
 }
 async function crTitle(q) {   // lo que CrossRef encuentra con ese título (hasta 6; puede no haber nada)
-  const j = await apiJson('https://api.crossref.org/works?rows=6&query.bibliographic=' + encodeURIComponent(q), 'CrossRef');
-  return (j.message?.items || []).filter(m => m.DOI && m.title?.[0]).map(m => fromCrossref(m, normDoi(m.DOI)));
+  const j = await crJson('https://api.crossref.org/works?rows=6&query.bibliographic=' + encodeURIComponent(q));
+  return (j?.message?.items || []).filter(m => m.DOI && m.title?.[0]).map(m => fromCrossref(m, normDoi(m.DOI)));
 }
 async function searchTitle(q) {   // hasta 6 resultados de CrossRef para elegir
   q = String(q || '').trim(); if (q.length < 4) throw Error('Escribe un DOI, un ISBN o al menos unas palabras del título.');
@@ -289,7 +421,7 @@ function titleSim(a, b) {   // a y b ya pasados por normTitle
   const A = bigr(a), B = bigr(b); let n = 0; A.forEach(x => { if (B.has(x)) n++; }); return 2 * n / (A.size + B.size || 1);
 }
 const SIM_MIN = 0.9;
-const nearKeys = t => { const w = t.split(' ').filter(x => x.length > 3); return t.length < 12 ? [] : [...new Set([w[0], w.at(-1)].filter(Boolean))]; };
+const nearKeys = t => { const w = t.split(' ').filter(x => x.length > 3 || /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u.test(x)); return t.length < 12 ? [] : [...new Set([w[0], w.at(-1)].filter(Boolean))]; };
 const yearsNear = (a, b) => !+a || !+b || Math.abs(+a - +b) <= 1;
 const nums = t => (t.match(/\d+/g) || []).join(' ');   // «Parte 1» y «Parte 2» no son el mismo trabajo
 const isNear = (t1, y1, t2, y2) => t1 !== t2 && yearsNear(y1, y2) && nums(t1) === nums(t2) && titleSim(t1, t2) >= SIM_MIN;
@@ -297,16 +429,63 @@ function nearIndex(L) {   // índice para buscar títulos parecidos: palabra →
   const m = new Map(); L.forEach(p => { const t = normTitle(p.title); nearKeys(t).forEach(k => { if (!m.has(k)) m.set(k, []); m.get(k).push({t, y: p.year, p}); }); }); return m;
 }
 const nearFind = (idx, t, y) => { for (const k of nearKeys(t)) for (const e of idx.get(k) || []) if (isNear(t, y, e.t, e.y)) return e.p; return null; };
-function impPrepare(refs) {   // marca duplicados (mismo DOI o mismo título) frente al archivo y dentro del propio lote
-  const dois = new Set(db.papers.map(p => normDoi(p.doi)).filter(Boolean)), tits = new Set(db.papers.map(p => normTitle(p.title)).filter(Boolean));
-  const idx = nearIndex(db.papers);
-  refs.forEach(r => { const t = normTitle(r.title); r.bad = !r.title;
-    r.dup = !r.bad && ((r.doi && dois.has(r.doi)) || (t && tits.has(t)));
-    const nr = !r.bad && !r.dup && t ? nearFind(idx, t, r.year) : null; r.near = nr ? nr.title : ''; r.on = !r.bad && !r.dup && !nr;
-    if (r.doi) dois.add(r.doi); if (t) { tits.add(t); nearKeys(t).forEach(k => { if (!idx.has(k)) idx.set(k, []); idx.get(k).push({t, y: r.year, p: r}); }); } });
+/* ¿El mismo trabajo? Llamarse igual no basta («Editorial», «Introducción», «Reseña»): con DOI distintos, no; si se sabe el autor o el año de los dos, tienen que casar. */
+const surs = L => (L || []).map(a => normTitle(String(a).includes(',') ? String(a).split(',')[0] : fixAuthor(String(a)).split(',')[0])).filter(Boolean);
+function sameWork(a, b) {   // a y b ya tienen el mismo título
+  const da = normDoi(a.doi), dd = normDoi(b.doi); if (da && dd) return da === dd;
+  const A = surs(a.authors), B = surs(b.authors), au = A.length && B.length ? A.some(x => B.includes(x)) : null, yr = +a.year && +b.year ? yearsNear(a.year, b.year) : null;
+  if (au === false || yr === false) return false; if (au || a.url && a.url === b.url) return true;
+  return !(a.type === 'web' && a.url && b.url) && (normTitle(a.title).length >= 20 || !!yr && normTitle(a.venue) === normTitle(b.venue));
+}
+function impPrepare(refs) {   // marca duplicados (mismo DOI o mismo trabajo) frente al archivo y dentro del propio lote
+  const dois = new Set(db.papers.map(p => normDoi(p.doi)).filter(Boolean)), tits = new Map(), idx = nearIndex(db.papers);
+  const put = (t, p) => { if (t) (tits.get(t) || tits.set(t, []).get(t)).push(p); }; db.papers.forEach(p => put(normTitle(p.title), p));
+  refs.forEach(r => { const t = normTitle(r.title), eq = t && tits.get(t) || []; r.bad = !r.title;
+    r.dup = !r.bad && !!((r.doi && dois.has(normDoi(r.doi))) || eq.some(p => sameWork(r, p)));
+    const like = !r.bad && !r.dup ? eq.find(p => t.length >= 20 && (!surs(p.authors).length || !surs(r.authors).length || surs(p.authors).some(x => surs(r.authors).includes(x)))) || (t && !eq.length ? nearFind(idx, t, r.year) : null) : null;   // el mismo título con otro DOI o de otro año (un preprint y su artículo): parecido, no duplicado
+    r.near = like ? like.title : ''; r.on = !r.bad && !r.dup && !like;
+    if (r.doi) dois.add(normDoi(r.doi)); if (t) { put(t, r); nearKeys(t).forEach(k => { if (!idx.has(k)) idx.set(k, []); idx.get(k).push({t, y: r.year, p: r}); }); } });
   return refs;
 }
 const FLD = [['title', 'Título'], ['authors', 'Autores'], ['year', 'Año'], ['venue', 'Revista / editorial'], ['url', 'URL'], ['type', 'Tipo'], ['volume', 'Volumen'], ['issue', 'Número'], ['pages', 'Páginas'], ['publisher', 'Editorial'], ['place', 'Lugar'], ['edition', 'Edición'], ['articleNum', 'Número de artículo'], ['editors', 'Editores'], ['translators', 'Traductores'], ['pubDate', 'Fecha de publicación'], ['isbn', 'ISBN'], ['issn', 'ISSN']];
+/* El texto de un archivo, aunque no esté en UTF-8 (programas antiguos de Windows guardan en Windows-1252, y otros, en UTF-16): antes salía «Educaci�n» */
+async function fileText(f) {
+  const b = new Uint8Array(await f.arrayBuffer()), dec = (e, o) => new TextDecoder(e, o).decode(b);
+  if (b[0] === 0xff && b[1] === 0xfe) return dec('utf-16le'); if (b[0] === 0xfe && b[1] === 0xff) return dec('utf-16be');
+  const n = Math.min(b.length, 2000); let z0 = 0, z1 = 0; for (let i = 0; i + 1 < n; i += 2) { if (!b[i]) z0++; if (!b[i + 1]) z1++; } if (z1 > n / 6) return dec('utf-16le'); if (z0 > n / 6) return dec('utf-16be');
+  try { return dec('utf-8', {fatal: true}); } catch (e) { return dec('windows-1252'); }
+}
+/* Una hoja de cálculo (.csv) con una fila de títulos: la que exporta GPaper, o las de Zotero y Scopus */
+const CSV_H = {title: ['título', 'title'], authors: ['autores', 'authors', 'author', 'autor'], year: ['año', 'year', 'publication year'], type: ['tipo', 'type', 'item type', 'document type'], venue: ['revista / editorial', 'journal / publisher', 'publication title', 'source title', 'revista', 'journal'], volume: ['volumen', 'volume'], issue: ['número', 'issue'], pages: ['páginas', 'pages'], publisher: ['editorial', 'publisher'],
+  doi: ['doi'], url: ['url', 'link'], key: ['clave de cita', 'citation key'], tags: ['etiquetas', 'tags', 'manual tags'], nota: ['notas', 'notes'], abs: ['abstract note', 'abstract', 'resumen'], rating: ['valoración', 'rating'], isbn: ['isbn'], issn: ['issn']};
+const CSV_T = {journalarticle: 'articulo', article: 'articulo', review: 'articulo', booksection: 'capitulo', 'book chapter': 'capitulo', book: 'libro', conferencepaper: 'congreso', 'conference paper': 'congreso', thesis: 'tesis', webpage: 'web', newspaperarticle: 'prensa', magazinearticle: 'magacin', blogpost: 'blog', report: 'informe', preprint: 'preprint', computerprogram: 'software'};
+function csvRows(t) {   // texto → filas, con las comillas bien leídas; el separador es el que más se repite en la primera línea
+  const h = t.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '"'), sep = [';', ',', '\t'].sort((a, b) => h.split(b).length - h.split(a).length)[0], R = [[]]; let v = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c !== '"') v += c; else if (t[i + 1] === '"') { v += '"'; i++; } else q = false; }
+    else if (c === '"' && !v) q = true; else if (c === sep) { R.at(-1).push(v); v = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; R.at(-1).push(v); v = ''; R.push([]); } else v += c; }
+  R.at(-1).push(v); return R.filter(r => r.some(x => x.trim()));
+}
+const csvHead = r => { const M = {}; r.forEach((x, i) => { const k = Object.keys(CSV_H).find(k => CSV_H[k].includes(x.replace(/^\ufeff/, '').trim().toLowerCase())); if (k && !(k in M)) M[k] = i; }); return M; };
+const isCsv = t => { const l = t.split(/\r?\n/, 1)[0]; if (!/[;,\t]/.test(l) || l.length > 6000) return false; const M = csvHead(csvRows(l)[0] || []); return 'title' in M && 'authors' in M && Object.keys(M).length >= 3; };
+function parseCsv(t) {
+  const [h, ...R] = csvRows(t), M = csvHead(h);
+  return R.map(r => { const g = k => k in M ? String(r[M[k]] ?? '').trim().replace(/^'(?=[=+\-@\t])/, '') : '', t0 = g('type'), ty = Object.keys(TYPES).find(k => TYPES[k] === t0 || tr(TYPES[k]) === t0) || CSV_TEN[t0] || CSV_T[t0.toLowerCase()] || 'articulo', key = g('key'), pub = g('publisher');
+    const au = g('authors'), A = au.includes(';') ? au.split(/\s*;\s*/) : bibNames(au), venue = g('venue') || pub, tags = g('tags').split(/\s*;\s*/).filter(Boolean);
+    const o = {key: KEY_RX.test(key) ? key : '', title: g('title'), authors: A.filter(Boolean).map(fixAuthor), year: (g('year').match(/\d{4}/) || [''])[0], venue, doi: doiEn(g('doi')) || normDoi(g('doi')), url: g('url'), type: ty, ...refFields(ty, {volume: g('volume'), issue: g('issue'), pages: normPages(g('pages')), publisher: pub !== venue ? pub : '', isbn: g('isbn'), issn: g('issn')}), abs: absClean(g('abs')), kw: []};
+    if (g('nota')) o.nota = g('nota'); if (tags.length) o.tags = tags; if (/^[1-5]$/.test(g('rating'))) o.rating = +g('rating'); return o; });
+}
+const CSV_TEN = {'Journal article': 'articulo', Book: 'libro', Chapter: 'capitulo', Conference: 'congreso', Thesis: 'tesis', 'Web page': 'web', Report: 'informe', Patent: 'patente', Map: 'mapa', Dataset: 'dataset', Database: 'basedatos', Legislation: 'legislacion', Presentation: 'presentacion', 'Blog post': 'blog'};   // un CSV hecho con la app en inglés, abierto en español
+/* Una lista de identificadores, uno por línea (DOI, arXiv, PMID, PMC o ISBN): se busca cada uno */
+const idDe = s => { s = String(s || '').trim(); if (!s || s.length > 400) return ''; if (isDoi(s) && !/[?#]/.test(s)) { const d = normDoi(s); return /<|;2-/.test(d) ? d : doiEn(s) || d; } return doiEn(s) || (arxivId(s) && 'arXiv:' + arxivId(s)) || (x => x && 'arXiv:' + x)((ARXIV_RE.exec(s) || /arxiv\.org\/(?:abs|pdf|html)\/([\w.-]+\/\d{7}|\d{4}\.\d{4,5})/i.exec(s) || [])[1]) || (pmidOf(s) && 'PMID ' + pmidOf(s)) || (pmcOf(s) && 'PMC' + pmcOf(s)) || (/^10\./.test(normDoi(s)) ? '' : isIsbn(s)); };
+const idRef = id => isDoi(id) || arxivId(id) ? fetchDoi(id) : pmidOf(id) || pmcOf(id) ? fetchPmid(id) : fetchIsbn(id);
+const idList = t => { const L = t.split(/\r?\n|\s*;\s*/).map(x => x.trim()).filter(Boolean); if (!L.length) return []; const I = L.map(l => l.replace(/^(?:[-•*]|\d+[.)])\s+/, '')).map(l => l.length < 160 && l.replace(/https?:\/\/\S+|\b10\.\d{4,9}\/\S+|\b(?:doi|pmid|pmcid|isbn|arxiv)\b:?|[\d\s.-]+/gi, '').length < 12 ? idDe(l) : ''); return I.filter(Boolean).length >= L.length * .8 ? [...new Set(I.filter(Boolean))] : []; };
+async function impIds(ids) {
+  const refs = [], g = IMP_G = {}; let k = 0;
+  for (const id of ids) { if (IMP_G !== g) return null; toast(`Buscando ${++k} de ${ids.length}…`, ids.length > 1 ? [{t: 'Parar', fn: () => { IMP_G = null; }}] : [], 60000); try { refs.push(await idRef(id)); } catch (e) { refs.push(badRef(id, e.message)); } }
+  toast('Listo.', [], 600); return refs;
+}
+let IMP_G = null;
 let IMP = {mode: '', refs: []};
 function openImport(mode) {   // desde el menú del clic derecho en 📂 (o el atajo)
   ctxClose();
@@ -316,26 +495,28 @@ function openImport(mode) {   // desde el menú del clic derecho en 📂 (o el a
 async function impFile() {
   try {
     let text;
-    if (FSA) { const [h] = await showOpenFilePicker({types: [{description: 'Referencias (BibTeX, RIS o texto)', accept: {'text/plain': ['.bib', '.ris', '.txt'], 'application/json': ['.json']}}]}); text = await (await h.getFile()).text(); }
-    else { const r = await pickFile('.bib,.ris,.txt,.json'); if (!r) return; text = r.text; }
+    if (FSA) { const [h] = await showOpenFilePicker({types: [{description: 'Referencias (BibTeX, RIS o texto)', accept: {'text/plain': ['.bib', '.ris', '.nbib', '.enw', '.txt'], 'text/csv': ['.csv'], 'application/json': ['.json']}}]}); text = await fileText(await h.getFile()); }
+    else { const r = await pickFile('.bib,.ris,.nbib,.enw,.txt,.csv,.json'); if (!r) return; text = r.text; }
     impText(text);
   } catch (e) { if (e.name !== 'AbortError') say('No se pudo leer el archivo: ' + e.message); }
 }
-const impParse = t => isCsl(t) ? parseCsl(t) : /^\s*TY\s{2}-/m.test(t) ? parseRis(t) : /@\w+\s*\{/.test(t) ? parseBib(t) : isSdTxt(t) ? parseSd(t) : parseCites(t);
+const impParse = t => isCsl(t) ? parseCsl(t) : RIS_RX.test(t) ? parseRis(t) : NBIB_RX.test(t) ? parseRis(nbibRis(t)) : ENW_RX.test(t) ? parseRis(enwRis(t)) : /@\w+\s*[{(]/.test(t) ? parseBib(t) : isSdTxt(t) ? parseSd(t) : isCsv(t) ? parseCsv(t) : parseCites(t);
 async function impText(t) {
   t = t.replace(/^\uFEFF/, '');
   if (/^\s*[[{]/.test(t) && !isCsl(t)) { try { if (Array.isArray(JSON.parse(t).papers)) return say('Este JSON es un proyecto de la aplicación: ábrelo con Archivo ▾ → «Abrir un archivo JSON…».'); } catch (e) {} }
-  let refs; if (t.length > 300000) { toast('Leyendo las referencias…', [], 30000); try { refs = await wk('parse', {t}); } catch (e) { refs = impParse(t); } toast('Listo.', [], 600); }   // un archivo grande, en segundo plano
+  const ids = t.length < 60000 && !/@\w+\s*[{(]/.test(t) ? idList(t) : [];
+  let refs; if (ids.length) { refs = await impIds(ids); if (!refs) return; }
+  else if (t.length > 300000) { toast('Leyendo las referencias…', [], 30000); try { refs = await wk('parse', {t}); } catch (e) { refs = impParse(t); } toast('Listo.', [], 600); }   // un archivo grande, en segundo plano
   else refs = impParse(t);
-  if (!refs.length) return say('No se reconoce ninguna referencia. Usa BibTeX (.bib), RIS (.ris), CSL-JSON (.json), el texto (.txt) de ScienceDirect o citas copiadas de Google Scholar, una por línea.');
+  if (!refs.length) return say('No se reconoce ninguna referencia. Usa BibTeX (.bib), RIS (.ris), PubMed (.nbib), EndNote (.enw), CSL-JSON (.json), una hoja de cálculo (.csv) con sus títulos, el texto (.txt) de ScienceDirect, citas copiadas de Google Scholar o una lista de DOI, uno por línea.');
   IMP = {mode: 'prev', refs: impPrepare(refs)}; impDraw(); if (!$('#imp').open) $('#imp').showModal();
 }
 async function impDoi() {   // un DOI, un ISBN o un título (este da varios resultados para elegir)
   const v = $('#iDoi').value; $('#iMsg').textContent = 'Buscando…';
   try {
-    if (isDoi(v) || arxivId(v)) IMP = {mode: 'prev', refs: impPrepare([await fetchDoi(v)])};
-    else if (pmidOf(v)) IMP = {mode: 'prev', refs: impPrepare([await fetchPmid(v)])};
-    else if (isIsbn(v)) IMP = {mode: 'prev', refs: impPrepare([await fetchIsbn(v)])};
+    const id = idDe(v);
+    if (id) IMP = {mode: 'prev', refs: impPrepare([await idRef(id)])};
+    else if (isbnTxt(v)) throw Error('Ese ISBN tiene un dígito mal: compruébalo.');
     else IMP = {mode: 'pick', q: v, refs: impPrepare(await searchTitle(v))};
     impDraw();
   } catch (e) { $('#iMsg').textContent = e.message; }
@@ -353,16 +534,16 @@ function impDraw() {
       + (L.length ? '<p>Marca lo que quieras añadir:</p>' + L.join('') : '<p>OpenAlex no tiene resumen, citas ni PDF en abierto de este trabajo.</p>')
       + `<div class="row" style="margin-top:12px">${L.length || o.retracted ? `<button class="pri" data-onclick="oaGo()">${L.length ? 'Añadir' : 'Marcar como retractado'}</button>` : ''}<button data-onclick="$('#imp').close()">Cancelar</button></div>`;
     $('#imp').innerHTML = h; return; }
-  if (m === 'text') h += `<textarea id="iTxt" autofocus style="min-height:220px" placeholder="Pega aquí BibTeX, RIS, el texto de ScienceDirect o citas de Google Scholar (una por línea, en APA, MLA, Chicago, Harvard o Vancouver)"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-onclick="impText($('#iTxt').value)">Analizar</button>${close}</div>`;
+  if (m === 'text') h += `<textarea id="iTxt" autofocus style="min-height:220px" placeholder="Pega aquí BibTeX, RIS, el texto de ScienceDirect, una lista de DOI (uno por línea) o citas de Google Scholar (una por línea, en APA, MLA, Chicago, Harvard o Vancouver)"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-onclick="impText($('#iTxt').value)">Analizar</button>${close}</div>`;
   else if (m === 'pick') h += `<p>Resultados de CrossRef para «${esc(IMP.q)}». Elige el que buscas:</p><div class="ilist">${IMP.refs.map((r, i) => `<div class="irow"><span><b>${esc(r.title)}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}<br><small>${esc(r.authors.slice(0, 3).join('; '))}${r.authors.length > 3 ? ' et al.' : ''}${r.year ? ' (' + esc(r.year) + ')' : ''}${r.venue ? ' · ' + esc(r.venue) : ''}</small></span><button class="sm" style="margin-left:auto" data-onclick="impPick(${i})">Elegir</button></div>`).join('')}</div><div class="row" style="margin-top:10px"><button data-onclick="openImport('doi')">← Buscar otra cosa</button>${close}</div>`;
-  else if (m === 'doi') h += `<p class="empty" style="margin-top:0">Escribe un DOI (de cualquier agencia: CrossRef, DataCite, Zenodo…), un identificador de arXiv (2401.12345), un PMID (PMID 12345678), un ISBN (libros, en Open Library) o el título (CrossRef te propone varios resultados).</p><div class="row"><input id="iDoi" autofocus style="flex:1" placeholder="DOI, arXiv, PMID, ISBN o título" aria-label="DOI, arXiv, PMID, ISBN o título" data-onkeydown="onEnter(event,impDoi)"><button class="pri" data-onclick="impDoi()">Buscar</button></div><p id="iMsg" class="empty"></p>${close}`;
+  else if (m === 'doi') h += `<p class="empty" style="margin-top:0">Escribe un DOI (de cualquier agencia: CrossRef, DataCite, Zenodo…), un identificador de arXiv (2401.12345), un PMID (PMID 12345678) o un PMC, un ISBN (libros, en Open Library) o el título (CrossRef te propone varios resultados).</p><div class="row"><input id="iDoi" autofocus style="flex:1" placeholder="DOI, arXiv, PMID, ISBN o título" aria-label="DOI, arXiv, PMID, ISBN o título" data-onkeydown="onEnter(event,impDoi)"><button class="pri" data-onclick="impDoi()">Buscar</button></div><p id="iMsg" class="empty"></p>${close}`;
   else if (m === 'fill') {
     const j = v => Array.isArray(v) ? v.join('; ') : String(v ?? ''), r = IMP.ref, cur = k => j(D[k]), nw = k => j(r[k]), L = FLD.filter(([k]) => nw(k) && nw(k) !== cur(k) && (!FLD_T[k] || shows(k, r.type)));
     h += (L.length ? '<p>Marca los datos que quieras aplicar (por defecto, solo los campos vacíos):</p>' + L.map(([k, t]) => `<label class="irow"><input type="checkbox" id="f_${k}" ${cur(k) ? '' : 'checked'}><span><b>${t}</b><br><small>Ahora: ${esc(cur(k)) || '—'}</small><br><small>CrossRef: ${esc(nw(k))}</small></span></label>`).join('') : '<p>CrossRef no aporta datos nuevos.</p>')
       + `<div class="row" style="margin-top:12px"><button class="pri" data-onclick="fillGo()">Aplicar</button>${close}</div>`;
   } else {
-    const R = IMP.refs, nd = R.filter(r => r.dup || r.near).length;
-    h += (IMP.intro ? `<p class="empty" style="margin-top:0">${esc(IMP.intro)}</p>` : '') + `<p>${R.length} encontrados${nd ? ` · ${nd} posibles duplicados (desmarcados)` : ''}</p>${R.length > 1 ? `<div class="row iall" role="group" aria-label="Marcar referencias"><small>Marcar:</small><button class="sm" data-onclick="impAll('all')">Todos</button><button class="sm" data-onclick="impAll('none')">Ninguno</button>${nd ? '<button class="sm" data-onclick="impAll(\'new\')" title="Todas menos los posibles duplicados">Solo los nuevos</button>' : ''}</div>` : ''}<div class="ilist">${R.map((r, i) => `<label class="irow"><input type="checkbox" ${r.on ? 'checked' : ''} ${r.bad ? 'disabled' : ''} data-onchange="impOn(${i},this.checked)"><span><b>${esc(r.title || '(sin título)')}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}${r.bad ? ' <span class="tag-dup">No legible</span>' : ''}<br><small>${esc(r.authors.join('; '))}${r.year ? ' · ' + esc(r.year) : ''}${r.venue ? ' · ' + esc(r.venue) : ''}${r.why ? ' · <b>' + esc(r.why) + '</b>' : r.cites != null ? ' · citado ' + r.cites + (r.cites === 1 ? ' vez' : ' veces') : ''}</small></span></label>`).join('')}</div>
+    const R = IMP.refs, nd = R.filter(r => r.dup || r.near).length, nb = R.filter(r => r.bad).length, nw = R.filter(r => !r.bad && r.raw).length;
+    h += (IMP.intro ? `<p class="empty" style="margin-top:0">${esc(IMP.intro)}</p>` : '') + `<p>${R.length} encontrados${nd ? ` · ${nd} posibles duplicados (desmarcados)` : ''}</p>${nb ? `<p class="impbad">⚠ ${nb === 1 ? '1 no se ha podido leer' : `${nb} no se han podido leer`}: está${nb === 1 ? '' : 'n'} en la lista, con su texto.</p>` : ''}${nw ? `<p class="impbad">⚠ ${nw === 1 ? '1 está mal escrita en el archivo' : `${nw} están mal escritas en el archivo`} y puede faltarle${nw === 1 ? '' : 's'} algo: revísala${nw === 1 ? '' : 's'}.</p>` : ''}${R.length > 1 ? `<div class="row iall" role="group" aria-label="Marcar referencias"><small>Marcar:</small><button class="sm" data-onclick="impAll('all')">Todos</button><button class="sm" data-onclick="impAll('none')">Ninguno</button>${nd ? '<button class="sm" data-onclick="impAll(\'new\')" title="Todas menos los posibles duplicados">Solo los nuevos</button>' : ''}</div>` : ''}<div class="ilist">${R.map((r, i) => `<label class="irow"><input type="checkbox" ${r.on ? 'checked' : ''} ${r.bad ? 'disabled' : ''} data-onchange="impOn(${i},this.checked)"><span><b>${esc(r.title || '(sin título)')}</b>${r.dup ? ' <span class="tag-dup">Duplicado</span>' : r.near ? ` <span class="tag-dup" title="Parecido a «${esc(r.near)}»">Parecido</span>` : ''}${r.bad ? ' <span class="tag-dup">No legible</span>' : ''}<br><small>${esc(r.authors.join('; '))}${r.year ? ' · ' + esc(r.year) : ''}${r.venue ? ' · ' + esc(r.venue) : ''}${r.why ? ' · <b>' + esc(tr(r.why)) + '</b>' + (r.raw ? `<br><span translate="no">${esc(r.raw.slice(0, 160))}${r.raw.length > 160 ? '…' : ''}</span>` : '') : r.cites != null ? ' · citado ' + r.cites + (r.cites === 1 ? ' vez' : ' veces') : ''}</small></span></label>`).join('')}</div>
       <div class="grid" style="margin-top:10px"><label>Sección<select id="iSec"><option value="">(ninguna)</option>${secOpts(sec1())}</select></label>
       <label>Etiqueta<select id="iTag"><option value="">(ninguna)</option>${db.tags.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
       <label>Estado de lectura<select id="iRd">${Object.entries(READ).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label></div>
@@ -383,9 +564,10 @@ function impGo() {
   if (ab && (db.settings.impAbs !== false) !== ab.checked) db.settings.impAbs = ab.checked;   // v40.59: se recuerda
   const useAbs = !!ab?.checked;
   const used = keysUsed();
-  const n0 = db.papers.length; L.forEach(r => db.papers.push(NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: rd, rating: 0, sectionIds: sec ? [sec] : [], authors: r.authors, year: r.year ? +r.year : '', url: r.url || '', type: r.type,
-    venue: r.venue || '', doi: r.doi || '', ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: useAbs && r.genAbs && (r.abs || r.kw?.length) ? '' : r.general || '', tagIds: tag ? [tag] : [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Importado'}]})));
+  const n0 = db.papers.length, tg = r => [...new Set([...(tag ? [tag] : []), ...(r.tags?.length ? webTags({tagsNew: r.tags}) : [])])]; L.forEach(r => db.papers.push(NEWF({id: uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: rd, rating: r.rating || 0, sectionIds: sec ? [sec] : [], authors: r.authors, year: r.year ? +r.year : '', url: r.url || '', type: r.type,
+    venue: r.venue || '', doi: r.doi || '', ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: [useAbs && r.genAbs && (r.abs || r.kw?.length) ? '' : r.general, r.nota].filter(Boolean).join('\n\n'), tagIds: tg(r), notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Importado'}]})));
   if (useAbs) L.forEach((r, i) => absNoteAdd(db.papers[n0 + i], r.abs, r.kw));   // v40.59: el resumen y las palabras clave, en una nota con su plantilla
+  bibRulesApply(db.papers.slice(n0));   // las reglas de Gestionar → Bibliografía, también a lo importado
   const rel = typeof vxRefLink === 'function' ? vxRefLink(db.papers.slice(n0).map(p => p.id)) : 0;   // desde una cita del visor, queda en Relaciones
   markDirty(); $('#imp').close(); if (VW.open && !VW.dock) RENDER_VW = true; else render(); toast(`Se añadieron ${L.length === 1 ? "1 paper" : L.length + " papers"}.${rel ? ' En Relaciones, como citado por el que lees.' : ''}`, [{t: "Deshacer", fn: undo}], 6000);   // una sola operación: un único Ctrl+Z la deshace
   const nw = db.papers.slice(n0).map(p => p.id); if (!rel) setTimeout(() => rbNewPapers(nw), 1500);   // v0.41: ¿ya los citaban tus PDF?
@@ -477,6 +659,17 @@ async function oaByDois(dois, fields, onStep) {
   return out;
 }
 /* ---- ¿Algún paper retractado? (F4): OpenAlex marca las obras retiradas por la revista (is_retracted). Solo al pulsarlo: envía los DOI. ---- */
+/* Cada mes, si se marcó en Configuración → Datos (envía los DOI a OpenAlex, así que hace falta decirlo antes): solo avisa de los nuevos */
+const retrK = () => 'gp-retr-' + PJ.cur;
+async function retrDaily() {
+  if (!db.settings.retrMes || TAB.passive || document.hidden || !navigator.onLine) return; let t = 0; try { t = +localStorage.getItem(retrK()) || 0; } catch (e) { return; } if (Date.now() - t < 30 * 864e5) return;
+  const pj = PJ.cur, P = db.papers.filter(p => normDoi(p.doi)); if (!P.length) return; const k = retrK(); try { localStorage.setItem(k, Date.now() - 29 * 864e5); } catch (e) { return; }   // si falla, se vuelve a intentar mañana
+  let M; try { M = await oaByDois(P.map(p => p.doi), 'is_retracted'); } catch (e) { return console.debug('[retractados]', e); } if (PJ.cur !== pj) return; try { localStorage.setItem(k, Date.now()); } catch (e) {}
+  const nw = db.papers.filter(p => !p.retracted && M.get(normDoi(p.doi))?.is_retracted === true); if (!nw.length) return;
+  for (const p of nw) p.retracted = true; markDirty(); render();
+  toast(`⚠ ${nw.length === 1 ? 'Se ha retractado 1 paper' : `Se han retractado ${nw.length} papers`} de tu biblioteca: ${nw.slice(0, 3).map(p => '«' + shortTxt(p.alias || p.title) + '»').join(', ')}${nw.length > 3 ? '…' : ''}.`, [{t: 'Ver', fn: () => { F.retr = true; render(); }}], 0);
+}
+function retrMesSet(on) { setCfg('retrMes', on); if (on) { try { localStorage.removeItem(retrK()); } catch (e) {} retrDaily(); } }
 async function retrCheck(ids) {
   const P = (ids ? db.papers.filter(p => ids.includes(p.id)) : db.papers).filter(p => normDoi(p.doi));
   if (!P.length) return toast('Ningún paper tiene DOI: OpenAlex los busca por el DOI.', [], 4000);
@@ -520,7 +713,7 @@ function mfPub(ids) {
   if (!P.length) return toast('No hay ningún preprint en este proyecto.', [], 4000);
   return mfRun('pub', P, async p => {
     const d = normDoi(p.doi); let to = '', r = null;
-    if (d && !/^10\.48550\//.test(d)) try { to = normDoi((await apiJson('https://api.crossref.org/works/' + encodeURI(d), 'CrossRef')).message?.relation?.['is-preprint-of']?.find(x => x['id-type'] === 'doi')?.id); } catch (e) { if (!/\(404\)/.test(e.message)) throw e; }
+    if (d && !/^10\.48550\//.test(d)) to = normDoi((await crJson('https://api.crossref.org/works/' + encodeURI(d)))?.message?.relation?.['is-preprint-of']?.find(x => x['id-type'] === 'doi')?.id);
     if (to && to !== d) r = await fetchDoi(to);
     else r = (await crTitle(p.title)).find(r => ['articulo', 'congreso', 'capitulo'].includes(r.type) && r.doi !== d && !PREP_RX.test(r.doi) && mfSame(p, r) && (!+p.year || !+r.year || r.year >= p.year - 1));
     if (!r || !r.title) return null; const have = db.papers.find(q => q.id !== p.id && normDoi(q.doi) === r.doi), ks = [...FLD, ['doi']].filter(([k]) => mfTxt(k, r[k]).trim() && mfTxt(k, r[k]) !== mfTxt(k, p[k]) && (k !== 'url' || !p.url || /doi\.org|arxiv|rxiv/i.test(p.url))).map(([k]) => ({k, on: true}));
@@ -570,10 +763,9 @@ function fillGo() {
   if ($('#f_authors')?.checked && r.auKind) D.auKind = {...r.auKind};
   D.doi = r.doi; $('#imp').close(); drawD();
 }
-function openMenu(e) { ctxShow(e, `<div class="ctxh">Importar referencias</div><button data-onclick="openImport('file')">📄 Desde archivo (.bib, .ris, .txt o CSL-JSON)</button><button data-onclick="openImport('text')">📋 Pegar BibTeX, RIS o citas de Google Scholar</button><button data-onclick="openImport('doi')">🔎 Buscar por DOI, ISBN o título</button><button data-onclick="ctxClose();inboxPick()">🗃️ PDF o EPUB sin cita (bandeja «PDF por citar»)</button>`); }
+function openMenu(e) { ctxShow(e, `<div class="ctxh">Importar referencias</div><button data-onclick="openImport('file')">📄 Desde archivo (.bib, .ris, .nbib, .enw, .csv, .txt o CSL-JSON)</button><button data-onclick="openImport('text')">📋 Pegar BibTeX, RIS o citas de Google Scholar</button><button data-onclick="openImport('doi')">🔎 Buscar por DOI, ISBN o título</button><button data-onclick="ctxClose();inboxPick()">🗃️ PDF o EPUB sin cita (bandeja «PDF por citar»)</button>`); }
 /* ---- Compartir con GPaper (Android: «Compartir» desde el navegador o la app de la revista; ver share_target en manifest.json) ----
    Llega como index.html?title=…&text=…&url=…: se busca un DOI (o un ISBN) en lo compartido y, si no hay, el título de la página. */
-const DOI_RE = /\b10\.\d{4,9}\/[^\s"<>]+/;
 function shareIn() {
   let P; try { P = new URL(location.href).searchParams; } catch (e) { return; }
   const ac = P.get('accion'), sh = P.get('share');
@@ -585,7 +777,7 @@ function shareIn() {
   if (files && !/10\.\d{4,9}\/|arxiv|pubmed/i.test([t, x, l].join(' '))) return true;   // con archivos, el texto solo cuenta si trae un identificador
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
   let all = [l, x, t].join(' '); try { all = decodeURIComponent(all); } catch (e) {}
-  const doi = (all.match(DOI_RE) || [''])[0].replace(/[.,;:)\]}>'"]+$/, '').replace(/\/(full|abstract|pdf|epdf)$/i, '');
+  const doi = doiEn(all);
   const isbn = [x, t].map(isIsbn).find(Boolean), ax = (all.match(/arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})/i) || all.match(ARXIV_RE) || [])[1], pm = (all.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d{1,9})/i) || [])[1];
   const q = doi || (ax && 'arXiv:' + ax) || (pm && 'PMID ' + pm) || isbn || (t || x.replace(/https?:\/\/\S+/g, '')).trim() || l;
   openImport('doi'); $('#iDoi').value = q; if (q) impDoi();
@@ -614,7 +806,7 @@ if ('launchQueue' in window) launchQueue.setConsumer(async lp => {
   const docs = [], other = [];
   for (const h of lp.files) { try { const f = await h.getFile(); (isDoc(f) ? docs : other).push({file: f, h}); } catch (e) {} }
   if (docs.length) await inboxAdd(docs);
-  for (const {file, h} of other) { const text = await file.text().catch(() => ''); if (/\.json$/i.test(file.name) && !isCsl(text)) await pjOpenFile(text, file.name, h); else if (text) impText(text); }
+  for (const {file, h} of other) { const text = await fileText(file).catch(() => ''); if (/\.json$/i.test(file.name) && !isCsl(text)) await pjOpenFile(text, file.name, h); else if (text) impText(text); }
 });
 /* ---- Soltar archivos en la ventana: .bib, .ris, .txt o CSL-JSON → Importar; un JSON de la aplicación → se abre como proyecto ---- */
 const fileDrag = e => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -645,8 +837,8 @@ document.addEventListener('drop', async e => {
   if (t && t.id === 'dlg' || t?.classList?.contains('pdfrow')) { if (!pdfs.length) return toast('En la ficha se puede soltar un PDF o un EPUB, para enlazarlo.', [], 4000); return docDraft(pdfs[0].file, await hOf(pdfs[0]), +t.dataset.pdf || 0); }
   if (t && pdfs.length) { if (pdfs.length > 1) toast('Se enlaza el primero; para varios, suéltalos fuera de los papers (van a la bandeja).', [], 4000); return docAttach(t.dataset.id, pdfs[0].file, await hOf(pdfs[0])); }
   if (pdfs.length) return inboxAdd(await Promise.all(pdfs.map(async x => ({file: x.file, h: await hOf(x)}))));   // PDF o EPUB soltados fuera de los papers: a la bandeja «PDF por citar»
-  if (!['json', 'bib', 'ris', 'txt'].includes(ext)) return toast('Suelta un PDF o un EPUB (sobre un paper para enlazarlo), o un archivo .bib, .ris, .txt, CSL-JSON o un proyecto .json.', [], 5000);
-  let text; try { text = await f.text(); } catch (err) { return say('No se pudo leer el archivo: ' + err.message); }
+  if (!['json', 'bib', 'ris', 'txt', 'nbib', 'enw', 'csv'].includes(ext)) return toast('Suelta un PDF o un EPUB (sobre un paper para enlazarlo), o un archivo .bib, .ris, .nbib, .enw, .csv, .txt, CSL-JSON o un proyecto .json.', [], 5000);
+  let text; try { text = await fileText(f); } catch (err) { return say('No se pudo leer el archivo: ' + err.message); }
   if (ext === 'json' && !isCsl(text)) { let h = null; try { h = FSA ? await hp : null; if (h && h.kind !== 'file') h = null; } catch (err) {} return pjOpenFile(text, name, h); }
   impText(text);
 });
