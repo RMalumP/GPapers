@@ -42,16 +42,26 @@ LIBRO = CSS + '<div class="pg"><h1 style="font-size:26pt">El delito de trato<br>
 OBRAS = ['García López, A., «La prueba en el proceso»', 'Kagan, R., <i>Pleitos y pleiteantes en Castilla</i>', 'Alonso Romero, M. P., «El solemne orden de los juicios»', 'Heras Santos, J. L., <i>La justicia penal de los Austrias</i>', 'Tomás y Valiente, F., <i>El derecho penal de la monarquía</i>']
 nota = lambda k: f'{k} {OBRAS[k % 5]}, {1990 + k}, pp. {k}-{k + 9}.' if k % 4 else f'{k} Ibídem, p. {k + 30}.'
 PIES = CSS + '<div class="cab">Revista de Historia del Derecho, núm. 4, 2020</div><h1>El proceso civil en la Edad Moderna castellana</h1>' + ''.join(f'<div class="pg" style="height:{235 if p == 0 else 255}mm"><p>' + ''.join(f'{REL}<sup>{3 * p + j}</sup> ' for j in (1, 2, 3)) + REL * 5 + '</p><div class="pie">' + ''.join(f'<div class="nota">{nota(3 * p + j)}</div>' for j in (1, 2, 3)) + '</div></div>' for p in range(5))
+# como las revistas de la Complutense: la negrita simulada escribe cada letra dos veces, el DOI cambia de letra a mitad y el ISSN empieza por algo que parece un año
+dos = lambda s: ''.join(c * 2 if c != ' ' else c for c in s)
+UCM = '<title>Maquetación 1</title>' + CSS + f'<div class="cab">Nómadas. Revista Crítica de Ciencias Sociales y Jurídicas | 33 (2012.1)</div><h1>{dos("LA MEMORIA DE LOS ARCHIVOS JUDICIALES")}</h1><div class="au"><b>The Memory of the</b></div><div class="au"><b>Judicial Archives</b></div><p>Pedro Andrés PORRAS ARBOLEDAS</p><p>{REL * 5}</p><div class="cab">http://dx.doi.org/10.1234/art<i>.21</i> | ISSN 1889-7231</div>'
+def lista(L, tit='Bibliografía'): return CSS + '<h1>Un artículo</h1>' + ''.join(f'<div class="pg"><p>{REL * 6}</p></div>' for _ in range(3)) + f'<h1>{tit}</h1><div style="font-size:10pt">' + ''.join(L) + '</div>'
+sang = lambda s: f'<div style="padding-left:18pt;text-indent:-18pt">{s}</div>'
+ANIO = lista([f'<p>({y}) {a}, {t}, Editorial Universitaria de la Capital y sus Provincias, Colección Mayor de Estudios, Madrid.</p>' for y, a, t in [(2002, 'ADORNO, Theodor', 'Dialéctica negativa'), (1998, 'BATAILLE, Georges', 'El erotismo'), (1989, 'DERRIDA, Jacques', 'La escritura y la diferencia'), (1983, 'GIRARD, René', 'La violencia y lo sagrado'), (1998, 'LUHMANN, Niklas', 'Sistemas sociales')]], 'Bibliografía consultada')
+VERS = lista([sang(f'<span style="font-size:6.7pt">{a}</span>, {i}., <i>{t}</i>, Colección de Estudios Jurídicos y Sociales de la Universidad, volumen segundo, Madrid, {y}.') for a, i, t, y in [('anCHel', 'R', 'Crimes et châtiments', 1933), ('BeiGnier', 'B', 'L’honneur et le droit', 1995), ('CarBasse', 'J', 'Histoire du droit pénal', 2000), ('lainGui', 'A', 'La sanction pénale', 1986), ('Muyart', 'P', 'Institutes au droit criminel', 1757)]], 'IV. BIBLIOGRAFÍA CITADA')
+OBRA = lista([f'<div>{a}</div>' + ''.join(f'<div style="padding-left:36pt;text-indent:-24pt">{y} «{t}». <i>Relaciones de la Sociedad Argentina de Antropología</i> 20: 205-238. Buenos Aires: Sociedad Argentina.</div>' for y, t in O) for a, O in [('ASCHERO, Carlos', [(1975, 'Ensayo para una clasificación'), (1983, 'Apéndices A y B')]), ('bellelli, Cristina', [(1991, 'Los desechos de talla')]), ('CARBONELLI, Juan Pablo', [(2009, 'La tecnología lítica')]), ('HOCSMAN, Salomón', [(2006, 'Producción lítica')])]], 'Referencias bibliográficas')
 SETUP = """window.P = (id, o = {}) => NEWF({id, title: 'T ' + id, authors: ['García, Ana'], year: 2020, venue: 'Revista', type: 'articulo', doi: '', url: '', accessed: '', general: '', tagIds: [], notes: [], cites: {},
   related: [], refTo: [], reading: 'por_leer', rating: 0, sectionIds: [], created: '2026-01-01T00:00:00.000Z', history: [], ...o}); window.G = id => db.papers.find(p => p.id === id); CR.wait = [50, 50];
-  window.F_ = (b, name, t = 'application/pdf') => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], name, {type: t}); window.sn = async (n, key) => { const d = await pdfDoc(F_(PDFS[n], n + '.pdf')), s = await pdfSniffDoc(d, key); d.destroy(); return s; };
+  window.F_ = (b, name, t = 'application/pdf') => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], name, {type: t}); window.bib = async (n, citas) => { const d = await pdfDoc(F_(PDFS[n], n + '.pdf')), C = new Map(), cols = async i => { if (!C.has(i)) { const g = await d.getPage(i + 1), v = g.getViewport({scale: 1}); C.set(i, vxColsOf(vxLinesTc(await g.getTextContent(), v), v.width)); } return C.get(i); };
+    const L = await lcBibRead(d.numPages, cols), c = citas && await lcCitesRead(d.numPages, cols, L), k = c ? [...c.pages.values()].flat().filter(x => !x.cont).flatMap(x => x.ks.map(j => L[j].n)).sort((a, b) => a - b) : []; d.destroy(); return [L, k]; };
+  window.sn = async (n, key) => { const d = await pdfDoc(F_(PDFS[n], n + '.pdf')), s = await pdfSniffDoc(d, key); d.destroy(); return s; };
   window.set = L => { db.papers = L; db.trash = []; db.inbox = []; db.sections = []; db.tags = []; SEL.clear(); UNDO.length = 0; lastSnap = snapDb(); render(); }; 0"""
 with sync_playwright() as pw:
     kw = {'executable_path': '/opt/pw-browsers/chromium'} if os.path.exists('/opt/pw-browsers/chromium') else {}
     b = pw.chromium.launch(**kw); errs = []
     srv = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(PORT), '-d', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     q = b.new_page(viewport={'width': 794, 'height': 1123}, device_scale_factor=2); PDFS = {}
-    for k, h in {'art': ART, 'doi2': DOI2, 'tomo': TOMO, 'mal': MAL, 'libro': LIBRO, 'pies': PIES}.items():
+    for k, h in {'art': ART, 'doi2': DOI2, 'tomo': TOMO, 'mal': MAL, 'libro': LIBRO, 'pies': PIES, 'ucm': UCM, 'anio': ANIO, 'vers': VERS, 'obra': OBRA}.items():
         q.set_content(h if '<title>' in h else '<title></title>' + h); PDFS[k] = base64.b64encode(q.pdf(prefer_css_page_size=True)).decode()
     q.set_content(ART); im = base64.b64encode(q.screenshot()).decode(); q.set_content(f'<title></title><style>@page{{size:A4;margin:0}}body{{margin:0}}img{{width:100%}}</style><img src="data:image/png;base64,{im}">'); PDFS['escan'] = base64.b64encode(q.pdf(prefer_css_page_size=True)).decode(); q.close()
     def page(loc='es-ES'):
@@ -84,6 +94,7 @@ with sync_playwright() as pw:
         # ---- sin DOI: lo que se lee del PDF
         ks = "s => [s.title, s.authors, s.year, s.venue, s.libro, s.scan]"
         eq('artículo de derecho: título, autor, año y revista', ev(f"sn('art').then({ks})"), ['La tentativa de reconocimiento del matrimonio humanista por la vía jurisprudencial', ['Polo Sabau, José Ramón'], '2021', 'Anuario de Derecho Civil', False, False])
+        eq('letras dobles, título de plantilla, DOI con dos letras, año e ISSN', ev("sn('ucm').then(s => [s.title, s.doi, s.authors, s.year])"), ['LA MEMORIA DE LOS ARCHIVOS JUDICIALES', '10.1234/art.21', ['Porras Arboledas, Pedro Andrés'], '2012'])
         eq('un libro: portada, año e ISBN', ev("sn('libro').then(s => [s.title, s.authors, s.year, s.libro, s.isbns])"), ['El delito de trato degradante', ['Miras Estévez, David'], '2025', True, ['9788434030817']])
         eq('y por el ISBN, su ficha', ev("sn('libro').then(isbnBest).then(r => [r.type, r.title, r.isbn])"), ['libro', 'El delito de trato degradante', '9788434030817'])
         eq('escaneado, sin pedirlo: nada', ev(f"sn('escan').then(s => [s.title, s.scan])"), ['', True])
@@ -92,9 +103,12 @@ with sync_playwright() as pw:
         eq('nombres: versalitas, dos apellidos y lo que no lo es', ev("[nomLine('Por HiLda Garrido sUÁreZ'), nomLine('R OCÍO S AHÚN P ACHECO'), nomLine('Universidad de Málaga'), nomLine('Catedrático de Derecho Civil'), nomAp('Carmen Jordá Sanz', true), nomAp('José Luis Martínez', true), nomAp('Lars Veldmeijer', false)]"),
            [['Hilda Garrido Suárez'], ['ROCÍO SAHÚN PACHECO'], [], [], 'Jordá Sanz, Carmen', 'Martínez, José Luis', 'Veldmeijer, Lars'])
         # ---- las notas al pie, como bibliografía
-        r = ev("""(async () => { const d = await pdfDoc(F_(PDFS.pies, 'p.pdf')), C = new Map(), cols = async i => { if (!C.has(i)) { const g = await d.getPage(i + 1), v = g.getViewport({scale: 1}); C.set(i, vxColsOf(vxLinesTc(await g.getTextContent(), v), v.width)); } return C.get(i); };
-          const L = await lcBibRead(d.numPages, cols), c = await lcCitesRead(d.numPages, cols, L), k = [...c.pages.values()].flat().filter(x => !x.cont).flatMap(x => x.ks.map(j => L[j].n)); d.destroy(); return [L.map(x => x.n), L[4]?.s, k.sort((a, b) => a - b)]; })()""")
+        r = ev("bib('pies', true).then(([L, k]) => [L.map(x => x.n), L[4]?.s, k])")
         eq('las quince notas', r[0], list(range(1, 16))); eq('con su texto', (r[1] or '')[:62], '5 García López, A., «La prueba en el proceso», 1995, pp. 5-14.'); eq('y sus quince llamadas', r[2], list(range(1, 16)))
+        # ---- las listas de las revistas en castellano
+        eq('el año delante: «(2002) ADORNO, Theodor…»', ev("bib('anio').then(([L]) => L.map(x => x.s.slice(0, 22)))"), ['(2002) ADORNO, Theodor', '(1998) BATAILLE, Georg', '(1989) DERRIDA, Jacque', '(1983) GIRARD, René, L', '(1998) LUHMANN, Niklas'])
+        eq('apellidos en versalitas', ev("bib('vers').then(([L]) => L.map(x => x.s.split('.,')[0]))"), ['ANCHEL, R', 'BEIGNIER, B', 'CARBASSE, J', 'LAINGUI, A', 'Muyart, P'])
+        eq('el autor en una línea y sus obras debajo', ev("bib('obra').then(([L]) => L.map(x => x.s.split('».')[0]))"), ['ASCHERO, Carlos 1975 «Ensayo para una clasificación', 'ASCHERO, Carlos 1983 «Apéndices A y B', 'bellelli, Cristina 1991 «Los desechos de talla', 'CARBONELLI, Juan Pablo 2009 «La tecnología lítica', 'HOCSMAN, Salomón 2006 «Producción lítica'])
         # ---- la bandeja
         ADD = "names => Promise.all(names.map(n => inboxAdd([{file: F_(PDFS[n], n + '.pdf')}])))"
         ev("set([])"); ev(ADD, ['art']); until(A, "!!db.inbox[0]?.guess"); shot(A, 'bandeja')

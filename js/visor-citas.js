@@ -8,7 +8,7 @@
      entre referencias o, sin nada de eso, el texto: «Apellido, N.» cuando la anterior ya tiene su año.
    · lcCitesRead: las citas del texto. Primero los enlaces que ya trae el PDF (la mayoría de las revistas los ponen) y, con ellos o sin ellos, lo escrito:
      volados, «[12]», «(4)» y «(García, 2020)», también las que empiezan en una línea y acaban en la siguiente (v0.45). */
-const LC_REFH = /^(references?|references and notes|references cited|bibliography|bibliografie|referencias(\s+bibliogr[aá]ficas)?|bibliograf[ií]a(\s+citada)?|works\s+cited|literature(\s+cited)?|cited\s+literature|refer[eê]ncias(\s+bibliogr[aá]ficas)?|r[eé]f[eé]rences(\s+bibliographiques)?|riferimenti(\s+bibliografici)?|literatur(verzeichnis)?|quellenverzeichnis|literatura(\s+citada)?|obras\s+citadas)\s*:?$/i;
+const LC_REFH = /^(references?|references and notes|references cited|bibliography|bibliografie|referencias(\s+(bibliogr[aá]f[ií]cas|citadas|consultadas))?|(fuentes\s+y\s+)?bibliograf[ií]a(\s+(citada|consultada|utilizada|esencial|b[aá]sica|general|selecta|final|y\s+fuentes))?|works\s+cited|literature(\s+cited)?|cited\s+literature|refer[eê]ncias(\s+bibliogr[aá]ficas)?|r[eé]f[eé]rences(\s+bibliographiques)?|riferimenti(\s+bibliografici)?|literatur(verzeichnis)?|quellenverzeichnis|literatura(\s+citada)?|obras\s+citadas)\s*[:.*]?$/i;
 const LC_REFH1 = /^(references(andnotes|cited)?|bibliography|referenciasbibliograficas|referencias|bibliografia|workscited|literaturecited)$/;   // escrito con las letras separadas o con tildes sueltas
 const LC_END = /^(appendix|appendices|ap[eé]ndices?|anexos?|supplementary|supporting information|annexe|publisher['’]?s note|publisher['’]s disclaimer|author biograph|about the authors?|open peer review)\b/i;
 const LC_TAIL = /^(?:(?:conflicts?|declarations?|statements?) of (?:competing |conflicting )?interests?|(?:competing|conflicting|financial) interests?|conflictos? de inter[eé]s(?:es)?|acknowledge?ments?|agradecimientos?|funding(?: information| sources?)?|financiaci[oó]n|disclosures?|author(?:s['’]?|['’]s)? (?:contributions?|information|details)|contribuci[oó]n de los autores|ethic(?:s|al)(?: \w+)*|consent for publication|data availability(?: statement)?|abbreviations|correspondence(?: to)?|keywords)(?: statements?)?\s*(?:[:.]|$)|^(?:received|recibido|citation|how to cite(?: this article)?|(?:to )?cite this (?:article|paper)(?: as)?|submit your (?:next )?manuscript|publish with bio ?med central|edited by|reviewed by|corresponding author)\b/i;   // apartados y avisos que a veces van detrás de la bibliografía
@@ -20,12 +20,27 @@ const lcIsHead = s => { const t = s.replace(/^[^\p{L}\d]+/u, '').replace(/^(\d+(
   return LC_REFH.test(t) || t.length <= 45 && !/\d/.test(t) && LC_REFH1.test(norm(t).replace(/[^a-z]/g, '')); };
 const LC_YR = /(?<!\d)(1[5-9]\d{2}|20\d{2})[a-z]?(?!\d)/;
 const LC_SURN = String.raw`(?:(?:van|von|de|der|den|del|della|di|da|du|dos|das|la|le|el|al|ten|ter|af|bin|ibn|st\.?)[\s'’]+)*[\p{Lu}][\p{L}'’\u00ad‐-]*(?:\s+(?:(?:van|von|de|der|den|del|da|dos|y|e|la)\s+)*[\p{Lu}][\p{L}'’-]+){0,3}`;
-const LC_START = new RegExp(String.raw`^(?:["“«(]?\s*)?(?:${LC_SURN}(?:,\s*(?:\p{Lu}[\p{L}'’-]*\.?|Jr\.?|eds?\.)|\s+\p{Lu}{1,3}\b[,.;:]?|\s*[,.]?\s*\((?:1[5-9]|20)\d{2})|(?:\p{Lu}\.[\s-]?){1,3}\s*${LC_SURN}[,\s])`, 'u');   // así empieza una referencia: «García, A.», «García López AB,», «OMS (2020)», «A. B. García,»
-const lcRefish = s => lcNum(s) != null || lcNumLoose(s) != null || LC_START.test(s);
+const LC_START = new RegExp(String.raw`^(?:["“«(]?\s*)?(?:${LC_SURN}(?:,\s*(?:\p{Lu}[\p{L}'’-]*\.?|Jr\.?|eds?\.)|\s+\p{Lu}{1,3}\b[,.;:]?|\s*[,.]?\s*\((?:1[5-9]|20)\d{2})|(?:\p{Lu}\.[\s-]?){1,3}\s*${LC_SURN}[,\s]|[\p{Lu}'’-]{3,}(?:\s+[\p{Lu}'’-]+){0,4},\s*\p{Ll}\.|—\s*[«“"(\p{Lu}]|(?:_{3,}|[—–]{2,}|-{3,})[\s,.:(])`, 'u');   // así empieza una referencia: «García, A.», «García López AB,», «OMS (2020)», «A. B. García,», «____ (1994)»
+const LC_AYT = /\(\s*(?:v[ée]ase|vid\.?|cfr?\.?|see)?\s*\p{Lu}[^()\d]{2,60}(?:19|20)\d{2}|\p{Lu}\p{Ll}+ \((?:19|20)\d{2}[a-z]?[:,;)]/u;   // el texto cita con autor y año
+const LC_AF = new RegExp(String.raw`^[-–•*\s]*\(?(?:1[5-9]|20)\d{2}[a-z]?\)?\s*[,.:]?\s+(?=${LC_SURN}(?:,|;|\.|\s+\p{Lu}{1,3}\b))`, 'u');   // listas con el año delante: «(2002) ADORNO, Theodor…», «2010 ALONSO, Luis…»
+const lcRefish = s => lcNum(s) != null || lcNumLoose(s) != null || LC_START.test(s) || LC_AF.test(s);
 
+/* Los trozos de una misma línea que quedaron sueltos: el apellido en versalitas (letra más pequeña), las palabras muy separadas de una línea justificada o el
+   número volado de una nota. El apellido en versalitas pasa a mayúsculas («anCHel , R.» → «ANCHEL, R.»): el PDF guarda la letra que no se ve */
+const lcVers = s => s.replace(/^[\p{L}'’ .-]{3,60}?(?=,\s*\p{L})/u, a => a.split(' ').some(w => /\p{Ll}\p{Lu}/u.test(w.replace(/^(?:Mc|Mac|De|Di|La|Le|Van|Von|Fitz|O['’]|D['’]|L['’])(?=\p{Lu}\p{Ll})/u, ''))) || /^\p{Ll}/u.test(a) && /^.{0,60},\s*\p{L}\.[\s,-]/u.test(s) && !/[.-]/.test(a) ? a.toUpperCase() : a);
+function lcRow(L) {
+  const out = [], cy = l => (l.y0 + l.y1) / 2;
+  for (const l of [...L].sort((a, b) => a.y0 - b.y0)) { const r = out.slice(-6).find(o => Math.abs(cy(o[0]) - cy(l)) < Math.max(o[0].h, l.h) * .45); if (r) r.push(l); else out.push([l]); }
+  return out.flatMap(R => {
+    if (R.length > 1) { const S = R.flatMap(l => l.sg || [l]).sort((a, b) => a.x0 - b.x0), max = R.length > 2 ? 2.2 : 1.2, G = [[S[0]]]; let pisa = false;
+      for (let k = 1; k < S.length; k++) { const p = S[k - 1], b = S[k], gap = b.x0 - p.x1, h = Math.max(b.h, p.h); if (gap < -h * .3) pisa = true; gap < h * (k === 1 && /^\W?\d{1,3}\W?$/.test(p.s) ? 3 : max) ? G.at(-1).push(b) : G.push([b]); }
+      if (!pisa) R = G.map(vxLineOf); }
+    return R.map(l => ({...l, s: lcVers(l.s.replace(/\s+([,;])/g, '$1'))}));
+  }).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+}
 /* Las líneas de una página en orden de lectura, con el número que va en una columna aparte («12.» y, a su derecha, la referencia) junto a su texto */
 function lcJoinNums(B) {
-  const out = B.map(b => ({...b, lines: b.lines.map(l => ({...l, bx: b.x0, bx1: b.x1}))})), all = out.flatMap(b => b.lines);
+  const out = B.map(b => ({...b, lines: lcRow(b.lines).map(l => ({...l, bx: b.x0, bx1: b.x1}))})), all = out.flatMap(b => b.lines);
   const only = all.filter(l => /^[[(]?\d{1,4}[\].)]*$/.test(l.s)); if (only.length < 3) return out;
   const gone = new Set();
   for (const n of only) {
@@ -55,7 +70,10 @@ async function lcBibRead(N, colsAt, alive = () => true, links = null) {   // lin
   let best = [], bq = 0;
   const tryAt = async st => { const r = await lcBibFrom(st, N, cols, keys, alive, mark), q = r.filter(x => LC_YR.test(x.s) && x.s.length > 25 && x.s.length < 890).length; if (q > bq * 1.15 || !best.length && r.length) { best = r; bq = q; } };
   for (const h of heads) { await tryAt(h); if (!alive()) return []; }
-  if (bq < 5) { const nt = await lcNotesRead(N, async i => await colsAt(i) || [], alive); if (nt.length) return nt; }   // derecho y humanidades: sin bibliografía, las obras van en las notas al pie
+  if (bq < 5) { const nt = await lcNotesRead(N, cols, alive); if (nt.length) return nt; }   // derecho y humanidades: sin bibliografía, las obras van en las notas al pie
+  else if (best.every(r => r.n == null)) {   // con las dos cosas (una lista final sin números y notas numeradas), las llamadas del texto van a las notas: se leen también, salvo si el texto cita con «(García, 2020)»
+    const b0 = best[0]; let ay = 0; for (let i = 0; i < Math.min(b0.i + 1, 60) && ay < 6; i++) { for (const b of await cols(i)) for (const l of b.lines) if (LC_AYT.test(l.s)) ay++; if (!alive()) return []; }
+    const nt = ay < 6 ? await lcNotesRead(N, cols, alive) : []; if (nt.length >= 8) { const L = [...nt, ...best]; L.pie = nt.pie; for (const r of best) L.pie.set(r.i, r.i === b0.i ? Math.min(L.pie.get(r.i) ?? 1e9, b0.y - 2) : 0); return L; } }
   if (bq < 5) {   // sin título: una lista numerada (1, 2, 3, 4…) o, con enlaces, desde la primera referencia enlazada
     let run = null;
     for (let i = N - 1; i >= lo && !run; i--) { const B = await cols(i); if (!alive()) return [];
@@ -72,7 +90,7 @@ async function lcNotesRead(N, cols, alive = () => true) {
   const end = Math.min(N, 200), P = [], H = new Map(), K = new Map();
   for (let i = 0; i < end; i++) { const B = await cols(i); if (!alive()) return []; const ls = B.flatMap((b, bi) => b.lines.map(l => ({l, bi}))); P.push(ls);
     for (const {l} of ls) { const h = Math.round(l.h * 2) / 2; H.set(h, (H.get(h) || 0) + l.s.length); } for (const {l} of ls) { const k = lcKey(l.s); if (k.length >= 4) (K.get(k) || K.set(k, []).get(k)).push(l.y0); } }
-  if (!H.size) return []; const body = [...H].sort((a, b) => b[1] - a[1])[0][0], out = [], pie = new Map(); let last = 0, cur = null;
+  if (!H.size) return []; const todo = [...H.values()].reduce((a, b) => a + b, 0), body = Math.max(...[...H].filter(x => x[1] >= todo * .2).map(x => x[0]), [...H].sort((a, b) => b[1] - a[1])[0][0]), out = [], pie = new Map(); let last = 0, cur = null;
   for (const [i, ls] of P.entries()) {
     if (!ls.length) continue; const top = Math.min(...ls.map(x => x.l.y0)), bot = Math.max(...ls.map(x => x.l.y1)), T = ls.filter(({l}) => !(/^\W*\d{0,4}\W*$/.test(l.s) && l.sg?.length < 2 || (K.get(lcKey(l.s)) || []).filter(y => Math.abs(y - l.y0) < 3).length >= 3) && l.y0 > top + (bot - top) * .08);
     const S = [];   // el texto repetido a la misma altura de varias páginas es la cabecera o el pie; a distinta altura («Ibídem», la misma obra) es una nota
@@ -84,7 +102,7 @@ async function lcNotesRead(N, cols, alive = () => true) {
   }
   const L = out.map(({n, i, y, x, L}) => ({n, i, y, x, s: lcAcc(L.join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/\s+/g, ' ')).trim().slice(0, 900)}));
   const pg = new Set(L.map(r => r.i)), alto = i => { const ys = P[i].map(x => x.l.y0), a = Math.min(...ys); return (pie.get(i) - a) / (Math.max(...ys) - a || 1); };   // en qué parte de la página empiezan
-  if (L.length < 5 || pg.size < Math.max(3, end * .2) || L[0].i > end * .3 || [...pie.keys()].filter(i => alto(i) > .2).length < pie.size * .6 || L.length < last * .7 || L.filter(r => LC_YR.test(r.s)).length < L.length * .25) return [];   // unas pocas llamadas sueltas (afiliaciones, tablas) no son las notas de un artículo
+  if (L.length < 5 || pg.size < Math.max(3, end * .2) || L[0].i > end * .3 || [...pie.keys()].filter(i => alto(i) > .2).length < pie.size * (L.length >= 15 && pg.size >= end * .25 ? .3 : .6) || L[L.length >> 2].i > end * .7 || L.length < last * .7 || L.filter(r => LC_YR.test(r.s)).length < L.length * .25) return [];   // unas pocas llamadas sueltas (afiliaciones, tablas) no son las notas de un artículo
   L.pie = pie; return L;
 }
 const lcLetra = l => { const M = new Map(); for (const g of l.sg || [l]) M.set(g.h, (M.get(g.h) || 0) + g.s.length); return [...M].sort((a, b) => b[1] - a[1])[0][0]; };   // la letra de una línea, sin contar los volados
@@ -114,12 +132,12 @@ async function lcBibFrom(st, N, cols, keys, alive, mark) {   // la bibliografía
       for (const l of use) { const n = lcNum(l.s) ?? lcNumLoose(l.s), mk = mark.has(l), sig = n != null && (lastN ? n === lastN + 1 : n === 1);
         if (mute) { if (sig && numd >= 3 || mk) mute = 0; else continue; }
         if (!mk && l.s.length < 90 && LC_JUNK.test(l.s)) continue;
-        if (!mk && (l.s.length < 90 && LC_END.test(l.s) || L.length > 3 && LC_TAIL.test(l.s) && lcEnds(L.at(-1).s))) { mute = i + 1; continue; }
+        if (!mk && (l.s.length < 90 && LC_END.test(l.s) && !/[»”]/.test(l.s) && !(L.length && l.x0 > b.x0 + 20 && L.at(-1).bi === bi && Math.abs(L.at(-1).x0 - l.x0) < 2) || L.length > 3 && LC_TAIL.test(l.s) && lcEnds(L.at(-1).s))) { mute = i + 1; continue; }
         if (sig) { lastN = n; numd++; } L.push({...l, i, mk, bi}); got++; } });
     if (mute && i > mute || fin || !got && i > st.i + 1) break;
   }
   const S = lcSplit(L), out = [];
-  for (const g of S) { if (out.length >= 900) break; if (g.n != null) lcTrim(g); out.push({n: g.n, i: g.L[0].i, y: Math.round(g.L[0].y0), x: Math.round(g.L[0].x0), s: lcAcc(g.L.map(l => l.s).join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/-\n(?=\d)/g, '-').replace(/([/_.=?&])\n(?!https?:)(?=\S*[/\d])/g, '$1').replace(/\s+/g, ' ')).trim().slice(0, 900)}); }
+  for (const g of S) { if (out.length >= 900) break; if (g.n != null) lcTrim(g); out.push({n: g.n, i: g.L[0].i, y: Math.round(g.L[0].y0), x: Math.round(g.L[0].x0), s: lcAcc(g.L.map(l => l.s).join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/-\n(?=\d)/g, '-').replace(/([/_.=?&])\n(?!https?:|(?:1[5-9]|20)\d{2}[a-z]?\s)(?=\S*[/\d])/g, '$1').replace(/\s+/g, ' ')).trim().slice(0, 900)}); }
   return out.filter(r => r.n != null || vxIsRef(r.s));
 }
 function lcChain(L, f) {   // las líneas que llevan el número de la lista: la serie que más avanza de uno en uno (un «37.» suelto dentro de la 25 no la corta) → {m: Map(línea → número), sc, uno}
@@ -135,6 +153,7 @@ function lcSplit(L) {   // las líneas de la bibliografía → [{n, L: [líneas]
   if (!L.length) return [];
   const a = lcChain(L, lcNum), b = lcChain(L, lcNumLoose), loose = b.m.size >= 5 && b.uno >= b.m.size * .7 && b.sc > a.sc * 1.5 + 1, c = loose ? b : a;   // «12. Smith» o, si así salen más seguidos, «12 Smith» («2139.» al final de una línea no es un número de la lista)
   if (c.m.size >= 3 && c.m.size >= L.length / 40) { const out = []; L.forEach((l, k) => { if (c.m.has(k) || !out.length) out.push({n: c.m.get(k) ?? null, L: [l]}); else out.at(-1).L.push(l); }); return out; }
+  const AF = L.filter(l => LC_AF.test(l.s)); if (AF.length >= 3 && AF.length >= L.filter(l => LC_START.test(l.s)).length * .7) { const out = []; for (const l of L) if (!out.length || LC_AF.test(l.s)) out.push({n: null, L: [l]}); else out.at(-1).L.push(l); return out; }   // el año, delante
   // sin números: ¿sangría francesa?, ¿hueco entre referencias?, ¿enlaces?
   const col = l => l.i + '|' + l.bi, byC = new Map(); L.forEach(l => (byC.get(col(l)) || byC.set(col(l), []).get(col(l))).push(l));
   let nl = 0, ni = 0, il = 0; for (const ls of byC.values()) { const x = Math.min(...ls.map(l => l.x0)); for (const l of ls) { l.ind = l.x0 - x; if (l.ind > 4 && l.ind < 45) ni++; else { nl++; if (LC_START.test(l.s)) il++; } } }
@@ -153,7 +172,14 @@ function lcSplit(L) {   // las líneas de la bibliografía → [{n, L: [líneas]
     if (nuevo) { out.push({n: null, L: [l]}); txt = l.s; if (st) fst = key(l.s); } else { out.at(-1).L.push(l); txt += ' ' + l.s; }
     prev = l;
   }
-  return out;
+  return lcAnios(out);
+}
+function lcAnios(S) {   // «ASCHERO, Carlos / 1975 «Ensayo…» / 1983 «Revisiones…»»: el autor en su línea y debajo sus obras, cada una con su año → una entrada por obra, con el autor delante
+  const Y = /^(?:1[5-9]|20)\d{2}[a-z]?\s+\S/, de = g => { const k = g.L.findIndex(l => Y.test(l.s)); return k > 0 && k < 4 && !LC_YR.test(g.L.slice(0, k).map(l => l.s).join(' ')) ? k : 0; }; if (S.filter(de).length < Math.max(3, S.length * .5)) return S;
+  const izq = new Map(); for (const g of S) for (const l of g.L) izq.set(l.i + '|' + l.bi, Math.min(izq.get(l.i + '|' + l.bi) ?? 1e9, l.x0)); const margen = l => l.x0 - izq.get(l.i + '|' + l.bi) < 3;
+  return S.flatMap(g => { if (!de(g)) return [g]; let au = [], obra = false; const out = [];
+    for (const l of g.L) { if (Y.test(l.s) && au.length && !margen(l)) { out.push({n: null, L: [...(obra ? au.map(a => ({...a, i: l.i, y0: l.y0, x0: l.x0})) : au), l]}); obra = true; } else if (margen(l) && (obra || !au.length)) { au = [l]; obra = false; } else if (!obra) au.push(l); else out.at(-1).L.push(l); }   // una línea en el margen es otro autor, aunque no se reconozca su nombre
+    return out.length ? out : [g]; });
 }
 
 async function lcLinksOf(doc, N, vpOf = null, alive = () => true) {   // los enlaces internos de un PDF abierto con PDF.js: Map(página → [{x0, y0, x1, y1, t: {i, x, y}}]), en puntos de la página como se ve
@@ -266,7 +292,7 @@ function lcSups(B) {   // los volados que el PDF dejó en una línea suelta («8
 }
 async function lcCitesRead(N, colsAt, L, {links = null, alive = () => true, sleep = null} = {}) {   // → {pages: Map(i → [{x0, y0, x1, y1, ks: [índices en L], lbl, kd, cont}]), kinds}
   const out = {pages: new Map(), kinds: {}}; if (!L.length) return out;
-  const numd = L.filter(r => r.n != null).length >= Math.max(3, L.length * .5), maxN = numd ? Math.max(...L.map(r => r.n || 0)) : 0;
+  const numd = !!L.pie || L.filter(r => r.n != null).length >= Math.max(3, L.length * .5), maxN = numd ? Math.max(...L.map(r => r.n || 0)) : 0;
   const A = numd ? null : L.map(r => lcAuthors(r.s)), first = L.reduce((a, r) => r.i < a.i || r.i === a.i && r.y < a.y ? r : a, L[0]), last = L.at(-1);
   const cand = [], inBib = (i, l) => L.pie ? L.pie.has(i) && l.y0 >= L.pie.get(i) - 2 : i > first.i && i < last.i || i === first.i && (l.y0 >= first.y - 6 && l.x1 >= first.x - 4 || l.x0 > first.x + 60 && L.some(r => r.i === i && Math.abs(r.x - l.x0) < 40 && r.y <= l.y0 + 4)) || i === last.i && i > first.i && L.some(r => r.i === i && l.y0 >= r.y - 3 && Math.abs(l.x0 - r.x) < 60);
   const end = Math.min(N, 200);

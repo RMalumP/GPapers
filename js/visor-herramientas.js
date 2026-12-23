@@ -150,7 +150,7 @@ async function vxRefText(p, t) {   // la referencia a la que lleva un enlace: de
   }
   return out.map(l => l.s).join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700);
 }
-const vxIsRef = s => s.length > 25 && /\b(1[89]|20)\d{2}[a-z]?\b/.test(s);
+const vxIsRef = s => s.length > 25 && /\b(1[5-9]|20)\d{2}[a-z]?\b/.test(s);
 /* El DOI de una referencia escrita. En muchos PDF sale con espacios dentro («https:// doi. org/ 10. 1186/ 1471- 2431- 10- 18.», «10 .1111/j.1365 -2958»): se juntan los trozos que solo pueden seguir al DOI */
 function vxDoiIn(s) {
   s = String(s || '').replace(/[\u2010-\u2013]/g, '-'); const m = /(?<!\d)10\s?\.\s?(\d{4,9}|\d{1,4}\s\d{1,5}(?=\s?\/))\s?\/\s?(?=\S)/.exec(s); if (!m) return '';

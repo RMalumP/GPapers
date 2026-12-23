@@ -7,10 +7,12 @@ Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van d
 ### Los PDF y su DOI
 
 - **El DOI de un PDF se comprueba con su título**: si en la primera página hay varios (el de un trabajo citado, el del tomo, el de quien financia), se queda con el que corresponde a lo que se lee. Si ninguno casa, la cita no se crea sola: el PDF se queda en «PDF por citar» y dice de qué trabajo es ese DOI.
-- **DOI de revistas en castellano**: se leen los que llevan «issn.» dentro (OJS), los partidos entre dos líneas y los pegados a «ISSN». Cuando CrossRef tiene el título en varios idiomas se compara con todos, y se guarda el del PDF.
+- **DOI de revistas en castellano**: se leen los que llevan «issn.» dentro (OJS), los partidos entre dos líneas o entre dos tipos de letra y los pegados a «ISSN». Cuando CrossRef tiene el título en varios idiomas se compara con todos, y se guarda el del PDF.
 - **Un PDF sin DOI ya no se queda vacío**: se leen título, autores, año y revista de su primera página, y avisa de que los revises. En los libros se busca el ISBN en Open Library.
+- **Título, autores y año, mejor leídos en las revistas en castellano**: letras dobladas para simular negrita, apellidos en versalitas, nombres con la afiliación en medio, y títulos de los metadatos que en realidad son el de la revista o el de una sección. El año ya no sale del ISSN ni de un número de página.
 - **Los PDF escaneados, sin texto**: se reconoce el de su primera página, en este ordenador. Se apaga en ⚙ → «Leer también los PDF escaneados».
-- **Artículos sin bibliografía** (derecho, historia): sus notas al pie numeradas se leen como bibliografía, con sus llamadas en el texto.
+- **Artículos sin bibliografía** (derecho, historia): sus notas al pie numeradas se leen como bibliografía, con sus llamadas en el texto. Si además hay una bibliografía final, se juntan las dos.
+- **Bibliografías en castellano**: «Bibliografía citada», «Fuentes y bibliografía», listas que empiezan por el año, con el autor en una línea y sus obras debajo o con «____» en lugar del autor, y obras de los siglos XVI a XVIII.
 - **Las referencias de un PDF**: mejor en listas a dos columnas, sin contar lo que va detrás («Conflict of Interest», «Received») y con los DOI que el PDF escribe con espacios. Un título corto ya no casa con el nombre de una revista, y los que no usan el alfabeto latino también se enlazan.
 - **CrossRef**: pide las fichas de una en una y reintenta; si no hay conexión, lo dice en vez de «sin datos». Trae subtítulo, resumen, ISSN, número de artículo, editores y fecha, y ya no convierte actas u obras de consulta en «Página web».
 - **Avisa si el DOI del PDF no es el de la ficha.**
