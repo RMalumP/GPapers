@@ -9,7 +9,7 @@ const NOOP = () => {}, EL = () => ({classList: {contains: () => false, add: NOOP
 self.document = {addEventListener: NOOP, removeEventListener: NOOP, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, documentElement: EL(), body: EL(), head: EL(), hidden: true, createElement: EL};
 const MEM = new Map(); self.localStorage = {getItem: k => MEM.has(k) ? MEM.get(k) : null, setItem: (k, v) => { MEM.set(k, String(v)); }, removeItem: k => { MEM.delete(k); }};
 self.matchMedia = () => ({matches: false, addEventListener: NOOP, addListener: NOOP});
-importScripts('modelo.js', 'citas.js', 'persistencia.js', 'importar.js', 'drive.js');
+importScripts('modelo.js', 'citas.js', 'bib.js', 'persistencia.js', 'importar.js', 'drive.js');
 self.onmessage = ({data: m}) => {
   try {
     let r;

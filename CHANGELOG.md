@@ -2,6 +2,47 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.67.0: los procesos automáticos, revisados de punta a punta
+
+### Los PDF y su DOI
+
+- **El DOI de un PDF se comprueba con su título**: si en la primera página hay varios (el de un trabajo citado, el del tomo, el de quien financia), se queda con el que corresponde a lo que se lee. Si ninguno casa, la cita no se crea sola: el PDF se queda en «PDF por citar» y dice de qué trabajo es ese DOI.
+- **DOI de revistas en castellano**: se leen los que llevan «issn.» dentro (OJS), los partidos entre dos líneas y los pegados a «ISSN». Cuando CrossRef tiene el título en varios idiomas se compara con todos, y se guarda el del PDF.
+- **Un PDF sin DOI ya no se queda vacío**: se leen título, autores, año y revista de su primera página, y avisa de que los revises. En los libros se busca el ISBN en Open Library.
+- **Los PDF escaneados, sin texto**: se reconoce el de su primera página, en este ordenador. Se apaga en ⚙ → «Leer también los PDF escaneados».
+- **Artículos sin bibliografía** (derecho, historia): sus notas al pie numeradas se leen como bibliografía, con sus llamadas en el texto.
+- **Las referencias de un PDF**: mejor en listas a dos columnas, sin contar lo que va detrás («Conflict of Interest», «Received») y con los DOI que el PDF escribe con espacios. Un título corto ya no casa con el nombre de una revista, y los que no usan el alfabeto latino también se enlazan.
+- **CrossRef**: pide las fichas de una en una y reintenta; si no hay conexión, lo dice en vez de «sin datos». Trae subtítulo, resumen, ISSN, número de artículo, editores y fecha, y ya no convierte actas u obras de consulta en «Página web».
+- **Avisa si el DOI del PDF no es el de la ficha.**
+
+### Importar
+
+- **Una entrada mal escrita no arrastra a las demás**: con una llave sin cerrar en BibTeX o una referencia sin título en CSL-JSON entra todo lo demás, y se dice qué no se ha podido leer.
+- **Formatos nuevos**: PubMed (`.nbib`), EndNote (`.enw`) y hojas `.csv`, también la que exporta GPaper. Y listas de DOI, PMID, arXiv o ISBN, y direcciones de editoriales con el DOI dentro.
+- **Archivos que no están en UTF-8**: las tildes entran bien.
+- **BibTeX**: `@string`, trozos unidos con `#`, entradas con paréntesis, `crossref`, notas, subtítulos, PMID y muchos más tipos y órdenes de LaTeX. **RIS**: resúmenes de varias líneas, notas y 20 tipos más.
+- **El mismo título ya no basta para ser un duplicado** («Editorial», «Introducción»): si el DOI, los autores o el año son otros, es otro trabajo. Vale también para lo que llega de la extensión.
+- Un ISBN con el dígito de control mal no se acepta.
+
+### Exportar
+
+- **BibTeX, RIS y CSL-JSON** pueden llevar etiquetas, resumen y notas, y vuelven a entrar sin perder datos.
+- **Obsidian**: usa `aliases`, y dos papers cuyo nombre solo cambia en mayúsculas dan dos archivos distintos.
+- **CSL-JSON**: el tribunal y el ECLI, cada uno en su campo; se conservan el subtipo, el director de tesis y la institución.
+
+### Lo guardado
+
+- **Lo que llega de la extensión se guarda aquí antes de borrarlo de Google Drive**: antes, cerrar la app en ese momento lo perdía.
+- **Si el archivo JSON ha cambiado fuera** (Dropbox, OneDrive, otro ordenador), no se escribe encima: avisa y deja combinar los dos o guardar encima.
+- **Copia diaria también con la app abierta varios días.**
+- **«PDF por citar»**: pulsar dos veces «Citar» no crea dos papers, dos PDF del mismo DOI van a la misma cita y se usan los tres huecos de PDF. «Enlazar a ese paper» vuelve a dar su aviso con «Deshacer».
+- **Las reglas de las secciones de bibliografía y «¿lo citaban tus PDF?»** se aplican también a lo importado, lo citado desde la bandeja y lo que llega de la extensión.
+- **Artículos retractados**: se pueden comprobar solos una vez al mes; se activa en ⚙ y viene apagado.
+
+### Extensión del navegador 1.10.1
+
+- **Resultados sin DOI**: para dar por bueno el de CrossRef mira también el autor y el año, y prefiere el artículo a su preprint.
+
 ## v0.66.3: secciones en Word y nombre de la descarga
 
 - **El panel de Word repara las secciones igual que la app**: si dos secciones habían quedado una dentro de la otra, si faltaba la sección madre o si había más niveles de los permitidos, el panel las leía sin arreglar. Una función suya se llamaba como la de la app (`secFix()`) y la tapaba; ahora es `citeSecFix()`.

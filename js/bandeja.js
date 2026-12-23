@@ -22,12 +22,13 @@ async function inboxDraw() {
   IB.i = Math.max(0, Math.min(IB.i, L.length - 1)); const it = L[IB.i], a = annN(it), fold = ibFold(), dup = ibDup(it);
   box.innerHTML = `<div class="ibh"><button class="ibf" data-onclick="ibFoldSet(${!fold})" aria-expanded="${!fold}" title="Plegar o desplegar"><span class="car">${fold ? '▸' : '▾'}</span><b>🗃️ PDF por citar</b><span class="ibn">${L.length}</span></button>
     ${fold ? '' : `<span class="ibnav"><button data-onclick="inboxGo(-1)" aria-label="Anterior" ${L.length < 2 ? 'disabled' : ''}>‹</button><span>${IB.i + 1} de ${L.length}</span><button data-onclick="inboxGo(1)" aria-label="Siguiente" ${L.length < 2 ? 'disabled' : ''}>›</button></span>`}
-    ${!fold && L.filter(x => x.doi && !ibDup(x)).length > 1 ? `<button class="sm ibadd" data-onclick="inboxCiteAll()" title="Crea a la vez la cita de cada PDF con DOI (con los datos de CrossRef); los que fallen se quedan en la bandeja">＋ Crear todas las citas</button>` : ''}
+    ${!fold && L.filter(x => x.doi && !ibDup(x)).length > 1 ? `<button class="sm ibadd" data-onclick="inboxCiteAll()" title="Crea a la vez la cita de cada PDF con DOI (con los datos de CrossRef); los que fallen o no casen con su título se quedan en la bandeja">＋ Crear todas las citas</button>` : ''}
     <button class="sm ibadd" data-onclick="inboxPick()" title="Añadir PDF a la bandeja (también puedes soltarlos en la ventana)">＋ PDF</button></div>
     ${fold ? '' : `<div class="ibc" data-id="${it.id}"><button class="ibt" data-onclick="inboxOpen('${it.id}',event)" title="Abrir en el visor"><span class="ibi">${isEpub(it.name) ? '📘' : '📄'}</span></button>
       <div class="ibd"><b class="ibname" title="${esc(it.name)}">${esc(it.name)}</b>
-        ${it.guess ? `<small title="Título que se ha leído del PDF">${esc(it.guess)}</small>` : ''}${it.doi ? `<small>DOI: ${esc(it.doi)}</small>` : (isEpub(it.name) ? '<small class="ibno">EPUB sin DOI: la cita se crea como libro con sus datos (título, autores, editorial, ISBN).</small>' : '<small class="ibno">Sin DOI en la primera página: la cita se crea con el título y la completas tú.</small>')}
-        ${dup ? `<div class="ibdup">⚠ Ya tienes este paper: <b>${esc(shortTxt(dup.alias || dup.title) || '(sin título)')}</b>${dup.pdf && dup.pdf2 ? ' (ya tiene dos PDF)' : ` <button class="sm" data-onclick="ibpGo('${it.id}','${dup.id}')" title="El PDF (y sus anotaciones) pasa a ese paper">🔗 Enlazar a ese paper</button>`}</div>` : ''}
+        ${it.guess ? `<small title="Título que se ha leído del PDF">${esc(it.guess)}</small>` : ''}${it.doi ? `<small>DOI: ${esc(it.doi)}</small>` : (isEpub(it.name) ? '<small class="ibno">EPUB sin DOI: la cita se crea como libro con sus datos (título, autores, editorial, ISBN).</small>' : (OCRH.on.has(inKey(it.id)) ? '<small class="ibno">🔠 Es un escaneado: reconociendo el texto de su primera página…</small>' : '<small class="ibno">Sin DOI en la primera página: la cita se crea con lo que se ha leído del PDF y la completas tú.</small>'))}
+        ${it.duda && !dup ? `<div class="ibdup">⚠ Por revisar: su DOI es de otro título, <b>${esc(shortTxt(it.duda))}</b>. Pulsa «Crear cita» para decidir.</div>` : ''}
+        ${dup ? `<div class="ibdup">⚠ Ya tienes este paper: <b>${esc(shortTxt(dup.alias || dup.title) || '(sin título)')}</b>${!pdfFree(dup) ? ' (ya tiene tres PDF)' : ` <button class="sm" data-onclick="ibpGo('${it.id}','${dup.id}')" title="El PDF (y sus anotaciones) pasa a ese paper">🔗 Enlazar a ese paper</button>`}</div>` : ''}
         ${a ? `<button class="ibann" data-onclick="inboxOpenSide('${it.id}',event)" title="Abrir el PDF con la lista de subrayados y comentarios">🖍 ${a} ${a === 1 ? 'anotación' : 'anotaciones'} · ver</button>` : ''}
         <div class="row ibb"><button class="pri" data-onclick="inboxCite('${it.id}')" title="${it.doi ? 'Crea la cita con los datos de CrossRef y abre su ficha para revisarla' : 'Crea la cita con el título y abre su ficha para completarla'}">＋ Crear cita</button>
           <button data-onclick="inboxAssign('${it.id}')" title="La cita ya existe: el PDF pasa a ese paper">🔗 Asignar a un paper</button>
@@ -157,23 +158,19 @@ async function covDriveOne(ck, id) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) covKick(); });
 /* Lee la primera página: miniatura, DOI y título probable (metadatos del PDF o la línea de letra más grande). Solo con http(s): PDF.js no se carga desde file://. */
-async function pdfSniffDoc(doc) {   // {doi, title} de las dos primeras páginas y los metadatos de un PDF ya abierto con PDF.js
-    let txt = '', big = {h: 0, s: ''}; for (let i = 1; i <= Math.min(2, doc.numPages); i++) { const tc = await (await doc.getPage(i)).getTextContent();
-      for (const t of tc.items) { if (typeof t.str !== 'string') continue; txt += t.str + (t.hasEOL ? '\n' : ' '); const h = Math.hypot(t.transform[2], t.transform[3]); if (i === 1 && t.str.trim().length > 3 && h > big.h + .5) big = {h, s: t.str.trim()}; else if (i === 1 && Math.abs(h - big.h) < .5 && big.s.length < 200) big.s += ' ' + t.str.trim(); } }
-    const flat = txt.replace(/\s*\n\s*/g, ' '), ax = (flat.match(ARXIV_RE) || [])[1];   // sin DOI, el sello «arXiv:2401.12345» del margen da el suyo
-    const doi = ((flat.match(DOI_RE) || [''])[0].replace(/[.,;:)\]}>'"]+$/, '') || (ax ? '10.48550/arxiv.' + ax : '')).toLowerCase();
-    const meta = await doc.getMetadata().catch(() => null), mt = String(meta?.info?.Title || '').trim();
-    const guess = (mt.length > 8 && !/^(microsoft word|untitled|doi|\S+\.(docx?|pdf|tex))/i.test(mt) ? mt : big.s).replace(/\s+/g, ' ').trim().slice(0, 400);
-    return {doi, title: guess};
+async function ibSniff(it) {   // lo leído al entrar en la bandeja y, si el archivo está a mano, el texto de sus primeras páginas
+  const s = {doi: it.doi || '', dois: it.dois || [], title: (it.guess || '').split(' · ')[0], head: ''}; if (isEpub(it.name) || !vwCan()) return s;
+  let doc; try { const f = await covQuiet(inKey(it.id), it); if (f) { doc = await pdfDoc(f); const x = await pdfSniffDoc(doc, inKey(it.id)); return {...x, doi: x.dois.includes(it.doi) ? x.doi : it.doi || x.doi, dois: [...new Set([...(it.doi ? [it.doi] : []), ...x.dois])]}; } } catch (e) {} finally { try { doc?.destroy(); } catch (e) {} }
+  return s;
 }
 async function inboxScan(id, file) {   // miniatura, DOI y título probable de lo que entra en la bandeja (EPUB: de sus metadatos y su portada)
   let doc; try {
-    let doi, guess;
+    let doi, guess, dois;
     if (isEpub(file.name)) { const m = await epMeta(file); if (!m) return; if (m.thumb) await idb('readwrite', st => st.put(m.thumb, 'pdft:' + inKey(id))).catch(() => {}); doi = m.doi; guess = [m.title, m.authors.map(a => a.split(',')[0]).slice(0, 3).join(', ')].filter(Boolean).join(' · ').slice(0, 400); }
     else { doc = await pdfDoc(file);
-      const th = await pdfPage1(doc); await idb('readwrite', st => st.put(th, 'pdft:' + inKey(id))).catch(() => {}); ({doi, title: guess} = await pdfSniffDoc(doc)); }
+      const th = await pdfPage1(doc); await idb('readwrite', st => st.put(th, 'pdft:' + inKey(id))).catch(() => {}); ({doi, dois, title: guess} = await pdfSniffDoc(doc, inKey(id))); }
     const it = (db.inbox || []).find(x => x.id === id); if (!it) return;
-    if ((doi && it.doi !== doi) || (guess && it.guess !== guess)) { if (doi) it.doi = doi; if (guess) it.guess = guess; it.up = new Date().toISOString(); markDirty(); }
+    if ((doi && it.doi !== doi) || (guess && it.guess !== guess)) { if (doi) it.doi = doi; if (guess) it.guess = guess; if (dois?.length > 1) it.dois = dois; else delete it.dois; delete it.duda; it.up = new Date().toISOString(); markDirty(); }
     inboxDraw();
   } catch (e) { console.debug('[bandeja]', e); } finally { try { doc?.destroy(); } catch (e) {} }
 }
@@ -198,34 +195,61 @@ async function ibMove(it, pid, n) {   // el archivo de la bandeja pasa al hueco 
   await pdfCopy(from, to);
   return {name: it.name, ...(it.page ? {page: it.page} : {}), ...(it.ann?.length ? {ann: structuredClone(it.ann)} : {}), ...(it.bm?.length ? {bm: [...it.bm]} : {}), ...(it.vis ? {vis: it.vis} : {}), ...(it.vid ? {vid: it.vid} : {}), from};   // from: la copia de Drive sigue con el nombre de la bandeja
 }
+const pdfFree = p => PDF_N.find(n => !p[pdfF(n)]) || 0;   // el primer hueco libre para un PDF (0: ya tiene tres)
 const ibDup = it => { const d = it && normDoi(it.doi); return d ? db.papers.find(p => normDoi(p.doi) === d) || null : null; };   // ese DOI ya es un paper de la biblioteca
-async function inboxCite(id) {
-  const it = (db.inbox || []).find(x => x.id === id); if (!it) return;
-  const dup = ibDup(it);
-  if (dup && !await askOk(`Ya tienes este paper: «${shortTxt(dup.alias || dup.title)}». ¿Crear otra cita igualmente? (Con «🔗 Enlazar a ese paper» el PDF pasa al que ya tienes.)`, {ok: 'Crear otra'})) return;
-  let r = null;
-  if (it.doi) { toast('Buscando los datos del DOI…', [], 2500); try { r = await fetchDoi(it.doi); } catch (e) { toast(e.message + ' Se crea con el título.', [], 5000); } }
+const ibGet = id => (db.inbox || []).find(x => x.id === id), ibTit = it => (it.guess || '').split(' · ')[0] || it.name.replace(/\.(pdf|epub)$/i, '').replace(/[_]+/g, ' ');
+const ibRef = (it, doi = '', s = {}) => ({title: noShout(s.title || ibTit(it)), authors: s.authors || [], year: s.year || '', venue: s.venue || '', type: isEpub(it.name) || s.libro ? 'libro' : 'articulo', doi, url: doi ? 'https://doi.org/' + doi : '', ...(s.isbns?.length ? {isbn: s.isbns[0]} : {})});   // sin ficha en ningún sitio: lo que se ha leído del PDF
+async function inboxCite(id, solo) {   // solo: con su título, sin consultar nada
+  if (IB.busy?.has(id) || IB.all) return; (IB.busy ||= new Set()).add(id);   // un doble clic creaba dos citas
+  try { await inboxCite1(id, solo); } finally { IB.busy.delete(id); }
+}
+async function inboxCite1(id, solo) {
+  let it = ibGet(id); if (!it) return;
+  const pj = PJ.cur, dupAsk = async dup => !dup || await askOk(`Ya tienes este paper: «${shortTxt(dup.alias || dup.title)}». ¿Crear otra cita igualmente? (Con «🔗 Enlazar a ese paper» el PDF pasa al que ya tienes.)`, {ok: 'Crear otra'});
+  const d0 = ibDup(it); if (!await dupAsk(d0)) return;
+  let r = null, msg = ''; const s = await ibSniff(it);
+  if (!solo) {
+    if (s.doi) { toast('Buscando los datos del DOI…', [], 2500); const b = await doiBest(s);
+      if (b.red && isEpub(it.name)) msg = b.red.message + ' La cita se ha creado con los datos del EPUB.';
+      else if (b.red) return toast(`${b.red.message} El PDF sigue en la bandeja.`, [{t: 'Reintentar', fn: () => inboxCite(id)}, {t: 'Crear con su título', fn: () => inboxCite(id, true)}], 0);
+      else if (b.ok) r = b.r;
+      else if (b.r) { if (await askOk(`El DOI que trae el PDF (${b.r.doi}) es de «${shortTxt(b.r.title, 160)}»${b.r.authors?.length ? ` (${b.r.authors[0]}${b.r.year ? ', ' + b.r.year : ''})` : ''}, pero en el PDF se lee «${shortTxt(s.title || it.name, 160)}». ¿Es el mismo trabajo?`, {ok: 'Sí, usar esos datos', no: 'No, son distintos'})) r = b.r; }
+      else msg = `El DOI ${s.doi} no existe en CrossRef ni en DataCite: compruébalo.`; }
+    if (!r && s.isbns?.length) { toast('Buscando por el ISBN…', [], 2500); r = await isbnBest(s); if (r) msg = 'Encontrado por su ISBN: revisa que sea ese.'; }
+    if (!r && !isEpub(it.name) && s.title) { toast('Buscando por el título…', [], 2500); try { r = await titleBest(s); if (r) msg = 'Encontrado por su título: revisa que sea ese.'; } catch (e) { msg ||= e.message; } }
+    if (!r && s.doi && !msg) s.doi = '';   // «no, son distintos»: ese DOI no se pone
+    if (!r && !isEpub(it.name)) r = ibRef(it, s.doi, s);
+  }
   if (!r && isEpub(it.name)) { const f = await pdfFile(inKey(id), it, false).catch(() => null), m = f && await epMeta(f);   // EPUB: un libro, con sus metadatos
     if (m) r = {title: m.title || it.name.replace(/\.epub$/i, ''), authors: m.authors, year: m.year, type: 'libro', publisher: m.publisher, isbn: m.isbn, doi: it.doi || '', url: it.doi ? 'https://doi.org/' + it.doi : ''}; }
-  r ||= {title: (it.guess || '').split(' · ')[0] || it.name.replace(/\.(pdf|epub)$/i, '').replace(/[_]+/g, ' '), authors: [], year: '', type: isEpub(it.name) ? 'libro' : 'articulo', doi: it.doi || '', url: it.doi ? 'https://doi.org/' + it.doi : ''};
+  if (!r) r = ibRef(it, it.doi || '', s); if (!msg && !solo && !isEpub(it.name) && !r.volume && s.authors?.length && r.authors === s.authors) msg = 'Los datos se han leído del PDF: revísalos.'; it = ibGet(id); if (!it || PJ.cur !== pj) return;   // mientras se buscaba, se quitó o cambiaste de proyecto
+  const d1 = ibDup(r); if (d1 && d1 !== d0 && !await dupAsk(d1)) return; if (!ibGet(id)) return;
   const p = await ibMake(it, r); render();
-  toast(`Cita creada${r.authors?.length ? '' : ': complétala en su ficha'}.`, [{t: 'Deshacer', fn: undo}], 6000); openPaper(p.id);
+  toast(`Cita creada${r.authors?.length ? '' : ': complétala en su ficha'}.${msg ? ' ' + tr(msg) : ''}`, [{t: 'Deshacer', fn: undo}], msg ? 9000 : 6000); openPaper(p.id);
 }
-async function inboxCiteAll() {   // todas las de la bandeja con DOI, a la vez; las que ya tienes o que CrossRef no encuentra se quedan
-  const L = (db.inbox || []).filter(x => x.doi), dup = L.filter(ibDup), todo = L.filter(x => !ibDup(x)); if (!todo.length) return;
-  toast(`Buscando ${todo.length} DOI en CrossRef…`, [], 0); const bad = [];
-  const got = []; await syPool(todo, async it => { try { got.push([it, await fetchDoi(it.doi)]); } catch (e) { bad.push(it); } }, 4);
-  for (const [it, r] of todo.map(it => got.find(g => g[0] === it)).filter(Boolean)) await ibMake(it, r, true);
-  if (got.length) markDirty(); render(); inboxDraw();
-  const why = [bad.length ? `${bad.length} sin datos en CrossRef (${bad.map(x => shortTxt(x.name)).join(', ')})` : '', dup.length ? `${dup.length} ya ${dup.length === 1 ? 'estaba' : 'estaban'} en la biblioteca` : '', (db.inbox || []).some(x => !x.doi) ? 'los que no tienen DOI' : ''].filter(Boolean);
-  toast(`${got.length} ${got.length === 1 ? 'cita creada' : 'citas creadas'}.${why.length ? ' Siguen en la bandeja: ' + why.join('; ') + '.' : ''}`, got.length ? [{t: 'Deshacer', fn: undo}] : [], why.length ? 0 : 6000);
+async function inboxCiteAll() {   // todas las de la bandeja con DOI; las que ya tienes, las dudosas y las que no se pudieron consultar se quedan
+  if (IB.all) return; const pj = PJ.cur, L = (db.inbox || []).filter(x => x.doi), todo = L.filter(x => !ibDup(x)); if (!todo.length) return;
+  IB.all = true; const got = [], bad = [], duda = []; let red = null, dup = L.length - todo.length, k = 0;
+  try {
+    for (const it of todo) { toast(`Buscando en CrossRef: ${++k} de ${todo.length}…`, [{t: 'Parar', fn: () => { IB.all = false; }}], 0); if (!IB.all || PJ.cur !== pj) break;
+      const b = await doiBest(await ibSniff(it)); if (!IB.all || PJ.cur !== pj) break; if (b.red) { red = b.red; break; } if (b.ok) got.push([it, b.r]); else if (b.r) duda.push([it, b.r.title]); else bad.push(it); }   // sin conexión no se sigue con el resto
+  } finally { IB.all = false; }
+  if (PJ.cur !== pj) return; let n = 0, junto = 0; const nw = [];
+  for (const [it0, r] of got) { const it = ibGet(it0.id); if (!it) continue; const ya = ibDup(r);
+    if (ya && nw.includes(ya.id) && pdfFree(ya)) { const h = pdfFree(ya); ya[pdfF(h)] = await ibMove(it, ya.id, h); db.inbox = db.inbox.filter(x => x !== it); junto++; continue; }   // dos PDF del mismo DOI: una sola cita con los dos
+    if (ya) { it.doi = normDoi(r.doi); dup++; continue; } nw.push((await ibMake(it, r, true)).id); n++; }
+  for (const [it0, t] of duda) { const it = ibGet(it0.id); if (it) { it.duda = t.slice(0, 300); it.up = new Date().toISOString(); } }
+  if (n || duda.length) markDirty(); render(); inboxDraw(); if (nw.length) setTimeout(() => rbNewPapers(nw), 1500);
+  const why = [bad.length ? `${bad.length} sin datos en CrossRef (${bad.map(x => shortTxt(x.name)).join(', ')})` : '', duda.length ? `${duda.length} por revisar (su DOI es de otro título)` : '', red ? `${todo.length - got.length - duda.length - bad.length} sin consultar: ${red.message}` : '', dup ? `${dup} ya ${dup === 1 ? 'estaba' : 'estaban'} en la biblioteca` : '', (db.inbox || []).some(x => !x.doi) ? 'los que no tienen DOI' : ''].filter(Boolean);
+  toast(`${n} ${n === 1 ? 'cita creada' : 'citas creadas'}.${junto ? ` ${junto === 1 ? '1 PDF va' : junto + ' PDF van'} con otro del mismo DOI.` : ''}${why.length ? ' Siguen en la bandeja: ' + why.join('; ') + '.' : ''}`, [...(red ? [{t: 'Reintentar', fn: inboxCiteAll}] : []), ...(n ? [{t: 'Deshacer', fn: undo}] : [])], why.length ? 0 : 6000);
 }
 async function ibMake(it, r, batch) {   // crea el paper de un PDF de la bandeja (sin abrir su ficha); batch: el deshacer va al final, una vez
   const now = new Date().toISOString(), pid = uid();
   const p = NEWF({id: pid, created: now, title: r.title || it.name, alias: '', reading: 'por_leer', rating: 0, sectionIds: secsSel(), authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || '', type: r.type || 'articulo',
     venue: r.venue || '', doi: r.doi || '', ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: '', tagIds: [], notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Creado desde la bandeja «PDF por citar»'}]});
   p.pdf = await ibMove(it, pid, 1);
-  db.inbox = db.inbox.filter(x => x !== it); db.papers.push(p); if (!batch) markDirty(); return p;
+  if (db.settings.impAbs !== false) absNoteAdd(p, r.abs, r.kw);
+  db.inbox = db.inbox.filter(x => x !== it); db.papers.push(p); bibRulesApply([p]); if (!batch) { markDirty(); setTimeout(() => rbNewPapers([pid]), 1500); } return p;   // también las reglas de la bibliografía y «tus PDF ya lo citaban»
 }
 function inboxAssign(id) {
   const it = (db.inbox || []).find(x => x.id === id); if (!it) return;
@@ -235,15 +259,15 @@ function inboxAssign(id) {
   d.showModal(); ibpList(id, ''); $('#ibpQ').focus();
 }
 function ibpList(id, q) {
-  const n = norm(q || '').split(/\s+/).filter(Boolean), L = db.papers.filter(p => !(p.pdf && p.pdf2)).map(p => ({p, s: norm([p.title, p.alias, p.year, ...p.authors].join(' '))}))
+  const n = norm(q || '').split(/\s+/).filter(Boolean), L = db.papers.filter(pdfFree).map(p => ({p, s: norm([p.title, p.alias, p.year, ...p.authors].join(' '))}))
     .filter(x => !q || n.every(w => x.s.includes(w))).slice(0, 60);
-  $('#ibpL').innerHTML = L.length ? L.map(({p}) => `<button data-onclick="ibpGo('${id}','${p.id}')"><b>${esc(shortTxt(p.alias || p.title) || '(sin título)')}</b><small>${esc(p.authors.slice(0, 3).join('; '))}${p.year ? ' (' + esc(p.year) + ')' : ''}${p.pdf ? ' · ya tiene un PDF: será el PDF 2' : ''}</small></button>`).join('')
-    : '<p class="empty">Ningún paper coincide (o todos tienen ya dos PDF).</p>';
+  $('#ibpL').innerHTML = L.length ? L.map(({p}) => `<button data-onclick="ibpGo('${id}','${p.id}')"><b>${esc(shortTxt(p.alias || p.title) || '(sin título)')}</b><small>${esc(p.authors.slice(0, 3).join('; '))}${p.year ? ' (' + esc(p.year) + ')' : ''}${pdfsOf(p).length ? ` · ya tiene PDF: será el PDF ${pdfFree(p)}` : ''}</small></button>`).join('')
+    : '<p class="empty">Ningún paper coincide (o todos tienen ya tres PDF).</p>';
 }
 async function ibpGo(id, pid) {
-  const it = (db.inbox || []).find(x => x.id === id), p = db.papers.find(x => x.id === pid); if (!it || !p) return; const n = p.pdf ? 2 : 1;
-  p[pdfF(n)] = await ibMove(it, pid, n); p.modified = new Date().toISOString(); logChange(p, `PDF${n === 2 ? ' 2' : ''} desde la bandeja: ${it.name}`);
-  db.inbox = db.inbox.filter(x => x !== it); markDirty(); $('#ibp').close(); render(); toast(`PDF asignado a «${shortTxt(p.alias || p.title)}».`, [{t: 'Deshacer', fn: undo}], 5000);
+  const it = (db.inbox || []).find(x => x.id === id), p = db.papers.find(x => x.id === pid); if (!it || !p) return; const n = pdfFree(p); if (!n) return toast('Ese paper ya tiene tres PDF.', [], 4000);
+  p[pdfF(n)] = await ibMove(it, pid, n); p.modified = new Date().toISOString(); logChange(p, `PDF${n > 1 ? ' ' + n : ''} desde la bandeja: ${it.name}`);
+  db.inbox = db.inbox.filter(x => x !== it); markDirty(); $('#ibp')?.close(); render(); toast(`PDF asignado a «${shortTxt(p.alias || p.title)}».`, [{t: 'Deshacer', fn: undo}], 5000);
 }
 
 /* ---- Copia en el Drive normal (carpeta «GPapers») ---- */
@@ -576,19 +600,24 @@ async function webLoad(tok, pj = PJ.cur, ls) {
   const pre = webPre(pj), files = (ls || await syLs(tok, `name contains '-web-'`)).filter(f => f.name.startsWith(pre) && f.name.endsWith('.json') && (pj !== 'main' || !/^gpapers-p-/.test(f.name)))
     .sort((a, b) => a.modifiedTime < b.modifiedTime ? -1 : 1);
   if (!files.length) return;
-  const C = webCtx(pj);
-  for (const f of files) {
-    let j; try { j = await syGet(tok, f.id); } catch (e) { if (e.estado === 401) throw e; continue; }
-    if (PJ.cur !== pj) return;   // cambiaste de proyecto: sigue la próxima vez
-    if (syOk(j) && j.kind === 'web') webIn(C, j, null);
-    await syDel(tok, f.id);   // borrado: no entra dos veces (tampoco en otro dispositivo)
+  const got = [];
+  for (const f of files) {   // primero se bajan todos; después se guardan de una vez, y solo entonces se borran de Drive: si se cierra la app a medias, no se pierde nada
+    if (WEB_YA.has(f.id)) { got.push([f, null]); continue; }
+    try { got.push([f, await syGet(tok, f.id)]); } catch (e) { if (e.estado === 401) throw e; }
   }
-  await webFin(C);
+  if (PJ.cur !== pj) return;   // cambiaste de proyecto: sigue la próxima vez
+  const C = webCtx(pj), ok = [];
+  for (const [f, j] of got) { if (WEB_YA.has(f.id)) { ok.push(f); continue; }
+    if (syOk(j) && j.kind === 'web') try { webIn(C, j, null); WEB_YA.add(f.id); ok.push(f); } catch (e) { console.debug('[extensión]', e); } }   // un archivo que no se entiende (de una versión más nueva) se deja donde está
+  await webFin(C); if (await sessionNow() === false) return;   // no se pudo guardar en este navegador: los archivos siguen en Drive y se vuelve a intentar
+  for (const f of ok) await syDel(tok, f.id);   // borrado: no entra dos veces (tampoco en otro dispositivo)
 }
+const WEB_YA = new Set();   // archivos ya recogidos en esta sesión, aunque no se hayan podido borrar
 /* Lo que llega de la extensión, por Drive (webLoad) o directamente a este navegador (extLocal): files = los archivos que trae consigo (sin Drive) */
+const titPut = (M, p) => { const t = normTitle(p.title); if (t) (M.get(t) || M.set(t, []).get(t)).push(p); return M; };   // título → los papers que se llaman así
 function webCtx(pj) {
   return {pj, now: new Date().toISOString(), used: keysUsed(), added: [], upd: [], inb: [],
-    dois: new Map(db.papers.filter(p => p.doi).map(p => [normDoi(p.doi), p])), tits: new Map(db.papers.filter(p => p.title).map(p => [normTitle(p.title), p]))};
+    dois: new Map(db.papers.filter(p => p.doi).map(p => [normDoi(p.doi), p])), tits: db.papers.reduce((M, p) => titPut(M, p), new Map())};
 }
 function webIn(C, j, files) {
   const {pj, now, used, added, upd, inb, dois, tits} = C, nm = s => s.replace(/[\\/:*?"<>|\n\r]+/g, ' ').slice(0, 260);
@@ -605,10 +634,11 @@ function webIn(C, j, files) {
   const useAbs = db.settings.impAbs !== false, r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tags = webTags(j);
   const nNote = p => note && !p.notes.some(x => x.content === note) && p.notes.push({id: uid(), sectionId: sec || p.sectionIds?.[0] || '', content: note});
   if (!r) { if (pdf) { const it = {id: uid(), ...pdf, at: now, up: now}; inb.push(it); keep(it.id, 'in'); } return; }
-  const ex = (r.doi && dois.get(normDoi(r.doi))) || tits.get(normTitle(r.title));
+  const ex = (r.doi && dois.get(normDoi(r.doi))) || (tits.get(normTitle(r.title)) || []).find(p => sameWork(r, p));   // llamarse igual no basta («Editorial», «Reseña»): con otro DOI, otro autor u otro año es otro trabajo
   if (ex) {   // ya estaba: el PDF si no tenía, la nota, la sección y la etiqueta
     let ch = false; if (shot && !(ex.shots || []).some(x => x.key === shot.key)) { (ex.shots ||= []).push(shot); ch = true; } if (img && !ex.image) { ex.image = img; ch = true; }
-    if (pdf && !ex.pdf) { ex.pdf = pdf; keep(ex, 1); ch = true; } else if (pdf && !ex.pdf2 && ex.pdf.name !== pdf.name && (!pdf.from || ex.pdf.from !== pdf.from)) { ex.pdf2 = pdf; keep(ex, 2); ch = true; }
+    if (pdf && !pdfsOf(ex).some(n => ex[pdfF(n)].name === pdf.name || pdf.from && ex[pdfF(n)].from === pdf.from)) { const n = pdfFree(ex);
+      if (n) { ex[pdfF(n)] = pdf; keep(ex, n); ch = true; } else { const it = {id: uid(), ...pdf, ...(r.doi ? {doi: normDoi(r.doi)} : {}), guess: r.title.slice(0, 400), at: now, up: now}; inb.push(it); keep(it.id, 'in'); } }   // con los tres huecos llenos, a la bandeja
     if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } for (const t of tags) if (!ex.tagIds.includes(t)) { ex.tagIds.push(t); ch = true; }
     if (useAbs && absNoteAdd(ex, r.abs, r.kw)) ch = true;   // v40.59: el resumen y las palabras clave, en su nota (solo lo que le falte)
     if (ch) { ex.modified = now; logChange(ex, 'Desde el navegador'); upd.push(ex); }
@@ -618,10 +648,11 @@ function webIn(C, j, files) {
     sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
     ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: useAbs && r.genAbs && (r.abs || r.kw?.length) ? '' : r.general || '', tagIds: tags, notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
   if (pdf) keep(p, 1);
-  nNote(p); if (useAbs) absNoteAdd(p, r.abs, r.kw); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); tits.set(normTitle(p.title), p);
+  nNote(p); if (useAbs) absNoteAdd(p, r.abs, r.kw); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); titPut(tits, p);
 }
 async function webFin(C) {
   const {added, upd, inb} = C;
+  if (added.length) { bibRulesApply(added); const ids = added.map(p => p.id); setTimeout(() => rbNewPapers(ids), 1500); }   // lo mismo que al añadirlos a mano: reglas de la bibliografía y «tus PDF ya lo citaban»
   if (inb.length) { db.inbox = [...(db.inbox || []), ...inb]; inboxDraw(); }
   if (!added.length && !upd.length && !inb.length) return;
   markDirty(); if (VW.open && !VW.dock) RENDER_VW = true; else render();
@@ -653,7 +684,7 @@ function extAjustes(m) { for (const c of ['webBtn', 'showWebs']) if (typeof m[c]
 async function extLocal(items) {   // [{pj, j, files: {pdf, shotPng, shotPdf, shotHtml}}] → los ids que se han recogido
   const C = webCtx(PJ.cur), ok = [];
   for (const it of items) { if (!it || it.pj !== PJ.cur || !it.j || it.j.kind !== 'web') continue; try { webIn(C, it.j, it.files || {}); ok.push(it.id); } catch (e) { console.debug('[extensión]', e); } }
-  await webFin(C); return ok;
+  await webFin(C); return await sessionNow() === false ? [] : ok;   // solo se da por recogido lo que ya está guardado: la extensión borra su copia
 }
 window.addEventListener('message', async e => {
   const arch = location.protocol === 'file:'; if (e.source !== window || (!arch && e.origin !== location.origin) || !e.data || e.data.gpExt !== 1) return;

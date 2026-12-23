@@ -2,7 +2,7 @@
 /* ===== Claves de cita, BibTeX y .zip =====
    Compartido por la aplicación y el complemento de Word (word/panel.html): así la clave de un paper es la misma en el .bib de Drive,
    en «Copiar como cita» y en lo que exporta Word a Typst. Necesita js/modelo.js y js/citas.js (effP, parse, isOrg, okDate, shows). */
-const normDoi = s => String(s || '').trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').trim().toLowerCase();
+const normDoi = s => String(s || '').trim().replace(/^((https?:\/\/)?((dx|www)\.)?doi\.org\/|doi(:\s*|\s+))/i, '').trim().toLowerCase();
 const ascii = s => norm(s).replace(/[^a-z0-9]/g, '');
 const BIBK = {articulo: 'article', libro: 'book', capitulo: 'incollection', congreso: 'inproceedings', tesis: 'phdthesis', web: 'misc', prensa: 'article', blog: 'online', preprint: 'misc', magacin: 'article', resena: 'article', entrevista: 'article', informe: 'techreport', norma: 'standard', patente: 'patent', dataset: 'dataset', software: 'software', audiovisual: 'video', audio: 'audio', legislacion: 'legislation', jurisprudencia: 'jurisdiction', mapa: 'misc', basedatos: 'misc', redsocial: 'misc', ia: 'misc', diccionario: 'misc', presentacion: 'misc', personal: 'misc'};
 const BIBV = {preprint: 'organization', magacin: 'journal', resena: 'journal', entrevista: 'journal', informe: 'institution', norma: 'organization', patente: 'organization', mapa: 'organization', dataset: 'organization', software: 'organization', basedatos: 'organization', audiovisual: 'organization', audio: 'organization', redsocial: 'organization', ia: 'organization', diccionario: 'organization', presentacion: 'organization', personal: 'organization', legislacion: 'organization', jurisprudencia: 'institution', prensa: 'journal', blog: 'journal', articulo: 'journal', capitulo: 'booktitle', congreso: 'booktitle', tesis: 'school', libro: 'publisher'};
@@ -20,7 +20,7 @@ const bibBase = p => { const au = p.authorType === 'sin_autor' ? [] : p.authors;
 const keysUsed = (skip) => new Set(db.papers.filter(p => p.key && p.id !== skip).map(p => p.key.toLowerCase()));
 function keyNew(p, used = keysUsed(p.id)) { const b = bibBase(effP(p)); let n = 0, k; do k = b + bibSuf(n++); while (used.has(k.toLowerCase())); return k; }
 let BIB_KEYS = new Map();   // id → clave de la última exportación a BibTeX (la vista previa): al copiarla o guardarla, esas claves se fijan
-function bibtex(L) {
+function bibtex(L, extra) {   // extra(p): campos que se añaden al final ([[campo, texto]]): etiquetas, resumen y notas, si se piden al exportar
   L = L.map(effP);
   const used = new Map(), fixed = keysUsed(), out = new Set(); BIB_KEYS = new Map();
   return L.map(p => {
@@ -36,7 +36,7 @@ function bibtex(L) {
       ['volume', shows('volume', ty) ? texEsc(p.volume || '') : ''], ['number', shows('issue', ty) ? texEsc(p.issue || '') : ''], ['pages', shows('pages', ty) ? pg : ''], ['entrysubtype', ty === 'prensa' ? 'newspaper' : ty === 'blog' ? 'blog' : ['magacin', 'resena', 'entrevista'].includes(ty) ? ty : BIBK[ty] === 'misc' && ty !== 'web' ? ty : ''], ...tf,
       ...[['subtype', 'type'], ['authorRole', 'authorrole'], ['userHandle', 'userhandle'], ['seriesNumber', 'seriesnumber'], ['isbn', 'isbn'], ['issn', 'issn'], ['series', 'series'], ['institution', 'institution'], ['docNumber', ty === 'legislacion' ? 'docnumber' : 'number'], ['abbr', 'shorthand'], ['ecli', 'ecli'], ['articleNum', 'eid'], ['advisor', 'advisor'], ['about', 'about']].filter(([k]) => shows(k, ty) && !(k === 'institution' && ty === 'tesis' && !p.institution)).map(([k, b]) => [b, texEsc(p[k] || '')]),
       ['pubstate', shows('status', ty) ? {prensa: 'inpress', online: 'prepublished'}[p.status] : ''], ['eventdate', ty === 'congreso' && okDate(p.dateEnd) && okDate(p.pubDate) ? `${p.pubDate}/${p.dateEnd}` : ''],
-      ['doi', normDoi(p.doi)], ['url', p.url], ['urldate', p.accessed]].filter(([, v]) => v);
+      ['doi', normDoi(p.doi)], ['url', String(p.url || '').replace(/[{}]/g, c => c === '{' ? '%7B' : '%7D')], ['urldate', p.accessed], ...(extra ? extra(p).map(([k, v]) => [k, texEsc(v)]) : [])].filter(([, v]) => v);
     return `@${bk}{${key},\n${f.map(([k, v]) => `  ${k} = {${v}}`).join(',\n')}\n}`;
   }).join('\n\n');
 }

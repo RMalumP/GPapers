@@ -877,22 +877,35 @@ const CSLT = {preprint: 'article', magacin: 'article-magazine', resena: 'review'
 const CSL_PUB = new Set(['libro', 'tesis', 'informe', 'norma', 'patente', 'mapa', 'software', 'ia', 'presentacion', 'preprint']);   // en estos, «Revista / editorial» es la editorial o institución
 const cslName = (p, a) => { if (isEnt(a, p.authorType, p.auKind)) return {literal: a}; const n = parse([a])[0]; return n.g ? {family: n.l, given: n.g, ...n.s ? {suffix: n.s} : {}} : {literal: a}; };
 const cslDate = (y, d) => okDate(d) ? {'date-parts': [d.split('-').map(Number)]} : +y ? {'date-parts': [[+y]]} : undefined;
-function cslItem(p) {
+/* Etiquetas, resumen y notas en BibTeX, RIS y CSL-JSON: solo si se marcan sus casillas en «Exportar citas» → Más opciones (son cosas tuyas, y el archivo suele compartirse) */
+const absGet = (p, rx) => { const n = p.notes?.find(x => x.tpl === 't_abs'), L = String(n?.content || '').split('\n'), i = L.findIndex(l => rx.test(l)); if (i < 0) return ''; const out = [L[i].replace(rx, '').replace(/^[\s*:]+/, '')];
+  for (let k = i + 1; k < L.length && !/^\s*(?:\*\*|#)/.test(L[k]) && !ABS_RX.test(L[k]) && !KW_RX.test(L[k]); k++) out.push(L[k]); return mdPlain(out.join('\n')).trim(); };
+function exX(p, o) {   // {kw: [], abs, nts: []}
+  const seen = new Set(), kw = o?.exTags ? [...(p.tagIds || []).map(i => tagById(i)?.name), ...kwList(absGet(p, KW_RX))].filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())) : [];
+  return {kw, abs: o?.exAbs ? absGet(p, ABS_RX) : '', nts: o?.exNts ? pNotes(p).filter(n => n.tpl !== 't_abs').map(n => mdPlain(n.content).trim()).filter(Boolean) : []};
+}
+const bibX = o => o?.exTags || o?.exAbs || o?.exNts ? p => { const x = exX(p, o); return [['keywords', x.kw.map(k => k.replace(/,/g, ' ')).join(', ')], ['abstract', x.abs], ['annote', x.nts.join('\n\n')]]; } : null;
+function cslItem(p, opt) {
   p = effP(p); const ty = p.type, o = {id: p.id, type: CSLT[ty] || 'document', title: p.title};
   const au = p.authorType === 'sin_autor' ? [] : p.authors; if (au.length) o.author = au.map(a => cslName(p, a));
   if (p.editors?.length) o.editor = p.editors.map(a => cslName({}, a)); if (p.translators?.length) o.translator = p.translators.map(a => cslName({}, a));
   const is = cslDate(p.year, p.pubDate); if (is) o.issued = is; if (/^\d{1,4}$/.test(String(p.origYear || '').trim())) o['original-date'] = {'date-parts': [[+p.origYear]]}; if (okDate(p.accessed)) o.accessed = cslDate(0, p.accessed);
   if (p.venue) o[CSL_PUB.has(ty) ? 'publisher' : 'container-title'] = p.venue;
   if (p.publisher && !o.publisher) o.publisher = p.publisher;
-  const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', ecli: 'authority', abbr: 'title-short'};
+  const f = {place: 'publisher-place', volume: 'volume', issue: 'issue', pages: 'page', edition: 'edition', isbn: 'ISBN', issn: 'ISSN', thesisType: 'genre', docNumber: 'number', abbr: 'title-short'};
   for (const [k, c] of Object.entries(f)) if (p[k]) o[c] = String(p[k]);
   if (p.articleNum && ty === 'articulo') o.number = String(p.articleNum); if (p.series) o['collection-title'] = p.series; if (p.seriesNumber) o['collection-number'] = String(p.seriesNumber);
   if (p.status) o.status = p.status === 'prensa' ? 'in press' : 'advance online publication'; if (ty === 'resena' && p.about) o['reviewed-title'] = p.about; if (ty === 'entrevista' && p.about) o.interviewer = [cslName({}, p.about)];
   if (ty === 'congreso' && okDate(p.dateEnd) && okDate(p.pubDate)) o['event-date'] = {'date-parts': [p.pubDate, p.dateEnd].map(d => d.split('-').map(Number))};
-  if (p.doi) o.DOI = p.doi; if (/^https?:/i.test(p.url || '')) o.URL = p.url;
+  if (ty === 'jurisprudencia' && p.venue) { o.authority = p.venue; delete o['container-title']; }   // el tribunal va en «authority»; el ECLI, con los datos que CSL no tiene
+  { const g = {}; if (!['book', 'webpage'].includes(o.type) && Object.keys(CSLT).filter(k => CSLT[k] === o.type).length > 1 || o.type === 'document') g.type = ty;
+    for (const k of CSL_G) if (p[k] && shows(k, ty) && !(k === 'series' || k === 'place' ? o[k === 'series' ? 'collection-title' : 'publisher-place'] && ty !== 'ia' && ty !== 'basedatos' : k === 'docNumber' && o.number)) g[k] = String(p[k]);
+    if (Object.keys(g).length) o.custom = {gestor: g}; }   // al volver a importarlo aquí no se pierde nada
+  if (opt) { const x = exX(p, opt); if (x.kw.length) o.keyword = x.kw.join(', '); if (x.abs) o.abstract = x.abs; if (x.nts.length) o.note = x.nts.join('\n\n'); }
+  if (p.doi) o.DOI = normDoi(p.doi); if (/^https?:/i.test(p.url || '')) o.URL = p.url;
   return o;
 }
-const cslJSON = L => JSON.stringify(L.map(cslItem), null, 2);
+const cslJSON = (L, o) => JSON.stringify(L.map(p => cslItem(p, o)), null, 2);
 /* ---- Clave de cita fija: «Garcia2020redes». Hasta ahora BibTeX la inventaba en cada exportación (podía cambiar y romper un documento LaTeX
    o Pandoc). Se fija al importarla de un .bib, al escribirla en la ficha, al copiar \cite{…} o [@…] y al exportar a BibTeX; se guarda en «key». ---- */
 function keyFix(id) {   // la clave de un paper de la biblioteca, fijándola si aún no tenía
@@ -906,12 +919,13 @@ function keysFix() {
 }
 const RISK = {preprint: 'UNPB', magacin: 'MGZN', resena: 'JOUR', entrevista: 'JOUR', articulo: 'JOUR', libro: 'BOOK', capitulo: 'CHAP', congreso: 'CONF', tesis: 'THES', web: 'ELEC', prensa: 'NEWS', blog: 'BLOG', informe: 'RPRT', norma: 'STAND', patente: 'PAT', mapa: 'MAP', dataset: 'DATA', software: 'COMP', basedatos: 'DBASE', audiovisual: 'VIDEO', audio: 'SOUND', redsocial: 'GEN', ia: 'GEN', diccionario: 'DICT', presentacion: 'SLIDE', personal: 'PCOMM', legislacion: 'STAT', jurisprudencia: 'CASE'};
 const RISV = {preprint: 'PB', libro: 'PB', tesis: 'PB', capitulo: 'T2', congreso: 'T2', web: 'T2', blog: 'T2', diccionario: 'T2', informe: 'PB', norma: 'PB', patente: 'PB', mapa: 'PB', dataset: 'PB', software: 'PB', basedatos: 'PB', audiovisual: 'PB', audio: 'PB', redsocial: 'PB', ia: 'PB', presentacion: 'PB', personal: 'PB', legislacion: 'PB', jurisprudencia: 'PB'};   // etiqueta RIS donde va «venue» (por defecto JO)
-const ris = L => L.map(effP).map(p => { const ty = p.type, pg = /^(.+?)\s*[-–—]\s*(.+)$/.exec(String(p.pages || '')) || [0, p.pages || ''], dd = d => d.replace(/-/g, '/') + '/';
+const ris = (L, o) => L.map(effP).map(p => { const ty = p.type, pg = /^(\S*\d\S*?)\s*[-–—]+\s*(\S*\d\S*)$/.exec(String(p.pages || '').trim()) || [0, p.pages || ''], dd = d => d.replace(/-/g, '/') + '/', x = exX(p, o), one = v => String(v).replace(/\s*[\r\n]+\s*/g, ' ').trim(),   // «S-12» es una página, no un intervalo
+    dat = Object.fromEntries([['status', p.status === 'prensa' && ty === 'articulo' ? '' : p.status], ['institution', p.institution]].filter(([k, v]) => v && shows(k, ty)));
   return ['TY  - ' + (ty === 'articulo' && p.status === 'prensa' ? 'INPR' : RISK[ty] || 'GEN'), ...(p.authorType === 'sin_autor' ? [] : p.authors.map(a => 'AU  - ' + a)), ...(p.editors || []).map(e => 'A2  - ' + e), ...(p.translators || []).map(e => 'A4  - ' + e), shows('advisor', ty) && p.advisor && 'A3  - ' + p.advisor, 'TI  - ' + p.title, p.year && 'PY  - ' + p.year, /^\d{1,4}$/.test(String(p.origYear || '').trim()) && 'OP  - ' + String(p.origYear).trim(), okDate(p.pubDate) && 'DA  - ' + dd(p.pubDate),
     p.venue && `${RISV[ty] || 'JO'}  - ${p.venue}`, ['capitulo', 'congreso'].includes(ty) && p.publisher && 'PB  - ' + p.publisher, ty === 'jurisprudencia' && p.publisher && 'DB  - ' + p.publisher, shows('volume', ty) && p.volume && 'VL  - ' + p.volume, shows('issue', ty) && p.issue && 'IS  - ' + p.issue, shows('articleNum', ty) && p.articleNum && 'C7  - ' + p.articleNum, shows('about', ty) && p.about && 'C4  - ' + p.about, shows('dateEnd', ty) && okDate(p.dateEnd) && 'C5  - ' + p.dateEnd,
     shows('pages', ty) && pg[1] && 'SP  - ' + pg[1], shows('pages', ty) && pg[2] && 'EP  - ' + pg[2], shows('place', ty) && p.place && 'CY  - ' + p.place,
-    shows('edition', ty) && p.edition && 'ET  - ' + p.edition, shows('subtype', ty) && p.subtype && 'M3  - ' + p.subtype, shows('authorRole', ty) && p.authorRole && 'C1  - ' + p.authorRole, shows('userHandle', ty) && p.userHandle && 'C2  - ' + p.userHandle, shows('docNumber', ty) && p.docNumber && 'M1  - ' + p.docNumber, shows('abbr', ty) && p.abbr && 'J2  - ' + p.abbr, shows('ecli', ty) && p.ecli && 'C3  - ' + p.ecli, ['redsocial', 'ia', 'resena', 'entrevista'].includes(ty) && 'N1  - gestor:' + ty, ty === 'tesis' && p.thesisType && 'M3  - ' + p.thesisType, shows('isbn', ty) && p.isbn && 'SN  - ' + p.isbn, shows('issn', ty) && p.issn && 'SN  - ' + p.issn, shows('series', ty) && p.series && 'T3  - ' + p.series, shows('seriesNumber', ty) && p.seriesNumber && 'IS  - ' + p.seriesNumber, shows('conferencePlace', ty) && p.conferencePlace && 'AD  - ' + p.conferencePlace,
-    p.doi && 'DO  - ' + normDoi(p.doi), p.url && 'UR  - ' + p.url, p.accessed && 'Y2  - ' + dd(p.accessed), 'ER  - '].filter(Boolean).join('\r\n'); }).join('\r\n\r\n');
+    shows('edition', ty) && p.edition && 'ET  - ' + p.edition, shows('subtype', ty) && p.subtype && 'M3  - ' + p.subtype, shows('authorRole', ty) && p.authorRole && 'C1  - ' + p.authorRole, shows('userHandle', ty) && p.userHandle && 'C2  - ' + p.userHandle, shows('docNumber', ty) && p.docNumber && 'M1  - ' + p.docNumber, shows('abbr', ty) && p.abbr && 'J2  - ' + p.abbr, shows('ecli', ty) && p.ecli && 'C3  - ' + p.ecli, ['redsocial', 'ia', 'resena', 'entrevista'].includes(ty) && 'U1  - gestor:' + ty, Object.keys(dat).length && 'U2  - gestor-datos:' + JSON.stringify(dat), ty === 'tesis' && p.thesisType && 'M3  - ' + p.thesisType, shows('isbn', ty) && p.isbn && 'SN  - ' + p.isbn, shows('issn', ty) && p.issn && 'SN  - ' + p.issn, shows('series', ty) && p.series && 'T3  - ' + p.series, shows('seriesNumber', ty) && p.seriesNumber && 'IS  - ' + p.seriesNumber, shows('conferencePlace', ty) && p.conferencePlace && 'AD  - ' + p.conferencePlace,
+    p.doi && 'DO  - ' + normDoi(p.doi), p.url && 'UR  - ' + p.url, p.accessed && 'Y2  - ' + dd(p.accessed), ...x.kw.map(k => 'KW  - ' + k), x.abs && 'AB  - ' + x.abs, ...x.nts.map(n => 'N1  - ' + n), 'ER  - '].filter(Boolean).map(l => l === 'ER  - ' ? l : l.slice(0, 6) + one(l.slice(6))).join('\r\n'); }).join('\r\n\r\n');
 function openEx() {   // ventana emergente de exportación; se cierra con un clic fuera
   const o = ex(); if (!STYLES[o.style]) o.style = 'apa'; if (!EXF[o.fmt]) o.fmt = 'txt'; if (!EXO[o.order]) o.order = 'auto';
   EXS = SEL.size ? 'sel' : 'vis';
@@ -941,7 +955,7 @@ function exUI() {
       ${tl ? `<label>Idioma de los conectores${St.fixedLang ? `<select disabled><option>${St.fixedLang === 'en' ? 'English (fijo en este estilo)' : 'Español (fijo en este estilo)'}</option></select>` : sel('lang', LG, o.lang)}</label><label>Fecha de consulta${sel('dateFmt', DF, o.dateFmt)}</label>` : ''}
       ${tl && isNum(o) ? `<label>Formato de la numeración${sel('numFmt', {auto: 'Según el estilo', dot: '1.', br: '[1]', par: '(1)'}, o.numFmt)}</label>` : ''}
       ${tl ? `<label>Título del documento<input value="${esc(o.title)}" placeholder="Referencias" data-oninput="exSet('title',this.value,1)"></label>` : ''}
-      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : o.fmt === 'csv' ? chk('notes', 'Incluir notas') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
+      <div class="w exchk">${tl ? (St.numbered ? '' : chk('num', 'Numerar')) + chk('notes', 'Incluir notas') + (bibOn() && bibL().length && !St.sections ? chk('bibGroup', 'Separar por secciones de bibliografía', 'Un apartado con su subtítulo por cada sección de bibliografía, en el orden de Gestionar.') : '') + (St.sections ? chk('abbrList', 'Lista de abreviaturas al principio (legislación y jurisprudencia)') : '') : o.fmt === 'csv' ? chk('notes', 'Incluir notas') : ['bib', 'ris', 'csl'].includes(o.fmt) ? chk('exTags', 'Incluir etiquetas y palabras clave') + chk('exAbs', 'Incluir el resumen') + chk('exNts', 'Incluir notas') : ''}${chk('particles', 'Ignorar partículas al ordenar (de, del, la, van…)', 'Para un caso concreto («de la Torre» bajo la T o bajo la D), rellena «Clave de orden» en la pestaña Datos del paper: tiene prioridad.')}</div></div>`;
   $('#exOpts').innerHTML = `<div class="grid exmain">
     <label>Papers<select data-onchange="exsSet(this.value)"><option value="sel" ${EXS === 'sel' ? 'selected' : ''}>Seleccionados (${SEL.size})</option><option value="vis" ${EXS === 'vis' ? 'selected' : ''}>Visibles con los filtros (${visible().length})</option><option value="all" ${EXS === 'all' ? 'selected' : ''}>Todos (${db.papers.length})</option>${citOpt()}</select></label>
     <label>Formato${sel('fmt', Object.fromEntries(Object.entries(EXF).map(([k, v]) => [k, v[0]])), o.fmt)}</label>
@@ -951,7 +965,7 @@ function exUI() {
 }
 function drawEx() {
   const o = ex(), L = exList();
-  $('#exText').value = o.fmt === 'bib' ? bibtex(L) : o.fmt === 'ris' ? ris(L) : o.fmt === 'csl' ? cslJSON(L) : o.fmt === 'csv' ? csvText(exRows(L, o)).slice(1) : exText(L, o);   // la vista previa es editable (salvo en Word)
+  $('#exText').value = o.fmt === 'bib' ? bibtex(L, bibX(o)) : o.fmt === 'ris' ? ris(L, o) : o.fmt === 'csl' ? cslJSON(L, o) : o.fmt === 'csv' ? csvText(exRows(L, o)).slice(1) : exText(L, o);   // la vista previa es editable (salvo en Word)
   $('#exText').readOnly = ['doc', 'docx', 'csv'].includes(o.fmt); $('#exRich').hidden = !isTl(o.fmt);
   $('#exMsg').textContent = L.length ? `${nPap(L.length)}${EXOM ? ` (${plu(EXOM, 'omitido', 'omitidos')}: este estilo no los incluye en la lista)` : ''}` : 'No hay papers para exportar.';
 }

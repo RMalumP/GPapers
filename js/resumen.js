@@ -229,7 +229,7 @@ const yq = v => JSON.stringify(String(v ?? ''));   // cadena YAML segura (JSON e
 const obsU = s => plainLinks(s).replace(/(^|[^\w\\_])__([^\s_](?:[^_\n]*?[^\s_\\])?)__(?![\w_])/g, '$1<u>$2</u>');   // en Markdown «__x__» es negrita
 function obsMd(p, o) {
   const tags = p.tagIds.map(tagById).filter(Boolean).map(t => t.name), secs = p.sectionIds.map(secById).filter(Boolean).map(s => s.name);
-  const y = ['---', `title: ${yq(p.title)}`, p.alias && `alias: ${yq(p.alias)}`, `authors: [${p.authors.map(yq).join(', ')}]`, p.year && `year: ${+p.year || yq(p.year)}`, p.venue && `venue: ${yq(p.venue)}`,
+  const y = ['---', `title: ${yq(p.title)}`, p.alias && `aliases: [${yq(p.alias)}]`, `authors: [${p.authors.map(yq).join(', ')}]`, p.year && `year: ${+p.year || yq(p.year)}`, p.venue && `venue: ${yq(p.venue)}`,
     p.doi && `doi: ${yq(normDoi(p.doi))}`, p.url && `url: ${yq(p.url)}`, `citekey: ${yq(p.key || keyNew(p))}`, `type: ${yq(TYPES[p.type] || p.type)}`, `reading: ${yq(READ[p.reading] || p.reading)}`, p.rating && `rating: ${p.rating}`,
     tags.length && `tags: [${tags.map(t => yq(t.replace(/\s+/g, '-'))).join(', ')}]`, secs.length && `sections: [${secs.map(yq).join(', ')}]`, p.retracted && 'retracted: true', '---'].filter(Boolean);
   const out = [...y, '', `# ${p.alias || p.title}`, '', `> ${cite(p, o).replace(/\n/g, ' ')}`];
@@ -241,8 +241,8 @@ function obsMd(p, o) {
   return out.join('\n') + '\n';
 }
 function obsZip(L) {
-  const o = ex(), used = new Map();
-  return zipStore(L.map(p => { const b = obsName(p), n = used.get(b) || 0; used.set(b, n + 1); return [`${b}${n ? ` (${n + 1})` : ''}.md`, obsMd(p, o)]; }));
+  const o = ex(), used = new Set(), k = s => s.normalize('NFC').toLowerCase();   // Windows y macOS no distinguen mayúsculas: «Uno.md» y «uno.md» son el mismo archivo
+  return zipStore(L.map(p => { const b = obsName(p); let f = b; for (let n = 2; used.has(k(f)); n++) f = `${b} (${n})`; used.add(k(f)); return [f + '.md', obsMd(p, o)]; }));
 }
 function obsSave() {
   const L = exList(); if (!L.length) return say('No hay papers que exportar.');

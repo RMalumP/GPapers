@@ -34,9 +34,9 @@ async function vxLines(p) {
 }
 const vxPua = s => /[\uf639-\uf641\uf6dc\uf730-\uf739]/.test(s) ? s.replace(/[\uf639-\uf641\uf6dc\uf730-\uf739]/g, c => { const n = c.charCodeAt(0); return n === 0xf6dc ? '1' : n === 0xf639 ? '0' : n >= 0xf730 ? String(n - 0xf730) : String(n - 0xf638); }) : s;   // cifras de estilo antiguo que algunas letras guardan en la zona privada de Unicode
 function vxLinesTc(tc, v) {   // el texto de PDF.js (getTextContent) y la geometría de la página → líneas (también sin el visor: js/relaciones-auto.js)
-  const boxes = [];
-  for (const it of tc.items) {
-    if (typeof it.str !== 'string' || !it.str.trim() || !it.transform) continue; const t = it.transform, h = Math.hypot(t[2], t[3]) || it.height || 10;
+  const boxes = [], up = it => Math.abs(it.transform?.[1]) > Math.abs(it.transform?.[0]), T = tc.items.filter(it => typeof it.str === 'string' && it.str.trim() && it.transform), side = T.filter(up).length < T.length * .2;   // side: lo escrito de lado (el sello de la licencia en el margen) se deja fuera; contado como una línea ancha, cruzaba las dos columnas y las mezclaba
+  for (const it of T) {
+    if (side && up(it)) continue; const t = it.transform, h = Math.hypot(t[2], t[3]) || it.height || 10;
     const [a, b, c, d] = v.convertToViewportRectangle([t[4], t[5] - h * .2, t[4] + (it.width || 0), t[5] + h * .85]);
     boxes.push({x0: Math.min(a, c), y0: Math.min(b, d), x1: Math.max(a, c), y1: Math.max(b, d), h: Math.abs(d - b) / 1.05, s: vxPua(it.str)});
   }
@@ -151,7 +151,16 @@ async function vxRefText(p, t) {   // la referencia a la que lleva un enlace: de
   return out.map(l => l.s).join('\n').replace(/-\n(?=\p{Ll})/gu, '').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700);
 }
 const vxIsRef = s => s.length > 25 && /\b(1[89]|20)\d{2}[a-z]?\b/.test(s);
-const vxDoiIn = s => { const m = /\b10\.\d{4,9}\/[^\s"<>]+/.exec(String(s).replace(/doi\.org\/\s+/gi, 'doi.org/')); return m ? normDoi(m[0].replace(/[.,;)\]]+$/, '')) : ''; };
+/* El DOI de una referencia escrita. En muchos PDF sale con espacios dentro («https:// doi. org/ 10. 1186/ 1471- 2431- 10- 18.», «10 .1111/j.1365 -2958»): se juntan los trozos que solo pueden seguir al DOI */
+function vxDoiIn(s) {
+  s = String(s || '').replace(/[\u2010-\u2013]/g, '-'); const m = /(?<!\d)10\s?\.\s?(\d{4,9}|\d{1,4}\s\d{1,5}(?=\s?\/))\s?\/\s?(?=\S)/.exec(s); if (!m) return '';
+  let d = '10.' + m[1].replace(/\s/g, '') + '/', rest = s.slice(m.index + m[0].length), spc = /\s/.test(m[0]);   // spc: ya venía con espacios
+  const T = rest.split(/\s+/).filter(Boolean), cola = i => T.length - i <= 3 && T.slice(i).every((x, j, L) => /^(?=.*\d)\w{1,7}$/.test(j === L.length - 1 ? x.replace(/\.$/, '') : x)) && !/^(?:1[89]|20)\d\d\.?$/.test(T[i]); d += T[0] || '';   // cola: los últimos trozos de la referencia («bjgp2 0X710 837.»)
+  for (let i = 1; i < T.length && i < 14; i++) { const t = T[i], end = i === T.length - 1, suf = d.slice(d.indexOf('/') + 1); if (/^(?:https?:|doi|pmid|pmc|\[|accessed|available|epub|url)/i.test(t) || /["<>;,]$/.test(d)) break;
+    if (/[-_/(:]$/.test(d) && /^[\w(]/.test(t) || /^[-_/.]\w/.test(t) || /^\((?!(?:1[89]|20)\d\d\))\d[\w-]*\)/.test(t) && /\w$/.test(d) || /\(\d\d\)$/.test(d) && /^\d{5}-[\dx]/i.test(t) || !/\d/.test(suf) && /^[\w.(-]*\d/.test(t) && !/^\d{4}[.;,)]*$/.test(t)
+      || /\.$/.test(d) && (spc && /^[a-z\d][\w.()-]*$/i.test(t) && !/^\p{Lu}\p{Ll}{2,}$/u.test(t)) || /\d\.$/.test(d) && end && /^(?!(?:1[89]|20)\d\d\.?$)(?:[a-z]{1,4}\d+|\d{3,})[\w-]*\.?$/.test(t) || /\d$/.test(d) && end && /^\d{0,8}[-./][\w.()/-]*\d\w*\.?$/.test(t) || spc && /[a-z]$/i.test(d) && /^[a-z]{0,4}-$/.test(t) || spc && /\w$/.test(d) && cola(i) || end && /\w$/.test(d) && /^(?!(?:1[89]|20)\d\d\.?$)[\da-z]*\d{4}[\w.-]*$/i.test(t)) { d += t; if (/^[-_/.(]|[-_/(]$/.test(t)) spc = true; } else break; }
+  d = d.replace(/["<>].*$/, '').replace(/(?<=\w)\.?\((?:1[89]|20)\d\d\)[.,;]*$/, ''); return normDoi(typeof doiFin === 'function' ? doiFin(d) : d.replace(/[.,;)\]]+$/, ''));
+}
 function vxRefHave(s) { return relMatch(s)?.p || null; }   // ¿ya está en la biblioteca? Mismo DOI o arXiv, o su título (con el autor y el año para estar seguros): js/relaciones-auto.js
 async function vxRefInfo(t, pp, R) {   // en la vista previa de un enlace: la referencia, con «Abrir» o «➕ Añadir a GPaper»
   const p = VW.pages[t.i]; if (!p) return; let s; try { s = await vxRefText(p, t); } catch (e) { return; }
@@ -514,17 +523,10 @@ function vxOcrLayer(p) {   // las palabras reconocidas como texto transparente e
 }
 function vxOcrItems(p) {   // las palabras reconocidas como «trozos de texto» de PDF.js (para buscar y marcar los resultados)
   const W = VX.ocr.get(p.i); if (!W) return null;
-  return W.map(w => { const [x1, y1, x2, y2] = w.q, h = (y2 - y1) / 1.05; return {str: w.t, transform: [h, 0, 0, h, x1, y1 + h * .2], width: x2 - x1, hasEOL: !!w.eol}; });
+  return ocrItems(W);   // js/leer-pdf.js
 }
 async function vxOcrPage(i, wk) {
-  const p = VW.pages[i]; p.proxy ||= await VW.doc.getPage(i + 1); const v = vwVp(p), s = Math.min(4, 2200 / Math.max(v.width, v.height) * 1.4);
-  const cv = document.createElement('canvas'), vp = vwGV(p, {scale: s}); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-  await p.proxy.render({canvasContext: cv.getContext('2d', {alpha: false}), viewport: vp}).promise;
-  const {data} = await wk.recognize(cv, {}, {blocks: true, text: true}); cv.width = cv.height = 0; const out = [];
-  for (const b of data.blocks || []) for (const pa of b.paragraphs || []) for (const ln of pa.lines || []) { const ws = (ln.words || []).filter(w => w.text?.trim() && w.confidence > 20);
-    ws.forEach((w, j) => { const a = v.convertToPdfPoint(w.bbox.x0 / s, w.bbox.y0 / s), b = v.convertToPdfPoint(w.bbox.x1 / s, w.bbox.y1 / s), r = n => Math.round(n * 10) / 10;
-      out.push({t: w.text.trim(), q: [r(Math.min(a[0], b[0])), r(Math.min(a[1], b[1])), r(Math.max(a[0], b[0])), r(Math.max(a[1], b[1]))], ...(j === ws.length - 1 ? {eol: 1} : {})}); }); }
-  return out;
+  const p = VW.pages[i]; p.proxy ||= await VW.doc.getPage(i + 1); return ocrWords(p.proxy, vwVp(p), s => vwGV(p, {scale: s}), wk);   // js/leer-pdf.js
 }
 async function vxOcrRun(which) {   // which: número de página o 'all' (las que no tienen texto)
   if (VX.ocrBusy) return toast('Ya estoy reconociendo el texto.', [], 1800); if (!VW.doc) return;

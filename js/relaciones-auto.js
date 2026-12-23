@@ -51,31 +51,35 @@ function relUnlink(a, b, k) {   // quita la relación y sus datos
 /* ---- 2 · Emparejar una referencia con la biblioteca ---- */
 const RM_SW = new Set('the and for with from that this into over under between within without about their there these those which while when where what using based study studies analysis effect effects review through toward towards among some more than also other only such both each into upon los las del con por para una unos unas como sobre entre desde hacia hasta segun sin que sus este esta estos estas otro otra otros otras mas muy cuando donde analisis estudio estudios efecto efectos revision nuevo nueva nuevas nuevos'.split(' '));
 const rmToks = s => normTitle(s).split(' ').filter(w => w.length > 3 && !RM_SW.has(w) && !/^\d+$/.test(w));
-const rmSurOf = a => { const s = String(a || '').trim(); const part = s.includes(',') ? s.split(',')[0] : s.split(/\s+/).pop(); return normTitle(part).split(' ').filter(w => w.length > 2).sort((x, y) => y.length - x.length)[0] || ''; };
+const rmSurOf = a => { const s = String(a || '').trim(); const part = s.includes(',') ? s.split(',')[0] : s.split(/\s+/).pop(); const W = normTitle(part).split(' ').sort((x, y) => y.length - x.length); return W[0]?.length > 1 || /[^\u0000-\u024f]/.test(W[0] || '') ? W[0] : ''; };
 const rmArx = s => (/arxiv[.:\s/]*(?:abs\/)?(\d{4}\.\d{4,5})/i.exec(String(s || '')) || [])[1] || '';
 const RM_INFO = new WeakMap();
 function rmInfo(p) {   // lo que hace falta de un paper para emparejarlo (se rehace si cambia)
   const sig = [p.title, p.authors[0], p.year, p.doi, p.url, p.type].join('\u0001'), c = RM_INFO.get(p); if (c && c.sig === sig) return c;
   const t = normTitle(p.title), mainRaw = String(p.title || '').split(/[:.?!]\s/)[0], main = normTitle(mainRaw), law = /legislacion|jurisprudencia/.test(p.type) && (/(\d{1,5})\s*\/\s*(\d{4})/.exec(p.title || '') || [])[0];
-  const o = {sig, t, main: main !== t && main.split(' ').length >= 3 ? main : '', tok: [...new Set(rmToks(p.title))], sur: rmSurOf(p.authors[0]), y: p.year ? String(p.year) : '', doi: normDoi(p.doi), ax: rmArx(p.doi + ' ' + p.url), law: law ? ' ' + normTitle(law) + ' ' : ''};
+  const o = {sig, t, main: main !== t && main.split(' ').length >= 3 ? main : '', few: t.length < 40 && t.split(' ').length < 5, rx: t && t.length < 40 && t.split(' ').length < 5 ? new RegExp('(?:^|[.,;:?!)(\\]"“”«»。，、：；（）《》]\\s*)' + rxEsc(norm(cleanText(p.title)).replace(/\s+/g, ' ').replace(/[.?!]+$/, '').trim()) + '\\s*(?:$|[.,;:?!(\\["“”«»。，、：；（）《》])') : null, tok: [...new Set(rmToks(p.title))], sur: rmSurOf(p.authors[0]), y: p.year ? String(p.year) : '', doi: normDoi(p.doi), ax: rmArx(p.doi + ' ' + p.url), law: law ? ' ' + normTitle(law) + ' ' : ''};
   RM_INFO.set(p, o); return o;
 }
 function relMatch(s, L = db.papers) {   // {p, cf: 'alta' | 'media', why} o null
-  s = String(s || ''); const n = ' ' + normTitle(s) + ' ', W = new Set(n.trim().split(' ')), d = vxDoiIn(s), ax = rmArx(s), yrs = new Set(s.match(/\b(1[5-9]|20)\d{2}\b/g) || []);
+  s = String(s || ''); const n = ' ' + normTitle(s) + ' ', W = new Set(n.trim().split(' ')), d = vxDoiIn(s), ns = d || /10\s?\./.test(s) ? s.toLowerCase().replace(/\s+/g, '') : '', nj = n.replace(/ /g, ''), ax = rmArx(s), yrs = new Set((s.match(/(?<!\d)(1[5-9]|20)\d{2}(?!\d)/g) || [])), raw = norm(cleanText(s)).replace(/\s+/g, ' ');
   let best = null;
   for (const p of L) {
     const x = rmInfo(p); let sc = 0, why = '';
-    if (d && x.doi === d) { sc = 10; why = 'mismo DOI'; }
+    if (d && x.doi === d || ns && x.doi.length > 10 && (at => at >= 0 && !/[a-z\d]/.test(ns[at + x.doi.length] || ''))(ns.indexOf(x.doi))) { sc = 10; why = 'mismo DOI'; }
     else if (ax && x.ax === ax) { sc = 10; why = 'mismo arXiv'; }
     else if (x.law && n.includes(x.law)) { sc = 8; why = 'mismo número y año'; }
+    else if (x.rx && x.t.length < 15) {   // un título muy corto («Memoria», «心理学»): entre signos, con su autor y su año
+      if (x.sur && W.has(x.sur) && x.y && yrs.has(x.y) && x.rx.test(raw)) { sc = 6; why = 'título corto, autor y año'; } }
     else if (x.t.length >= 12) {
       const sur = !!x.sur && W.has(x.sur), yr = !!x.y && yrs.has(x.y);
-      if (x.t.length >= 15 && n.includes(' ' + x.t + ' ')) { sc = sur || yr ? 9 : 6; why = sur || yr ? 'título, ' + (sur ? 'autor' : 'año') : 'solo el título'; }
+      if (x.few && n.includes(' ' + x.t + ' ')) { const at = n.indexOf(' ' + x.t + ' '), pre = sur && n.lastIndexOf(' ' + x.sur + ' ', at) >= 0; sc = pre && yr ? 9 : pre ? 6 : 0; why = 'título, autor' + (yr ? ' y año' : '');
+        if (!x.sur && x.rx.test(raw)) { sc = yr ? 6 : 5; why = yr ? 'título, año' : 'solo el título'; } }   // pocas palabras: puede ser el nombre de la revista («Cognitive Neuroscience»); hace falta su autor delante
+      else if (x.t.length >= 15 && n.includes(' ' + x.t + ' ') || x.t.length >= 25 && nj.includes(x.t.replace(/ /g, ''))) { sc = sur && yr ? 9 : sur || yr ? 8.5 : 6; why = sur || yr ? 'título, ' + (sur ? 'autor' : 'año') : 'solo el título'; }
       else if (x.main.length >= 20 && n.includes(' ' + x.main + ' ')) { sc = sur && yr ? 8 : sur || yr ? 6 : 0; why = 'título sin el subtítulo' + (sur && yr ? ', autor y año' : ''); }
       else if (x.tok.length >= 4) { const hit = x.tok.filter(w => W.has(w)).length / x.tok.length;
         if (hit >= .8 && sur && yr) { sc = 7; why = 'casi todo el título, autor y año'; } else if (hit >= .7 && sur && yr) { sc = 6; why = 'buena parte del título, autor y año'; } else if (hit >= .85 && (sur || yr)) { sc = 5; why = 'casi todo el título y ' + (sur ? 'el autor' : 'el año'); } }
     }
-    if (sc && (!best || sc > best.sc)) best = {p, sc, why};
+    if (sc && (!best || sc > best.sc || sc === best.sc && x.t.length > best.l)) best = {p, sc, why, l: x.t.length};   // a igualdad, el título más largo: el corto puede ser solo una parte del otro
   }
   return best && best.sc >= 5 ? {p: best.p, cf: best.sc >= 7 ? 'alta' : 'media', why: best.why} : null;
 }
@@ -84,7 +88,7 @@ function relMatch(s, L = db.papers) {   // {p, cf: 'alta' | 'media', why} o null
 const RB_RANGE = () => IDBKeyRange.bound('lcbib:', 'lcbib:\uffff');
 const rbKeyOf = src => src?.kind === 'paper' ? pdfKey(src.id, src.n || 1) : null;
 const rbOk = e => !!e && e.v === 1 && typeof e.pid === 'string' && Array.isArray(e.refs);
-const RB_RV = 3;   // versión del lector de bibliografías (sube cuando lee mejor: las guardadas con una anterior se releen al abrir el PDF)
+const RB_RV = 5;   // versión del lector de bibliografías (sube cuando lee mejor: las guardadas con una anterior se releen al abrir el PDF)
 async function rbCached(src, doc) {   // la bibliografía ya leída de ese PDF (misma huella), o null
   const k = rbKeyOf(src); if (!k) return null;
   const r = await idb('readonly', st => st.get('lcbib:' + k)).catch(() => null), fp = doc?.fingerprints?.[0] || '';

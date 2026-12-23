@@ -3,12 +3,12 @@
    Aparte del JSON, la app guarda (1) una copia de trabajo, para reabrir justo donde lo dejaste aunque no hayas guardado, y
    (2) el estado de la interfaz (filtros, orden, barra lateral, bloques plegados). Viven fuera de la caché de la aplicación,
    así que las actualizaciones no los tocan y no hace falta borrar datos para recibir una versión nueva. */
-const APP_V = '0.66.3';   // debe coincidir con la versión de sw.js
+const APP_V = '0.67.0';   // debe coincidir con la versión de sw.js
 let BOOTED = false, RELOADING = false, SWREG = null, tSes = 0, tUi = 0, lastUi = '';
 const sessionNow = fast => { clearTimeout(tSes); if (!BOOTED || TAB.passive) return Promise.resolve();   // fast (desde sessionSoon): si acaba de hacerse la copia para deshacer, se usa esa (un JSON entero menos por cambio)   // copia de trabajo del proyecto abierto (y la lista de proyectos)
   const p = pjCur(); if (p) { Object.assign(p, {n: db.papers.length, file: path, dirty}); delete p.remote; }
   const [json, add] = projWire(db, fast && snapEq(SNAP_SES, lastSnap) ? SNAP_SES : null);   // JSON compacto y con las imágenes aparte (solo se escriben las nuevas)
-  return idb('readwrite', st => { st.put({v: 1, cur: PJ.cur, list: PJ.list, gone: PJ.gone}, 'projects'); return projPut(st, 'proj:' + PJ.cur, {v: 1, path, dirty, at: new Date().toISOString(), json}, add); }).then(() => projSaved(add)).catch(sesWarn); };
+  return idb('readwrite', st => { st.put({v: 1, cur: PJ.cur, list: PJ.list, gone: PJ.gone}, 'projects'); return projPut(st, 'proj:' + PJ.cur, {v: 1, path, dirty, at: new Date().toISOString(), json}, add); }).then(() => { projSaved(add); return true; }).catch(e => { sesWarn(e); return false; }); };   // false: no se pudo guardar
 let SES_WARNED = false;
 function sesWarn(e) {   // antes el fallo se callaba: con el disco lleno la copia de trabajo dejaba de guardarse sin que se supiera
   if (SES_WARNED || RELOADING) return; SES_WARNED = true; console.error(e);
@@ -80,7 +80,7 @@ async function bootApp() {
   pjShow(); instShow(); applyUI(ui); BOOTED = true; lastUi = JSON.stringify(uiState()); if (restored) uiNow();
   if (pj && !restored) pjSave(); else if (!restored) await sessionNow(); else clearTimeout(tSes);   // recuperada tal cual: no hace falta volver a escribirla
   if (bvNew) await bvPrepare();
-  bkDaily(); favLoad(); afterPaint(gcDaily); tabHello();
+  bkDaily(); favLoad(); afterPaint(gcDaily); tabHello(); setTimeout(retrDaily, 20000);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sessionNow(); uiNow(); } });
 addEventListener('pagehide', () => { sessionNow(); uiNow(); });

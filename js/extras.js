@@ -366,34 +366,41 @@ const pdfBtns = (p, full) => pdfsOf(p).map(n => { const pf = p[pdfF(n)], a = ann
    · Soltar un archivo sobre una tarjeta o una fila (docAttach) lo enlaza a ese paper; sobre la ficha abierta, o pegarlo con Ctrl+V (docDraft), al borrador.
    · Al enlazarlo se lee lo que trae (docSniff: DOI y título de la primera página del PDF; título, autores, año, editorial e ISBN del EPUB) y, si falta en
      la ficha, se ofrece completarla (solo los campos vacíos; con DOI, con los datos de CrossRef). Nada sale a internet sin pulsar el botón. */
-async function docSniff(file) {
+async function docSniff(file, ocr) {   // ocr: si es un escaneado, se reconoce su primera página
   if (isEpub(file.name)) { const m = await epMeta(file); return m && {...m, ep: true}; }
   if (!vwCan()) return null; let doc;
   try { doc = await pdfDoc(file);
-    return await pdfSniffDoc(doc); } catch (e) { return null; } finally { try { doc?.destroy(); } catch (e) {} }
+    return await pdfSniffDoc(doc, ocr ? '' : undefined); } catch (e) { return null; } finally { try { doc?.destroy(); } catch (e) {} }
 }
-const docRef = s => s.ep ? {title: s.title, authors: s.authors, year: s.year, publisher: s.publisher, isbn: s.isbn, type: 'libro'} : {title: s.title};
-const DOC_FL = {title: 'título', authors: 'autores', year: 'año', publisher: 'editorial', isbn: 'ISBN', venue: 'revista', volume: 'volumen', issue: 'número', pages: 'páginas', url: 'URL'};
+const docRef = s => s.ep ? {title: s.title, authors: s.authors, year: s.year, publisher: s.publisher, isbn: s.isbn, type: 'libro'} : {title: noShout(s.title || ''), authors: s.authors || [], year: s.year || '', venue: s.venue || '', ...(s.isbns?.length ? {isbn: s.isbns[0]} : {}), ...(s.libro ? {type: 'libro'} : {})};
+const DOC_FL = {title: 'título', authors: 'autores', year: 'año', publisher: 'editorial', isbn: 'ISBN', venue: 'revista', volume: 'volumen', issue: 'número', pages: 'páginas', url: 'URL', articleNum: 'número de artículo', issn: 'ISSN', pubDate: 'fecha de publicación', place: 'lugar', edition: 'edición', editors: 'editores', translators: 'traductores'};   // los mismos campos que «Completar datos» (MF_F)
+const docKs = ks => ks.map(k => k === 'abs' ? 'resumen' : DOC_FL[k] || k.toUpperCase()).join(', ');
 const docEmpty = (p, k) => Array.isArray(p[k]) ? !p[k].length : !String(p[k] ?? '').trim();
-const docMissing = (p, r) => Object.keys(DOC_FL).filter(k => docEmpty(p, k) && !docEmpty(r, k));
+const docMissing = (p, r, ty = p.type) => Object.keys(DOC_FL).filter(k => docEmpty(p, k) && !docEmpty(r, k) && (!FLD_T[k] || shows(k, ty) || k === 'publisher' || k === 'isbn'));
 function docFill(p, r) {   // pone en el paper (o el borrador) los datos que le faltan; devuelve cuáles
-  const ks = docMissing(p, r), was = !String(p.title || '').trim();
+  const was = !String(p.title || '').trim(), ty = was && r.type && (!p.type || p.type === 'articulo') ? r.type : p.type, ks = docMissing(p, r, ty);
   for (const k of ks) p[k] = k === 'year' ? +r.year || '' : Array.isArray(r[k]) ? [...r[k]] : r[k];
-  if (was && r.type && (!p.type || p.type === 'articulo')) p.type = r.type;
+  p.type = ty; if (r.auKind && ks.includes('authors')) p.auKind = r.auKind; if (r.authorType && ks.includes('authors')) p.authorType = r.authorType;
   if (r.doi && !normDoi(p.doi)) { p.doi = r.doi; ks.push('doi'); }
+  if (db.settings.impAbs !== false && absNoteAdd(p, r.abs, r.kw)) ks.push('abs');
   return ks;
 }
-async function docFillDoi(id, doi) {
-  toast('Buscando los datos del DOI…', [], 2500); let r; try { r = await fetchDoi(doi); } catch (e) { return toast(e.message, [], 5000); }
+async function docFillDoi(id, s) {   // s: lo leído del PDF (docSniff)
+  toast('Buscando los datos del DOI…', [], 2500); const p0 = db.papers.find(x => x.id === id) || (D?.id === id ? D : null), T = String(p0?.title || '').trim(), b = await doiBest({...s, title: T || s.title});
+  if (b.red) return toast(b.red.message, [{t: 'Reintentar', fn: () => docFillDoi(id, s)}], 0);
+  if (!b.r) return toast(`El DOI ${s.doi} no existe en CrossRef ni en DataCite: compruébalo.`, [], 7000);
+  if (!b.ok && !await askOk(`El DOI que trae el PDF (${b.r.doi}) es de «${shortTxt(b.r.title, 160)}», pero ${T ? 'la ficha es de' : 'en el PDF se lee'} «${shortTxt(T || s.title, 160)}». ¿Es el mismo trabajo?`, {ok: 'Sí, usar esos datos', no: 'No, son distintos'})) return;
   if (D?.id !== id || !$('#dlg').open) openPaper(id); if (D?.id !== id) return;
-  const ks = docFill(D, {...r, doi}); drawD(); toast(ks.length ? `Completado: ${ks.map(k => DOC_FL[k] || k.toUpperCase()).join(', ')}. Revísalo y guarda la ficha.` : 'La ficha ya tenía esos datos.', [], 5000);
+  const ks = docFill(D, b.r); drawD(); toast(ks.length ? `Completado: ${docKs(ks)}. Revísalo y guarda la ficha.` : 'La ficha ya tenía esos datos.', [], 5000);
 }
-function docFillDraft(id, r) { if (D?.id !== id || !$('#dlg').open) openPaper(id); if (D?.id !== id) return; const ks = docFill(D, r); drawD(); toast(ks.length ? `Completado: ${ks.map(k => DOC_FL[k]).join(', ')}. Revísalo y guarda la ficha.` : 'La ficha ya tenía esos datos.', [], 5000); }
+function docFillDraft(id, r) { if (D?.id !== id || !$('#dlg').open) openPaper(id); if (D?.id !== id) return; const ks = docFill(D, r); drawD(); toast(ks.length ? `Completado: ${docKs(ks)}. Revísalo y guarda la ficha.` : 'La ficha ya tenía esos datos.', [], 5000); }
 async function docOffer(file, pid) {   // pid: paper ya guardado (si no, el borrador de la ficha abierta)
-  const id = pid || D?.id, s = id && await docSniff(file); if (!s) return;
+  const id = pid || D?.id, p0 = pid ? db.papers.find(x => x.id === pid) : D, s = id && await docSniff(file, !String(p0?.title || '').trim()); if (!s) return;
   const p = pid ? db.papers.find(x => x.id === pid) : D?.id === id && $('#dlg').open ? D : null; if (!p) return;
   const K = docKind(file.name);
-  if (s.doi && !normDoi(p.doi)) return toast(`El ${K} trae el DOI ${s.doi}.`, [{t: 'Completar con sus datos', fn: () => docFillDoi(id, s.doi)}], 10000);
+  if (s.doi && !normDoi(p.doi)) return toast(`El ${K} trae el DOI ${s.doi}.`, [{t: 'Completar con sus datos', fn: () => docFillDoi(id, s)}], 10000);
+  if (s.doi && String(p.title || '').trim() && ![s.doi, ...(s.dois || [])].includes(normDoi(p.doi)) && !headHas(p, s.head || '') && !titleSame(p.title, s.title || ''))   // otro DOI y otro título (si solo cambia el DOI, es otra versión del mismo trabajo)
+    return toast(`Comprueba el archivo: el ${K} trae el DOI ${s.doi}${s.title ? ` («${shortTxt(s.title)}»)` : ''} y la ficha, ${normDoi(p.doi)}. Puede ser otro trabajo.`, [], 0);
   const r = docRef(s), miss = docMissing(p, r); if (!miss.length || !s.ep && String(p.title || '').trim()) return;   // de un PDF sin DOI solo se ofrece el título, si falta
   toast(`El ${K} trae ${miss.map(k => DOC_FL[k]).join(', ')}, que faltan en la ficha.`, [{t: 'Completar', fn: () => docFillDraft(id, r)}], 10000);
 }
