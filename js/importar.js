@@ -20,7 +20,18 @@ function absNoteAdd(p, abs, kw = []) {   // una sola nota por paper (marcada con
   abs = absClean(abs); kw = kwList(kw); if (!abs && !kw.length) return false;
   const n = p.notes.find(x => x.tpl === 't_abs');
   if (n) { const c = absFill(n.content, abs, kw); if (c === n.content) return false; n.content = c; return true; }
-  p.notes.push({id: uid(), sectionId: p.sectionIds?.find(i => db.sections.some(s => s.id === i)) || '', content: absFill(tplAbs(), abs, kw), tpl: 't_abs'}); return true;
+  const nid = 'abs-' + p.id;   // el mismo en todos los dispositivos: si el paper entra a la vez en dos, al sincronizar queda una sola nota
+  p.notes.push({id: ID_RX.test(nid) && !p.notes.some(x => x.id === nid) ? nid : uid(), sectionId: p.sectionIds?.find(i => db.sections.some(s => s.id === i)) || '', content: absFill(tplAbs(), abs, kw), tpl: 't_abs'}); return true;
+}
+function absUne(p) {   // v0.67.1: notas de resumen repetidas (de dos dispositivos o de fusionar duplicados): queda una, con la sección y lo que le falte. Si has cambiado el texto de alguna, se quedan las dos
+  const L = (p.notes || []).filter(n => n?.tpl === 't_abs'); if (L.length < 2) return false;
+  const parte = (n, rx) => { const l = String(n.content || '').split('\n').find(l => rx.test(l)); return l ? l.replace(rx, '').replace(/^[\s*:]+/, '').trim() : ''; }, limpio = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const solo = n => !n.also?.length && !n.tags?.length && String(n.content || '').split('\n').every(l => !l.trim() || ABS_RX.test(l) || KW_RX.test(l));   // tal como la puso GPaper
+  const igual = (a, b) => [ABS_RX, KW_RX].every(rx => { const x = limpio(parte(a, rx)), y = limpio(parte(b, rx)); return !x || !y || x === y; });
+  L.sort((a, b) => !!b.sectionId - !!a.sectionId || (a.id < b.id ? -1 : 1)); const fuera = new Set();   // el mismo orden en todos los dispositivos
+  for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) { const a = L[i], b = L[k]; if (fuera.has(a) || fuera.has(b) || !solo(b) || !igual(a, b)) continue;
+    a.content = absFill(a.content, parte(b, ABS_RX), kwList(parte(b, KW_RX))); fuera.add(b); }
+  if (fuera.size) p.notes = p.notes.filter(n => !fuera.has(n)); return fuera.size > 0;
 }
 const normTitle = s => norm(cleanText(s)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();   // en cualquier alfabeto (antes, un título en chino o en ruso quedaba vacío y contaba como igual a otro)
 /* LaTeX → texto: los acentos y las letras, con la misma tabla que la extensión de VS Code (typst/vscode/extension.js, «acentos»); además, las órdenes de formato (\emph{x} → x) y los espacios */

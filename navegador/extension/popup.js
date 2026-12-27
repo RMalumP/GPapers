@@ -273,7 +273,7 @@ $('fCap').onchange = $('fHtml').onchange = enlDibuja; $('mNueva').onchange = $('
 $('bGuardar').onclick = () => {
   if (S.res) return resLlevar();
   if (!$('fEnlF').hidden && S.enlace) return mandar([{tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim() || S.pag.titulo, captura: $('fCap').checked, html: $('fHtml').checked, enlace: S.enlace, nota: $('fNota').value.trim()}], $('bGuardar'));
-  const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.url)};
+  const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.pdf || S.pag.url)};
   if (S.csl) it.ref = {csl: cslFinal()};
   if (S.esWeb && $('fCap').checked) it.captura = true;
   if (S.esWeb && $('fHtml').checked) it.html = true;

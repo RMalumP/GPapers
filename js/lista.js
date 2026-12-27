@@ -137,13 +137,14 @@ function hl(s, terms) {
   for (let i = 0; i < s.length; i++) { if (on[i] !== open) { o += on[i] ? '<mark>' : '</mark>'; open = on[i]; } o += esc(s[i]); }
   return o + (open ? '</mark>' : '');
 }
+let VIS_WEB = 0;   // cuántas páginas web cumplen los filtros pero no se enseñan
 function visible() {
   const T = qParse(F.q); hlSet(T);
   const webOff = !db.settings.showWebs, FS = secFSet();   // las webs guardadas con la extensión, solo con «🌐 Webs» activado
-  return sortList(db.papers.filter(p => (!webOff || !p.webExt) && (!T.length || qTest(p, T))
+  VIS_WEB = 0; return sortList(db.papers.filter(p => (!T.length || qTest(p, T))
     && (!F.secs.size || p.sectionIds.some(s => FS.has(s))) && (!F.read || p.reading === F.read) && p.rating >= F.minRating && (!F.tags.size || [...F.tags][F.mode === 'all' ? 'every' : 'some'](t => has(p, t)))
     && (!bibOn() || ((!F.bibs.size || F.bibs.has(bibOf(p)?.id)) && (!F.noBib || !bibOf(p)))) && (!F.noSec || !p.sectionIds.some(secById)) && (!F.noTag || !p.tagIds.some(tagById)) && (!F.exTags.size || ![...F.exTags].some(t => has(p, t)))
-    && (!F.ntags.size || !ntagsShow() || [...F.ntags].some(t => hasNtag(p, t))) && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.norel || !relCount(p)) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p)));
+    && (!F.ntags.size || !ntagsShow() || [...F.ntags].some(t => hasNtag(p, t))) && (!F.yFrom || +p.year >= F.yFrom) && (!F.yTo || (+p.year > 0 && +p.year <= F.yTo)) && (!F.retr || p.retracted) && (!F.norel || !relCount(p)) && (!F.cited || (F.cited === 'si') === !!p.cited) && advTest(p) && !(webOff && webHid(p) && ++VIS_WEB)));
 }
 /* ---- Búsqueda avanzada: condiciones campo · condición · valor, que se cumplan todas o alguna ---- */
 const ADV_F = {any: 'Cualquier campo', title: 'Título', authors: 'Autores', year: 'Año', venue: 'Revista/editorial', doi: 'DOI', notes: 'Notas'};
@@ -544,7 +545,7 @@ function render() {
 function listDraw() {   // solo la lista y su cuenta
   const L = visible(), part = !F.group && L.length > LIST.step;   // sin agrupar, las listas largas se pintan por partes
   LIST.L = L; LIST.shown = part ? LIST.step : L.length; $('#list').classList.toggle('zlv', viewOf() === 'list');
-  $('#list').innerHTML = (listHTML(part ? L.slice(0, LIST.step) : L) + (part ? moreHTML() : '')) || emptyHTML();
+  LIST.web = VIS_WEB; $('#list').innerHTML = ((listHTML(part ? L.slice(0, LIST.step) : L) + (part ? moreHTML() : '')) || emptyHTML()) + (part ? '' : webHidHTML());
   listNarrow(); fitTags(); hydrateImgs(); moreWatch(); uiSoon(); kMark();
   LIST.n = L.length; countDraw();
 }
@@ -571,9 +572,10 @@ const moreHTML = () => { const left = LIST.L.length - LIST.shown; return `<p cla
 function listMore() {   // añade la siguiente parte sin repintar lo que ya está
   const m = $('#list > .more'); if (!m) return; const add = LIST.L.slice(LIST.shown, LIST.shown += LIST.step);
   const tb = $('#list tbody'); if (tb) tb.insertAdjacentHTML('beforeend', add.map(p => rowHTML(p, '')).join('')); else m.insertAdjacentHTML('beforebegin', add.map(p => card(p, '')).join(''));
-  m.remove(); if (LIST.shown < LIST.L.length) $('#list').insertAdjacentHTML('beforeend', moreHTML());
+  m.remove(); $('#list').insertAdjacentHTML('beforeend', LIST.shown < LIST.L.length ? moreHTML() : webHidHTML());
   fitTags(); hydrateImgs(); moreWatch();
 }
+const webHidHTML = () => LIST.web ? `<p class="webhid"><span>${LIST.web === 1 ? '🌐 1 página web oculta' : `🌐 ${LIST.web} páginas web ocultas`}</span> <button class="lnk" data-onclick="webToggle()">Mostrar las webs</button></p>` : '';   // v0.67.1: la sección las cuenta, así que se dice por qué no salen
 const moreGo = m => { const box = m.closest('.gbox'); box ? secMore(box.dataset.sec || '_') : listMore(); };
 const MORE_IO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && e.target.isConnected) moreGo(e.target); }, {rootMargin: '600px'}) : null;
 const moreWatch = () => { if (!MORE_IO) return; MORE_IO.disconnect(); document.querySelectorAll('#list .more').forEach(m => MORE_IO.observe(m)); };   // al acercarte al final, se añade sola

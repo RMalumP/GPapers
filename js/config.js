@@ -443,7 +443,11 @@ async function ctDel() {
   db.settings.customTypes = db.settings.customTypes.filter(x => x.id !== c.id); CTS.id = ''; ctTouch(); syncStyles(db.settings.customStyles, db.settings.export); render(); drawCfg();
 }
 const TY_KEEP = {id: '', venue: ''};   // el título del libro, por si se vuelve de «Libro» a «Capítulo»
+const TY_PUB = new Set(['articulo', 'libro', 'capitulo', 'congreso', 'tesis', 'preprint', 'informe', 'resena', 'magacin']);
 function typeMove(a, b, d = D) {   // «venue» es la editorial en un libro y el título del libro en un capítulo: al cambiar de tipo, cada dato va a su campo
+  /* v0.67.1: de página web a publicación, la dirección del sitio («revistas.ejemplo.org») no es la revista ni la editorial: fuera, para que no salga en la cita (vuelve si vuelves a «Página web») */
+  if (a === 'web' && TY_PUB.has(b) && /^([\w-]+\.)+[a-z]{2,}$/i.test(String(d.venue || '').trim())) { TY_KEEP.web = {id: d.id, v: d.venue}; d.venue = ''; }
+  else if (b === 'web' && !d.venue && TY_KEEP.web?.id === d.id) d.venue = TY_KEEP.web.v;
   const part = t => t === 'capitulo' || t === 'congreso';
   if (a === 'libro' && part(b) && d.venue && !d.publisher) { d.publisher = d.venue; d.venue = TY_KEEP.id === d.id ? TY_KEEP.venue : ''; }
   else if (part(a) && b === 'libro' && d.publisher) { TY_KEEP.id = d.id; TY_KEEP.venue = d.venue; d.venue = d.publisher; d.publisher = ''; } }

@@ -2,10 +2,21 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.67.1: lo que llega de la extensión se ve al momento
+
+- **La referencia aparece enseguida**: con GPaper abierto, sale en la lista en cuanto pulsas Guardar, y el PDF o la captura se añaden solos cuando terminan de bajar. Antes no se veía nada hasta que el PDF estaba bajado y subido a Google Drive. Necesita la extensión 1.10.2.
+- **Lo guardado como página web ya no parece perdido**: la sección lo contaba, pero la lista lo escondía sin decirlo. Ahora la lista dice cuántas webs hay ocultas y el aviso y la lista llevan un botón para mostrarlas. Si tiene un PDF o le cambias el tipo (a artículo, por ejemplo), sale siempre.
+- **La nota de resumen y palabras clave ya no se repite** cuando el paper entra a la vez en dos dispositivos o al fusionar duplicados. Las repetidas que ya tengas se unen solas al abrir la biblioteca, salvo que hayas añadido o cambiado texto en ellas.
+- **Las capturas se quitan con un botón ✕** en la ficha y en el editor (antes, solo desde el menú 🖼), y si hay repetidas, otro deja solo la última de cada web y día.
+- Al pasar un paper de «Página web» a artículo u otra publicación, la dirección del sitio deja de salir como revista en la cita.
+- Si borras un paper mientras su PDF aún se está bajando, ya no vuelve.
+
 ## Extensión del navegador 1.10.2: pegar y texto seleccionado
 
 - **Pegar funciona siempre**: si abres la ventana y pulsas Ctrl+V sin tener el cursor en un campo, el texto va al buscador. Antes se perdía. Y lo que pegas o escribes ya no lo borra la selección de la página si esta llega un momento después.
 - **El texto seleccionado se reconoce también en los PDF abiertos en Chrome y Edge**, dentro de marcos (iframes) y en los campos de texto, como en la extensión de Google Scholar. Lo seleccionado en un campo de contraseña no se lee.
+- **Un PDF ya no se guarda como página web**: ni el que una revista enseña en un visor dentro de su página (OJS, por ejemplo), ni el que lleva el DOI en su dirección cuando doi.org no responde.
+- **La referencia sale en GPaper al momento**; el PDF y la captura, después (con GPaper 0.67.1).
 
 ## v0.67.0: los procesos automáticos, revisados de punta a punta
 
