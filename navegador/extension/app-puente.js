@@ -26,6 +26,7 @@
       const h = await pide('hola'); if (!h?.r) return; pj = h.r.pj; await dice(h.r); let nuevos = 0;
       const L = await orden({tipo: 'appLista', pj}) || [];
       for (const x of L) {   // de uno en uno: si uno falla, los demás llegan
+        if (x.j?.parcial && !h.r.partes) continue;   // un GPaper de antes de la v0.67.1 no sabe añadir después el PDF: espera a tenerlo todo
         const files = {drive: !!x.files?.drive}; let mal = false;
         for (const k of ['pdf', 'shotPng', 'shotPdf', 'shotHtml']) if (x.files?.[k]) { files[k] = await archivo(x.id, k, x.files[k]); if (!files[k]) mal = true; }
         if (mal) continue;

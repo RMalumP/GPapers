@@ -110,6 +110,7 @@ function secFix(S) {   // al cargar un archivo: madres que no existen, bucles y 
   for (const s of S) while (dep(s) >= SEC_MAX) { const g = by.get(s.parentId).parentId; if (g) s.parentId = g; else delete s.parentId; }   // demasiado hondo: sube hasta caber
   return S;
 }
+const webHid = p => !!p.webExt && p.type === 'web' && ![p.pdf, p.pdf2, p.pdf3].some(f => f && !isEpub(f.name));   // página web guardada con la extensión: oculta de la lista sin «🌐 Webs». Con un PDF (era un paper mal leído) o si le cambias el tipo, se ve siempre
 const BIB_GRAY = '#8a8a8a', bibOn = () => !!db.settings.bibSecs, bibL = () => db.bibSecs || (db.bibSecs = []);
 const bibOf = p => p.bibIds?.length ? bibL().find(s => s.id === p.bibIds[0]) || null : null, bibVis = () => bibOn() && !!db.settings.bibShow;   // bibVis: la etiqueta 📚 en tarjetas y tabla (botón 📚 de la cabecera, propio de cada dispositivo)   // secciones de bibliografía (siempre grises)
 function romanVal(s) {

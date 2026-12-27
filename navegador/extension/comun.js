@@ -191,3 +191,24 @@ function arbolSecs(L) {
   va('', 0); for (const s of ord(S)) if (!vistos.has(s.id)) { vistos.add(s.id); out.push({id: s.id, name: s.name, d: 0}); va(s.id, 1); }   // en un bucle: arriba
   return out;
 }
+
+/* v1.10.2: lo seleccionado en la pestaña, esté donde esté: en la página, en un marco (iframe), en un campo de texto o en el visor de PDF de Chrome y Edge */
+function selLee() {   // se ejecuta dentro de la página: no puede usar nada de fuera
+  const limpia = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  if (document.contentType === 'application/pdf') return new Promise(ok => {   // el visor de Chrome va en un marco dentro de un shadow root cerrado; responde con su selección si se le pide
+    let raiz = null; try { raiz = chrome.dom.openOrClosedShadowRoot(document.body); } catch (e) {}
+    const v = raiz?.querySelector('iframe, embed') || document.querySelector('embed'), fin = t => { clearTimeout(reloj); removeEventListener('message', oye); ok(limpia(t)); };
+    const oye = e => { if (typeof e.data?.selectedText === 'string') fin(e.data.selectedText); }, reloj = setTimeout(fin, 800, '');
+    addEventListener('message', oye);
+    try { (v.contentWindow || v).postMessage({type: 'getSelectedText'}, '*'); } catch (e) { fin(''); }
+  });
+  let a = document.activeElement, s = getSelection?.();
+  while (a?.shadowRoot?.activeElement) { s = a.shadowRoot.getSelection?.() || s; a = a.shadowRoot.activeElement; }
+  if (a?.type === 'password') return '';
+  if (/^(TEXTAREA|INPUT)$/.test(a?.tagName)) try { const t = limpia(a.value.slice(a.selectionStart, a.selectionEnd)); if (a.selectionStart !== null && t) return t; } catch (e) {}
+  return limpia(s) || (s?.rangeCount && !s.isCollapsed ? limpia(s.getRangeAt(0)) : '');   // con user-select:none (el visor de GPaper en el móvil), la selección da '' pero su rango no
+}
+async function seleccionDe(tabId) {
+  const lee = todos => Promise.race([B.scripting.executeScript({target: {tabId, ...(todos ? {allFrames: true} : {})}, func: selLee}), new Promise(ok => setTimeout(ok, 1500, []))]).then(L => (L || []).map(x => x?.result).find(Boolean) || '').catch(() => '');
+  const marcos = lee(true); return await lee(false) || marcos;   // manda la página; un marco que no contesta no la retrasa
+}

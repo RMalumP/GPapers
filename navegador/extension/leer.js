@@ -125,6 +125,18 @@ var GPLeer = GPLeer || function () {
   if (!pdf && arxiv) pdf = `https://arxiv.org/pdf/${arxiv}`;
   if (!pdf && academico) { const a = [...document.querySelectorAll('a[href]')].find(a => /\.pdf(?:$|[?#])/i.test(a.getAttribute('href')) || a.type === 'application/pdf' || /^\s*(download )?pdf\s*$|descargar pdf|full text pdf|view pdf/i.test(a.innerText || a.title || ''));
     if (a) pdf = a.href; }
+  /* v1.10.2: una página que solo enseña un PDF en un visor (las revistas en OJS, pdf.js, el de Google) es ese PDF, no una página web */
+  let visor = false;
+  if (!esPdf && !academico) {
+    const deVisor = u => { const f = u.searchParams.get('file') || u.searchParams.get('url'); return f && /viewer|pdf/i.test(u.pathname) ? new URL(f, u).href : ''; };
+    const dePdf = e => { try { const u = new URL(e.getAttribute('src') || e.getAttribute('data') || '', url); if (!/^https?:$/.test(u.protocol)) return '';
+      return deVisor(u) || (/\.pdf$/i.test(u.pathname) || e.type === 'application/pdf' ? u.href : ''); } catch (x) { return ''; } };
+    const grande = e => { const r = e.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * .35; };   // no un PDF pequeño dentro de un artículo de blog
+    let v = ''; try { v = /\/viewer(\.html?)?$/i.test(location.pathname) ? deVisor(new URL(url)) : ''; } catch (e) {}
+    for (const e of v ? [] : document.querySelectorAll('iframe[src], embed[src], object[data]')) if ((v = dePdf(e)) && grande(e)) break; else v = '';
+    if (v) { visor = true; pdf = v; }
+  }
+  if ((esPdf || visor) && csl.type === 'webpage') { csl.type = 'article-journal'; delete csl.accessed; }   // con DOI en la dirección, aunque doi.org no responda
   if (pdf) try { pdf = new URL(pdf, url).href; } catch (e) { pdf = ''; }
 
   if (doi) otros.delete(doi);
@@ -132,7 +144,7 @@ var GPLeer = GPLeer || function () {
   const sel = String(getSelection?.() || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
   const crudo = /^text\/(plain|x-bibtex|x-research-info-systems)|application\/(x-bibtex|x-research-info-systems)/.test(document.contentType) ? (document.body?.innerText || '') : '';
   const fichero = /^\s*@\w+\s*\{/.test(crudo) ? 'bib' : /^\s*TY  - /m.test(crudo) ? 'ris' : '';   // un .bib o un .ris abierto en la pestaña
-  return {url, titulo: document.title, csl, doi, pmid, arxiv, pdf, esPdf, academico: hay && !fichero, otros: fichero ? [] : [...otros].slice(0, 100).map(([d, t]) => ({doi: d, t})), sel, fichero, texto: fichero ? crudo.slice(0, 2000000) : ''};
+  return {url, titulo: document.title, csl, doi, pmid, arxiv, pdf, esPdf: esPdf || visor, academico: hay && !fichero, otros: fichero ? [] : [...otros].slice(0, 100).map(([d, t]) => ({doi: d, t})), sel, fichero, texto: fichero ? crudo.slice(0, 2000000) : ''};
 };
 if (typeof chrome !== 'undefined' && chrome.runtime?.id && !globalThis.__gpAviso) {   // al cargar la página: enciende el icono si hay un paper
   globalThis.__gpAviso = true;   // solo si en ⚙ activas «leer la página sin pulsar el botón»

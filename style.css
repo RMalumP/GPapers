@@ -256,6 +256,7 @@ html.sybusy svg.gi[data-e^="🔄"]{transform-origin:50% 50%;animation:sySpin .9s
 .ced+.row{margin-top:6px}
 details.cgrp{margin-top:12px}details.cgrp>summary small{font-weight:400;opacity:.7}
 #list .more{text-align:center;margin:12px 0}
+#list .webhid{text-align:center;margin:10px 0;font-size:.85em;opacity:.85}
 main > .row > #q{width:220px;min-width:0;flex:0 1 220px}
 .chip .cn{font-size:calc(11px * var(--fz,1));opacity:.75}.chip.ex{opacity:.9;text-decoration:line-through;border-style:dashed}.chip[hidden]{display:none}
 #tagQ{width:100%;margin:0 0 4px;font-size:calc(13px * var(--fz,1))}#readP{width:100%;margin:6px 0 2px}#readP[hidden]{display:none}#minR{align-self:flex-start}

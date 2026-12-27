@@ -478,7 +478,7 @@ function webRef(j) {   // la referencia del archivo → referencia de la app (co
 }
 /* ---- v40.32: las páginas web guardadas con la extensión: ocultas de la lista salvo con «🌐 Webs» (botón opcional en la cabecera) ---- */
 function webBtnDraw() {
-  const b = $('#webBtn'); if (!b) return; const s = db.settings, n = db.papers.filter(p => p.webExt).length;
+  const b = $('#webBtn'); if (!b) return; const s = db.settings, n = db.papers.filter(webHid).length;
   b.hidden = !s.webBtn; b.querySelector('b').textContent = n || ''; b.setAttribute('aria-pressed', String(!!s.showWebs)); b.classList.toggle('on', !!s.showWebs);
   b.title = (s.showWebs ? 'Ocultar' : 'Mostrar') + ` en la lista las páginas web guardadas con la extensión (${n})`;
 }
@@ -511,6 +511,7 @@ async function regVis(tok) {
 const shotPre = pj => pj === 'main' ? 'gpapers-shot-' : `gpapers-p-${pj}-shot-`;
 const shotF = s => s?.f?.length ? s.f : ['png', 'pdf'];   // v40.93: qué tiene cada captura (las de antes, imagen y PDF; ahora también el HTML de la página, o solo el HTML)
 const SHOT_MT = {png: 'image/png', pdf: 'application/pdf', html: 'text/html'};
+const shotRepB = p => { const n = shotRep(p).length; return n ? `<button class="sm" data-onclick="ctxClose();shotRepDel('${p.id}')" title="Deja solo la última captura de cada web y día">✕ ${n === 1 ? 'Quitar la captura repetida' : `Quitar las ${n} capturas repetidas`}</button>` : ''; };
 function shotMenu(e, id) {
   const p = db.papers.find(x => x.id === id); if (!p?.shots?.length) return;
   ctxShow(e, `<div class="ctxh">🖼 Capturas de páginas web</div>` + p.shots.map((s, i) => `<div class="ctxh" style="font-weight:normal">${esc(s.name)}</div>`
@@ -518,7 +519,7 @@ function shotMenu(e, id) {
     + (shotF(s).includes('pdf') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'pdf')">📄 Ver el PDF</button>` : '')
     + (shotF(s).includes('html') ? `<button data-onclick="ctxClose();shotOpen('${id}',${i},'html')" title="La página tal como la guardaste, con sus estilos e imágenes y sin scripts">🌐 Abrir el HTML guardado</button><button data-onclick="ctxClose();shotOpen('${id}',${i},'html',1)">⬇ Descargar el HTML</button>` : '')
     + (s.url ? `<button data-onclick="ctxClose();shotWeb('${id}',${i})">↗ Abrir la web</button>` : '')
-    + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join(''));
+    + `<button data-onclick="ctxClose();shotDel('${id}',${i})">✕ Quitar del paper</button>`).join('') + shotRepB(p));
 }
 async function shotOpen(id, i = 0, ext = 'png', bajar = 0) {   // la imagen, dentro de GPaper (ajustada al ancho o a tamaño real); el PDF y el HTML, en otra pestaña (o se descargan)
   const s = db.papers.find(x => x.id === id)?.shots?.[i]; if (!s) return;
@@ -553,9 +554,15 @@ function shotView(s, u) {   // visor de la captura dentro de GPaper
 }
 function shotZoom() { const d = $('#shotDlg'), on = d.classList.toggle('real'); d.querySelector('.shb button').textContent = on ? '🔍 Ajustar al ancho' : '🔍 Tamaño real'; }
 function shotWeb(id, i) { const u = db.papers.find(x => x.id === id)?.shots?.[i]?.url; if (u) window.open(u, '_blank', 'noopener'); }
-function shotDel(id, i) {
-  const p = db.papers.find(x => x.id === id), s = p?.shots?.[i]; if (!s) return;
-  p.shots.splice(i, 1); if (!p.shots.length) delete p.shots; p.modified = new Date().toISOString(); logChange(p, 'Captura quitada'); markDirty(); render();
+const shotRep = p => { const V = new Set(); return [...(p.shots || [])].reverse().filter(s => { const k = (s.url || '') + '|' + s.name; return V.has(k) || !V.add(k); }); };   // las repetidas: misma web y mismo nombre (que lleva el día); vale la última
+function shotRepDel(id) {
+  const p = db.papers.find(x => x.id === id), R = new Set(p ? shotRep(p) : []); if (!R.size) return;
+  p.shots = p.shots.filter(s => !R.has(s)); logChange(p, 'Capturas repetidas quitadas'); pDone(p, ['shots']); render();
+  toast(R.size === 1 ? '1 captura repetida quitada (sigue en tu Drive).' : `${R.size} capturas repetidas quitadas (siguen en tu Drive).`, [{t: 'Deshacer', fn: undo}], 6000);
+}
+function shotDel(id, k) {   // k: su posición o su clave
+  const p = db.papers.find(x => x.id === id), i = typeof k === 'number' ? k : (p?.shots || []).findIndex(x => x.key === k), s = p?.shots?.[i]; if (!s) return;
+  p.shots.splice(i, 1); if (!p.shots.length) delete p.shots; logChange(p, 'Captura quitada'); pDone(p, ['shots']); render();
   toast(`Captura quitada de «${shortTxt(p.title)}» (sigue en tu Drive).`, [{t: 'Deshacer', fn: undo}], 6000);
 }
 async function shotVis(tok, pj = PJ.cur) {
@@ -612,11 +619,14 @@ async function webLoad(tok, pj = PJ.cur, ls) {
   await webFin(C); if (await sessionNow() === false) return;   // no se pudo guardar en este navegador: los archivos siguen en Drive y se vuelve a intentar
   for (const f of ok) await syDel(tok, f.id);   // borrado: no entra dos veces (tampoco en otro dispositivo)
 }
+const WEB_FIN = new Set();   // papers que ya han llegado enteros en esta sesión
+const WEB_REF = new Map();   // a qué paper fue cada referencia que ha llegado antes que sus archivos: id de la extensión → {id, av: si se avisó}
+const WEB_LUEGO = new Set();   // papers a los que ya se les añadieron los archivos: «Deshacer» del aviso quita el paper, no solo el PDF, que es el último paso
 const WEB_YA = new Set();   // archivos ya recogidos en esta sesión, aunque no se hayan podido borrar
 /* Lo que llega de la extensión, por Drive (webLoad) o directamente a este navegador (extLocal): files = los archivos que trae consigo (sin Drive) */
 const titPut = (M, p) => { const t = normTitle(p.title); if (t) (M.get(t) || M.set(t, []).get(t)).push(p); return M; };   // título → los papers que se llaman así
 function webCtx(pj) {
-  return {pj, now: new Date().toISOString(), used: keysUsed(), added: [], upd: [], inb: [],
+  return {pj, now: new Date().toISOString(), used: keysUsed(), added: [], upd: [], inb: [], comp: 0,
     dois: new Map(db.papers.filter(p => p.doi).map(p => [normDoi(p.doi), p])), tits: db.papers.reduce((M, p) => titPut(M, p), new Map())};
 }
 function webIn(C, j, files) {
@@ -630,34 +640,39 @@ function webIn(C, j, files) {
     if (tgt && shot && !(tgt.shots || []).some(x => x.key === shot.key)) { (tgt.shots ||= []).push(shot); if (img && !tgt.image) tgt.image = img; tgt.modified = now; logChange(tgt, 'Captura de una web, desde el navegador'); upd.push(tgt); }
     return;
   }
-  if (db.papers.some(p => p.id === j.id) || pdf?.from && (db.inbox || []).some(x => x.from === pdf.from)) return;   // ya entregado directamente a este navegador
+  /* v0.67.1: la extensión manda primero la referencia (j.parcial) y, cuando los tiene, el PDF y la captura: ya = el paper que llegó antes, al que solo se le añaden sus archivos */
+  const ref = WEB_REF.get(j.id), ya = db.papers.find(p => p.id === (ref?.id || j.id)); if (ya && WEB_FIN.has(j.id) || ref && !ya || db.trash.some(t => t.paper?.id === j.id) || pdf?.from && (db.inbox || []).some(x => x.from === pdf.from)) return;   // ya entregado, o borrado o deshecho mientras tanto
+  if (!j.parcial && typeof j.id === 'string') WEB_FIN.add(j.id);
   const useAbs = db.settings.impAbs !== false, r = webRef(j), note = typeof j.note === 'string' && j.note.trim() ? j.note.slice(0, 20000) : '', sec = db.sections.some(s => s.id === j.sec) ? j.sec : '', tags = webTags(j);
   const nNote = p => note && !p.notes.some(x => x.content === note) && p.notes.push({id: uid(), sectionId: sec || p.sectionIds?.[0] || '', content: note});
   if (!r) { if (pdf) { const it = {id: uid(), ...pdf, at: now, up: now}; inb.push(it); keep(it.id, 'in'); } return; }
-  const ex = (r.doi && dois.get(normDoi(r.doi))) || (tits.get(normTitle(r.title)) || []).find(p => sameWork(r, p));   // llamarse igual no basta («Editorial», «Reseña»): con otro DOI, otro autor u otro año es otro trabajo
+  const ex = ya || (r.doi && dois.get(normDoi(r.doi))) || (tits.get(normTitle(r.title)) || []).find(p => sameWork(r, p));   // llamarse igual no basta («Editorial», «Reseña»): con otro DOI, otro autor u otro año es otro trabajo
   if (ex) {   // ya estaba: el PDF si no tenía, la nota, la sección y la etiqueta
     let ch = false; if (shot && !(ex.shots || []).some(x => x.key === shot.key)) { (ex.shots ||= []).push(shot); ch = true; } if (img && !ex.image) { ex.image = img; ch = true; }
     if (pdf && !pdfsOf(ex).some(n => ex[pdfF(n)].name === pdf.name || pdf.from && ex[pdfF(n)].from === pdf.from)) { const n = pdfFree(ex);
       if (n) { ex[pdfF(n)] = pdf; keep(ex, n); ch = true; } else { const it = {id: uid(), ...pdf, ...(r.doi ? {doi: normDoi(r.doi)} : {}), guess: r.title.slice(0, 400), at: now, up: now}; inb.push(it); keep(it.id, 'in'); } }   // con los tres huecos llenos, a la bandeja
+    if (ya) { if (ch) { ya.modified = now; if (ref && !ref.av) { logChange(ya, 'Desde el navegador'); upd.push(ya); } else { WEB_LUEGO.add(ya.id); C.comp++; } } return; }   // la nota, la sección y las etiquetas ya vinieron con la referencia
     if (nNote(ex)) ch = true; if (sec && !ex.sectionIds.includes(sec)) { ex.sectionIds.push(sec); ch = true; } for (const t of tags) if (!ex.tagIds.includes(t)) { ex.tagIds.push(t); ch = true; }
     if (useAbs && absNoteAdd(ex, r.abs, r.kw)) ch = true;   // v40.59: el resumen y las palabras clave, en su nota (solo lo que le falte)
     if (ch) { ex.modified = now; logChange(ex, 'Desde el navegador'); upd.push(ex); }
-    return;
+    if (j.parcial) WEB_REF.set(j.id, {id: ex.id, av: ch}); return;
   }
   const p = NEWF({id: /^[a-z0-9]{4,40}$/.test(j.id || '') && !db.papers.some(x => x.id === j.id) ? j.id : uid(), created: now, ...(r.key && !used.has(r.key.toLowerCase()) && used.add(r.key.toLowerCase()) ? {key: r.key} : {}), title: r.title, alias: '', reading: Object.hasOwn(READ, j.reading) ? j.reading : 'por_leer', rating: 0,
     sectionIds: sec ? [sec] : [], authors: r.authors || [], year: r.year ? +r.year : '', url: r.url || (typeof j.url === 'string' && /^https?:\/\//.test(j.url) ? j.url.slice(0, 2000) : ''), type: r.type, venue: r.venue || '', doi: r.doi || '',
     ...Object.fromEntries(IMP_F.filter(k => r[k] != null).map(k => [k, r[k]])), general: useAbs && r.genAbs && (r.abs || r.kw?.length) ? '' : r.general || '', tagIds: tags, notes: [], cites: {}, related: [], refTo: [], history: [{t: now, s: 'Guardado desde el navegador'}], ...(pdf ? {pdf} : {}), ...(shot ? {shots: [shot]} : {}), ...(img ? {image: img} : {}), ...(r.type === 'web' ? {webExt: true} : {})});
   if (pdf) keep(p, 1);
-  nNote(p); if (useAbs) absNoteAdd(p, r.abs, r.kw); db.papers.push(p); added.push(p); if (p.doi) dois.set(normDoi(p.doi), p); titPut(tits, p);
+  nNote(p); if (useAbs) absNoteAdd(p, r.abs, r.kw); db.papers.push(p); added.push(p); if (j.parcial) WEB_REF.set(j.id, {id: p.id, av: true}); if (p.doi) dois.set(normDoi(p.doi), p); titPut(tits, p);
 }
 async function webFin(C) {
   const {added, upd, inb} = C;
   if (added.length) { bibRulesApply(added); const ids = added.map(p => p.id); setTimeout(() => rbNewPapers(ids), 1500); }   // lo mismo que al añadirlos a mano: reglas de la bibliografía y «tus PDF ya lo citaban»
   if (inb.length) { db.inbox = [...(db.inbox || []), ...inb]; inboxDraw(); }
-  if (!added.length && !upd.length && !inb.length) return;
+  if (!added.length && !upd.length && !inb.length && !C.comp) return;
   markDirty(); if (VW.open && !VW.dock) RENDER_VW = true; else render();
+  if (!added.length && !upd.length && !inb.length) return;   // solo los archivos de lo que ya se avisó
   const t = [added.length ? (added.length === 1 ? `«${shortTxt(added[0].title)}»` : `${added.length} papers`) : '', upd.length ? `${upd.length === 1 ? '1 que ya tenías' : upd.length + ' que ya tenías'} (con lo nuevo)` : '', inb.length ? `${inb.length} PDF a «PDF por citar»` : ''].filter(Boolean);
-  toast('Desde el navegador: ' + t.join(', ') + '.', [{t: 'Deshacer', fn: undo}], 7000);
+  const oc = !db.settings.showWebs && added.some(webHid);   // una página web, con las webs ocultas: se dice, para que no parezca perdida
+  toast('Desde el navegador: ' + t.join(', ') + '.' + (oc ? ' ' + tr('Las páginas web están ocultas en la lista.') : ''), [...(oc ? [{t: 'Mostrar las webs', fn: () => { if (!db.settings.showWebs) webToggle(); }}] : []), {t: 'Deshacer', fn: () => { const ids = added.map(p => p.id); ids.some(id => WEB_LUEGO.has(id)) ? extDeshaz({pj: PJ.cur, ids}) : undo(); }}], oc ? 12000 : 7000);
   for (const it of inb) if (vwCan()) try { const file = await pdfFile(inKey(it.id), it, false); if (file) await inboxScan(it.id, file); } catch (e) {}   // busca el DOI dentro del PDF
 }
 /* ---- v40.41: la extensión también funciona sin Google Drive: con GPaper abierto en este navegador, le entrega lo guardado directamente
@@ -665,7 +680,7 @@ async function webFin(C) {
 const shotKeep = (key, f) => idb('readwrite', st => { if (f.shotPng) st.put(f.shotPng, 'shotb:' + key + '.png'); if (f.shotPdf) st.put(f.shotPdf, 'shotb:' + key + '.pdf'); if (f.shotHtml) st.put(f.shotHtml, 'shotb:' + key + '.html'); }).catch(() => {});
 const shotLocal = (key, ext) => idb('readonly', st => st.get('shotb:' + key + '.' + ext)).then(b => b instanceof Blob ? b : null, () => null);
 function extResumen() {   // para la ventana de la extensión: tus proyectos, y del abierto sus secciones, etiquetas y papers
-  return {pj: PJ.cur, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
+  return {pj: PJ.cur, partes: 1, proyectos: PJ.list.map(p => ({id: p.id, name: p.name || (p.id === 'main' ? 'Proyecto principal' : p.id)})),
     papers: db.papers.map(p => ({id: p.id, doi: normDoi(p.doi || ''), title: p.title || '', pdf: !!p.pdf, ...(p.key ? {key: p.key} : {})})), sections: db.sections.map(s => ({id: s.id, name: s.name, ...(s.parentId ? {parentId: s.parentId} : {}), ...(s.hide === 'all' ? {hide: 'all'} : {})})), tags: db.tags.map(t => ({id: t.id, name: t.name})),
     cit: {mainStyle: mainSty(), export: db.settings.export, customStyles: db.settings.customStyles, customTypes: db.settings.customTypes, citeFmt: db.settings.citeFmt, citePg: db.settings.citePg}};   // v0.53: las citas de la extensión, con tu estilo y sus Detalles
 }

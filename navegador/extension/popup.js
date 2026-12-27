@@ -135,26 +135,37 @@ async function leerBoton() {
   $('cargando').hidden = true; $('leerB').hidden = false; $('ficha').hidden = $('nada').hidden = true;
   if (esScholar()) $('leerTxt').textContent = 'Estás en Google Scholar: pulsa el botón para elegir varios resultados de esta búsqueda (también de las páginas siguientes) y llevarlos a GPaper. Uno a uno: con su botón «＋ GPaper» de la página.';
   else if (esLista()) $('leerTxt').textContent = 'Parece una lista de resultados: pulsa el botón para elegir varios (también de las páginas siguientes) y llevarlos a GPaper.';
-  if (AJ.aSel) try {   // lo seleccionado sí se mira (es inmediato): con texto seleccionado, se busca en Scholar como en la extensión oficial
-    const [{result}] = await Promise.race([B.scripting.executeScript({target: {tabId: S.tab.id}, func: () => String(getSelection?.() || '').replace(/\s+/g, ' ').trim().slice(0, 2000)}), new Promise((_, ko) => setTimeout(ko, 1500))]);
-    if (result) { $('iGs').value = result; tab('Scholar'); }
-  } catch (e) {}
+  if (AJ.aSel) {   // lo seleccionado sí se mira (es inmediato): con texto seleccionado, se busca en Scholar como en la extensión oficial
+    const t = await seleccionDe(S.tab.id); if (t && !S.escrito) { $('iGs').value = t; tab('Scholar'); }
+  }
 }
+/* v1.10.2: lo escrito o pegado por ti manda: la selección de la página, que llega un momento después, no lo pisa. Y pegar sin tener el cursor en
+   un campo (al abrir la ventana no hay ninguno) lleva el texto al buscador: antes no hacía nada */
+S.escrito = false;
+document.addEventListener('input', e => { if (['iGs', 'iBus'].includes(e.target.id)) S.escrito = true; });
+document.addEventListener('paste', e => {
+  if (e.target.closest?.('input:not([type=checkbox], [type=radio], [type=file]), textarea, [contenteditable]:not([contenteditable=false])') || !$('pAjustes').hidden) return;
+  const t = (e.clipboardData?.getData('text/plain') || '').replace(/\s+/g, ' ').trim().slice(0, 2000); if (!t) return;
+  e.preventDefault(); S.escrito = true;
+  const i = !$('pGuardar').hidden && !$('nada').hidden && !$('fBus').hidden ? $('iBus') : $('iGs');
+  if (i === $('iGs') && $('pScholar').hidden) { i.value = ''; tab(S.modo === 'otros' ? 'Otros' : 'Scholar'); }
+  i.value = t; i.focus();
+});
 $('bLeer').onclick = () => leerPagina();
 async function leerPagina() {
   $('leerB').hidden = true; $('cargando').hidden = false;
-  const [r, rs] = await Promise.all([pide({tipo: 'leer', tabId: S.tab.id}).catch(() => null), pide({tipo: 'resultados', tabId: S.tab.id}).catch(() => null)]);
-  S.pag = r || {url: S.tab.url, titulo: S.tab.title, otros: []}; $('cargando').hidden = true;
+  const [r, rs, sel] = await Promise.all([pide({tipo: 'leer', tabId: S.tab.id}).catch(() => null), pide({tipo: 'resultados', tabId: S.tab.id}).catch(() => null), seleccionDe(S.tab.id)]);
+  S.pag = r || {url: S.tab.url, titulo: S.tab.title, otros: []}; S.pag.sel = sel; $('cargando').hidden = true;
   if (resMostrar(rs, S.pag)) return;
   if (S.pag.lenta) { $('leerB').hidden = false; $('leerTxt').textContent = 'Esta página tarda demasiado en leerse. Espera a que termine de cargar y pulsa otra vez, o guarda el paper desde un resultado de búsqueda.'; return; }
-  if (S.pag.sel && AJ.aSel) { $('iGs').value = S.pag.sel; }
+  if (S.pag.sel && AJ.aSel && !S.escrito) $('iGs').value = S.pag.sel;
   const r2 = S.pag;
   if (r2.academico || r2.doi || r2.pmid) { S.csl = r2.csl || {type: 'article-journal', title: r2.titulo}; fichaDibuja(); completar(); }
   else if (r2.esPdf) { S.csl = null; fichaPdf(); }
   else if (r2.csl && !r2.fichero && !r2.otros?.length && !esScholar()) { S.csl = r2.csl; fichaDibuja(); }   // una web cualquiera: como referencia de página web, con su dirección y la fecha de consulta
   else nadaDibuja();
   otrosDibuja();
-  if (S.pag.sel && AJ.aSel && !S.csl) tab('Scholar');   // como la extensión de Scholar: con texto seleccionado, se busca
+  if (S.pag.sel && AJ.aSel && !S.csl && !S.escrito) tab('Scholar');   // como la extensión de Scholar: con texto seleccionado, se busca
 }
 async function completar() {   // con DOI o PMID, los datos buenos vienen de doi.org / PubMed; los de la página rellenan lo que falte
   const {doi, pmid} = S.pag; if (!doi && !pmid) return;
@@ -262,7 +273,7 @@ $('fCap').onchange = $('fHtml').onchange = enlDibuja; $('mNueva').onchange = $('
 $('bGuardar').onclick = () => {
   if (S.res) return resLlevar();
   if (!$('fEnlF').hidden && S.enlace) return mandar([{tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim() || S.pag.titulo, captura: $('fCap').checked, html: $('fHtml').checked, enlace: S.enlace, nota: $('fNota').value.trim()}], $('bGuardar'));
-  const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.url)};
+  const it = {tabId: S.tab.id, url: S.pag.url, titulo: $('fTit').textContent.trim(), nota: $('fNota').value.trim(), pdf: !$('fPdfF').hidden && $('fPdf').checked ? S.pag.pdf : (S.csl ? '' : S.pag.pdf || S.pag.url)};
   if (S.csl) it.ref = {csl: cslFinal()};
   if (S.esWeb && $('fCap').checked) it.captura = true;
   if (S.esWeb && $('fHtml').checked) it.html = true;
