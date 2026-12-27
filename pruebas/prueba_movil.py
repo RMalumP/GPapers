@@ -153,6 +153,12 @@ with sync_playwright() as pw:
     eq('pulsación larga = clic derecho (valoración)', pg.evaluate("""() => new Promise(r => { const s = $('#list .stv'), o = s.getBoundingClientRect(), t = new Touch({identifier: 1, target: s, clientX: o.x + 5, clientY: o.y + 5});
         s.dispatchEvent(new TouchEvent('touchstart', {bubbles: true, touches: [t]})); setTimeout(() => r(!$('#ctx').hidden && $('#ctx').textContent.includes('Valoración')), 700); })"""), True)
     eq('móvil: con filtros, la cuenta va en la fila de filtros; sin ellos, vuelve a su línea', pg.evaluate("(() => { F.read = 'leido'; render(); const a = $('#count').parentElement.id; fClrAll(); const b = $('#count').parentElement.matches('main>.row'); return [a, b, $('#count').textContent.includes(' de ')]; })()"), ['actF', True, True])
+    pg.evaluate("""() => { const p = db.papers[0]; Object.assign(p, {authors: ['Rodríguez-Villamil, María del Carmen'], pdf: {name: 'x.pdf'}, shots: [{name: 'Captura', key: 'aaaa1', pj: 'main', url: '', at: ''}], refTo: [], title: 'Un título muy largo que en el móvil ocupa por lo menos dos líneas'});
+        db.papers.push(NEWF({...structuredClone(p), id: 'otro9', pdf: undefined, shots: undefined, related: [p.id]})); p.related = ['otro9']; setView('table'); }"""); pg.wait_for_timeout(200)
+    eq('v0.67.2, móvil: en la tabla caben todos los botones, también con PDF, captura y relaciones', pg.evaluate("() => { const t = document.querySelector('#list tr.rw[data-id=\"' + db.papers[0].id + '\"] .mvx'), B = [...t.querySelectorAll('.c-notes button')]; return [B.length >= 5, B.every(b => b.getBoundingClientRect().right <= t.getBoundingClientRect().right + 1)]; }"), [True, True])
+    pg.evaluate("showNotes(db.papers[0].id)"); pg.wait_for_timeout(200)
+    eq('v0.67.2, móvil: «Cerrar» al lado de un título largo', pg.evaluate("() => { const h = $('#nv h2').getBoundingClientRect(), c = $('#nv .dbtn').getBoundingClientRect(); return c.left >= h.right && c.top < h.bottom; }"), True)
+    pg.evaluate("$('#nv').close()")
     eq('móvil: sin errores', errs, [])
     ctx.close(); b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

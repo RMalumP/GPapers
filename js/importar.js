@@ -425,17 +425,17 @@ const parseCites = t => t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(
 /* ---- Títulos casi iguales (una errata, un subtítulo de más): parecido de bigramas (Dice) ≥ 0,9, años a ±1 como mucho.
    Solo se comparan títulos que comparten la primera o la última palabra larga, así con miles de papers sigue siendo rápido. */
 const bigr = t => { const s = new Set(); for (let i = 0; i < t.length - 1; i++) s.add(t.slice(i, i + 2)); return s; };
-function titleSim(a, b) {   // a y b ya pasados por normTitle
+function titleSim(a, b, G = bigr) {   // a y b ya pasados por normTitle; G: los bigramas de un título (dpGroups los guarda: calcularlos era casi todo el trabajo)
   if (!a || !b) return 0; if (a === b) return 1;
   const [s, l] = a.length <= b.length ? [a, b] : [b, a];
   if (s.length >= 20 && l.startsWith(s + ' ')) return 0.95;   // el mismo título con subtítulo
-  const A = bigr(a), B = bigr(b); let n = 0; A.forEach(x => { if (B.has(x)) n++; }); return 2 * n / (A.size + B.size || 1);
+  const A = G(a), B = G(b); let n = 0; A.forEach(x => { if (B.has(x)) n++; }); return 2 * n / (A.size + B.size || 1);
 }
 const SIM_MIN = 0.9;
 const nearKeys = t => { const w = t.split(' ').filter(x => x.length > 3 || /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u.test(x)); return t.length < 12 ? [] : [...new Set([w[0], w.at(-1)].filter(Boolean))]; };
 const yearsNear = (a, b) => !+a || !+b || Math.abs(+a - +b) <= 1;
 const nums = t => (t.match(/\d+/g) || []).join(' ');   // «Parte 1» y «Parte 2» no son el mismo trabajo
-const isNear = (t1, y1, t2, y2) => t1 !== t2 && yearsNear(y1, y2) && nums(t1) === nums(t2) && titleSim(t1, t2) >= SIM_MIN;
+const isNear = (t1, y1, t2, y2, G) => t1 !== t2 && yearsNear(y1, y2) && nums(t1) === nums(t2) && titleSim(t1, t2, G) >= SIM_MIN;
 function nearIndex(L) {   // índice para buscar títulos parecidos: palabra → [{t, y, p}]
   const m = new Map(); L.forEach(p => { const t = normTitle(p.title); nearKeys(t).forEach(k => { if (!m.has(k)) m.set(k, []); m.get(k).push({t, y: p.year, p}); }); }); return m;
 }

@@ -122,6 +122,17 @@ with sync_playwright() as pw:
     eq('D7: el aviso ofrece «Ver», que lleva a la bandeja abierta y deja libres sus botones', [antes, T, pg.evaluate(vis), pg.evaluate("[$('#toast').hidden, !!$('#inbox .ibb')]")], [False, ['Ver', 'Deshacer', '✕'], True, [True, True]])
     if shots: pg.screenshot(path=shots + '/bandeja_ver.png')
     pg.evaluate("() => { db.settings.inboxBtn = true; IB.shown = false; scrollTo(0, 0); render(); inboxShow(); }"); pg.wait_for_timeout(700); eq('D7: también si la bandeja se abre con su botón', pg.evaluate(vis), True)
+
+    # ---- v0.67.2: rendimiento y retoques visuales
+    eq('buscar duplicados calcula una sola vez los fragmentos de cada título', pg.evaluate("""() => { const o = titleSim; let n = 0, otra = 0; titleSim = (a, b, G) => { n++; if (!G || G(a) !== G(a)) otra++; return o(a, b, G); };
+        try { db.papers = Array.from({length: 60}, (_, i) => NEWF({...structuredClone(db.papers[4]), id: 'd' + i, doi: '', title: 'Exposiciones ' + [1, 2, 3, 4, 5].map(k => (Math.imul(i * 31 + k, 2654435761) >>> 0).toString(36).replace(/\\d/g, d => 'qwrtypsdfg'[d])).join(' ')}));
+          db.papers[1].title = db.papers[0].title + ' ampliada'; const g = dpGroups(); return [g.length, g[0].map(p => p.id).sort(), n > 0, otra]; } finally { titleSim = o; } }"""), [1, ['d0', 'd1'], True, 0])
+    pg.evaluate("() => { db.papers.forEach(p => { p.title = 'Un título bastante largo que ocupa más de una línea en la tarjeta de dos columnas y aún sigue'; p.pdf = {name: 'x.pdf'}; }); F.group = false; setView('grid'); }"); pg.wait_for_timeout(300)
+    eq('el título va al lado de la portada, no debajo', pg.evaluate("() => { const c = [...document.querySelectorAll('#list .card')].find(c => c.querySelector('.th .pimg')), i = c.querySelector('.pimg').getBoundingClientRect(), h = c.querySelector('h3').getBoundingClientRect(); return h.left >= i.right && h.top < i.bottom; }"), True)
+    pg.evaluate("db.settings.inboxBtn = false; db.inbox = []; render(); $('#ibBtn').hidden = true; $('#pjName').value = 'Tesis doctoral'; pjSize($('#pjName')); path = 'biblioteca_de_la_tesis.json'; hdr()")
+    for w in (700, 768, 850, 1000, 1300):
+        pg.set_viewport_size({'width': w, 'height': 900}); pg.evaluate("$('#syncBtn').hidden = false; fitBars()"); pg.wait_for_timeout(120)
+        eq(f'cabecera a {w} px: el proyecto no queda debajo de los botones', pg.evaluate("() => $('#pjBtn').getBoundingClientRect().right <= $('header > .row').getBoundingClientRect().left && document.documentElement.scrollWidth <= innerWidth"), True)
     eq('sin errores de JavaScript', errs, [])
     b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

@@ -40,7 +40,7 @@ function fitBars() {
   if (document.documentElement.classList.contains('mv')) { h.classList.remove('cmp'); r.classList.remove('cmp'); return; }
   if (!FIT_RO && window.ResizeObserver) { FIT_RO = new ResizeObserver(() => fitBars()); FIT_RO.observe(h); FIT_RO.observe(r); }
   const over = e => e.scrollWidth > e.clientWidth + 1;
-  h.classList.remove('cmp'); if (over(h) || over(t)) h.classList.add('cmp');
+  h.classList.remove('cmp'); if (over(h) || over(t) || over($('header > .pj'))) h.classList.add('cmp');   // también si el nombre del proyecto queda debajo de los botones
   const C = [...r.querySelectorAll('.chips')].filter(c => !c.hidden && c.querySelector('.chip'));   // filas de secciones o etiquetas con algo dentro
   r.classList.remove('cmp', 'wrapc'); if (C.some(over)) r.classList.add('wrapc');
   if (over(r) || r.querySelector('#q')?.clientWidth < 140) r.classList.add('cmp');
@@ -792,7 +792,7 @@ function exList() {
   const o = ex();
   let L = EXS === 'cit' ? db.papers.filter(p => p.cited) : EXS === 'sel' ? db.papers.filter(p => SEL.has(p.id)) : EXS === 'vis' ? visible() : [...db.papers];
   const ord = o.order === 'auto' ? ((isTl(o.fmt) && STYLES[o.style]?.order === 'alpha') ? 'alpha' : 'list') : o.order;
-  const key = p => sortKeyOf(p, o.particles), cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
+  const KC = new Map(), key = p => { let k = KC.get(p); if (k === undefined) KC.set(p, k = sortKeyOf(p, o.particles)); return k; }, cmp = (a, b) => COLL.compare(key(a), key(b)), yr = p => +p.year || 0;
   if (ord === 'alpha') L.sort((a, b) => cmp(a, b) || yr(a) - yr(b) || COLL.compare(a.title, b.title));
   else if (ord === 'year') L.sort((a, b) => yr(a) - yr(b) || cmp(a, b));
   else L = sortList(L);

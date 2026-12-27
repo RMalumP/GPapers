@@ -94,7 +94,8 @@ function covGet(p) {
 const covPaint = (el, p, d) => { el.innerHTML = `<img src="${d}" alt="">`; el.title = 'Portada del PDF: ' + covOf(p)?.pf.name; };
 function covHydrate(root) {   // pone la portada en los huecos de imagen de los papers sin imagen y con PDF
   if (!root) COV_IO?.disconnect();   // la lista entera se ha pintado de nuevo: se vuelven a vigilar solo los huecos de ahora
-  (root || document).querySelectorAll('.pimg[data-cov]').forEach(el => { const p = db.papers.find(x => x.id === el.dataset.cov); if (!p) return;
+  const E = [...(root || document).querySelectorAll('.pimg[data-cov]')]; if (!E.length) return; const ids = new Set(E.map(el => el.dataset.cov)), M = new Map(); for (const p of db.papers) if (ids.has(p.id)) M.set(p.id, p);   // de una pasada
+  E.forEach(el => { const p = M.get(el.dataset.cov); if (!p) return;
     covGet(p).then(d => { if (!el.isConnected) return; if (d) covPaint(el, p, d); else covWatch(el); }); });
 }
 async function covFromOpen(id, n, file) {   // al abrir un PDF: si el paper aún no tenía portada, se saca ahora
