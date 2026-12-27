@@ -7,7 +7,8 @@ const eq = (nombre, got, want) => { n++; const ok = JSON.stringify(got) === JSON
 const hasta = async (f, ms = 15000) => { const t = Date.now(); let v; do { v = await f().catch(() => null); if (v) return v; await esp(150); } while (Date.now() - t < ms); return v; };
 const tipos = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.pdf': 'application/pdf', '.wasm': 'application/wasm'};
 const ARTI = (doi, t, extra = '') => `<!DOCTYPE html><html><head><title>${t}</title><meta name="citation_title" content="${t}"><meta name="citation_author" content="García, Ana"><meta name="citation_author" content="Smith, Bob"><meta name="citation_publication_date" content="2021"><meta name="citation_journal_title" content="Journal of Sleep Research"><meta name="citation_doi" content="${doi}">${extra}</head><body><h1>${t}</h1><p id="p">El sueño ayuda a la memoria.</p></body></html>`;
-const PAGS = {'/uno': ARTI('10.1234/uno', 'Memory consolidation during sleep'), '/dos': ARTI('10.1234/dos', 'Second paper about naps'), '/tres': ARTI('10.1234/tres', 'Third paper about dreams')};
+const PAGS = {'/uno': ARTI('10.1234/uno', 'Memory consolidation during sleep'), '/dos': ARTI('10.1234/dos', 'Second paper about naps'), '/tres': ARTI('10.1234/tres', 'Third paper about dreams'),
+  '/sel': '<p id="a">texto de la página</p>', '/marco': '<iframe src="/sel"></iframe>', '/campo': '<textarea id="a">texto de un campo</textarea>', '/clave': '<input type="password" id="a" value="secreto">'};
 
 (async () => {
   execSync(`python3 ${path.join(RAIZ, 'navegador/empaquetar.py')} --salida ${DIST}`, {stdio: 'ignore'});
@@ -90,6 +91,31 @@ const PAGS = {'/uno': ARTI('10.1234/uno', 'Memory consolidation during sleep'), 
   eq('GPaper desde un archivo: también lo pregunta', await hasta(() => sw.evaluate(async () => (await chrome.storage.local.get('locSug')).locSug)), F);
   const pop4 = await ventana('/tres'); await pop4.click('#locSi'); await esp(500); await guarda(pop4);
   eq('… y le llega lo guardado', !!await hasta(() => ap.evaluate(() => db.papers.some(x => x.doi === '10.1234/tres'))), true);
+
+  // ---- 9. v1.10.2: lo seleccionado, esté donde esté, y pegar sin tener el cursor en un campo
+  const lista = p => p.waitForFunction(() => !$('leerB').hidden || !$('pScholar').hidden);
+  const buscador = async (url, elige, ini) => { const a = await ctx.newPage(); await a.goto(url); await esp(300); await elige?.(a); const t = await sw.evaluate(async u => (await chrome.tabs.query({})).filter(x => x.url === u).pop().id, url), p = await ctx.newPage(); p.art = a; if (ini) await p.addInitScript(ini);
+    await p.goto(`chrome-extension://${id}/popup.html?tab=${t}`); await lista(p); return p; };
+  const todo = f => f.evaluate(() => { const e = document.getElementById('a'); if (e.select) { e.focus(); e.select(); } else getSelection().selectAllChildren(e); });
+  const queBusca = async p => { await esp(1300); const r = await p.evaluate(() => [$('iGs').value, $('pScholar').hidden]); await p.art.close(); await p.close(); return r; };
+  const REV = 'https://revista.ejemplo.org';
+  eq('lo seleccionado en la página se busca en Scholar', await queBusca(await buscador(REV + '/sel', todo)), ['texto de la página', false]);
+  eq('… en un marco (iframe)', await queBusca(await buscador(REV + '/marco', a => todo(a.frames()[1]))), ['texto de la página', false]);
+  eq('… en un campo de texto', await queBusca(await buscador(REV + '/campo', todo)), ['texto de un campo', false]);
+  eq('… una contraseña, nunca', await queBusca(await buscador(REV + '/clave', todo)), ['', true]);
+  const enPdf = await queBusca(await buscador(LOC + 'pruebas/prueba.pdf', async a => { await esp(2500); await a.mouse.click(500, 400); await a.keyboard.press('Control+a'); await esp(300); }));
+  eq('… y en un PDF abierto en el visor de Chrome', [enPdf[0].slice(0, 41), enPdf[1]], ['Un estudio de prueba sobre visores de PDF', false]);
+  eq('un PDF sin nada seleccionado no cambia de pestaña', await queBusca(await buscador(LOC + 'pruebas/prueba.pdf', () => esp(2000))), ['', true]);
+  const pega = async (p, t) => { await p.bringToFront(); await p.evaluate(x => navigator.clipboard.writeText(x), t); await p.keyboard.press('Control+v'); };
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  let pg = await buscador(REV + '/sel'); await pega(pg, 'Siesta y\nmemoria');
+  eq('Ctrl+V nada más abrir la ventana: va al buscador, con el cursor en él', await pg.evaluate(() => [$('iGs').value, $('pScholar').hidden, document.activeElement.id]), ['Siesta y memoria', false, 'iGs']);
+  await pg.evaluate(() => $('iGs').select()); await pega(pg, 'una sola vez'); eq('dentro del campo, pega el navegador (una vez)', await pg.inputValue('#iGs'), 'una sola vez');
+  await pg.click('#bAjustes'); await pega(pg, 'nada'); eq('en ⚙ no salta al buscador', await pg.evaluate(() => [$('iGs').value, $('pAjustes').hidden]), ['una sola vez', false]);
+  await pg.art.close(); await pg.close();
+  pg = await buscador(REV + '/sel', todo, () => { const f = chrome.scripting.executeScript.bind(chrome.scripting); chrome.scripting.executeScript = async o => { await new Promise(ok => setTimeout(ok, 900)); return f(o); }; });
+  await pg.click('#tScholar'); await pega(pg, 'lo que pego yo');
+  eq('lo pegado no lo pisa la selección de la página, que llega después', await queBusca(pg), ['lo que pego yo', false]);
   eq('sin errores de JavaScript', errs, []);
   console.log(`\n${n - fallos} de ${n} pruebas bien.`); await ctx.close(); srv.close(); fs.rmSync(DIST, {recursive: true, force: true}); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e, errs); process.exit(1); });

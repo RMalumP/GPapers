@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## Extensión del navegador 1.10.2: pegar y texto seleccionado
+
+- **Pegar funciona siempre**: si abres la ventana y pulsas Ctrl+V sin tener el cursor en un campo, el texto va al buscador. Antes se perdía. Y lo que pegas o escribes ya no lo borra la selección de la página si esta llega un momento después.
+- **El texto seleccionado se reconoce también en los PDF abiertos en Chrome y Edge**, dentro de marcos (iframes) y en los campos de texto, como en la extensión de Google Scholar. Lo seleccionado en un campo de contraseña no se lee.
+
 ## v0.67.0: los procesos automáticos, revisados de punta a punta
 
 ### Los PDF y su DOI
