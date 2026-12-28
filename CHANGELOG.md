@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.67.2: más rápida con bibliotecas grandes y retoques visuales
+
+- **«Buscar duplicados», el resumen de anotaciones y Exportar abren entre dos y cuatro veces más rápido** con miles de papers. La lista pinta antes las portadas.
+- En ventanas estrechas (tableta), el nombre del proyecto ya no queda debajo de los botones de la cabecera.
+- El título de una tarjeta va siempre al lado de su portada: si era largo, saltaba debajo.
+- Móvil: en la tabla ya no se corta el último botón de los papers con PDF, captura y relaciones, y «Cerrar» se queda junto al título al ver las notas o las relaciones de un paper con título largo.
+
 ## v0.67.1: lo que llega de la extensión se ve al momento
 
 - **La referencia aparece enseguida**: con GPaper abierto, sale en la lista en cuanto pulsas Guardar, y el PDF o la captura se añaden solos cuando terminan de bajar. Antes no se veía nada hasta que el PDF estaba bajado y subido a Google Drive. Necesita la extensión 1.10.2.

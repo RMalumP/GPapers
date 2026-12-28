@@ -141,7 +141,7 @@ html.mv #toast{bottom:calc(var(--mvnav) + var(--mvsafe) + 10px);max-width:calc(1
 /* --- Ventanas a pantalla completa --- */
 html.mv dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:0 14px calc(16px + var(--mvsafe))}
 html.mv dialog>.dh{margin:0 -14px 8px;padding:max(10px,env(safe-area-inset-top)) 14px 8px;flex-wrap:wrap;gap:8px}
-html.mv dialog>.dh h2{font-size:calc(18px * var(--fz,1))}
+html.mv dialog>.dh h2{font-size:calc(18px * var(--fz,1))}html.mv :is(#nv,#rv)>.dh h2{flex:1 1 0}   /* con un título largo, «Cerrar» se queda a su lado */
 html.mv dialog .dbtn{flex-wrap:wrap;gap:6px}
 html.mv dialog .tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;gap:14px}html.mv dialog .tabs::-webkit-scrollbar{display:none}
 html.mv dialog .tabs button{white-space:nowrap;flex-shrink:0}
@@ -200,9 +200,9 @@ html.mv .tbl tr.rw td input[type=checkbox]{width:16px;height:16px}
 html.mv #ctx.selm{max-height:min(80dvh,640px);overflow-y:auto;overscroll-behavior:contain}
 /* aún más apretada: dos líneas por paper (título · y debajo autores/año/revista seguidos del resto de columnas) */
 html.mv .tbl tr.rw>td.mvx,html.mv .tbl tr.rw:has(td.timg .pimg)>td.mvx{grid-area:2/3/3/5}
-html.mv .tbl tr.rw>td.mvx>.mvm{flex:1 1 auto;min-width:40px;max-width:none;opacity:.75;overflow:hidden;text-overflow:ellipsis;font-size:calc(12px * var(--fz,1))}html.mv .tbl tr.rw>td.mvx>.mvm i{font-style:normal;opacity:.6;margin:0 4px}
+html.mv .tbl tr.rw>td.mvx>.mvm{flex:1 1 auto;min-width:0;max-width:none;opacity:.75;overflow:hidden;text-overflow:ellipsis;font-size:calc(12px * var(--fz,1))}html.mv .tbl tr.rw>td.mvx>.mvm i{font-style:normal;opacity:.6;margin:0 4px}
 html.mv .tbl tr.rw>td.mvx>:is(.c-tags,.c-sections){flex:0 1000 auto}   /* se recortan antes que los autores */
-html.mv .tbl tr.rw>td.mvx>.c-notes{margin-left:0}html.mv .tbl tr.rw>td.mvx>.c-notes .sm{padding:0 4px}
+html.mv .tbl tr.rw>td.mvx>.c-notes{margin-left:0}html.mv .tbl tr.rw>td.mvx>.c-notes .sm{padding:0 4px}html.mv .tbl tr.rw>td.mvx>.c-notes:has(.sm:nth-of-type(5)) .sm{padding:0 2px}   /* con PDF, captura y relaciones, el último botón se cortaba */
 html.mv .tbl tr.rw>td.mvx{min-height:22px}html.mv .tbl tr.rw>td.timg{width:34px}html.mv .tbl tr.rw>td.timg .pimg.xs{width:34px;height:34px;font-size:calc(15px * var(--fz,1))}
 html.mv #list .card.insB{box-shadow:0 -4px 0 var(--pri)}html.mv #list .card.insA{box-shadow:0 4px 0 var(--pri)}
 

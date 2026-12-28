@@ -116,7 +116,8 @@ function dpGroups() {
   P.forEach((p, i) => { const d = normDoi(p.doi), t = normTitle(p.title); if (d) byD.has(d) ? u(i, byD.get(d)) : byD.set(d, i); if (t) byT.has(t) ? u(i, byT.get(t)) : byT.set(t, i); });
   const T = P.map(p => normTitle(p.title)), K = new Map();   // títulos casi iguales (ver titleSim en js/importar.js)
   T.forEach((t, i) => nearKeys(t).forEach(k => { if (!K.has(k)) K.set(k, []); K.get(k).push(i); }));
-  K.forEach(L => { for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const i = L[a], j = L[b]; if (f(i) !== f(j) && isNear(T[i], P[i].year, T[j], P[j].year)) u(i, j); } });
+  const BG = new Map(), G = t => { let s = BG.get(t); if (!s) BG.set(t, s = bigr(t)); return s; };
+  K.forEach(L => { for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const i = L[a], j = L[b]; if (f(i) !== f(j) && isNear(T[i], P[i].year, T[j], P[j].year, G)) u(i, j); } });
   const g = new Map(); P.forEach((p, i) => { const r = f(i); if (!g.has(r)) g.set(r, []); g.get(r).push(p); });
   return [...g.values()].filter(a => a.length > 1 && !DP_IGN.has(a.map(p => p.id).sort().join()));
 }
