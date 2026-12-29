@@ -54,7 +54,13 @@ document.addEventListener('click', e => {
   if (e.ctrlKey || e.metaKey) { e.preventDefault(); toggleSel(id); }
   else if (e.shiftKey) { e.preventDefault(); getSelection?.()?.removeAllRanges?.(); const L = kItems().map(x => x.dataset.id), a = L.indexOf(KCUR), b = L.indexOf(id);
     if (a < 0) SEL.add(id); else L.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(i => SEL.add(i)); selDraw(); }
+  else if (RP.on && rpCan() && id === RP.id && e.detail === 1 && rpAct() === 'info') return rpClear();   // con el panel derecho, otro clic en la elegida la suelta (como en las tarjetas)
   zlSelMark(); KCUR = id; kMark();
+});
+/* v0.67.3: si el ratón se mueve un poco al hacer clic, el navegador lo toma por un arrastre y no hay clic: soltar la fila sobre sí misma también la elige */
+$('#list').addEventListener('drop', e => {
+  const el = e.target.closest?.('tr.zr.drag[data-id]'); if (!el || viewOf() !== 'list' || ![...e.dataTransfer.types].includes('application/x-paper')) return;
+  KCUR = el.dataset.id; kMark();
 });
 document.addEventListener('dblclick', e => {
   if (viewOf() !== 'list') return; const el = e.target.closest?.('#list tr.zr[data-id]');

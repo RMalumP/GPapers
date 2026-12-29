@@ -133,6 +133,24 @@ with sync_playwright() as pw:
     for w in (700, 768, 850, 1000, 1300):
         pg.set_viewport_size({'width': w, 'height': 900}); pg.evaluate("$('#syncBtn').hidden = false; fitBars()"); pg.wait_for_timeout(120)
         eq(f'cabecera a {w} px: el proyecto no queda debajo de los botones', pg.evaluate("() => $('#pjBtn').getBoundingClientRect().right <= $('header > .row').getBoundingClientRect().left && document.documentElement.scrollWidth <= innerWidth"), True)
+
+    # ---- v0.67.3: elegir con el ratón en la vista Lista, con el panel derecho abierto
+    pg.evaluate("() => { $('#toast').hidden = true; }"); pg.evaluate(SEED); pg.evaluate("() => { setView('list'); rpToggle(true); rpClear(); scrollTo(0, 0); }"); pg.wait_for_timeout(200)
+    def clic(i, dx=0, mods=()):
+        r = pg.locator(f'#list tr[data-id={i}] td.c-author').bounding_box(); x, y = r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+        for m in mods: pg.keyboard.down(m)
+        pg.mouse.move(x, y); pg.mouse.down()
+        if dx: pg.mouse.move(x + dx, y + 1, steps=4)
+        pg.mouse.up()
+        for m in mods: pg.keyboard.up(m)
+        pg.wait_for_timeout(600)   # que dos clics seguidos no cuenten como uno doble
+        return pg.evaluate("[KCUR, RP.id, document.querySelector('#list .kcur')?.dataset.id ?? '']")
+    eq('Lista con panel: cada clic elige el paper y la ficha lo sigue', [clic('p1'), clic('p2'), clic('p3')], [['p1'] * 3, ['p2'] * 3, ['p3'] * 3])
+    eq('… también si el ratón se mueve un poco al pulsar', [clic('p1', 8), clic('p2', 8)], [['p1'] * 3, ['p2'] * 3])
+    eq('… otro clic en el elegido lo suelta', clic('p2'), ['', '', ''])
+    clic('p1'); eq('… y Ctrl + clic selecciona varios sin soltar la ficha', [clic('p1', 0, ['Control']), clic('p3', 0, ['Control']), pg.evaluate('[...SEL].sort()')], [['p1'] * 3, ['p3'] * 3, ['p1', 'p3']])
+    pg.evaluate("selClear?.()") if pg.evaluate("typeof selClear === 'function'") else pg.evaluate("SEL.clear()")
+    pg.locator('#list tr[data-id=p2] td.c-author').dblclick(); pg.wait_for_timeout(200); eq('… y el doble clic abre el editor', pg.evaluate("[$('#dlg').open, D?.id]"), [True, 'p2'])
     eq('sin errores de JavaScript', errs, [])
     b.close()
 print(f'{n - fail}/{n} pruebas correctas'); sys.exit(1 if fail else 0)

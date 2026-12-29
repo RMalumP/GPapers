@@ -2,6 +2,11 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## v0.67.3: elegir papers en la vista Lista con el panel abierto
+
+- **En la vista Lista, con el panel derecho abierto, un clic vuelve a elegir el paper y otro clic cambia a otro.** El clic lo elegía y lo soltaba en el mismo momento, así que la fila no se quedaba marcada y la ficha no cambiaba. Otro clic en el que ya está elegido lo suelta, como en las tarjetas.
+- Si el ratón se mueve un poco al hacer clic sin salir de la fila, el paper se elige igual. Antes se tomaba por un arrastre y no pasaba nada.
+
 ## v0.67.2: más rápida con bibliotecas grandes y retoques visuales
 
 - **«Buscar duplicados», el resumen de anotaciones y Exportar abren entre dos y cuatro veces más rápido** con miles de papers. La lista pinta antes las portadas.
