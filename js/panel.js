@@ -96,7 +96,7 @@ function rpFollow() {
   rpDraw();
 }
 document.addEventListener('click', e => {   // un clic en una tarjeta o fila (no en sus botones, casillas, enlaces o etiquetas) la elige
-  if (!RP.on || !rpCan() || e.button) return;
+  if (!RP.on || !rpCan() || e.button || viewOf() === 'list') return;   // v0.67.3: en la vista Lista la elige js/vista-lista.js; si lo hacían los dos, el segundo la soltaba
   const el = e.target.closest?.('#list .card[data-id], #list tr.rw[data-id]'); if (!el) return;
   if (e.target.closest('button,a,input,label,select,textarea,summary,.chip,[contenteditable],[data-onclick],[data-oncontextmenu],.ntx')) return;
   if (String(getSelection?.() || '').trim()) return;   // estaba seleccionando texto
