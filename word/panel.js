@@ -15,7 +15,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '0.66', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '0.67', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 /* Idioma del panel (js/i18n.js): el panel se traduce solo, con el diccionario de la app y el suyo (i18n-en.js). Lo tuyo (títulos, citas, nombres de listas) va con NT.
    Lo que se escribe en el documento sigue el idioma de las citas del documento (docOpts().lang), no el del panel. */
 const NT = ' translate="no"', sinA = () => isEn() ? 'n.d.' : 's. f.', nt = (x, t = 'span') => `<${t}${NT}>${esc(x)}</${t}>`;
@@ -37,6 +37,7 @@ const DS = {
 const docCites = () => DS.get('gpc') || {};   // id de la cita → {ids: [...], locs: [...], m: 'p' | 'n' | 'y'}
 const docNoCite = () => (DS.get('gpn') || []).filter(id => GPW.lib?.has(id));   // obras solo en la bibliografía (sin cita en el texto)
 const isBibTag = t => /^gp:bib(:|$)/.test(t || '');   // la bibliografía principal (gp:bib) y las demás (gp:bib:<id>)
+const isCiteTag = t => /^gp:/.test(t || '') && !isBibTag(t) && !/^gp:(ghost|tok)$/.test(t);   // una cita, no lo que se pone al escribir @
 const BIB_RE = /^(referencias|bibliograf|references|bibliography|obras citadas|works cited|fuentes|literatura citada)/i;
 const bibCfg = () => DS.get('gpb') || {};   // cada bibliografía (su etiqueta) → {h: título (sin h, el automático; '' = sin título), f: qué obras, ha: el título ya estaba en el documento}
 const bibHead = tag => { const c = bibCfg()[tag], h = c?.h; if (h == null && c?.sec) { const s = bibL().find(x => x.id === c.sec); if (s) return s.name; if (c.hn) return c.hn; } return h != null ? h : (DS.get('gp_lang') || isEn() && docOpts().lang) === 'en' ? 'References' : 'Referencias'; };   // en español salvo que el documento esté en inglés (o, con el panel en inglés, que lo estén sus citas)
@@ -198,6 +199,28 @@ const WD = {
   },
   async beforeCursor() {   // el texto del párrafo desde su principio hasta el cursor
     return Word.run(async ctx => { const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')); r.load('text'); await ctx.sync(); return r.text || ''; });
+  },
+  /* v0.67: citas pegadas y salir de la cita */
+  async near(tok) {   // la cita de GPaper que está justo antes de «tok» (lo escrito hasta el cursor), pegada: {tag, text} o null
+    return Word.run(async ctx => { const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')), C = r.contentControls;
+      sel.load('text'); r.load('text'); C.load('items/tag,items/text'); await ctx.sync(); if (sel.text) return null;   // con algo seleccionado, la cita lo sustituye
+      const c = C.items.filter(c => isCiteTag(c.tag)).at(-1); return c && c.text && (r.text || '').endsWith(c.text + tok) ? {tag: c.tag, text: c.text} : null; });
+  },
+  async joinCite(tag, t, tok, stay, nt) {   // rehace la cita que está antes del cursor y quita «tok», lo escrito para unirle otra obra. nt = etiqueta nueva, si la cita estaba copiada en más sitios
+    return Word.run(async ctx => { const sel = ctx.document.getSelection(), r = sel.paragraphs.getFirst().getRange('Start').expandTo(sel.getRange('Start')), C = r.contentControls, M = tok ? r.search(tok.replace(/\t$/, '^t'), {matchCase: false}) : null;
+      C.load('items/tag'); M?.load('items'); await ctx.sync(); const cc = C.items.filter(c => c.tag === tag).at(-1); if (!cc || M && !M.items.length) return false;
+      M?.items.at(-1).delete(); if (nt) cc.tag = nt; WD.fill(cc, t); if (stay) sel.select('End'); else cc.getRange('After').select(); await ctx.sync(); return true; });
+  },
+  async exit(txOf, force) {   // el cursor se ha quedado dentro de una cita: lo que hayas escrito detrás de su texto (txOf: etiqueta → el texto de GPaper) sale fuera, con el cursor. force = etiqueta de la cita de la que hay que salir aunque no hayas escrito nada
+    return Word.run(async ctx => { const sel = ctx.document.getSelection(), cc = sel.parentContentControlOrNullObject; cc.load('tag,text'); await ctx.sync(); if (cc.isNullObject || !isCiteTag(cc.tag)) return false;
+      const tx = txOf(cc.tag), cur = cc.text || '', extra = tx && cur.startsWith(tx) ? cur.slice(tx.length) : '', ok = extra && extra.length <= 120 && !/[\r\n\v\f]/.test(extra), out = force === cc.tag; if (!ok && !out) return false;
+      if (ok) { const rest = sel.getRange('End').expandTo(cc.getRange('End')), M = cc.search(extra.replace(/\^/g, '^^').replace(/\t/g, '^t'), {matchCase: true}); rest.load('text'); M.load('items'); await ctx.sync();
+        if (M.items.length && (out || !rest.text)) { M.items.at(-1).delete(); cc.getRange('Whole').insertText(extra, 'After').select('End'); await ctx.sync(); return true; } }   // solo se borra lo que se saca: si sigues escribiendo entre medias, no se pierde
+      if (!out) return false;
+      cc.getRange('After').select(); await ctx.sync();
+      const now = ctx.document.getSelection().parentContentControlOrNullObject; now.load('tag'); await ctx.sync();
+      if (!now.isNullObject && now.tag === cc.tag) { cc.getRange('Whole').insertText(' ', 'After').select('End'); await ctx.sync(); }   // al final de un párrafo Word puede volver a meter el cursor en la cita: con un espacio detrás, ya no
+      return true; });
   },
   async replaceBefore(tok, tag, t, stay) {   // cambia el último «tok» antes del cursor por una cita; si no lo encuentra, la pone en el cursor
     return Word.run(async ctx => {   // stay (al convertir sola una @clave): el cursor se queda donde estaba, detrás del espacio o la coma
@@ -461,13 +484,36 @@ const bibMine = (tag, cur, html) => { const c = String(cur || '').replace(/\s+/g
 const manualUpd = () => !!DS.get('gp_man');
 const autoBib = () => DS.get('gp_autob') !== false;   // cada obra citada entra sola en la bibliografía (por defecto, sí)
 async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [...], sec: [...]}
-  const cid = uid(), C = docCites(), fn = fnMode() && FN_OK(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {}), ...(ex.sec?.some(x => x?.w) ? {sec: ex.sec} : {})};
+  const fn = fnMode() && FN_OK(), nr = await WD.near('').catch(() => null);   // v0.67: con el cursor pegado a otra cita de la misma forma, se une a ella
+  if (nr && joinable(nr) && (fn ? docCites()[nr.tag.slice(3)].fn : docCites()[nr.tag.slice(3)].m === m) && await joinCite(nr.tag, ids, locs, '', {ex})) return;
+  const cid = uid(), C = docCites(), af = {...(ex.pre?.some(Boolean) ? {pre: ex.pre} : {}), ...(ex.suf?.some(Boolean) ? {suf: ex.suf} : {}), ...(ex.sec?.some(x => x?.w) ? {sec: ex.sec} : {})};
   C[cid] = citeSecFix(blMark(fn ? {ids, locs, m: 'p', fn: true, ...af} : {ids, locs, m, ...af})); DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([C[cid]]), X = citeCtx(all);
   if (fn) for (const o of all.slice(0, -1)) if (o.fn) noteText(o, X);   // las notas de antes: abreviada e «Ibid.» salen bien a la primera
   const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gp_last')(ids); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
-  const bib = await bibAfter();
+  const bib = await bibAfter(); if (!fn) await citeExit('gp:' + cid);
   GPW.relOf = ids.at(-1); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
+}
+/* v0.67: seguir escribiendo detrás de una cita y juntar varias obras en el mismo paréntesis */
+const exitTx = tag => { const c = docCites()[tag.slice(3)]; return c && !c.keep && !c.fn ? c.tx || '' : ''; };
+const citeExit = (tag, force = true) => WD.exit(exitTx, force ? tag : '').catch(e => { console.debug('[salir]', e); return false; });
+const joinable = nr => { const c = docCites()[nr.tag.slice(3)]; return !!c && !c.keep && c.m !== 'y' && (!c.tx || c.tx === nr.text); };   // las cambiadas a mano y las de solo el año no se tocan: la nueva va aparte
+async function joinCite(tag, ids, locs, tok, {ex = {}, stay} = {}) {   // más obras a la cita que está pegada antes del cursor: (García, 2021)@lopez → (García, 2021; López, 2019). false: no se ha podido
+  const C = docCites(), cid = tag.slice(3), old = C[cid]; if (!old) return false;
+  const L = await WD.list(), nid = L.filter(x => x.tag === tag).length > 1 ? uid() : '', c = JSON.parse(JSON.stringify(old)), was = old.ids.length;   // copiada y pegada en otro sitio: solo cambia esta
+  const pad = k => { c[k] ||= []; while (c[k].length < c.ids.length) c[k].push(k === 'sec' ? 0 : ''); };
+  for (const k of ['locs', 'pre', 'suf', 'sec']) if (k === 'locs' || c[k] || ex[k]?.some(Boolean)) pad(k);
+  ids.forEach((id, i) => { if (c.ids.includes(id) && !locs[i] && !['pre', 'suf', 'sec'].some(k => ex[k]?.[i])) return;   // ya estaba, sin nada nuevo
+    c.ids.push(id); c.locs.push(locs[i] || ''); for (const k of ['pre', 'suf', 'sec']) if (c[k]) c[k].push(ex[k]?.[i] || (k === 'sec' ? 0 : '')); });
+  const added = c.ids.length > was; citeSecFix(c); delete c.tx;
+  const txt = (x, D) => { const A = L.map(y => D[y.tag.slice(3)]).filter(Boolean); if (!A.includes(x)) A.push(x); const X = citeCtx(A); if (x.fn) for (const o of A.slice(0, A.indexOf(x))) if (o.fn) noteText(o, X); return citeText(x, X); };
+  const t = txt(c, {...C, [nid || cid]: c}); c.tx = citeTxt(t);
+  if (!await WD.joinCite(tag, t, tok, stay, nid && 'gp:' + nid)) return false;
+  const D = docCites(); D[nid || cid] = c; DS.set('gpc')(D); DS.set('gp_last')(ids); await DS.save();
+  const now = 'gp:' + (nid || cid), bib = await bibAfter(); if (!stay) await citeExit(now); GPW.relOf = ids.at(-1);
+  if (!added) toast('Esa obra ya está en la cita.', 3000);
+  else toast('Añadida a la cita de al lado' + (bib ? ' y a la bibliografía.' : '.'), 3000, async () => { const E = docCites(), b = {...old}, t0 = txt(b, {...E, [nid || cid]: b}); b.tx = citeTxt(t0); E[nid || cid] = b; DS.set('gpc')(E); await WD.setCites(new Map([[now, t0]])); await DS.save(); if (autoBib()) await updateAll(true).catch(() => {}); toast('Deshecho.'); afterChange(); });
+  afterChange(); return true;
 }
 async function bibAfter() {   // tras citar, la bibliografía al día (y creada al final si aún no hay); las demás citas, también (letras y números)
   if (!autoBib() || !GPW.lib || manualUpd()) return false;   // en documentos largos, solo al pulsar Actualizar

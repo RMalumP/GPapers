@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## GPaper para Word 0.67: citas seguidas
+
+- **Varios papers en el mismo paréntesis**: escribe `@` o `;@` justo detrás de una cita, sin espacio, y el paper que elijas se une a ella: (García, 2021; López, 2019). También al insertar desde el panel con el cursor pegado a la cita. Si la cita estaba copiada en otro sitio, solo cambia esa.
+- **Seguir escribiendo detrás de la cita**: el cursor sale de la cita al insertarla. Si Word lo deja dentro, lo que escribas detrás pasa solo al texto normal. En «Editar cita» hay un botón para salir.
+- Se actualiza solo: no hay que volver a instalar nada.
+
 ## v0.67.2: más rápida con bibliotecas grandes y retoques visuales
 
 - **«Buscar duplicados», el resumen de anotaciones y Exportar abren entre dos y cuatro veces más rápido** con miles de papers. La lista pinta antes las portadas.

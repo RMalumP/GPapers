@@ -8,16 +8,22 @@
       search(t) { return {load() {}, items: cc.text.endsWith(t) ? [{delete() { const all = cc.text.slice(0, -t.length); cc.segs = all ? [{t: all}] : []; cc.html = ''; }}] : []}; },
       get text() { return cc.html ? cc.html.replace(/<[^>]+>/g, '') : cc.segs.map(s => s.t).join(''); },
       insertText(t, where) { if (where === 'Replace') { cc.segs = []; cc.html = ''; } const s = {t, i: false, b: false}; if (t) cc.segs.push(s); return {font: {set italic(v) { s.i = v; }, set bold(v) { s.b = v; }}}; },
-      insertHtml(h) { cc.html = h; cc.segs = []; }, load() {}, getRange() { return {...mkRange(), insertBookmark(name) { ctx.document.deleteBookmark(name); DOC.splice(DOC.indexOf(cc) + 1, 0, {kind: 'bm', name, fnote: cc.fnote, enote: cc.enote}); }}; },   // el marcador va justo detrás del control
+      insertHtml(h) { cc.html = h; cc.segs = []; }, load() {}, getRange(w) { return {...mkRange(), text: '', select() { if (w === 'After' && window.CURCC === cc && !window.TERCO) fuera(cc); }, insertText(t, a) { const n = fuera(cc, t); return {select() { window.CUR = n; window.CURCC = null; }}; }, insertBookmark(name) { ctx.document.deleteBookmark(name); DOC.splice(DOC.indexOf(cc) + 1, 0, {kind: 'bm', name, fnote: cc.fnote, enote: cc.enote}); }}; },   // el marcador va justo detrás del control
      
       get paragraphs() { return {load() {}, items: (cc.html ? cc.html.split(/<\/p>/).map(x => x.replace(/<[^>]+>/g, '')).filter(Boolean) : [cc.text]).map(text => ({text}))}; }, select() { window.SELECTED = cc; },
       delete(keep) { const i = DOC.indexOf(cc); if (i >= 0) DOC.splice(i, 1, ...(keep ? [{kind: 'text', text: cc.text}] : [])); }};
     if (at == null) DOC.push(cc); else DOC.splice(at, 0, cc); return cc;
   }
+  function fuera(cc, t) {   // el cursor pasa detrás del control (con «t», tras insertarlo ahí). window.TERCO: Word lo vuelve a meter dentro si no hay nada detrás
+    const n = {kind: 'text', text: t || ''}; DOC.splice(DOC.indexOf(cc) + 1, 0, n); if (t == null) { window.CUR = n; window.CURCC = null; } return n;
+  }
+  function antes() {   // lo que hay en el párrafo antes del trozo del cursor
+    const i = DOC.indexOf(window.CUR), L = []; for (let k = i - 1; k >= 0 && (DOC[k].kind === 'text' || DOC[k].kind === 'cc' && !/^gp:bib(:|$)/.test(DOC[k].tag)); k--) L.unshift(DOC[k]); return L;
+  }
   function curRange() {   // del principio del párrafo al cursor: el trozo de texto window.CUR (el cursor está al final)
-    return {get text() { return window.CUR?.text || ''; }, load() {},
+    return {get text() { return window.CUR ? antes().map(x => x.text).join('') + window.CUR.text : ''; }, load() {}, get contentControls() { return {load() {}, items: antes().filter(x => x.kind === 'cc')}; },
       search(tok) { const n = window.CUR, M = []; if (!n) return {load() {}, items: M}; const t = n.text.toLowerCase(), q = tok.replace(/\^t$/, '\t').toLowerCase(); let i = -1;
-        while ((i = t.indexOf(q, i + 1)) >= 0) { const r = {font: {color: '#000000'}, start: i, end: i + q.length, insertContentControl() { const x = n.text, k = DOC.indexOf(n), after = {kind: 'text', text: x.slice(r.end)}; n.text = x.slice(0, r.start); DOC.splice(k + 1, 0, after); window.CUR = after; const cc = mkCC(k + 1); cc.segs = [{t: x.slice(r.start, r.end)}]; return cc; }}; M.push(r); }
+        while ((i = t.indexOf(q, i + 1)) >= 0) { const r = {font: {color: '#000000'}, start: i, end: i + q.length, delete() { n.text = n.text.slice(0, r.start) + n.text.slice(r.end); }, insertContentControl() { const x = n.text, k = DOC.indexOf(n), after = {kind: 'text', text: x.slice(r.end)}; n.text = x.slice(0, r.start); DOC.splice(k + 1, 0, after); window.CUR = after; const cc = mkCC(k + 1); cc.segs = [{t: x.slice(r.start, r.end)}]; return cc; }}; M.push(r); }
         return {load() {}, items: M}; }};
   }
   function mkPara(t, at, skip) {   // un párrafo: «styleBuiltIn = 'Heading1'» lo vuelve título; insertParagraph encadena
@@ -40,7 +46,7 @@
     deleteBookmark(name) { const i = DOC.findIndex(x => x.kind === 'bm' && x.name === name); if (i >= 0) DOC.splice(i, 1); },
     getBookmarkRangeOrNullObject(name) { const m = DOC.find(x => x.kind === 'bm' && x.name === name); return {isNullObject: !m, load() {}, insertContentControl() { const cc = mkCC(DOC.indexOf(m)); if (m.fnote) cc.fnote = true; if (m.enote) cc.enote = true; return cc; }}; },
     getSelection: () => ({select() {}, insertContentControl: () => mkCC(), text: window.SELTEXT || '', load() {},
-      getRange: () => ({insertText: t => ({font: {}, insertContentControl() { const i = window.CUR && DOC.includes(window.CUR) ? DOC.indexOf(window.CUR) + 1 : DOC.length; const cc = mkCC(i); cc.insertText(t); return cc; }})}),
+      getRange: () => ({expandTo: () => ({load() {}, text: window.CURREST || ''}), insertText: t => ({font: {}, insertContentControl() { const i = window.CUR && DOC.includes(window.CUR) ? DOC.indexOf(window.CUR) + 1 : DOC.length; const cc = mkCC(i); cc.insertText(t); return cc; }})}),
       paragraphs: {getFirst: () => ({text: window.SELPARA || '', styleBuiltIn: window.SELPARALV ? 'Heading' + window.SELPARALV : 'Normal', load() {}, getRange: () => ({expandTo: () => curRange()}),
         getPreviousOrNullObject: () => ({text: window.PREVPARA || '', styleBuiltIn: window.PREVPARALV ? 'Heading' + window.PREVPARALV : 'Normal', isNullObject: window.PREVPARA == null, load() {}})})},
       insertText: t => { DOC.push({kind: 'text', text: t}); return {getRange: () => mkRange()}; },
@@ -48,7 +54,7 @@
       insertFootnote: () => ({body: {search: () => ({load() {}, items: [{insertContentControl: () => { const cc = mkCC(); cc.fnote = true; return cc; }}]})}}),
       insertEndnote: () => ({body: {search: () => ({load() {}, items: [{insertContentControl: () => { const cc = mkCC(); cc.enote = true; return cc; }}]})}}),
       insertTable: (r, c, where, V) => { const tb = {kind: 'table', V, headerRowCount: 0, getCell: () => ({body: {getRange: () => ({insertContentControl: () => mkCC()})}})}; DOC.push(tb); return tb; },
-      get parentContentControlOrNullObject() { return {tag: window.CURCC?.tag || '', isNullObject: !window.CURCC, load() {}}; }}),
+      get parentContentControlOrNullObject() { if (window.CURCC?.getRange) { window.CURCC.isNullObject = false; return window.CURCC; } return {tag: window.CURCC?.tag || '', isNullObject: !window.CURCC, load() {}}; }}),
     get contentControls() { return {load() {}, get items() { return DOC.filter(x => x.kind === 'cc'); }, getByTag: t => ({load() {}, get items() { return DOC.filter(x => x.kind === 'cc' && x.tag === t); }})}; },
     body: {insertParagraph: t => mkPara(t, null, !t), search(pat) {   // solo los patrones del complemento: [Smith, 2010, citado en @…], [@…] y @clave, en los trozos de texto
       const re = pat.startsWith('\\[[!') ? /\[[^\[\]@]+ @[^\]]*\]/g : pat.startsWith('\\[-') ? /\[-@[^\]]*\]/g : pat.startsWith('\\[') ? /\[@[^\]]*\]/g : /@[-A-Za-z0-9_:]{2,}/g, M = [];
