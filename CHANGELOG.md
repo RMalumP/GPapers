@@ -2,6 +2,12 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## GPaper para Word 0.67: citas seguidas
+
+- **Varios papers en el mismo paréntesis**: escribe `@` o `;@` justo detrás de una cita, sin espacio, y el paper que elijas se une a ella: (García, 2021; López, 2019). También al insertar desde el panel con el cursor pegado a la cita. Si la cita estaba copiada en otro sitio, solo cambia esa.
+- **Seguir escribiendo detrás de la cita**: el cursor sale de la cita al insertarla. Si Word lo deja dentro, lo que escribas detrás pasa solo al texto normal. En «Editar cita» hay un botón para salir.
+- Se actualiza solo: no hay que volver a instalar nada.
+
 ## v0.67.3: elegir papers en la vista Lista con el panel abierto
 
 - **En la vista Lista, con el panel derecho abierto, un clic vuelve a elegir el paper y otro clic cambia a otro.** El clic lo elegía y lo soltaba en el mismo momento, así que la fila no se quedaba marcada y la ficha no cambiaba. Otro clic en el que ya está elegido lo suelta, como en las tarjetas.

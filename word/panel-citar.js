@@ -92,7 +92,7 @@ async function convertKeys(quiet) {
 /* ---- v40.20: sugerencias al escribir @ en el documento ----
    Word no deja poner nada junto al cursor: al escribir «@gar» el panel lo ve (cada vez que se mueve el cursor) y propone los papers;
    clic en uno, o Ctrl+Alt+Mayús+1…5 sin salir del texto (Word 2408 o posterior), y «@gar» se cambia por la cita. */
-const SUG = {tok: '', q: '', y: false, L: [], t: 0};
+const SUG = {tok: '', q: '', join: '', y: false, L: [], t: 0};
 function sugFind(q) {
   if (isIbid(q)) return lastIds().map(id => GPW.lib.get(id)).slice(0, 5);   // @ibid → lo último que citaste
   const qq = q.toLowerCase(), sur = qq.replace(/\d.*$/, ''), yr = (/\d{1,4}/.exec(qq) || [''])[0];
@@ -110,16 +110,28 @@ const sMode = () => ['ghost', 'win', 'panel'].includes(PREF('smode')) ? PREF('sm
 const sColor = () => PREF('scolor') !== '0';
 async function sugCheck() {
   if (!GPW.lib || SUG.busy || GPW.finTok) return;
+  SUG.busy = true; try { await citeExit('', false); } finally { SUG.busy = false; }   // v0.67: lo escrito detrás de una cita, fuera de ella
   const T = rxEsc(trig()), before = await WD.beforeCursor().catch(() => '');
+  const jm = new RegExp('(;?)' + T + '([-A-Za-z0-9_:]*)([\\t\\s,.;:)]?)$').exec(before), nr = jm && await WD.near(jm[0]).catch(() => null);
+  if (nr) {   // v0.67: @ o ;@ pegado a una cita: la obra se une a ella
+    const join = joinable(nr) ? nr.tag : '', tok = (join ? jm[1] : '') + trig() + jm[2], end = jm[3];
+    if (end === '\t' && sMode() !== 'win' && SUG.L.length && SUG.tok === tok) return sugPick(0, true);
+    if (end) { const p = autoKey() && /^[A-Za-z][-A-Za-z0-9_:]{2,}$/.test(jm[2]) && keyResolve(jm[2]);
+      return p && (/\d/.test(jm[2]) || (p.key || '').toLowerCase() === jm[2].toLowerCase()) ? keyAuto(p, tok, false, join) : sugHide(); }
+    return sugShow(tok, jm[2], false, join);
+  }
   const tb = sMode() !== 'win' && new RegExp('(^|[\\s(\\[;])(\\[?)(-?)' + T + '([-A-Za-z0-9_:]*)\\t$').exec(before);   // Tab acepta la primera sugerencia
   if (tb && SUG.L.length && SUG.q === tb[4]) return sugPick(0, true);
   const m = new RegExp('(^|[\\s(\\[;])(\\[?)(-?)' + T + '([-A-Za-z0-9_:]*)$').exec(before);
   const k = !m && autoKey() && new RegExp('(^|[\\s(;])(-?)' + T + '([A-Za-z][-A-Za-z0-9_:]{2,})[\\s,.;:)]$').exec(before);
   if (k) { const p = keyResolve(k[3]); if (p && (/\d/.test(k[3]) || (p.key || '').toLowerCase() === k[3].toLowerCase())) return keyAuto(p, k[2] + trig() + k[3], !!k[2]); }
   if (!m) return sugHide();
-  const tok = m[2] + m[3] + trig() + m[4], fresh = tok !== SUG.tok;
-  SUG.tok = tok; SUG.q = m[4]; SUG.y = !!m[3]; SUG.L = sugFind(m[4]); drawSug();
-  if (sMode() === 'win' && !m[4] && fresh) return openFinder(tok);   // la ventanita, en cuanto escribes el símbolo
+  return sugShow(m[2] + m[3] + trig() + m[4], m[4], !!m[3], '');
+}
+async function sugShow(tok, q, y, join) {   // join = la cita a la que se une
+  const fresh = tok !== SUG.tok;
+  SUG.tok = tok; SUG.q = q; SUG.y = y; SUG.join = join; SUG.L = sugFind(q); drawSug();
+  if (sMode() === 'win' && !q && fresh) return openFinder(tok);   // la ventanita, en cuanto escribes el símbolo
   if (fresh || sMode() === 'ghost') await sugUI().catch(e => console.debug('[sug]', e));
 }
 function ghostText() {   // lo que falta de la clave, en gris, y a qué cita lleva
@@ -133,30 +145,32 @@ async function sugUI() {   // el color de la clave y el gris, solo si cambian
   SUG.busy = true; try { await WD.typeUI(st.ghost || st.color ? st : null, prev); } finally { SUG.busy = false; }
 }
 async function sugClear() { if (!SUG.ui) return; const prev = SUG.ghost; SUG.ui = ''; SUG.ghost = ''; SUG.busy = true; try { await WD.typeUI(null, prev); } catch (e) { console.debug('[sug]', e); } finally { SUG.busy = false; } }
-async function keyAuto(p, tok, y) {   // la @clave escrita entera pasa a cita sin tocar nada; el cursor sigue donde estaba
+async function keyAuto(p, tok, y, join) {   // la @clave escrita entera pasa a cita sin tocar nada; el cursor sigue donde estaba
   SUG.busy = true;
   try { SUG.busy = false; await sugClear(); SUG.busy = true;
+    if (join && await joinCite(join, [p.id], [''], tok, {stay: true})) return sugHide(true);
     const cid = uid(), C = docCites(), c = C[cid] = blMark({ids: [p.id], locs: [''], m: y ? 'y' : 'n'}); DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
     const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0, true); await DS.save(); sugHide(true);
     const bib = await bibAfter(); toast(`${tok} → cita${bib ? ' y a la bibliografía' : ''}.`, 3000, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
-function sugHide(done) { const had = SUG.tok; SUG.tok = ''; SUG.q = ''; SUG.L = []; const b = $('#sug'); if (b) b.hidden = true; if (had && !done) sugClear(); }
+function sugHide(done) { const had = SUG.tok; SUG.tok = ''; SUG.q = ''; SUG.join = ''; SUG.L = []; const b = $('#sug'); if (b) b.hidden = true; if (had && !done) sugClear(); }
 function drawSug() {
   const b = $('#sug'), X = citeCtx([]), A = shortcutLbl('gpSug1');
   b.hidden = false;
-  b.innerHTML = `<small>${esc(SUG.tok)} · ${sMode() === 'ghost' ? '<b>Tab</b> acepta la primera · ' : ''}clic o <b>${esc(A.replace(/1$/, tr('número')))}</b></small>` + (SUG.L.length ? SUG.L.map((p, i) => `<div class="sg" data-sg="${i}" title="${esc(p.title)}"${NT}><kbd>${i + 1}</kbd> <b>${esc(citeTxt(STYLES[X.o.style].inText(p, X.o, '').slice(-1)[0]?.t || pName(p)))}</b> <span>${esc(shortT(p.alias || p.title, 6))}</span></div>`).join('') : '<p class="small">Ningún paper empieza así.</p>');
+  b.innerHTML = `<small>${esc(SUG.tok)} · ${SUG.join ? '<b>se une a la cita de al lado</b> · ' : ''}${sMode() === 'ghost' ? '<b>Tab</b> acepta la primera · ' : ''}clic o <b>${esc(A.replace(/1$/, tr('número')))}</b></small>` + (SUG.L.length ? SUG.L.map((p, i) => `<div class="sg" data-sg="${i}" title="${esc(p.title)}"${NT}><kbd>${i + 1}</kbd> <b>${esc(citeTxt(STYLES[X.o.style].inText(p, X.o, '').slice(-1)[0]?.t || pName(p)))}</b> <span>${esc(shortT(p.alias || p.title, 6))}</span></div>`).join('') : '<p class="small">Ningún paper empieza así.</p>');
 }
 async function sugPick(i, tab) {
   if (!SUG.tok) await sugCheck();
   const p = SUG.L[i]; if (!p) return toast(SUG.tok ? 'No hay sugerencia ' + (i + 1) + '.' : `Escribe ${trig()} y el principio del autor o de la clave.`);
   SUG.busy = true;
-  try { const tok = SUG.tok; SUG.busy = false; await sugClear(); SUG.busy = true;
+  try { const tok = SUG.tok, join = SUG.join; SUG.busy = false; await sugClear(); SUG.busy = true;
+    if (join && await joinCite(join, [p.id], [locNow()], tok + (tab ? '\t' : ''))) { locClear(); return sugHide(true); }
     const cid = uid(), C = docCites(), c = C[cid] = blMark({ids: [p.id], locs: [locNow()], m: SUG.y ? 'y' : modeNow()}); DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
     const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, t0); await DS.save();
-    locClear(); sugHide(true); const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
+    locClear(); sugHide(true); const bib = await bibAfter(); await citeExit('gp:' + cid); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
 const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}).then(() => edCheck()).catch(() => {}), 250); };
@@ -165,7 +179,7 @@ const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck()
 function openFinder(tok, nc) {   // con tok (al escribir el símbolo), lo elegido sustituye a lo escrito
   if (!Office.context?.ui?.displayDialogAsync) return toast('Este Word no abre ventanas de complementos.');
   const u = new URL('buscar.html', location.href); u.searchParams.set('pj', GPW.pj); u.searchParams.set('st', docStyle()); u.searchParams.set('m', modeNow()); if (nc) u.searchParams.set('nc', '1');
-  if (tok) GPW.finTok = tok;
+  if (tok) { GPW.finTok = tok; GPW.finJoin = SUG.join; }
   return new Promise(ok => Office.context.ui.displayDialogAsync(u.href, {height: 55, width: 32, displayInIframe: false}, r => {
     if (r.status !== 'succeeded') { GPW.finTok = ''; toast('No se pudo abrir la ventana: ' + (r.error?.message || ''), 4000); return ok(false); }
     const d = r.value, end = () => { const t = GPW.finTok; GPW.finTok = ''; return t; };
@@ -179,10 +193,11 @@ function openFinder(tok, nc) {   // con tok (al escribir el símbolo), lo elegid
 }
 async function citeFromTok(tok, ids, locs, m) {   // lo que devuelve la ventana, en el sitio del símbolo escrito
   await sugClear();
+  if (GPW.finJoin && await joinCite(GPW.finJoin, ids, locs, tok)) return sugHide(true);
   const cid = uid(), C = docCites(), c = C[cid] = blMark({ids, locs, m: tok.includes('-') && ids.length === 1 ? 'y' : m}); DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
   const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0); await DS.save(); sugHide(true);
-  const bib = await bibAfter(); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
+  const bib = await bibAfter(); await citeExit('gp:' + cid); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
 }
 /* atajos que se pueden cambiar en Ajustes (Office.actions.replaceShortcuts, Word de Microsoft 365) */
 const SCW_DEF = {gpSug1: 'Ctrl+Alt+Shift+1', gpBuscar: 'Ctrl+Alt+Shift+C', gpPdf: 'Ctrl+Alt+Shift+P'};
@@ -314,7 +329,7 @@ async function edOpen(tag) { const c = docCites()[tag.slice(3)]; if (!c) return;
 function drawEd() {
   const b = $('#edit'), E = GPW.ed; b.hidden = !E; $('#citeMain').hidden = !!E && !GPW.edAdd; if (!E) return;
   const c = E.c, X = citeCtx([...GPW.docAll.filter(x => x !== docCites()[E.tag.slice(3)]), c]), pv = citeTxt(citeText(c, X)), mod = c.keep || (c.tx && GPW.mods?.some(m => m.tag === E.tag));
-  b.innerHTML = `<div class="edh"><b>✎ Cita donde está el cursor</b><button class="ico x" data-ed="close" aria-label="Cerrar">✕</button></div><div class="prev">Quedará así: ${nt(pv, 'b')}</div>`
+  b.innerHTML = `<div class="edh"><b>✎ Cita donde está el cursor</b><button class="ico x" data-ed="close" aria-label="Cerrar">✕</button></div><button class="lnk" data-ed="out" title="Pone el cursor detrás de la cita, fuera de ella, para seguir escribiendo">↦ Seguir escribiendo detrás</button><div class="prev">Quedará así: ${nt(pv, 'b')}</div>`
     + (mod ? '<p class="small">✎ Esta cita la cambiaste a mano. Al guardar, GPaper la vuelve a hacer.</p>' : '')
     + c.ids.map((id, i) => { const p = GPW.lib.get(id), [t, v] = locSplit(c.locs?.[i]); return `<div class="edi"><div class="ch"><b${p ? NT : ''}>${p ? esc(pName(p)) + ' (' + esc(p.year || sinA()) + ')' : '[ya no está en GPaper]'}</b>${c.ids.length > 1 ? `<button class="lnk" data-ed="rm" data-i="${i}" title="Quitar esta obra de la cita">✕ quitar</button>` : ''}</div>
       <div class="row"><select data-edf="lt" data-i="${i}" aria-label="Tipo">${locOpts(t)}</select><input data-edf="loc" data-i="${i}" value="${esc(v)}" placeholder="45" size="6" aria-label="Número"></div>
@@ -347,6 +362,7 @@ async function citeBack(tag, c, cur, n) {   // v0.58: deshacer «Quitar la cita�
 async function edDo(a, i) {
   const E = GPW.ed; if (!E) return;
   if (a === 'close') { GPW.ed = null; GPW.edAdd = false; GPW.edDirty = false; return drawEd(); }
+  if (a === 'out') { const t = E.tag; if (GPW.edDirty) await edDo('ok'); else await edDo('close'); await citeExit(t); return; }   // v0.67
   if (a === 'add') { GPW.edAdd = true; drawEd(); return $('#q').focus(); }
   if (a === 'addno') { GPW.edAdd = false; return drawEd(); }
   if (a === 'rm') { for (const k of ['ids', 'locs', 'pre', 'suf', 'sec']) E.c[k]?.splice(i, 1); GPW.edDirty = true; return drawEd(); }
