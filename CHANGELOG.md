@@ -2,6 +2,13 @@
 
 Lo más reciente arriba. Hasta la v39.53 estas notas estaban en el README; van de la más nueva a la más antigua (algunas rondas antiguas no tenían número de versión).
 
+## GPaper para Word 0.68: cada bibliografía, con lo suyo
+
+- **Con varias bibliografías, cada una lleva solo lo citado encima de ella**, desde la anterior. Lo que cites debajo de una ya no sube a ella: espera a la siguiente que pongas, y el panel lo avisa. También con citas en notas al pie o al final.
+- **Se puede desactivar** en Documento → Bibliografías, y lo que elijas a mano (qué lleva una lista, la lista de una obra o de una cita) manda siempre.
+- Con una sola bibliografía no cambia nada. Un documento que ya tenía varias sigue igual hasta que marques la casilla o añadas otra.
+- Se actualiza solo: no hay que volver a instalar nada.
+
 ## GPaper para Word 0.67: citas seguidas
 
 - **Varios papers en el mismo paréntesis**: escribe `@` o `;@` justo detrás de una cita, sin espacio, y el paper que elijas se une a ella: (García, 2021; López, 2019). También al insertar desde el panel con el cursor pegado a la cita. Si la cita estaba copiada en otro sitio, solo cambia esa.
