@@ -423,7 +423,7 @@ with sync_playwright() as pw:
         A.evaluate("DLG.h({message: JSON.stringify({ids: ['p2'], locs: [''], m: 'p'})})"); A.wait_for_timeout(700)
         eq('lo elegido en la ventana entra en la bibliografía sin cita', [A.evaluate("DOCSET.gpn"), A.evaluate("DOC.filter(x => x.kind === 'cc' && x.tag !== 'gp:bib').length")], [['p3', 'p2'], 1])
         A.evaluate("ACT.gpBibEdit({completed() {}})"); A.wait_for_timeout(700)
-        eq('cinta, Editar bibliografía: abre la lista en Documento', [A.evaluate("$('#t-doc').classList.contains('on')"), A.evaluate("$('#bibBox').open"), A.evaluate("document.querySelectorAll('#bibBox input[type=checkbox]:not([data-bsg])').length")], [True, True, 3])
+        eq('cinta, Editar bibliografía: abre la lista en Documento', [A.evaluate("$('#t-doc').classList.contains('on')"), A.evaluate("$('#bibBox').open"), A.evaluate("document.querySelectorAll('#bibBox .bbo input[type=checkbox]:not([data-bsg])').length")], [True, True, 3])
         A.evaluate("DOCSET.gp_autob = false; DOCSET.gpn = []; DOC.length = 0; DOCSET.gpc = {}; tabGo('cite')")
 
         # ---- v40.34: título de la bibliografía (en español, quitarlo o cambiarlo) y varias bibliografías
@@ -440,7 +440,7 @@ with sync_playwright() as pw:
         eq('📍 en el párrafo vacío debajo de un título: también lo usa', A.evaluate("DOCSET.gpb['gp:bib'].h"), '')
         A.evaluate("window.PREVPARA = null; window.PREVPARALV = 0; insertBib(true)"); A.wait_for_timeout(600)
         eq('📍 en otro sitio sin título: vuelve el automático', [A.evaluate("DOCSET.gpb['gp:bib'].h ?? null"), A.evaluate("DOC.find(x => x.tag === 'gp:bib').text.startsWith('Referencias')")], [None, True])
-        A.evaluate("insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(500)
+        A.evaluate("DOCSET.gp_bpart = false; insertCite(['p2'], [''], 'p')"); A.wait_for_timeout(500)   # sin el reparto automático (v0.68), que tiene su prueba: prueba_word_partes.py
         A.click('.tabs button[data-tab=doc]'); A.wait_for_timeout(500); A.evaluate("GPW.bbOpen = true; drawDoc()"); A.wait_for_timeout(400)
         A.fill('#bbNew', 'Fuentes primarias'); A.click('#bbAdd'); A.wait_for_timeout(900)
         tags = A.evaluate("DOC.filter(x => /^gp:bib/.test(x.tag)).map(x => x.tag)")

@@ -15,7 +15,7 @@
    · Ajustes del documento: proyecto, estilo y «actualizar al abrir» (gp_pj, gp_style, gp_auto) y su identificador (gp_doc).
    Todo lo que toca Word pasa por WD (abajo): las pruebas lo sustituyen por un Word falso. */
 
-const GPW = {v: '0.67', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
+const GPW = {v: '0.68', docAll: [], docCnt: new Map(), hlCol: '', prevId: '', rev: null, docIds: new Set(), only: '', tok: null, idx: null, files: null, pj: 'main', lib: null, at: '', group: [], hlPid: ''};
 /* Idioma del panel (js/i18n.js): el panel se traduce solo, con el diccionario de la app y el suyo (i18n-en.js). Lo tuyo (títulos, citas, nombres de listas) va con NT.
    Lo que se escribe en el documento sigue el idioma de las citas del documento (docOpts().lang), no el del panel. */
 const NT = ' translate="no"', sinA = () => isEn() ? 'n.d.' : 's. f.', nt = (x, t = 'span') => `<${t}${NT}>${esc(x)}</${t}>`;
@@ -69,7 +69,19 @@ const WD = {
     for (const s of segs(t)) { const r = cc.insertText(s.t, 'End'); r.font.italic = !!s.i; r.font.bold = !!s.b; }
   },
   async list() {   // controles de GPaper, en el orden del documento
-    return Word.run(async ctx => (await ccAll(ctx)).filter(c => /^gp:/.test(c.tag || '') && !/^gp:(ghost|tok)$/.test(c.tag)).map(c => ({tag: c.tag, text: c.text})));
+    return Word.run(async ctx => { const L = (await ccAll(ctx)).filter(c => /^gp:/.test(c.tag || '') && !/^gp:(ghost|tok)$/.test(c.tag)), B = L.filter(c => isBibTag(c.tag));
+      const N = B.length > 1 && FN_OK() ? await WD.noteParts(ctx, B).catch(e => { console.debug('[notas]', e); return null; }) : null;
+      return L.map(c => ({tag: c.tag, text: c.text, ...(N?.has(c.tag) ? {ks: N.get(c.tag)} : {})})); });
+  },
+  async noteParts(ctx, B) {   // las citas en notas no salen en su sitio en la lista: cuántas bibliografías (B) hay antes de la llamada de cada nota (etiqueta → [partes])
+    const out = new Map(), doc = ctx.document.body;
+    const G = ['footnotes', 'endnotes'].map(k => { const all = doc[k]; all.load('items'); return {k, all}; }); await ctx.sync();
+    for (const g of G) if (g.all.items.length) {
+      g.C = g.all.items.map(n => { const c = n.body.contentControls; c.load('items/tag'); return c; });
+      g.pre = B.map(b => { const r = doc.getRange('Start').expandTo(b.getRange('Start'))[g.k]; r.load('items'); return r; }); }
+    await ctx.sync();
+    for (const g of G) (g.C || []).forEach((c, j) => { const k = g.pre.filter(r => r.items.length <= j).length; for (const x of c.items) if (isCiteTag(x.tag)) { if (!out.has(x.tag)) out.set(x.tag, []); out.get(x.tag).push(k); } });
+    return out;
   },
   async setCites(map) {   // tag → texto (con marcas)
     await Word.run(async ctx => { for (const c of await ccAll(ctx, 'items/tag')) if (map.has(c.tag)) WD.fill(c, map.get(c.tag)); await ctx.sync(); });
@@ -457,21 +469,40 @@ function bibSlots(L) {   // cada bibliografía del documento y, detrás, sus apa
   const tags = L.filter(x => isBibTag(x.tag)).map(x => x.tag); if (!tags.length) tags.push('gp:bib');
   return tags.flatMap(t => [t, ...bibKids(t)]);
 }
+/* v0.68: reparto automático: con varias bibliografías, cada una lleva las obras citadas entre la anterior y ella (gp_bpart). Lo que elijas a mano (qué lleva una lista, la lista de una obra o de una cita) manda.
+   Un documento de antes con varias bibliografías sigue como estaba hasta que marques la casilla o añadas otra. */
+const bibAuto = () => DS.get('gp_bpart') === true;
+const bibAutoUI = many => DS.get('gp_bpart') ?? !many;   // la casilla: marcada también si aún no hay más que una
+const bibF = (k, tops) => { const c = bibCfg()[k] || {}; return c.f || (c.p ? 'all' : bibAuto() && tops > 1 ? 'part' : bibKids(k).length ? 'rest' : 'all'); };   // qué obras lleva una lista
+function bibAutoOn(tags) {   // activarlo: las listas que estaban como las deja GPaper al crearlas (sin elegir nada) pasan a automáticas
+  const cfg = bibCfg(), used = new Set([...Object.values(DS.get('gpbm') || {}), ...Object.values(docCites()).map(c => c.bl), DS.get('gp_bl')]);
+  for (const t of tags) { const c = cfg[t]; if (c && (c.f === 'man' && !used.has(t) || c.f === 'rest' && bibKids(t).length)) delete c.f; }
+  DS.put('gpb', cfg); DS.put('gp_bpart', true);
+}
+async function bibAutoSet(on) {
+  if (on) bibAutoOn((await WD.list()).filter(x => isBibTag(x.tag)).map(x => x.tag)); else DS.put('gp_bpart', false);
+  await DS.save(); await updateAll(true); toast(on ? 'Cada bibliografía lleva solo las obras citadas encima de ella, desde la anterior.' : 'Reparto automático quitado: elige qué obras lleva cada bibliografía.', 4000); drawDoc();
+}
 const bibLbl = k => { const c = bibCfg()[k], n = bibHead(k) || tr(c?.ha ? 'tu título de encima' : 'sin título'); return c?.p ? (bibHead(c.p) || 'Bibliografía') + ' › ' + n : n; };
 function bibSplit(X, L) {   // qué obras van en cada bibliografía del documento (L = los controles en orden: citas y bibliografías); y en cada apartado
   const C = docCites(), tags = L.filter(x => isBibTag(x.tag)).map(x => x.tag), cfg = bibCfg(), M = DS.get('gpbm') || {};
   if (!tags.length) tags.push('gp:bib');
-  const slots = bibSlots(L), has = new Set(slots), top = k => cfg[k]?.p || k;
-  const part = new Map(tags.map(t => [t, new Set()])), tg = new Map(); let k = 0;   // las citas de cada parte: hasta su bibliografía (las de después de la última, a la última)
+  const slots = bibSlots(L), has = new Set(slots), top = k => cfg[k]?.p || k, F = new Map(slots.map(t => [t, bibF(t, tags.length)])), auto = bibAuto() && tags.length > 1, H = DS.get('gpnh') || {};
+  const part = new Map(tags.map(t => [t, new Set()])), tg = new Map(), cited = new Set(), late = new Set(), partL = F.get(tags.at(-1)) === 'part'; let k = 0;   // las citas de cada parte: hasta su bibliografía. Las de después de la última: con el reparto automático, a la próxima que pongas (late); si no, a la última
   for (const x of L) { if (isBibTag(x.tag)) { k++; continue; } const c = C[x.tag.slice(3)]; if (!c) continue;
-    for (const id of c.ids) { part.get(tags[Math.min(k, tags.length - 1)]).add(id); if (c.bl && has.has(c.bl)) { if (!tg.has(id)) tg.set(id, new Set()); tg.get(id).add(c.bl); } } }   // la cita dice a qué lista va
+    for (const id of c.ids) { cited.add(id); const bl = c.bl && has.has(c.bl); if (bl) { if (!tg.has(id)) tg.set(id, new Set()); tg.get(id).add(c.bl); }   // la cita dice a qué lista va
+      if (!(auto && bl)) for (const i of c.fn && x.ks || [k]) { if (auto && partL && i >= tags.length) late.add(id); else part.get(tags[Math.min(i, tags.length - 1)]).add(id); } } }
   const fit = (f, p, t) => !f || f === 'all' || (f === 'part' ? part.get(top(t))?.has(p.id) : f.startsWith('b:') ? (p.bibIds || []).includes(f.slice(2)) : f.startsWith('s:') ? secHas(p, f.slice(2)) : f.startsWith('t:') ? (p.tagIds || []).includes(f.slice(2)) : f.startsWith('y:') ? p.type === f.slice(2) : false);
-  const out = new Map(slots.map(t => [t, []])), placed = new Set(), rest = slots.filter(t => cfg[t]?.f === 'rest');
+  const out = new Map(slots.map(t => [t, []])), placed = new Set(), rest = slots.filter(t => F.get(t) === 'rest');
+  const inPart = (p, t) => { const u = top(t); return !(auto && u !== t && F.get(u) === 'part') || part.get(u).has(p.id); };   // los apartados de una lista automática, solo con lo de su parte
+  const fill = (p, L) => { const S = L.filter(t => F.get(t) !== 'rest' && inPart(p, t) && fit(F.get(t), p, t)); for (const t of S) if (!(auto && F.get(t) === 'part' && S.some(s => cfg[s]?.p === t)) && !out.get(t).includes(p)) { out.get(t).push(p); placed.add(p.id); } };   // lo que ya va en un apartado no se repite bajo el título
   for (const p of X.L) { const m = M[p.id]; if (m && out.has(m)) { out.get(m).push(p); placed.add(p.id); continue; }
-    if (tg.has(p.id)) { for (const t of tg.get(p.id)) out.get(t).push(p); placed.add(p.id); continue; }
-    for (const t of slots) if (cfg[t]?.f !== 'rest' && fit(cfg[t]?.f, p, t)) { out.get(t).push(p); placed.add(p.id); } }
-  const lost = []; for (const p of X.L) if (!placed.has(p.id)) { if (rest.length) rest.forEach(t => out.get(t).push(p)); else lost.push(p); }
-  out.lost = lost; out.slots = slots; return out;
+    if (tg.has(p.id)) { for (const t of tg.get(p.id)) out.get(t).push(p); placed.add(p.id); if (auto) fill(p, slots.filter(t => F.get(t) === 'part')); continue; }   // y, en automático, donde la citen las demás citas
+    fill(p, slots); }
+  const lost = []; for (const p of X.L) if (!placed.has(p.id)) { const h = !cited.has(p.id) && auto && (F.get(H[p.id]) === 'part' ? H[p.id] : partL ? tags.at(-1) : '');   // añadida sin citarla: se queda en la lista donde entró (gpnh); si es nueva, en la última
+    if (rest.length) { rest.forEach(t => out.get(t).push(p)); late.delete(p.id); } else if (h) out.get(h).push(p); else lost.push(p); }
+  for (const id of late) if (M[id] && has.has(M[id])) late.delete(id);
+  out.late = X.L.filter(p => late.has(p.id)); out.cited = cited; out.lost = lost; out.slots = slots; return out;
 }
 
 /* GPaper solo rehace una bibliografía si su texto es el que escribió la última vez (o ya es el nuevo). Si dentro hay texto que no puso GPaper
@@ -492,7 +523,7 @@ async function insertCite(ids, locs, m, ex = {}) {   // ex = {pre: [...], suf: [
   if (fn) for (const o of all.slice(0, -1)) if (o.fn) noteText(o, X);   // las notas de antes: abreviada e «Ibid.» salen bien a la primera
   const t0 = citeText(C[cid], X); C[cid].tx = citeTxt(t0); DS.set('gp_last')(ids); DS.set('gpc')(C); await (fn ? WD.insertNote : WD.insertCite)('gp:' + cid, t0); await DS.save();
   const bib = await bibAfter(); if (!fn) await citeExit('gp:' + cid);
-  GPW.relOf = ids.at(-1); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
+  GPW.relOf = ids.at(-1); toast('Cita insertada' + bibTx(bib, ' y añadida a la bibliografía.'), 2500, () => undoCites(['gp:' + cid])); afterChange();
 }
 /* v0.67: seguir escribiendo detrás de una cita y juntar varias obras en el mismo paréntesis */
 const exitTx = tag => { const c = docCites()[tag.slice(3)]; return c && !c.keep && !c.fn ? c.tx || '' : ''; };
@@ -512,12 +543,13 @@ async function joinCite(tag, ids, locs, tok, {ex = {}, stay} = {}) {   // más o
   const D = docCites(); D[nid || cid] = c; DS.set('gpc')(D); DS.set('gp_last')(ids); await DS.save();
   const now = 'gp:' + (nid || cid), bib = await bibAfter(); if (!stay) await citeExit(now); GPW.relOf = ids.at(-1);
   if (!added) toast('Esa obra ya está en la cita.', 3000);
-  else toast('Añadida a la cita de al lado' + (bib ? ' y a la bibliografía.' : '.'), 3000, async () => { const E = docCites(), b = {...old}, t0 = txt(b, {...E, [nid || cid]: b}); b.tx = citeTxt(t0); E[nid || cid] = b; DS.set('gpc')(E); await WD.setCites(new Map([[now, t0]])); await DS.save(); if (autoBib()) await updateAll(true).catch(() => {}); toast('Deshecho.'); afterChange(); });
+  else toast('Añadida a la cita de al lado' + bibTx(bib, ' y a la bibliografía.'), 3000, async () => { const E = docCites(), b = {...old}, t0 = txt(b, {...E, [nid || cid]: b}); b.tx = citeTxt(t0); E[nid || cid] = b; DS.set('gpc')(E); await WD.setCites(new Map([[now, t0]])); await DS.save(); if (autoBib()) await updateAll(true).catch(() => {}); toast('Deshecho.'); afterChange(); });
   afterChange(); return true;
 }
+const bibTx = (b, y) => b === 'late' ? '. Saldrá en la próxima bibliografía que pongas debajo.' : b ? y : '.';   // fin del aviso al citar
 async function bibAfter() {   // tras citar, la bibliografía al día (y creada al final si aún no hay); las demás citas, también (letras y números)
   if (!autoBib() || !GPW.lib || manualUpd()) return false;   // en documentos largos, solo al pulsar Actualizar
-  try { return await updateAll(true, 'end'); } catch (e) { console.debug('[bib]', e); return false; }
+  try { const r = await updateAll(true, 'end'), L = DS.get('gp_last') || []; return r && L.length && L.every(id => GPW.bibLate?.has(id)) ? 'late' : r; } catch (e) { console.debug('[bib]', e); return false; }
 }
 async function undoCites(tags, orig) {   // Deshacer: quita las citas recién puestas (o, con orig, vuelve a dejar el texto que había)
   if (orig) await WD.revertCc(orig); else for (const t of tags) await WD.removeCc(t);
@@ -537,7 +569,10 @@ async function updateAll(quiet, create, force) {   // no pisa las citas que camb
   if (M.size) await WD.setCites(M);
   if (dirty) { DS.set('gpc')(C); await DS.save(); }
   const BT = L.filter(x => isBibTag(x.tag)).map(x => x.tag); let bib = false, bm = [];   // cada bibliografía con sus obras y su título
-  if (BT.length) { const SP = bibSplit(X, L), F = GPW.bibForce || new Set(); GPW.bibForce = null;
+  GPW.bibLate = null;
+  if (BT.length) { const SP = bibSplit(X, L), H0 = DS.get('gpnh') || {}, H = Object.fromEntries(docNoCite().filter(id => !SP.cited.has(id)).map(id => [id, BT.includes(H0[id]) ? H0[id] : BT.find(t => SP.get(t).some(p => p.id === id))]).filter(x => x[1]));
+    GPW.bibLate = new Set(SP.late.map(p => p.id)); if (JSON.stringify(H) !== JSON.stringify(H0)) { DS.set('gpnh')(H); await DS.save(); }
+    const F = GPW.bibForce || new Set(); GPW.bibForce = null;
     const lay = bibLay(X, SP); if (JSON.stringify(lay) !== JSON.stringify(DS.get('gpbs') || null)) { DS.set('gpbs')(lay); await DS.save(); }   // las listas, para Typst y LaTeX
     for (const t of BT) { const h = bibHtml(X, t, SP); if (force || F.has(t) || bibMine(t, L.find(x => x.tag === t)?.text, h)) { await WD.setBib(h, false, t); bib = true; } else bm.push(t); } }   // no pisa texto ajeno
   else if (X.L.length && create) bib = await WD.setBib(bibHtml(X), create);
@@ -568,11 +603,11 @@ async function insertBib(here, tag = 'gp:bib', name, selT) {   // tag/name = otr
   if (here) {   // «📍 La bibliografía va aquí»: se pone (o se mueve) donde está el cursor
     const own = selT || ownTitle(await WD.curParas().catch(() => null)), cfg = bibCfg(), b = {...(cfg[tag] || {})}, nw = tag !== 'gp:bib' && !L0.some(x => x.tag === tag);
     if (own) { b.h = ''; b.ha = 1; } else if (name != null) { b.h = name; delete b.ha; } else if (b.ha) { delete b.h; delete b.ha; }   // si ya tienes el título en el documento, la lista va sin otro
-    if (nw && !b.f) b.f = 'man';
-    cfg[tag] = b; DS.put('gpb', cfg); await DS.save();
+    const auto = nw && DS.get('gp_bpart') !== false; if (nw && !b.f && !auto) b.f = 'man';
+    cfg[tag] = b; DS.put('gpb', cfg); if (auto) bibAutoOn(L0.filter(x => isBibTag(x.tag)).map(x => x.tag)); await DS.save();
     const had = await WD.dropBib(tag); await WD.setBib(bibHtml(X, tag, new Map()), true, tag); await updateAll(true);
     const tt = own ? ` Tu título «${own}» se queda y la lista va debajo, sin otro.` : '';
-    toast(nw ? `Nueva bibliografía${b.h ? ` «${b.h}»` : ''}.${tt} Elige qué obras lleva en Documento → Bibliografías.` : (had ? 'Bibliografía movida aquí.' : X.L.length ? 'Bibliografía puesta aquí. Cada obra que cites entrará en ella.' : 'Aquí irá la bibliografía: cada obra que cites entrará en ella.') + tt, nw || own ? 6000 : 4000);
+    toast(nw ? `Nueva bibliografía${b.h ? ` «${b.h}»` : ''}.${tt} ${auto && L0.some(x => isBibTag(x.tag)) ? 'Lleva las obras citadas encima, desde la anterior. Cámbialo' : 'Elige qué obras lleva'} en Documento → Bibliografías.` : (had ? 'Bibliografía movida aquí.' : X.L.length ? 'Bibliografía puesta aquí. Cada obra que cites entrará en ella.' : 'Aquí irá la bibliografía: cada obra que cites entrará en ella.') + tt, nw || own ? 6000 : 4000);
     if (nw) { GPW.bbOpen = true; drawDoc(); } afterChange(); return;
   }
   if (!X.L.length) return toast('Aún no hay citas en el documento.');
@@ -580,7 +615,7 @@ async function insertBib(here, tag = 'gp:bib', name, selT) {   // tag/name = otr
   await WD.setBib(bibHtml(X), true); toast('Bibliografía insertada. «Actualizar» la rehace.'); afterChange();
 }
 async function bibSet(tag, k, v) {   // el título (h) o qué obras (f) de una bibliografía
-  const cfg = bibCfg(), b = {...(cfg[tag] || {})}; b[k] = v; if (k === 'h') delete b.ha; cfg[tag] = b; DS.put('gpb', cfg); await DS.save();
+  const cfg = bibCfg(), b = {...(cfg[tag] || {})}; b[k] = v; if (k === 'f' && !v) delete b.f; if (k === 'h') delete b.ha; cfg[tag] = b; DS.put('gpb', cfg); await DS.save();
   await updateAll(true); toast(k === 'h' ? (v ? `Título: «${v}».` : 'Bibliografía sin título (deja el tuyo encima).') : 'Obras de la bibliografía cambiadas.'); drawDoc();
 }
 async function bibAssign(id, tag) {   // una obra va solo en esa bibliografía ('' = según lo que lleve cada una)
@@ -597,7 +632,7 @@ async function bibUseSecs(tag) {   // un apartado por cada sección de bibliogra
   const L = bibL(); if (!L.length) return toast('En GPaper no hay secciones de bibliografía. Créalas en la ficha de un paper (📚 Bibliografía).', 5000);
   const cfg = bibCfg(), has = new Set(bibKids(tag).map(k => cfg[k]?.sec).filter(Boolean)), nw = L.filter(s => !has.has(s.id));
   if (!nw.length) return toast('Ya tiene un apartado por cada sección de bibliografía.', 3500);
-  if (!bibKids(tag).length && (!cfg[tag]?.f || cfg[tag].f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};   // lo que no va en ninguna, directamente bajo el título
+  if (!bibKids(tag).length && (!cfg[tag]?.f && !bibAuto() || cfg[tag]?.f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};   // lo que no va en ninguna, directamente bajo el título
   for (const s of nw) cfg[tag + '#' + uid()] = {f: 'b:' + s.id, p: tag, sec: s.id};
   DS.put('gpb', cfg); await DS.save(); await updateAll(true);
   toast(`${nw.length === 1 ? 'Un apartado' : nw.length + ' apartados'} con las secciones de bibliografía de GPaper. Lo que cambies allí se verá aquí al actualizar.`, 5000); GPW.bbOpen = true; drawDoc(); drawCite();
@@ -635,10 +670,10 @@ async function bibSub(tag, name, gp) {   // un apartado dentro de una bibliograf
   if (!name) return toast('Escribe el título del apartado.', 3000);
   if (gp) { const L = bibL(), same = L.find(s => s.name.trim().toLowerCase() === name.trim().toLowerCase()), cfg = bibCfg();   // si ya hay una con ese nombre, se enlaza a ella
     let sid = same?.id; if (!sid) { sid = uid(); if (!await secOrder({op: 'new', id: sid, name})) return; L.push({id: sid, name}); }
-    if (!bibKids(tag).length && (!cfg[tag]?.f || cfg[tag].f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};
+    if (!bibKids(tag).length && (!cfg[tag]?.f && !bibAuto() || cfg[tag]?.f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};
     cfg[tag + '#' + uid()] = {f: 'b:' + sid, p: tag, sec: sid, ...same ? {} : {hn: name}}; DS.put('gpb', cfg); await DS.save(); await updateAll(true);
     toast(same ? `Apartado «${name}», enlazado a la sección de bibliografía que ya tenías en GPaper.` : `Apartado «${name}» creado. GPaper añade la sección de bibliografía al sincronizar.`, 5000); GPW.bbOpen = true; drawDoc(); drawCite(); return; }
-  const cfg = bibCfg(), k = tag + '#' + uid(); if (!bibKids(tag).length && (!cfg[tag]?.f || cfg[tag].f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};   // lo que no va en un apartado, directamente bajo el título
+  const cfg = bibCfg(), k = tag + '#' + uid(); if (!bibKids(tag).length && (!cfg[tag]?.f && !bibAuto() || cfg[tag]?.f === 'all')) cfg[tag] = {...(cfg[tag] || {}), f: 'rest'};   // lo que no va en un apartado, directamente bajo el título
   cfg[k] = {h: name, f: 'man', p: tag}; DS.put('gpb', cfg); await DS.save(); await updateAll(true);
   toast(`Apartado «${name}» creado. Elige qué obras lleva, o haz que las citas nuevas vayan a él.`, 5000); GPW.bbOpen = true; drawDoc(); drawCite();
 }

@@ -152,7 +152,7 @@ async function keyAuto(p, tok, y, join) {   // la @clave escrita entera pasa a c
     const cid = uid(), C = docCites(), c = C[cid] = blMark({ids: [p.id], locs: [''], m: y ? 'y' : 'n'}); DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
     const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0, true); await DS.save(); sugHide(true);
-    const bib = await bibAfter(); toast(`${tok} → cita${bib ? ' y a la bibliografía' : ''}.`, 3000, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
+    const bib = await bibAfter(); toast(`${tok} → cita${bibTx(bib, ' y a la bibliografía.')}`, 3000, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
 function sugHide(done) { const had = SUG.tok; SUG.tok = ''; SUG.q = ''; SUG.join = ''; SUG.L = []; const b = $('#sug'); if (b) b.hidden = true; if (had && !done) sugClear(); }
@@ -170,7 +170,7 @@ async function sugPick(i, tab) {
     const cid = uid(), C = docCites(), c = C[cid] = blMark({ids: [p.id], locs: [locNow()], m: SUG.y ? 'y' : modeNow()}); DS.set('gpc')(C);
     const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
     const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok + (tab ? '\t' : ''), 'gp:' + cid, t0); await DS.save();
-    locClear(); sugHide(true); const bib = await bibAfter(); await citeExit('gp:' + cid); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
+    locClear(); sugHide(true); const bib = await bibAfter(); await citeExit('gp:' + cid); toast('Cita insertada' + bibTx(bib, ' y añadida a la bibliografía.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange(); }
   finally { SUG.busy = false; }
 }
 const sugSoon = () => { clearTimeout(SUG.t); SUG.t = setTimeout(() => sugCheck().catch(() => {}).then(() => edCheck()).catch(() => {}), 250); };
@@ -197,7 +197,7 @@ async function citeFromTok(tok, ids, locs, m) {   // lo que devuelve la ventana,
   const cid = uid(), C = docCites(), c = C[cid] = blMark({ids, locs, m: tok.includes('-') && ids.length === 1 ? 'y' : m}); DS.set('gpc')(C);
   const all = (await WD.list().catch(() => [])).map(x => C[x.tag.slice(3)]).filter(Boolean).concat([c]);
   const t0 = citeText(c, citeCtx(all)); c.tx = citeTxt(t0); DS.set('gp_last')(c.ids); DS.set('gpc')(C); await WD.replaceBefore(tok, 'gp:' + cid, t0); await DS.save(); sugHide(true);
-  const bib = await bibAfter(); await citeExit('gp:' + cid); toast('Cita insertada' + (bib ? ' y añadida a la bibliografía.' : '.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
+  const bib = await bibAfter(); await citeExit('gp:' + cid); toast('Cita insertada' + bibTx(bib, ' y añadida a la bibliografía.'), 2500, () => undoCites(['gp:' + cid], new Map([['gp:' + cid, tok]]))); afterChange();
 }
 /* atajos que se pueden cambiar en Ajustes (Office.actions.replaceShortcuts, Word de Microsoft 365) */
 const SCW_DEF = {gpSug1: 'Ctrl+Alt+Shift+1', gpBuscar: 'Ctrl+Alt+Shift+C', gpPdf: 'Ctrl+Alt+Shift+P'};

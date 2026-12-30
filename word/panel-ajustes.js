@@ -103,7 +103,7 @@ function wire() {
   $('#hlList').onkeydown = e => { if (e.key === 'Enter' && !e.target.closest('.hlsec') && e.target.closest('[data-a],[data-nt]')) { e.preventDefault(); e.target.click(); } };
   $('#blInfo').onclick = e => { if (e.target.id === 'blOff') blSet('').catch(() => {}); };
   $('#docInfo').onchange = e => { const t = e.target, E = er => toast('No se pudo: ' + er.message, 4000);   // título y obras de cada bibliografía
-    if (t.id === 'bbTo') return blSet(t.value).catch(E);
+    if (t.id === 'bbTo') return blSet(t.value).catch(E); if (t.id === 'bbAuto') return bibAutoSet(t.checked).catch(E);
     if (t.dataset.bo) { const [k, x] = t.dataset.bo.split('|'); return bibOrd(k, x, t.value).catch(E); }
     if (t.dataset.bh != null) return bibSet(t.dataset.bh, 'h', t.value.trim()).catch(E); if (t.dataset.bf != null) return bibSet(t.dataset.bf, 'f', t.value).catch(E); if (t.dataset.bm != null) return bibAssign(t.dataset.bm, t.value).catch(E); };
   $('#docInfo').addEventListener('click', e => { const E = er => toast('No se pudo: ' + er.message, 4000), g = e.target.closest('[data-bgo]'), d = e.target.closest('[data-bdel]');
